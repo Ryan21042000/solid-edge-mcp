@@ -205,6 +205,29 @@ def file_properties(doc: Any) -> dict:
 NAMED_VIEWS = {"iso": "Iso", "front": "Front", "top": "Top", "right": "Right",
                "left": "Left", "back": "Back", "bottom": "Bottom",
                "dimetric": "Dimetric", "trimetric": "Trimetric"}
+# [LIVE] 2026-11-30: ApplyNamedView("Bottom") raised E_INVALIDARG (0x80070057) on a Company template part. Fallback for the
+# three "far side" views: the opposite named view, then the camera turned 180 deg (screen_right for bottom, else up).
+_OPPOSITE = {"bottom": ("top", "screen_right"), "back": ("front", "screen_up"), "left": ("right", "screen_up")}
+
+
+def _apply_view(doc: Any, v: Any, view: str) -> None:
+    key = view.lower()
+    named = NAMED_VIEWS.get(key)
+    if named is None:
+        raise ValueError(f"Unknown view '{view}'. Use one of: current, {', '.join(NAMED_VIEWS)}")
+    try:
+        v.ApplyNamedView(named)
+        return
+    except Exception:  # noqa: BLE001
+        if key not in _OPPOSITE:
+            raise
+    base, turn = _OPPOSITE[key]
+    v.ApplyNamedView(NAMED_VIEWS[base])
+    eye, target, up = (lambda c: (list(c[0:3]), list(c[3:6]), list(c[6:9])))(v.GetCamera())
+    ax = up if turn == "screen_up" else _cross([t - e for t, e in zip(target, eye)], up)
+    n = math.sqrt(sum(c * c for c in ax)) or 1.0
+    center, _ = _model_center(doc, tuple(target))
+    v.RotateCamera(180.0, *center, *[c / n for c in ax])
 
 
 def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "current",
@@ -231,10 +254,7 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
     restored = False
     try:
         if view and view.lower() != "current":
-            named = NAMED_VIEWS.get(view.lower())
-            if named is None:
-                raise ValueError(f"Unknown view '{view}'. Use one of: current, {', '.join(NAMED_VIEWS)}")
-            v.ApplyNamedView(named)
+            _apply_view(doc, v, view)
         if fit:
             v.Fit()
         v.SaveAsImage(str(path), width, height)
@@ -307,10 +327,7 @@ def rotate_view(doc: Any, angle_deg: float, axis: str = "screen_up", start_view:
     v = doc.Windows.Item(1).View
     before = v.GetCamera()
     if start_view:
-        named = NAMED_VIEWS.get(start_view.lower())
-        if named is None:
-            raise ValueError(f"Unknown start_view '{start_view}'. Use one of: {', '.join(NAMED_VIEWS)}")
-        v.ApplyNamedView(named)
+        _apply_view(doc, v, start_view)
     cam = v.GetCamera()
     eye, target, up = list(cam[0:3]), list(cam[3:6]), list(cam[6:9])
     if key == "screen_up":

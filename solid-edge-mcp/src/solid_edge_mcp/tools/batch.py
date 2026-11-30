@@ -21,7 +21,8 @@ NOT_IN_BATCH = {"build_steps", "new_part", "close_scratch", "capture_view"}
 STEP_KEYS = {"tool", "label", "optional"}
 SUMMARY_KEYS = ("new_body", "added_to_body", "cut_bodies", "changes", "volume_change_mm3", "volume_mm3", "status",
                 "check", "problems", "rounds", "round_errors", "edge_count", "mirror", "renamed", "body_removed",
-                "profile_id", "plane_id", "features_created", "built")
+                "profile_id", "plane_id", "features_created", "built", "dry_run", "would_delete_features",
+                "deleted_features", "removed_mm3", "expected_removed_mm3", "volume_after_mm3", "expected_mm3")
 
 
 def _result_payload(r: Any) -> Any:

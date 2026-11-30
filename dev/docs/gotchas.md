@@ -745,3 +745,11 @@ G41 follow-up: after the user's UI delete of the leftover, the next delete/rebui
 fine, but the new extrude then failed E_FAIL (0x80004005) right after its sketch; the identical steps built cleanly
 in a fresh part. A part that went through G38/G41 stays damaged: rebuild in a NEW part (build_steps makes that a
 few seconds).
+
+## G43. thin_wall thickness guard + missing "Bottom" named view ([LIVE], 2026-11-30, PARTNO)
+- thin_wall refused a 3/4 wall on a 1-1/2 top with the bottom OPEN ("2 x t < every size" ignored open sides). Now:
+  too thick only when no inside is left (per axis, walls only on closed sides; round: 2 t < diameter). Fixed,
+  live_hollow 13/13; A07G one-piece top 72 x 36 x 1-1/2 hollowed from below = hand volume exactly.
+- View.ApplyNamedView("Bottom") -> E_INVALIDARG (0x80070057) on a Company template part. capture_view / rotate_view
+  now fall back to the opposite named view + RotateCamera 180 deg (bottom: about screen_right; back / left: about
+  screen up). All 9 views capture on that part.

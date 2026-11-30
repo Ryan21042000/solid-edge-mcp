@@ -549,11 +549,15 @@ def thin_wall(doc: Any, body: str, thickness: float, open_faces: list[str] | Non
                          "open_faces=[] (closed shell) or open it with sketch + extrude cut.")
     if shape == "round" and any(ax != rax for ax, _ in opens):
         raise ValueError(f"'{name}' is a round post along {AXES[rax]}: only its end faces ({AXES[rax]}) can be open.")
-    if 2 * t >= min(size) - 1e-6:
-        raise ValueError(f"thickness {_r(t, f)} is too thick for '{name}' (size {[_r(s, f) for s in size]}).")
     # inside region after opening: per axis, t in from each side unless that side is open (then to the outer face)
     lo = [mn[i] + (0 if (i, -1) in opens else t) for i in range(3)]
     hi = [mx[i] - (0 if (i, 1) in opens else t) for i in range(3)]
+    # too thick = no inside left. Open sides have no wall (2026-11-30: a 1-1/2" top hollowed from the open bottom
+    # with a 3/4" wall was refused by the old "2 x t < every size" check).
+    radial_too_thick = shape == "round" and 2 * t >= size[(rax + 1) % 3] - 1e-6
+    if radial_too_thick or any(hi[i] - lo[i] <= 1e-6 for i in range(3)):
+        raise ValueError(f"thickness {_r(t, f)} is too thick for '{name}' (size {[_r(s, f) for s in size]}, "
+                         f"open {[f'{chr(43) if sg > 0 else chr(45)}{AXES[ax]}' for ax, sg in opens]}).")
     if shape == "box":
         expected = vol0 - (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])
     elif shape == "round":
