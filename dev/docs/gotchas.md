@@ -724,3 +724,10 @@ Optional: if you download `SESDK.chm`, I'll index it for later phases.
 some commands (after add_body: "Click 'Draw' commands and create a closed sketch ..."), and closing a document
 clears it. So build_steps sets the text BEFORE every step and once at the end ("done, N/N steps"); the end text
 stays until Solid Edge writes its own. During a long step the user may see Solid Edge's prompt instead.
+
+## G41. delete_body can leave the geometry of a profile_body body ([LIVE], 2026-11-30, PARTNO)
+The 4th `only=[BASE X, BASE Y]` rebuild in the same part: delete_body deleted BASE X's features, but a 0.4" sliver
+stayed as "Round 13" + "Face Set 1" (body_removed false); a second delete_body deleted "both" again and changed
+nothing (same as G38: only the user's UI delete removes it). BASE Y (same build) was deleted fine. build_steps
+now checks body_removed and stops before running anything, asking for the UI delete. Root cause open (rounds of
+profile_body on a body that touches others? repeated delete/rebuild in one part?).

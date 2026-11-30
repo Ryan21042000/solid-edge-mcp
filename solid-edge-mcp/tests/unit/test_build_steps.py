@@ -129,6 +129,22 @@ def test_only_rebuilds_just_the_named_panels(fake):
     assert f.calls[-1] == ("add_panels", {"document": "P.par", "panels": [{"name": "P2"}]})
 
 
+def test_only_stops_when_delete_keeps_the_body(fake, monkeypatch):
+    f = fake(bodies=["A", "C"])
+    orig = f.__call__
+
+    async def kept(name, args, context=None):
+        if name == "delete_body":
+            f.calls.append((name, args))
+            return SimpleNamespace(is_error=False, content=[SimpleNamespace(
+                type="text", text=json.dumps({"body_removed": False, "deleted_features": ["Round 1"]}))])
+        return await orig(name, args, context)
+    monkeypatch.setattr(app.mcp, "call_tool", kept)
+    out = _run(document="P.par", steps=STEPS, only=["C"], check=False)
+    assert out["ran"] == 0 and "left 'C' in the part" in out["problems"][0]
+    assert [c[0] for c in f.calls] == ["list_bodies", "delete_body"]
+
+
 def test_only_deletes_then_reruns(fake):
     f = fake(bodies=["A", "C"])
     out = _run(document="P.par", steps=STEPS, only=["C"], check=False)

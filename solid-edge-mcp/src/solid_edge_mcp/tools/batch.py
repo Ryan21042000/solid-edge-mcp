@@ -271,8 +271,15 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
             listing = _result_payload(await mcp.call_tool("list_bodies", {"document": document}))
             existing = {b["name"] for b in (listing or {}).get("design_bodies", [])}
             for name in [n for n in dict.fromkeys(n for c in calls for n in c["names"]) if n in existing]:
-                _result_payload(await mcp.call_tool("delete_body",
-                                                    {"document": document, "body": name, "dry_run": False}))
+                d = _result_payload(await mcp.call_tool("delete_body",
+                                                        {"document": document, "body": name, "dry_run": False}))
+                if isinstance(d, dict) and d.get("body_removed") is False:
+                    # gotchas G38: all its features deleted but Solid Edge keeps the geometry (a "Face Set");
+                    # the API can't remove it, only the user's delete in Solid Edge can.
+                    return {"document": document, "ran": 0, "deleted_before_rebuild": rebuilt,
+                            "problems": [f"delete_body left '{name}' in the part (features {d.get('deleted_features')} "
+                                         "deleted, geometry kept). Ask the user to delete that body in Solid Edge, "
+                                         "then run the rebuild again."], "note": "no step was run"}
                 rebuilt.append(name)
         except Exception as e:  # noqa: BLE001
             return {"document": document, "ran": 0, "deleted_before_rebuild": rebuilt,
