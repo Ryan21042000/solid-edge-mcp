@@ -1,5 +1,5 @@
 """Live test of add_panels / check_design / edit_body / show_dimensions through the MCP tool path.
-Uses the dresser panel list (tests/build_dresser.py, inches) on a NEW scratch part.
+Uses the PANELS fixture below (inches) on a NEW scratch part.
 Usage: .venv\\Scripts\\python.exe tests\\live\\live_design_tools.py"""
 from __future__ import annotations
 
@@ -13,9 +13,39 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
-import build_dresser as dr  # noqa: E402  (panel table only)
 
 Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+# Test fixture: a 54 x 23.75 x 36.875 in case of 27 box bodies (name: x, y, z, width, depth, height), copied from
+# the archived dev/archive/per_piece_builders/build_dresser.py so the test doesn't import archived code.
+PANELS: dict[str, tuple[float, float, float, float, float, float]] = {
+    'LEFT SIDE': (0, 0, 0, 1.0, 23.75, 36.875),
+    'RIGHT SIDE': (53.0, 0, 0, 1.0, 23.75, 36.875),
+    'BACK': (1.0, 20.25, 4.0, 52.0, 0.75, 32.875),
+    'BOTTOM': (1.0, 0.75, 4.0, 52.0, 19.5, 0.75),
+    'KICKPLATE': (1.0, 2.0, 0, 52.0, 0.75, 4.0),
+    'SUBTOP': (1.0, 0.75, 36.125, 52.0, 19.5, 0.75),
+    'DIVIDER': (21.5, 0.75, 4.75, 0.75, 19.5, 31.375),
+    'SHELF': (1.025, 0.955, 21.0, 20.45, 19.295, 0.75),
+    'DOOR': (1.135, 0, 4.0, 20.68, 0.75, 32.745),
+    'DRAWER 1 FRONT': (21.94, 0, 25.9133, 30.935, 0.75, 10.8317),
+    'DRAWER 1 BOX SIDE L': (22.75, 0.75, 28.057, 0.5, 18.0, 7.0),
+    'DRAWER 1 BOX SIDE R': (52.0, 0.75, 28.057, 0.5, 18.0, 7.0),
+    'DRAWER 1 BOX FRONT': (23.25, 0.75, 28.057, 28.75, 0.5, 7.0),
+    'DRAWER 1 BOX BACK': (23.25, 18.25, 28.057, 28.75, 0.5, 7.0),
+    'DRAWER 1 BOX BOTTOM': (23.25, 1.25, 28.057, 28.75, 17.0, 0.25),
+    'DRAWER 2 FRONT': (21.94, 0, 14.9567, 30.935, 0.75, 10.8317),
+    'DRAWER 2 BOX SIDE L': (22.75, 0.75, 17.1003, 0.5, 18.0, 7.0),
+    'DRAWER 2 BOX SIDE R': (52.0, 0.75, 17.1003, 0.5, 18.0, 7.0),
+    'DRAWER 2 BOX FRONT': (23.25, 0.75, 17.1003, 28.75, 0.5, 7.0),
+    'DRAWER 2 BOX BACK': (23.25, 18.25, 17.1003, 28.75, 0.5, 7.0),
+    'DRAWER 2 BOX BOTTOM': (23.25, 1.25, 17.1003, 28.75, 17.0, 0.25),
+    'DRAWER 3 FRONT': (21.94, 0, 4.0, 30.935, 0.75, 10.8317),
+    'DRAWER 3 BOX SIDE L': (22.75, 0.75, 6.1437, 0.5, 18.0, 7.0),
+    'DRAWER 3 BOX SIDE R': (52.0, 0.75, 6.1437, 0.5, 18.0, 7.0),
+    'DRAWER 3 BOX FRONT': (23.25, 0.75, 6.1437, 28.75, 0.5, 7.0),
+    'DRAWER 3 BOX BACK': (23.25, 18.25, 6.1437, 28.75, 0.5, 7.0),
+    'DRAWER 3 BOX BOTTOM': (23.25, 1.25, 6.1437, 28.75, 17.0, 0.25),
+}
 results: list[tuple[str, bool, str]] = []
 
 
@@ -42,7 +72,7 @@ def close(a, b, tol=1e-3):
 async def main() -> None:
     doc = (await call("new_part", template=Company, name="design_tools_test"))["document"]
     panels = [{"name": n, "x": x, "y": y, "z": z, "width": w, "depth": d, "height": h}
-              for n, (x, y, z, w, d, h) in dr.PANELS.items()]
+              for n, (x, y, z, w, d, h) in PANELS.items()]
     t0 = time.time()
     r = await call("add_panels", document=doc, panels=panels, units="in")
     dt_s = time.time() - t0

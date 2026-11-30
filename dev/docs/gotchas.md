@@ -704,6 +704,14 @@ All synchronous (ModelingModeType 1), fresh scratch part, results immediate.
   owns its own feature, so delete_body works on any single copy (break_spike3/4; tests/live_pattern.py 11/11).
   Mirror copies were already one feature each. Deleting a SOURCE still takes the copies made from it.
 
+## G39. A long-running Solid Edge session can break lofts ([LIVE], 2026-11-30)
+
+- tests/live/live_shape_tools.py failed 3x with "the loft made no solid" (25-section smooth loft): with the
+  current code, the previous commit AND the pre-restructure code from the backup zip - identical sections
+  (within 0.009 mm). After the user restarted Solid Edge, the same test passed 8/8 at once.
+- So: when a loft that worked before suddenly makes no solid, and the sections are unchanged, ask the user to
+  restart Solid Edge before debugging the code (the server never starts SE itself).
+
 ## G15. No local SDK help
 
 `C:\Solid Edge 2026\SDK` only contains a readme pointing to Support Center (`SDK_2026_English.exe`). **[LIVE]**
