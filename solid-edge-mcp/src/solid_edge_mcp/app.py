@@ -108,6 +108,10 @@ come from the user or the client's skills, not from the server.
 - SUBDIVISION (smooth organic bodies from a cage): soft_block = a soft rounded block in one call; or step by step
   subd_start -> subd_loop_cut (all loops first) -> subd_move (mode lift = extrude, tip = shape; select cage faces /
   edges by regions, dry_run first) -> subd_crease (optional) -> subd_finish(name) = a named design body.
+- SURFACING (curve / surface network -> solid): curve_3d / cross_curve (curve_id) -> surface_patch (closed loop
+  of curves + guide wires) / extrude_surface (profile_id) / skin_surface (2 sections + guides) (surface_id) ->
+  surfaces_to_solid (intersect oversized surfaces, or stitch a closed set -> named design body) or
+  cut_with_surface (remove one side of a body). Ids live until the server restarts (list_surfaces).
 - Results carry `elapsed_s` (seconds the call spent in Solid Edge): use it to estimate how long the remaining
   steps of a build will take.
 - Every write returns `changes` (bodies created / volume changes / unchanged). Compare against the volume you

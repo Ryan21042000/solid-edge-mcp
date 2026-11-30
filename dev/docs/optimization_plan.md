@@ -76,3 +76,5 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
 - 2026-11-30 step 5 part A DONE (server 0.5.0, user "build both subd_kit and the surfacing work now"):
   subdivision tools + soft_block; tub 10 steps 9 s, 4 soft blocks 39 s via build_steps. Part B = surfacing tools
   (G37 method) - after the user's review of part A.
+- 2026-11-30 step 5 part B DONE (server 0.6.0, user "you can start"): 8 surfacing tools, live_surfacing 8/8.
+  Next: a real shell build with them (design work in Design Engineer).

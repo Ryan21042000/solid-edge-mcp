@@ -112,6 +112,12 @@ call, ~10 s) and the step tools `subd_start` (smooth cube cage) -> `subd_loop_cu
 sharpness 0-3) -> `subd_finish` (the smooth body becomes a named design body). Live test:
 `tests/live/live_subdivision.py`.
 
+**Surfacing** (0.6.0, curve / surface network): `curve_3d` (3D curve through points), `cross_curve` (3D curve
+from two view outlines) -> `surface_patch` (closed loop of curves + guide wires), `extrude_surface` (from a sketch
+profile), `skin_surface` (2 sections + guides) -> `surfaces_to_solid` (intersect = mutual trim of oversized
+surfaces, or stitch a closed set; ends as a named design body) or `cut_with_surface` (remove one side of a body).
+`list_surfaces` lists the ids (C1 / S1, valid until the server restarts). Live test: `tests/live/live_surfacing.py`.
+
 ### Two working environments (2026-11-27)
 
 The server works in one of two environments, decided by Solid Edge's title bar (`src/solid_edge_mcp/core/environment.py`

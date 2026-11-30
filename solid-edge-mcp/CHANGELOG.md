@@ -2,6 +2,12 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.6.0 - 2026-11-30
+Surfacing tools (69 tools): `curve_3d`, `cross_curve`, `surface_patch` (checks the loop closes), `extrude_surface`,
+`skin_surface`, `surfaces_to_solid` (intersect / stitch -> named design body), `cut_with_surface`, `list_surfaces`
+(read). From the proven spikes (gotchas G35-G37). live_surfacing 8/8 (online): intersect = spike volume
+16,712,507 (spike 16,712,504), stitched crowned box 6 faces, skin through the guide crest.
+
 ## 0.5.0 - 2026-11-30
 Subdivision tools (61 tools): `subd_start`, `subd_loop_cut`, `subd_move` (region selection, tip / lift, dry_run),
 `subd_crease`, `subd_finish`, builder `soft_block`. Generic versions of the user workspace's raw-COM subdivision

@@ -692,6 +692,12 @@ All synchronous (ModelingModeType 1), fresh scratch part, results immediate.
   finite-difference normal (sign = face orientation). `GetRange` of edges / faces is loose: use `GetEndPoints`.
 - explore/surf_show.py shows only named construction features (+ their vertices); surf_net_probe.py measures joins.
 
+- **2026-11-30 server tools (0.6.0, se/surfacing.py + tools/surfacing.py):** curve_3d, cross_curve,
+  surface_patch (refuses a loop whose curve ends don't meet), extrude_surface, skin_surface, surfaces_to_solid,
+  cut_with_surface, list_surfaces. live_surfacing 8/8 online: intersect 16,712,507 (spike 16,712,504), stitch 6
+  faces, skin middle point on the guide crest (89.85 for 90). Surface construction models are re-fetched by
+  INDEX for every boolean (G36). The tools hide the part's curves once a solid / cut is made.
+
 ## G38. Pattern / mirror copies and deleting bodies ([LIVE], 2026-11-29, credenza doors)
 
 - pattern_body copies stay tied to their source through the "Pattern n" feature (and mirror copies through
