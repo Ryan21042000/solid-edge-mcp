@@ -62,5 +62,8 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   -> done 18:37:52 = ~3.5 min wall incl. the user's reply; SE time 0.4 min (runtime_stats: 66 calls incl. inner
   steps, gaps 15 s-5 min only 0.3 min). Old way (credenza, 27 bodies): 159 single calls / 71 min. Not like for like
   (the table is far simpler) - measure a casegood of credenza size next for a fair number.
+  Correction round: my "fix" changed the X-base shape (user: first version was right) -> restored it, found the
+  real cause (sketch_profile spline spacing, G42) and a delete_body leftover (G41) that damaged the part; final
+  model in a new part, user OK at ~18:46 (~12 min total incl. the server fix). Rework, not SE, cost the time.
 - Next: re-measure the next real build with runtime_stats.py; then step 5 (more shape builders / surfacing)
   together with the surfacing work. Optional 8 (fast mode) only if the user asks.
