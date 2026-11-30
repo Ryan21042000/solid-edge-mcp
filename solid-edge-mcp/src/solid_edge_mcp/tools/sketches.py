@@ -31,11 +31,11 @@ async def add_plane(document: str, base: str, offset: float = 0.0, tilt_deg: flo
 async def revolve(document: str, plane: str, points: list[list[float]], axis: list[list[float]],
                   angle_deg: float = 360.0, mode: str = "add", body: str | None = None,
                   cut_bodies: list[str] | None = None, offset: float = 0.0, units: str = "mm") -> dict:
-    """REVOLVE a closed outline about an axis (turned legs, round feet, knobs, bun feet, rings) in a scratch part.
+    """REVOLVE a closed outline about an axis (turned parts, shafts, knobs, rings, grooves) in a scratch part.
     points: the HALF cross-section as a closed outline of [a, b] sketch points on `plane` (top/front/right or a
     plane_id from add_plane; axis mapping as in sketch_rectangle: front -> a = X, b = Z). It must lie on one
     side of the axis (touching it is fine).
-    axis: two [a, b] points on the axis line, e.g. a vertical leg axis at x = 0 on the front plane:
+    axis: two [a, b] points on the axis line, e.g. a vertical axis at x = 0 on the front plane:
     axis=[[0, 0], [0, 100]]. angle_deg: 360 = full turn (less for a partial revolve).
     mode="add": into the NEW body started with add_body (or into existing `body`); mode="cut": removes
     material only from cut_bodies (e.g. a groove). units: mm or in (points, axis, offset).
@@ -51,15 +51,15 @@ async def revolve(document: str, plane: str, points: list[list[float]], axis: li
 
 @mcp.tool(annotations=WRITE)
 async def loft(document: str, profile_ids: list[str], body: str | None = None) -> dict:
-    """LOFT a solid through 2 or more cross-sections, in order (tapered legs, square-to-round transitions,
-    flared bases). Make each section first with sketch_rectangle / sketch_circle / sketch_from_points on
+    """LOFT a solid through 2 or more cross-sections, in order (tapers, square-to-round transitions, flared
+    shapes). Make each section first with sketch_rectangle / sketch_circle / sketch_from_points on
     parallel or angled planes (offset / add_plane), then loft(profile_ids=["P1", "P2", ...]).
     The solid goes into the NEW body started with add_body (or into existing `body`). Sections are lined up
     from their first corner (rectangles: their (x, y) corner; sketch_from_points: its first point), so draw
     them the same way round to avoid twist.
-    UPHOLSTERY / organic shapes: use sketch_from_points(smooth=true) sections -> smooth surface, no facets.
-    Deep U-shaped sections (shell with arms): give each section split_at at matching points (bottom centre,
-    rim tips / outermost points, deck centre). If a long loft fails, loft it in parts INTO the same body
+    Organic / free-form shapes: use sketch_from_points(smooth=true) sections -> smooth surface, no facets.
+    Deep U-shaped sections: give each section split_at at matching points (bottom centre, rim tips /
+    outermost points, inner centre). If a long loft fails, loft it in parts INTO the same body
     (body=...); tiny end sections (a nose) may need 2 sections per loft.
     Returns the new body's volume and box: compare with a hand calculation where one exists (e.g. frustum
     h/3 (A1 + A2 + sqrt(A1 A2)) for similar sections). Raises if the loft made no material."""
@@ -70,7 +70,7 @@ async def loft(document: str, profile_ids: list[str], body: str | None = None) -
 @mcp.tool(annotations=WRITE)
 async def sweep(document: str, plane: str, path: list[list[float]], section_profile_id: str,
                 bend_radius: float = 0.0, offset: float = 0.0, body: str | None = None, units: str = "mm") -> dict:
-    """SWEEP a cross-section along a path (bent tubes / rails, handrails, mouldings along an edge, frames).
+    """SWEEP a cross-section along a path (bent tubes, rails, mouldings / profiles along an edge, frames).
     path: an OPEN polyline of [a, b] sketch points on `plane` (top/front/right or add_plane's plane_id; offset
     moves the plane); bend_radius rounds every corner (a bent tube), 0 = sharp corners.
     section_profile_id: a CLOSED profile from sketch_circle / sketch_rectangle / sketch_from_points drawn on a
@@ -89,7 +89,7 @@ async def sweep(document: str, plane: str, path: list[list[float]], section_prof
 async def sketch_rectangle(document: str, plane: str, x_mm: float, y_mm: float, width_mm: float,
                            height_mm: float, offset_mm: float = 0.0, corner_radius_mm: float = 0.0) -> dict:
     """Closed rectangle profile on a reference plane of a scratch part; returns `profile_id` for extrude.
-    corner_radius_mm > 0 rounds all four corners (e.g. a radiused top). (x_mm, y_mm) is the corner in the
+    corner_radius_mm > 0 rounds all four corners. (x_mm, y_mm) is the corner in the
     sketch plane's 2D axes. Verified mapping to model axes:
       top:   sketch x -> +X, sketch y -> +Y, normal -> +Z
       front: sketch x -> +X, sketch y -> +Z, normal -> -Y   (note: normal points to -Y)
@@ -107,7 +107,7 @@ async def sketch_rectangle(document: str, plane: str, x_mm: float, y_mm: float, 
 @mcp.tool(annotations=WRITE)
 async def sketch_circle(document: str, plane: str, cx_mm: float, cy_mm: float, diameter_mm: float,
                         offset_mm: float = 0.0) -> dict:
-    """Closed circle profile (e.g. a grommet or pipe hole) centred at (cx_mm, cy_mm) in the sketch plane's
+    """Closed circle profile (a round bar, pin or hole) centred at (cx_mm, cy_mm) in the sketch plane's
     2D axes; returns `profile_id` for extrude. Plane, offset and axis mapping as in sketch_rectangle."""
     args = {"document": document, "plane": plane, "cx_mm": cx_mm, "cy_mm": cy_mm, "diameter_mm": diameter_mm,
             "offset_mm": offset_mm}
@@ -123,11 +123,11 @@ async def sketch_from_points(document: str, plane: str, points_mm: list[list[flo
     part; returns `profile_id` for extrude / loft. plane, offset and the sketch-to-model axis mapping are the
     same as in sketch_rectangle.
     smooth=false (default): straight lines between the points (polygon, at least 3 points).
-    smooth=true: a SMOOTH curve through the points (B-spline, at least 4 points) - upholstery, cushions,
-      shells, organic outlines: no facets. Give ~30-80 points, denser where the outline turns tightly.
+    smooth=true: a SMOOTH curve through the points (B-spline, at least 4 points) - free-form and organic
+      outlines: no facets. Give ~30-80 points, denser where the outline turns tightly.
     split_at (smooth only): point indices where the curve is split into separate smooth pieces joined end to
       end (index 0 is always a split). Use it for loft sections that must match point-to-point, e.g. a
-      U-shaped shell section: [index of deck centre] or [right rim tip, deck centre, left rim tip]."""
+      U-shaped section: [index of inner centre] or [right rim tip, inner centre, left rim tip]."""
     args = {"document": document, "plane": plane, "points_mm": points_mm, "offset_mm": offset_mm,
             "smooth": smooth, "split_at": split_at}
     return await _write(lambda app: part.sketch_from_points(_scratch_doc(app, document), plane, points_mm,

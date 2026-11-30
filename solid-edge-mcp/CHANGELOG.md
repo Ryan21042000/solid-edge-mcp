@@ -2,6 +2,24 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.2.0 - 2026-11-30
+
+The server is now fully generic: no domain rules, company names or trade standards in what it tells the model.
+Domain knowledge (what to model, standard sizes, conventions, recipes) belongs in the client's skills.
+
+- Server instructions rewritten: tool usage only. Removed furniture rules (fronts / reveals, standard walls,
+  one part per drawing, centring convention) and the `/measure` answer format; they live in the skills / commands.
+- `cushion_loft` replaced by the generic **`profile_loft`**: loft through scaled copies of one traced profile
+  (stations = offset, scale toward an anchor line, stretch). The tight-cushion recipe moved to the seating skill
+  (`cushion_stations.py` computes the stations; reproduces the old sections within 0.01 mm).
+- `add_hollow_profile`: kinds renamed `metal` -> `tube`, `wood` -> `boards`; wall-standard flagging removed
+  (`standard_wall`, `wall_note` no longer returned).
+- `measure_bodies`: default units mm (was in); answer-format instructions removed from the description.
+- Tool descriptions: furniture / company examples replaced by neutral ones (no tool, argument or result changes
+  besides the three above).
+- New unit tests: scaled loft sections, and a guard that fails if domain wording appears in the instructions or
+  any tool description.
+
 ## 0.1.0 - 2026-11-30
 
 Restructured into an installable package (no tool changes: the 52 tools, their arguments and descriptions are

@@ -1,4 +1,4 @@
-"""Shape builders: traced profiles (corners + radii), profile bodies, cushion lofts, rods."""
+"""Shape builders: traced profiles (corners + radii), profile bodies, scaled profile lofts, rods."""
 from __future__ import annotations
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -11,7 +11,7 @@ from .finishing import add_round
 from .sketches import extrude, loft, sketch_circle, sketch_from_points
 
 
-# ---- shape builders (seating restructure 2026-11-28: proven skill recipes as tools, data in, no per-piece code) --
+# ---- shape builders: data in (corners, stations), no point lists ------------------------------------------------
 _PLANE_AXIS = {"right": 0, "front": 1, "top": 2}
 
 
@@ -27,13 +27,13 @@ def _corners_mm(corners: list[list[float]], f: float) -> list[list[float]]:
 @mcp.tool(annotations=WRITE)
 async def sketch_profile(document: str, plane: str, corners: list[list[float]], offset: float = 0.0,
                          units: str = "mm") -> dict:
-    """SMOOTH closed profile from SHARP CORNERS + RADIUS each - the way you trace a side view: corners =
-    [[a, b, r], ...] in the plane's sketch axes (right plane: a = Y, b = Z; front: a = X, b = Z; top: a = X,
-    b = Y), r = 0 for a sharp corner. Typical upholstery: waterfall front r 2-2.5", soft crown = a near-straight
-    corner with r 15-25", concave crease r 0.5-1". Keep every CONVEX corner radius > 1.5 x any edge round you
-    will add later (else the round degenerates). The server builds the points (no point lists needed) and draws
-    one smooth closed spline. offset moves the plane (right plane: offset = X; top: offset = Z; front: offset = -Y).
-    units: mm or in. Returns profile_id (for extrude / loft) and the point count."""
+    """SMOOTH closed profile from SHARP CORNERS + RADIUS each - the way you trace an outline from a drawing view:
+    corners = [[a, b, r], ...] in the plane's sketch axes (right plane: a = Y, b = Z; front: a = X, b = Z; top:
+    a = X, b = Y), r = 0 for a sharp corner; a large radius on a near-straight corner gives a gentle curve. Keep
+    every CONVEX corner radius > 1.5 x any edge round you will add later (else the round degenerates). The server
+    builds the points (no point lists needed) and draws one smooth closed spline. offset moves the plane (right
+    plane: offset = X; top: offset = Z; front: offset = -Y). units: mm or in. Returns profile_id (for extrude /
+    loft) and the point count."""
     f = design._factor(units)
     pts = shapes.rounded_outline(_corners_mm(corners, f), step=25.4, arc_step=7.6)
     r = await sketch_from_points(document, plane, [[round(a, 3), round(b, 3)] for a, b in pts], offset * f,
@@ -50,8 +50,8 @@ async def profile_body(document: str, name: str, plane: str, corners: list[list[
     plane's normal axis (right -> X, front -> Y, top -> Z): from model coordinate `start` toward +axis, or
     symmetric about 0 when start is omitted. edge_round rounds the outline edges of the two side faces
     (round_faces: both | start (min face) | end (max face) | none). mirror_name makes a mirrored copy
-    (mirror_plane right/front/top). Use it for tailored upholstery panels, end frames, track arms, any
-    side-view-defined body. units: mm or in. Returns the body box(es)."""
+    (mirror_plane right/front/top). For any body defined by one view's outline. units: mm or in.
+    Returns the body box(es)."""
     f = design._factor(units)
     key = (plane or "").strip().lower()
     if key not in _PLANE_AXIS:
@@ -92,27 +92,34 @@ async def profile_body(document: str, name: str, plane: str, corners: list[list[
 
 
 @mcp.tool(annotations=WRITE)
-async def cushion_loft(document: str, name: str, corners: list[list[float]], ref_face: list[list[float]],
-                       width: float, center: float = 0.0, closure: float = 1.0, crown: float = 0.05,
-                       k_min: float = 0.55, corner: float = 1.0, units: str = "in") -> dict:
-    """TIGHT CUSHION (seat / back) as ONE smooth side-to-side loft - the seating skill's accepted recipe
-    (MODEL, 2026-11-28). corners = the cushion's SIDE profile traced from the side view (right-plane [Y, Z, r],
-    see sketch_profile). ref_face = two points [[y0, z0], [y1, z1]] on the cushion's straight HIDDEN face (seat:
-    the underside; back: the rear face): the crown across the width and the end closures shrink toward it.
-    width across X centred on `center`; closure = length of the soft end roll (1" -> sides touch the end
-    frames); crown = drop across the width (0.05 = 5 % of the thickness); k_min = thickness kept at the very
-    side (keep the side's flat part BELOW the end frame's top, else it shows as a trench: 0.55 typical);
-    corner = plan / front-view corner size. The profile stays exact at the centre. units: in or mm.
-    Returns the body volume + box; 6-10 s."""
+async def profile_loft(document: str, name: str, plane: str, corners: list[list[float]],
+                       anchor: list[list[float]], stations: list[dict], units: str = "mm") -> dict:
+    """ONE named body as a smooth LOFT through scaled copies of a single traced profile (see sketch_profile for
+    `corners`) - tapered, crowned or soft-ended shapes without writing sections point by point.
+    anchor: two points [[a0, b0], [a1, b1]] (sketch coordinates) on a straight line of the profile; scaling
+    happens toward that line. stations: [{"offset": o, "scale": k, "stretch": s}, ...] in loft order, at least 2:
+      offset  = model coordinate along the plane's normal (right -> X, front -> Y, top -> Z), strictly
+                increasing or decreasing;
+      scale   = distance from the anchor line x k (1 = the profile as traced, smaller = thinner toward the line);
+      stretch = size along the anchor line x s about the profile's middle (optional, default 1).
+    Every section gets the same point structure, so the loft does not twist. The loft ends flat at the first
+    and last station; small scale / stretch at the end stations gives soft, rounded ends. units: mm or in
+    (offsets and anchor). Returns the body volume + box; ~0.5 s per station."""
     f = design._factor(units)
-    pc = _corners_mm(corners, f)
-    rf = [[float(p[0]) * f, float(p[1]) * f] for p in ref_face]
-    secs = shapes.cushion_sections(pc, rf, center * f, width * f, closure * f, crown, k_min, corner * f,
-                                   unit=25.4, step=25.4, arc_step=7.6)
+    key = (plane or "").strip().lower()
+    if key not in _PLANE_AXIS:
+        raise ToolError("profile_loft: plane must be right, front or top.")
+    try:
+        secs = shapes.scaled_sections(_corners_mm(corners, f), [[float(p[0]) * f, float(p[1]) * f] for p in anchor],
+                                      [{**s, "offset": float(s["offset"]) * f} for s in stations],
+                                      step=25.4, arc_step=7.6)
+    except (KeyError, TypeError, ValueError) as e:
+        raise ToolError(f"profile_loft: {e}") from None
     await add_body(document, name)
     ids = []
     for s in secs:
-        r = await sketch_from_points(document, "right", s["points"], s["c"], True, [s["split"]])
+        off = -s["offset"] if key == "front" else s["offset"]   # sketch offset: front plane's normal is -Y
+        r = await sketch_from_points(document, key, s["points"], off, True, [s["split"]])
         ids.append(r["profile_id"])
     r = await loft(document, ids, None)
     b = next((x for x in r.get("bodies", []) if x.get("name") == name), {})
@@ -123,10 +130,10 @@ async def cushion_loft(document: str, name: str, corners: list[list[float]], ref
 @mcp.tool(annotations=WRITE)
 async def add_rod(document: str, name: str, start: list[float], end: list[float], diameter: float,
                   mirror_name: str | None = None, mirror_plane: str = "right", units: str = "mm") -> dict:
-    """ROUND ROD / TUBE / LEG between two model points (x, y, z) - vertical or leaning legs, glides, round bars,
-    stretchers. Built as a loft between two circles on planes square to the rod's main axis (a leaning rod keeps
-    round horizontal sections: fine for the small lean of chair legs). Hollow it afterwards with thin_wall if
-    needed. mirror_name makes a mirrored copy (mirror_plane right/front/top). units: mm or in."""
+    """ROUND ROD / BAR / PIN between two model points (x, y, z), vertical or leaning. Built as a loft between two
+    circles on planes square to the rod's main axis (a leaning rod keeps round sections square to that axis:
+    fine for small leans). Hollow it afterwards with thin_wall for a tube. mirror_name makes a mirrored copy
+    (mirror_plane right/front/top). units: mm or in."""
     f = design._factor(units)
     p0 = [float(v) * f for v in start]
     p1 = [float(v) * f for v in end]

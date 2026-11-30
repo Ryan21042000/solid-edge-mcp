@@ -36,3 +36,32 @@ def test_rounded_square_outline_area():
 def test_outline_needs_three_corners():
     with pytest.raises(ValueError):
         shapes.rounded_outline([[0, 0, 0], [1, 0, 0]], step=1, arc_step=1)
+
+
+SQUARE = [[0, 0, 0], [100, 0, 0], [100, 50, 0], [0, 50, 0]]
+
+
+def test_scaled_sections_scale_toward_anchor():
+    secs = shapes.scaled_sections(SQUARE, [[0, 0], [100, 0]],
+                                  [{"offset": 0, "scale": 1}, {"offset": 10, "scale": 0.5, "stretch": 0.8}],
+                                  step=10, arc_step=1)
+    assert [s["offset"] for s in secs] == [0, 10]
+    assert len(secs[0]["points"]) == len(secs[1]["points"]) and secs[0]["split"] == secs[1]["split"]
+    b0 = [p[1] for p in secs[0]["points"]]
+    b1 = [p[1] for p in secs[1]["points"]]
+    assert max(b0) == pytest.approx(50) and max(b1) == pytest.approx(25) and min(b1) == pytest.approx(0)
+    a1 = [p[0] for p in secs[1]["points"]]
+    assert max(a1) - min(a1) == pytest.approx(80)            # stretched about the middle
+    assert (max(a1) + min(a1)) / 2 == pytest.approx(50)
+
+
+@pytest.mark.parametrize("stations, anchor", [
+    ([{"offset": 0}], [[0, 0], [1, 0]]),                                        # one station
+    ([{"offset": 0}, {"offset": 0}], [[0, 0], [1, 0]]),                         # offsets not monotonic
+    ([{"offset": 0}, {"offset": 5}, {"offset": 2}], [[0, 0], [1, 0]]),
+    ([{"offset": 0}, {"offset": 5, "scale": 0}], [[0, 0], [1, 0]]),             # zero scale
+    ([{"offset": 0}, {"offset": 5}], [[0, 0], [0, 0]]),                         # degenerate anchor
+])
+def test_scaled_sections_rejects_bad_input(stations, anchor):
+    with pytest.raises(ValueError):
+        shapes.scaled_sections(SQUARE, anchor, stations, step=10, arc_step=1)

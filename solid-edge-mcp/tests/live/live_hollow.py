@@ -41,7 +41,7 @@ def tube_vol(a, b, t, r, L):
 
 
 async def metal(doc, label, name, axis, origin, size, wall, r=0.0):
-    res = await call("add_hollow_profile", document=doc, name=name, kind="metal", axis=axis, origin=origin,
+    res = await call("add_hollow_profile", document=doc, name=name, kind="tube", axis=axis, origin=origin,
                      size=size, wall=wall, units="in", corner_radius=r)
     ax = "xyz".index(axis)
     sec = [size[i] for i in range(3) if i != ax]
@@ -49,7 +49,7 @@ async def metal(doc, label, name, axis, origin, size, wall, r=0.0):
     got = res["bodies"][name]["volume_mm3"]
     exp_box = origin + [o + s for o, s in zip(origin, size)]
     box = res["bodies"][name]["min"] + res["bodies"][name]["max"]
-    check(label, res["check"] == "ok" and abs(got - exp) < 1 and res["standard_wall"]
+    check(label, res["check"] == "ok" and abs(got - exp) < 1
           and all(abs(p - q) < 1e-3 for p, q in zip(box, exp_box)) and not res["other_bodies_changed"],
           f"vol {got:,.1f} (exp {exp:,.1f}) box {box}")
     return res
@@ -76,26 +76,25 @@ async def main() -> None:
         ("wood 3 x 2 rail along y, 1/2 wall", "SIDE RAIL", "y", [60, 0, 0], [3, 18, 2], 0.5,
          {"SIDE RAIL TOP", "SIDE RAIL BOTTOM", "SIDE RAIL LEFT", "SIDE RAIL RIGHT"}),
     ):
-        r = await call("add_hollow_profile", document=doc, name=name, kind="wood", axis=axis, origin=origin,
+        r = await call("add_hollow_profile", document=doc, name=name, kind="boards", axis=axis, origin=origin,
                        size=size, wall=wall, units="in")
         total = sum(b["volume_mm3"] for b in r["bodies"].values())
         ax = "xyz".index(axis)
         sec = [size[i] for i in range(3) if i != ax]
         exp = (sec[0] * sec[1] - (sec[0] - 2 * wall) * (sec[1] - 2 * wall)) * size[ax] * IN3
-        check(label, r["check"] == "ok" and set(r["created"]) == names and abs(total - exp) < 1
-              and r["standard_wall"], f"{sorted(r['created'])} vol {total:,.1f} (exp {exp:,.1f})")
+        check(label, r["check"] == "ok" and set(r["created"]) == names and abs(total - exp) < 1,
+              f"{sorted(r['created'])} vol {total:,.1f} (exp {exp:,.1f})")
 
-    # non-standard wall: flagged, still built
-    r = await call("add_hollow_profile", document=doc, name="ODD TUBE", kind="metal", axis="z",
+    # any wall thickness is accepted (no trade standards in the server)
+    r = await call("add_hollow_profile", document=doc, name="ODD TUBE", kind="tube", axis="z",
                    origin=[10, 10, 0], size=[1, 1, 5], wall=0.1, units="in")
-    check("non-standard metal wall 0.1 is flagged, still built", r["check"] == "ok" and r["standard_wall"] is False,
-          r["wall_note"])
+    check("any wall 0.1 is built", r["check"] == "ok" and "standard_wall" not in r, str(r.get("check")))
     # errors
     for label, kw, needle in (
-        ("wall too thick refused", dict(name="BAD", kind="metal", axis="z", origin=[0, 20, 0], size=[1, 1, 5],
+        ("wall too thick refused", dict(name="BAD", kind="tube", axis="z", origin=[0, 20, 0], size=[1, 1, 5],
                                         wall=0.5), "too thick"),
-        ("unknown kind refused", dict(name="BAD", kind="plastic", axis="z", origin=[0, 20, 0], size=[1, 1, 5],
-                                      wall=0.125), "metal' or 'wood"),
+        ("unknown kind refused", dict(name="BAD", kind="metal", axis="z", origin=[0, 20, 0], size=[1, 1, 5],
+                                      wall=0.125), "'tube' or 'boards'"),
     ):
         try:
             await call("add_hollow_profile", document=doc, units="in", **kw)

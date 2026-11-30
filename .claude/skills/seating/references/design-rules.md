@@ -82,8 +82,8 @@ booleans / stitch to a solid) rather than carving with many lofts.
 | Element | Method | Status |
 |---|---|---|
 | Body defined by a side view (end frames, track arms, tailored panels, sofa case outline) | `profile_body` tool: traced corners [a, b, r] -> extrude -> side-face rounds -> mirror | proven |
-| Tight seat / back cushion | `cushion_loft` tool: traced side profile, crown, smooth 1" end closure toward a hidden face (k_min ~0.55) | proven, user-accepted |
-| Loose box cushion / pillow (rectangular, soft) | subdivision `subd_kit.build_cushion` (support loops, crown, bulge, taper, pitched / tilted frame) or `cushion_loft` | proven |
+| Tight seat / back cushion | `cushion_stations.py` -> `profile_loft` tool (server stays generic; the recipe lives here): traced side profile, crown, smooth 1" end closure toward a hidden face (k_min ~0.55) | proven, user-accepted |
+| Loose box cushion / pillow (rectangular, soft) | subdivision `subd_kit.build_cushion` (support loops, crown, bulge, taper, pitched / tilted frame) or the cushion recipe (`cushion_stations.py` -> `profile_loft`) | proven |
 | Free-form shell / tub matching a reference (STEP) | loft playbook (SKILL.md): shaped sections + `loft_sections.py` | proven, user-accepted |
 | One-piece shell (seat + back + wings) from a DRAWING | `sections_kit.three_view_sections`: side silhouette (corners) clipped per station by the front-view and plan silhouettes (`smooth_closed` traced points), `cut(x)` for seat crown / wing BOLSTER cross-section at every depth / back dish / leaning rear U -> side-to-side loft (`loft_sections.py`), anchored points, smoothed corners, pillow tips | proven (3-view overlay + designer front sections); user: wings must be round bolsters, not flat ramps |
 | Free-form shell without a reference | subdivision tub (`subd_kit.py tub`) from plan / side outlines | built, arm-front fold open |

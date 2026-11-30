@@ -20,6 +20,11 @@ SE MCP/
   .claude/skills/          design knowledge (seating, casegoods)
   _reference/ _sketch/     drawings / designer files (never in git)
 ```
+- **The server is FULLY GENERIC** (user 2026-11-30: "keep the server fully generic, not built for any specific
+  purposes"): tools + tool-usage instructions only. No domain rules, trade standards, company names/templates or
+  answer formats in the instructions or tool descriptions; domain knowledge and recipes go in `.claude/skills`
+  (e.g. cushion recipe = seating `cushion_stations.py` -> generic `profile_loft`). Guard:
+  `tests/unit/test_server.py::test_instructions_and_tool_descriptions_are_generic`.
 - The package is installed editable in the venv, so every script just does `from solid_edge_mcp... import ...`
   (no sys.path hacks). New tool = add it to the right `tools/<area>.py`; new module in `core/` or `se/`.
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,

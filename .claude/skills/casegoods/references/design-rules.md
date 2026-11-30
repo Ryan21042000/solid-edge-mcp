@@ -51,7 +51,10 @@
   (front one just behind the doors / latch gap, back one just in front of the back panel); they stiffen the unit
   against racking. NOT full length (cost + warping): one short brace PER SECTION, fitted between the adjacent
   side / divider faces, so dividers run solid to the top (no notches). Name them FRONT BRACE n / BACK BRACE n.
-- Hollow wood frame wall 3/4" (1" or 1/2" per project); metal tube walls 1/16, 1/8, 3/16, 1/4, 1/2".
+- Hollow wood frame wall 3/4" (1" or 1/2" per project); metal tube walls 1/16, 1/8, 3/16, 1/4, 1/2". Propose a
+  standard wall when the drawing gives none (the server accepts any wall and no longer flags non-standard ones).
+  Server tool: `add_hollow_profile` - kind "boards" = hollow wood frame (4 board bodies), kind "tube" = metal
+  tube (one body, optional corner radius).
 
 ## 3. Verification
 

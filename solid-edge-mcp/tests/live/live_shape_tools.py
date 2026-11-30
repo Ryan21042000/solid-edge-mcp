@@ -1,7 +1,7 @@
-"""Live test of the shape-builder tools (sketch_profile via profile_body, cushion_loft, add_rod) through the
-generic runner build_piece.py. The spec below is a SYNTHETIC test fixture (simple generic shapes, not a product
-design): a tight seat cushion between two end frames, two rods (one leaning, mirrored). NEW scratch part
-(offline), checks, then closes the part. NEVER Recompute.
+"""Live test of the shape-builder tools (sketch_profile via profile_body, profile_loft, add_rod) through the
+seating skill's runner build_piece.py. The spec below is a SYNTHETIC test fixture (simple generic shapes, not a
+product design): a crowned soft-ended loft (the skill's "cushion" step -> profile_loft) between two profile bodies,
+two rods (one leaning, mirrored). NEW scratch part (offline), checks, then closes the part. NEVER Recompute.
 Run: .venv\\Scripts\\python.exe tests\\live\\live_shape_tools.py"""
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import sofa_kit as k  # noqa: E402
 FIXTURE = {
     "name": "shape_tools_test", "units": "in", "expected_size": [22, 20, 10],
     "steps": [
-        {"tool": "cushion_loft", "name": "CUSHION", "width": 20, "crown": 0.05, "closure": 1.0, "k_min": 0.55,
+        {"tool": "cushion", "name": "CUSHION", "width": 20, "crown": 0.05, "closure": 1.0, "k_min": 0.55,
          "corner": 1.0, "corners": [[0, 4, 1.5], [0, 9, 2.0], [18, 9.5, 2.0], [18, 4, 1.0]],
          "ref_face": [[18, 4], [0, 4]]},
         {"tool": "profile_body", "name": "FRAME R", "mirror_name": "FRAME L", "plane": "right", "start": 10,

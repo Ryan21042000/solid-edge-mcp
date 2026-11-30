@@ -86,8 +86,8 @@ Then **fully quit** Claude desktop (tray icon → Quit) and start it again. Soli
 | `list_occurrences` | assembly tree + quantity rollup |
 | `capture_view` | PNG of the model window (camera restored afterwards) |
 | `rotate_view` | orbit the view so all bodies turn together (like middle-mouse drag); camera only, view left rotated |
-| `check_design` | envelope vs expected size, overlaps between bodies, gaps between named pairs (reveals) |
-| `measure_bodies` | bounding-box W×D×H of the bodies shown on screen (hidden skipped), inches + 1/32" fractions or mm, plus their envelope; any part, Teamcenter included |
+| `check_design` | envelope vs expected size, overlaps between bodies, gaps between named pairs |
+| `measure_bodies` | bounding-box W×D×H of the bodies shown on screen (hidden skipped), mm (default) or inches + 1/32" fractions, plus their envelope and a ready-to-show `reply` table; any part, Teamcenter included |
 | `list_templates` | template files to choose from: Teamcenter-stored ones online, local ones offline |
 
 ## Tools (Phase 3, write: scratch documents only)
@@ -119,8 +119,8 @@ Parts are **synchronous and multi-body**, built the way you work: Add Body → n
 | `new_part` | new synchronous part from a template you choose: kept unsaved from a Teamcenter template (online), or saved straight into the scratch folder (offline) |
 | `add_body` | start a new named design body (like Add Body + typing the name) |
 | `add_panel` | box geometry for the new body: corner x/y/z + width/depth/height (mm) |
-| `add_panels` | a whole panel list in ONE call (mm or inches), each panel checked + overlap check |
-| `add_hollow_profile` | metal tube (1 body, optional corner radius) or hollow wood frame (4 boards) along X/Y/Z |
+| `add_panels` | a whole list of box bodies in ONE call (mm or inches), each checked + overlap check |
+| `add_hollow_profile` | rectangular hollow section along X/Y/Z: `tube` (1 body, optional corner radius) or `boards` (4 plate bodies); any wall |
 | `edit_body` | move a body, or move one side of it, **in place** (synchronous face moves); other bodies untouched |
 | `delete_body` | remove one wrong body (dry run first); refuses shared features and the part's only body |
 | `add_holes` | round holes (many per call) into one body from a face (top/inside/+x...), blind depth or through; volume-checked |
@@ -129,17 +129,17 @@ Parts are **synchronous and multi-body**, built the way you work: Add Body → n
 | `save_hole_setting` | add a named hole preset to our own profile (Solid Edge's Custom.XML is never written) |
 | `add_plane` | reference plane for angled / tilted panels (base + offset + tilt about a hinge line); returns plane_id + its exact sketch frame |
 | `thin_wall` | hollow a body to a wall thickness, leaving chosen faces open (open box, tube from a round post, closed shell) |
-| `revolve` | revolve a half cross-section about an axis (turned legs, feet, knobs; or a groove cut) |
-| `loft` | loft through 2+ sketched sections (tapered legs, square-to-round, flared shapes) |
-| `sweep` | sweep a section along a polyline path with bend radius (bent rails, handrails, mouldings) |
+| `revolve` | revolve a half cross-section about an axis (turned parts, knobs, rings; or a groove cut) |
+| `loft` | loft through 2+ sketched sections (tapers, square-to-round, flared shapes) |
+| `sweep` | sweep a section along a polyline path with bend radius (bent tubes, rails, mouldings) |
 | `sketch_profile` | smooth closed profile from traced corners + radii (no point lists) |
-| `profile_body` | body from a side profile: extrude, side-face rounds, optional mirror (end frames, track arms, tailored panels) |
-| `cushion_loft` | tight upholstered cushion as one smooth side-to-side loft (crown, soft sides touching the end frames) |
-| `add_rod` | round leg / tube / bar between two points (vertical or leaning), optional mirror |
+| `profile_body` | body from one view's outline: extrude, side-face rounds, optional mirror |
+| `profile_loft` | one smooth loft through scaled copies of a traced profile (stations: offset, scale toward an anchor line, stretch): tapers, crowns, soft ends |
+| `add_rod` | round bar / pin between two points (vertical or leaning), optional mirror |
 | `add_chamfer` | chamfer edges (equal, unequal, setback + angle) picked by face / axis / box; dry run first; volume-checked |
 | `pattern_features` | rectangular (1-2 directions) or circular pattern of a body's features (holes, cuts); copies stay in that body |
-| `pattern_body` | repeat a whole body N times along an axis, each copy its own named design body (slats, shelves, legs) |
-| `set_length` | lengthen / shorten a body in place: new length + which end moves (end / start / symmetric); panels, rods, tubes |
+| `pattern_body` | repeat a whole body N times along an axis, each copy its own independent named design body |
+| `set_length` | lengthen / shorten a body in place: new length + which end moves (end / start / symmetric); plates, rods, tubes |
 | `mirror_body` | mirror one body into a new named design body (Detach Faces, no persist, Toggle Design/Construction); plane right/front/top + position |
 | `show_dimensions` | show/hide the live 3D dimensions (hidden automatically after building panels) |
 | `sketch_rectangle` / `sketch_from_points` / `sketch_circle` | closed profile on top/front/right (optionally offset); rectangles can have corner radii |

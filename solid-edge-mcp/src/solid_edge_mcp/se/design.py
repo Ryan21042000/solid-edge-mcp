@@ -1153,15 +1153,14 @@ def mirror_body(doc: Any, body: str, new_name: str, plane: str = "right", at: fl
 
 
 # ---- hollow profiles -----------------------------------------------------------
-# User standards 2026-11-23 (inches): wood frame walls 3/4 (standard), 1/2 or 1 per project;
-# metal tube walls 1/16, 1/8, 3/16, 1/4, 1/2.
-WALL_STANDARDS_IN = {"wood": [0.5, 0.75, 1.0], "metal": [1 / 16, 1 / 8, 3 / 16, 0.25, 0.5]}
+# Generic: wall thickness is whatever the caller passes (standard walls per trade live in the client's skills).
+HOLLOW_KINDS = ("tube", "boards")
 
 # Sketch plane square to each run axis: (plane, sketch-x world axis, sketch-y world axis, offset sign, direction
 # toward +axis). Verified mapping (tests/plane_axes_probe.py): top x->X y->Y n=+Z; right x->Y y->Z n=+X;
 # front x->X y->Z n=-Y (so +Y is "reverse" and an offset of +d lands at world y = -d).
 _RUN = {2: ("top", 0, 1, 1.0, "normal"), 0: ("right", 1, 2, 1.0, "normal"), 1: ("front", 0, 2, -1.0, "reverse")}
-_WOOD_NAMES = {2: (("FRONT", "BACK"), ("LEFT", "RIGHT")),   # vertical: front/back full width, sides between
+_BOARD_NAMES = {2: (("FRONT", "BACK"), ("LEFT", "RIGHT")),   # vertical: front/back full width, sides between
                0: (("TOP", "BOTTOM"), ("FRONT", "BACK")),   # along X: top/bottom full depth, front/back between
                1: (("TOP", "BOTTOM"), ("LEFT", "RIGHT"))}   # along Y: top/bottom full width, sides between
 
@@ -1169,14 +1168,14 @@ _WOOD_NAMES = {2: (("FRONT", "BACK"), ("LEFT", "RIGHT")),   # vertical: front/ba
 def add_hollow_profile(doc: Any, name: str, kind: str, axis: str, origin: list[float], size: list[float],
                        wall: float, units: str = "mm", corner_radius: float = 0.0) -> dict:
     """Hollow profile running along `axis`, occupying the box origin..origin+size (min corner + [sx, sy, sz]).
-    kind="metal": ONE body = outer rectangle (optional outer corner_radius; inner radius = radius - wall)
-                  extruded the full length, inner rectangle cut out of that body only (open ends).
-    kind="wood":  FOUR board bodies "<name> <SIDE>": one pair full width, the other pair between them."""
+    kind="tube":   ONE body = outer rectangle (optional outer corner_radius; inner radius = radius - wall)
+                   extruded the full length, inner rectangle cut out of that body only (open ends).
+    kind="boards": FOUR plate bodies "<name> <SIDE>": one pair full width, the other pair between them."""
     part._require_sync(doc)
     f = _factor(units)
     kind = (kind or "").lower()
-    if kind not in WALL_STANDARDS_IN:
-        raise ValueError("kind must be 'metal' or 'wood'")
+    if kind not in HOLLOW_KINDS:
+        raise ValueError("kind must be 'tube' or 'boards'")
     ax = AXES.find((axis or "").lower())
     if ax < 0 or len(axis) != 1:
         raise ValueError("axis must be x, y or z (the direction the profile runs)")
@@ -1192,13 +1191,10 @@ def add_hollow_profile(doc: Any, name: str, kind: str, axis: str, origin: list[f
     a, b, length = s[ia], s[ib], s[ax]
     if 2 * t >= min(a, b) - 1e-6:
         raise ValueError(f"wall {wall} is too thick for a {a / f:g} x {b / f:g} section")
-    wall_in = t / 25.4
-    std = WALL_STANDARDS_IN[kind]
-    standard = any(abs(wall_in - w) < 1e-4 for w in std)
     before = part._bodies_snapshot(doc)
     created: list[str] = []
 
-    if kind == "metal":
+    if kind == "tube":
         r = float(corner_radius or 0.0) * f
         if r and 2 * r > min(a, b) + 1e-9:
             raise ValueError("corner_radius is larger than half the section")
@@ -1219,8 +1215,8 @@ def add_hollow_profile(doc: Any, name: str, kind: str, axis: str, origin: list[f
         expected = {name: (o, [o[i] + s[i] for i in range(3)], exp_vol)}
     else:
         if corner_radius:
-            raise ValueError("corner_radius applies to metal tubes only")
-        (full1, full2), (in1, in2) = _WOOD_NAMES[ax]
+            raise ValueError("corner_radius applies to kind='tube' only")
+        (full1, full2), (in1, in2) = _BOARD_NAMES[ax]
         # the "full" pair is thin along ib, spans all of ia; the "in" pair is thin along ia, between them on ib
         boards = []
         for nm, at_max in ((full1, False), (full2, True)):
@@ -1268,9 +1264,6 @@ def add_hollow_profile(doc: Any, name: str, kind: str, axis: str, origin: list[f
     others = part._changes(before, part._bodies_snapshot(doc))
     touched = [n for n in others["volume_change_mm3"]]
     return {"document": doc.FullName, "kind": kind, "units": units, "axis": AXES[ax], "wall": wall,
-            "standard_wall": standard,
-            "wall_note": None if standard else f"{wall_in:.4f}\" is not a standard {kind} wall "
-                                               f"({', '.join(f'{w:g}' for w in std)} in); used as given.",
             "bodies": checks, "created": created, "other_bodies_changed": touched,
             "check": "ok" if all(c["check"] == "ok" for c in checks.values()) and not touched else "MISMATCH"}
 
@@ -1354,7 +1347,7 @@ def size_reply(size: list[float] | None, units: str, hidden: list | None = None,
     return "\n".join(lines)
 
 
-def measure_bodies(doc: Any, units: str = "in", visible_only: bool = True,
+def measure_bodies(doc: Any, units: str = "mm", visible_only: bool = True,
                    bodies: list[str] | None = None, per_body: bool = False) -> dict:
     """Bounding-box size (along model X/Y/Z) of each design body, by default only the bodies shown on
     screen (Body.Visible), plus the overall envelope of the measured bodies. Read-only."""

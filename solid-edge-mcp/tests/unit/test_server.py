@@ -1,6 +1,7 @@
 """Tool registry checks (no Solid Edge needed: importing the server doesn't attach to Solid Edge)."""
 import asyncio
 import os
+import re
 import subprocess
 import sys
 
@@ -33,6 +34,20 @@ def test_read_tools_are_marked_read_only_and_writes_are_not():
 
 def test_no_generic_or_banned_tools():
     assert not NEVER_A_TOOL & set(_tools())
+
+
+# The server is generic (user rule 2026-11-30): domain knowledge belongs in the client's skills, not in what the
+# server tells the model. Keep this list in sync with the domains the skills cover.
+DOMAIN_WORDS = re.compile(
+    r"(?i)\b(cushion|sofa|seat|drawer|reveal|slat|legs?|wood|upholster\w*|chair|cabinet|casegoods?|nightstand|"
+    r"credenza|furniture|end frame|track arm|pillow|stretcher|shel(f|ves)|grommet|hospitality|kh_\w+|mini-fix)\b")
+
+
+def test_instructions_and_tool_descriptions_are_generic():
+    texts = {"INSTRUCTIONS": server.mcp.instructions or ""}
+    texts.update({f"tool {n}": (t.description or "") + " " + str(t.input_schema) for n, t in _tools().items()})
+    hits = {k: sorted({m.group(0).lower() for m in DOMAIN_WORDS.finditer(v)}) for k, v in texts.items()}
+    assert not {k: v for k, v in hits.items() if v}
 
 
 def test_data_folder_env_override(tmp_path):

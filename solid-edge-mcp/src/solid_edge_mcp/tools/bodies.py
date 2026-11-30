@@ -1,4 +1,4 @@
-"""Body tools: new part, bodies, panels, hollow profiles, edit / delete / rename, mirror, pattern, checks."""
+"""Body tools: new part, bodies, boxes, hollow sections, edit / delete / rename, mirror, pattern, checks."""
 from __future__ import annotations
 
 from typing import Any
@@ -13,13 +13,13 @@ from .info import list_templates
 # ---- Phase 3: write tools (scratch documents only) ------------------------------
 @mcp.tool(annotations=WRITE)
 async def new_part(template: str | None = None, name: str = "part") -> dict:
-    """Create a new part (synchronous, like the user's parts) from a template. Next step: add_body(name).
-    OFFLINE (Teamcenter off): local template; saved at once as a new file in C:\\SE_MCP_Scratch; returns
+    """Create a new synchronous part from a template. Next step: add_body(name).
+    OFFLINE (Teamcenter off): local template; saved at once as a new file in the scratch folder; returns
     `document` = full path. ONLINE (Teamcenter on): Teamcenter-stored template; the part stays UNSAVED in memory
     (the user saves it into Teamcenter); returns `document` = its name, e.g. "Part4". Pass `document` to every
-    following write tool. `template`: full path, path relative to the template folder ("Company\\CompanyPart.par")
-    or a unique file name ("CompanyPart.par"). There is NO default template: if `template` is omitted this returns
-    the list of part templates so you can ask the user (Company standard: Company\\CompanyPart.par)."""
+    following write tool. `template`: full path, path relative to the template folder ("MyCompany\\Part.par")
+    or a unique file name ("Part.par"). There is NO default template: if `template` is omitted this returns
+    the list of part templates so you can ask the user which one to use."""
     if not template:
         return {"needs_template": True, "message": "Ask the user which template to use.",
                 "templates": await list_templates("part")}
@@ -31,7 +31,7 @@ async def new_part(template: str | None = None, name: str = "part") -> dict:
 async def add_body(document: str, name: str) -> dict:
     """Start a new design body named `name` in a scratch part, like clicking Add Body and typing the name.
     The body is created by its first geometry: call add_panel, or sketch_* + extrude(mode="add"), next.
-    Names come from the user or their sketch (e.g. 'SIDE PANEL L', 'TOP'); ask rather than invent."""
+    Names come from the user or their drawing / BOM; ask rather than invent."""
     args = {"document": document, "name": name}
     return await _write(lambda app: part.add_body(_scratch_doc(app, document), name), "add_body", args)
 
@@ -40,8 +40,8 @@ async def add_body(document: str, name: str) -> dict:
 async def add_panel(document: str, x_mm: float, y_mm: float, z_mm: float, width_mm: float, depth_mm: float,
                     height_mm: float) -> dict:
     """Create the geometry of the body just started with add_body as a box: corner at (x, y, z) model mm,
-    extending +X by width_mm, +Y by depth_mm, +Z by height_mm. Ideal for panels (sides, tops, shelves,
-    backs, rails). Returns the body's volume/box and a placement_check against the requested numbers."""
+    extending +X by width_mm, +Y by depth_mm, +Z by height_mm. For any rectangular plate, block or bar.
+    Returns the body's volume/box and a placement_check against the requested numbers."""
     args = {"document": document, "x_mm": x_mm, "y_mm": y_mm, "z_mm": z_mm, "width_mm": width_mm,
             "depth_mm": depth_mm, "height_mm": height_mm}
     return await _write(lambda app: part.add_panel(_scratch_doc(app, document), x_mm, y_mm, z_mm, width_mm,
@@ -50,8 +50,8 @@ async def add_panel(document: str, x_mm: float, y_mm: float, z_mm: float, width_
 
 @mcp.tool(annotations=WRITE)
 async def add_panels(document: str, panels: list[dict], units: str = "mm", hide_dimensions: bool = True) -> dict:
-    """Build a whole panel list in ONE call (prefer this over add_body + add_panel per panel).
-    panels: [{"name": "LEFT SIDE", "x": 0, "y": 0, "z": 0, "width": 1, "depth": 23.75, "height": 36.875}, ...]
+    """Build a whole list of box bodies in ONE call (prefer this over add_body + add_panel per box).
+    panels: [{"name": "PLATE A", "x": 0, "y": 0, "z": 0, "width": 1, "depth": 24, "height": 36}, ...]
     Each is a new named body: a box from corner (x, y, z) extending +X width, +Y depth, +Z height.
     units: "mm" or "in" (for inch drawings pass inches directly; no conversion needed).
     Returns per-panel check (exact volume + placement), bounding-box overlaps between ALL bodies, and the
@@ -66,14 +66,13 @@ async def add_panels(document: str, panels: list[dict], units: str = "mm", hide_
 async def add_hollow_profile(document: str, name: str, kind: str, axis: str, origin: list[float],
                              size: list[float], wall: float, units: str = "mm",
                              corner_radius: float = 0.0) -> dict:
-    """Hollow profile (tube / hollow frame) running along `axis` (x, y or z), filling the box from `origin`
+    """Hollow rectangular section running along `axis` (x, y or z), filling the box from `origin`
     (min corner [x, y, z]) to origin + `size` ([sx, sy, sz]; the size along `axis` is the length).
-    kind="metal": ONE body: outer rectangle minus inner (wall thickness `wall`), open ends; optional outer
-      corner_radius (inner radius = radius - wall). Standard walls: 1/16, 1/8, 3/16, 1/4, 1/2 in.
-    kind="wood": FOUR board bodies "<name> FRONT/BACK/LEFT/RIGHT/TOP/BOTTOM": one pair full width, the other
-      pair fitted between them. Standard wall 3/4 in (1/2 or 1 depending on the project).
-    Non-standard walls are flagged (standard_wall=false), not refused. Returns per-body check vs. the
-    expected box + exact volume, and other_bodies_changed (must be empty)."""
+    kind="tube": ONE body: outer rectangle minus inner (wall thickness `wall`), open ends; optional outer
+      corner_radius (inner radius = radius - wall).
+    kind="boards": FOUR plate bodies "<name> FRONT/BACK/LEFT/RIGHT/TOP/BOTTOM" (wall thick): one pair full
+      width, the other pair fitted between them.
+    Returns per-body check vs. the expected box + exact volume, and other_bodies_changed (must be empty)."""
     args = {"document": document, "name": name, "kind": kind, "axis": axis, "origin": origin, "size": size,
             "wall": wall, "units": units, "corner_radius": corner_radius}
     return await _write(lambda app: design.add_hollow_profile(_scratch_doc(app, document), name, kind, axis,
@@ -130,7 +129,7 @@ async def pattern_body(document: str, body: str, axis: str, count: int, spacing:
                        names: list[str] | None = None, units: str = "mm") -> dict:
     """PATTERN a whole BODY of a scratch part: `count` bodies in total (the original + count-1 copies) along +axis
     (x / y / z) at `spacing` (centre to centre), each copy its OWN named design body with everything the original
-    has (holes, cuts...). E.g. slats: pattern_body(body="SLAT 1", axis="y", count=10, spacing=3.5, units="in").
+    has (holes, cuts...). E.g. pattern_body(body="RIB 1", axis="y", count=10, spacing=90).
     names: one name per copy (default "<body> 2", "<body> 3", ...). spacing must exceed the body's size along the axis
     (touching copies would fuse). Done the user's way: Pattern, then Detach each copy + Toggle Design/Construction.
     Returns each copy's box, check=ok/MISMATCH, source_unchanged, construction_bodies_left (must be 0)."""
@@ -147,8 +146,8 @@ async def mirror_body(document: str, body: str, new_name: str, plane: str = "rig
     the user's way: Mirror with Detach Faces on / Persist Mirror Associativity off, then Toggle
     Design/Construction, then rename. Cuts and notches are mirrored too; the source is untouched.
     plane: "right" flips X (left <-> right), "front" flips Y (front <-> back), "top" flips Z.
-    at: where the mirror plane sits along that axis (default 0). Models are built CENTERED on X = 0, so a
-    left/right mirror is just plane="right". Returns the new box vs the expected one, check=ok/MISMATCH,
+    at: where the mirror plane sits along that axis (default 0, so for a model centred on X = 0 a left/right
+    mirror is just plane="right"). Returns the new box vs the expected one, check=ok/MISMATCH,
     other_bodies_changed (must be empty) and construction_bodies_left (must be 0)."""
     args = {"document": document, "body": body, "new_name": new_name, "plane": plane, "at": at, "units": units}
     return await _write(lambda app: design.mirror_body(_scratch_doc(app, document), body, new_name, plane, at,
@@ -160,7 +159,7 @@ async def check_design(document: str | None = None, units: str = "mm", expected_
                        pairs: list[list[str]] | None = None) -> dict:
     """Design check of a multi-body part (read-only, any part): overall envelope (optionally against
     expected_size [W, D, H]), bounding-box overlaps between every pair of bodies, and per-axis gaps for
-    the named pairs, e.g. pairs=[["DOOR", "LEFT SIDE"], ["DRAWER 1 FRONT", "DRAWER 2 FRONT"]]
+    the named pairs, e.g. pairs=[["PLATE A", "PLATE B"], ["COVER", "FRAME"]]
     (gap + = clearance, - = overlap, 0 = touching). Use it after building and after every edit."""
     def job(app: Any) -> dict:
         doc = resolve_document(app, document)
@@ -170,17 +169,14 @@ async def check_design(document: str | None = None, units: str = "mm", expected_
 
 
 @mcp.tool(annotations=READ_ONLY)
-async def measure_bodies(document: str | None = None, units: str = "in", visible_only: bool = True,
+async def measure_bodies(document: str | None = None, units: str = "mm", visible_only: bool = True,
                          bodies: list[str] | None = None, per_body: bool = False) -> dict:
     """Overall size (W x D x H along model X/Y/Z) of everything SHOWN on screen in a part, measured as
-    one piece: the envelope of all visible bodies together (like measuring the whole assembled unit).
-    HOW TO ANSWER: reply with the result's `reply` field exactly as given (a 3-row Width/Depth/Height
-    table plus at most a hidden-bodies line) and NOTHING else: no intro sentence, no per-body list,
-    no analysis or "things that look off". The user wants only the size. Give more only if they ask.
-    Call it once. Use per_body=true only when the user asks for each body's size.
+    one piece: the envelope of all visible bodies together. `reply` = a ready-to-show Width/Depth/Height
+    table (plus a hidden-bodies line when bodies were skipped). per_body=true adds each body's size.
     Hidden bodies are skipped and listed in hidden_skipped (visible_only=false measures all).
-    bodies=["TOP", "LEFT SIDE"] limits it to those names.
-    units "in" (default, fractions to 1/32") or "mm". Read-only; works on any part,
+    bodies=["A", "B"] limits it to those names.
+    units "mm" (default) or "in" (fractions to 1/32"). Read-only; works on any part,
     Teamcenter included. Axis-aligned boxes: exact for square pieces, enclosing box otherwise."""
     def job(app: Any) -> dict:
         doc = resolve_document(app, document)

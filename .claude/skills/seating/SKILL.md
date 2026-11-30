@@ -65,7 +65,7 @@ rounded top, closed sides - must be inside each section. Details: `references/up
    (smooth joints).
 4. **Close the ends without flat caps** - scale toward a hidden face, smooth k = k_min + (1 - k_min) sqrt(1 - f^2)
    (never a plateau), graded station spacing; shells: `nose_end`. Offsets / domes break lofts.
-5. **One body, one loft** (`cushion_loft` tool for tight cushions; `loft_sections.py` for custom sections). Lofts
+5. **One body, one loft** (tight cushions: `cushion_stations.py` -> `profile_loft` tool, or a `"tool": "cushion"` step in build_piece; `loft_sections.py` for custom sections). Lofts
    fail silently (the server checks volume); diagnose by lofting neighbouring pairs.
 6. Check sections before a run (counts, self-intersection, duplicates, monotonic stations).
 
@@ -83,7 +83,8 @@ Doesn't work (don't retry unless something changed): tangent relations between o
 
 | Script | Python | What it does |
 |---|---|---|
-| `build_piece.py <spec.json> [--doc part --only "A,B"]` | server venv | Runs a TEMPORARY spec = list of server tool calls (`cushion_loft`, `profile_body`, `add_rod`, `add_panels`, `add_round`, `mirror_body` ...) in-process, logged; `--only` rebuilds named bodies in the same part. Specs live with the work, not in the skill. |
+| `build_piece.py <spec.json> [--doc part --only "A,B"]` | server venv | Runs a TEMPORARY spec = list of server tool calls (`profile_loft`, `profile_body`, `add_rod`, `add_panels`, `add_round`, `mirror_body` ...) in-process, logged; `--only` rebuilds named bodies in the same part; a `"tool": "cushion"` step expands the skill's cushion recipe into `profile_loft`. Specs live with the work, not in the skill. |
+| `cushion_stations.py` | any (stdlib) | TIGHT CUSHION recipe (crown, smooth end roll toward the hidden face, graded stations) -> `anchor` + `stations` for the generic `profile_loft` tool. |
 | `sofa_kit.py <spec.json>` | server venv | Sofa builders: `side_outline`, `case` (shell, sleeper opening, no-side-wall case), `arm_profile` / `arm` / `arm_side`, `legs`, `glides`, `cushion_row` (subdivision cushions across the inside width), `build_sofa`. |
 | `subd_kit.py` | server venv | Subdivision cage helpers (`loop_cut_frame`, `move`, `Frame`), soft box `build_cushion`, tub recipe. |
 | `sections_kit.py` + `loft_sections.py` | system (shapely) + server venv | Custom loft sections (from reference slices or profiles) and lofting them in one body. `three_view_sections` = a one-piece body (shell chair) from the drawing's side / front / plan silhouettes; `points_anchored` = several anchors per section (no sliding points -> no ripples); `--split` lists are passed through. |
@@ -95,7 +96,7 @@ Doesn't work (don't retry unless something changed): tangent relations between o
 System Python = `C:\Users\tadoan\AppData\Local\Programs\Python\Python311\python.exe -I` (numpy, shapely, PIL,
 pypdfium2). Server venv = `c:\RYAN\SE MCP\solid-edge-mcp\.venv\Scripts\python.exe`.
 
-Server tools for shapes (no point lists): `sketch_profile`, `profile_body`, `cushion_loft`, `add_rod` - plus the
+Server tools for shapes (no point lists): `sketch_profile`, `profile_body`, `profile_loft`, `add_rod` - plus the
 standard ones (add_panels, extrude, loft, revolve, sweep, add_round, mirror_body, add_plane ...).
 
 ## References (`references/`)

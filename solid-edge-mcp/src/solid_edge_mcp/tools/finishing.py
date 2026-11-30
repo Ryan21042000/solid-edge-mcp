@@ -14,9 +14,9 @@ from ..app import WRITE, _run, _scratch_doc, _write, mcp
 async def thin_wall(document: str, body: str, thickness: float, open_faces: list[str] | None = None,
                     units: str = "mm") -> dict:
     """Thin Wall (shell) ONE body of a scratch part: hollow it to wall `thickness` inside its outer faces and
-    leave `open_faces` open, like the user's Thin Wall command (activate body, click the faces to open).
+    leave `open_faces` open, like the Thin Wall command (activate body, click the faces to open).
     open_faces: top, bottom, left, right, front, back (= +z, -z, -x, +x, -y, +y). Examples:
-      open box / drawer box: open_faces=["top"];  round post / tube: a solid cylinder with both ends open,
+      open box: open_faces=["top"];  round post / tube: a solid cylinder with both ends open,
       e.g. open_faces=["top", "bottom"] for a vertical post; [] = closed hollow shell.
     Boxes: any faces (two open faces next to each other leave that corner open too). Round posts: end faces.
     Other shapes: closed shell only. Returns expected vs actual volume, check=ok/MISMATCH, outer size unchanged.

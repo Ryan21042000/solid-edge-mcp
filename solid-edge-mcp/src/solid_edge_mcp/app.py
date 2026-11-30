@@ -30,8 +30,11 @@ log = logging.getLogger("se-mcp")
 log = logging.getLogger("se-mcp")
 
 INSTRUCTIONS = """\
-Tools for reading a live Siemens Solid Edge 2026 session (the user's own, possibly Teamcenter-managed files).
-- All lengths are millimeters, angles degrees, mass kg, volume mm3, area mm2, density kg/m3.
+Tools for reading and modeling in a live Siemens Solid Edge 2026 session (the user's own, possibly
+Teamcenter-managed files). The server is generic: domain rules (what to model, standard sizes, conventions)
+come from the user or the client's skills, not from the server.
+- Lengths are millimeters unless a tool takes `units` ("mm" / "in"); angles degrees, mass kg, volume mm3,
+  area mm2, density kg/m3.
 - `document` args accept a full path or a file name of an OPEN document; omit for the active document.
 - The user works in the same Solid Edge session, so the active document may change between calls.
 - Read tools never change anything. Mass properties are the values stored in the file; not recomputed.
@@ -44,56 +47,48 @@ Tools for reading a live Siemens Solid Edge 2026 session (the user's own, possib
     save_scratch, close_scratch, set_file_property and export are refused online. Once the user saves the
     part it is a Teamcenter file and every write tool refuses it.
   * OFFLINE = Teamcenter off: new_part uses a local template and saves the part at once in the scratch folder
-    (C:\\SE_MCP_Scratch); it returns the full path. The write tools change only scratch files. save_scratch,
-    close_scratch, set_file_property and export (a copy into C:\\SE_MCP_Scratch\\exports) are available.
+    (C:\\SE_MCP_Scratch by default); it returns the full path. The write tools change only scratch files.
+    save_scratch, close_scratch, set_file_property and export (a copy into <scratch>\\exports) are available.
   * Both: Teamcenter files and the user's own documents are NEVER changed. Always pass `document` explicitly
     to write tools (the name or path new_part returned). A refusal says which environment allows the action.
-- Parts are SYNCHRONOUS and MULTI-BODY, like the user's own. Workflow mirrors theirs (Add Body, type the
-  name, create geometry):
-    new_part(template) -> add_body("SIDE PANEL L") -> add_panel(x, y, z, width, depth, height)
-                       -> add_body("TOP") -> add_panel(...)  or  sketch_* + extrude(mode="add")
-  Shaped bodies: add_body -> sketch_rectangle / sketch_from_points / sketch_circle -> extrude(mode="add").
+- Parts are SYNCHRONOUS and MULTI-BODY. Workflow (like Add Body, type the name, create geometry):
+    new_part(template) -> add_body("A") -> add_panel(x, y, z, width, depth, height)
+                       -> add_body("B") -> sketch_* + extrude(mode="add")  (or revolve / loft / sweep / builders)
   Add to an existing body: extrude(mode="add", body="NAME"). Cuts: extrude(mode="cut", cut_bodies=[...])
-  removes material ONLY from the named bodies. Body names come from the user or their sketch: ask, don't invent.
-- ONE part per drawing: call new_part once; every body of the piece goes into that part, however many
-  bodies there are. Never split into several parts and never create a new part to apply a correction.
-- For a panel list, use add_panels (one call for all panels; units "in" accepted) instead of add_body +
-  add_panel per panel. To correct a body, use edit_body (move / set sides in place); never rebuild the part.
-  Run check_design after building and after edits (overlaps, envelope, gaps between fronts).
-- Build models CENTERED on X = 0 (bottom at Z = 0) so symmetric parts are made once and mirrored:
-  mirror_body(body="LEFT SIDE", new_name="RIGHT SIDE", plane="right"). front = flip Y, top = flip Z, `at` moves the plane.
+  removes material ONLY from the named bodies. Body names come from the user (drawing / BOM): ask, don't invent.
+- Several box bodies at once: add_panels (one call, units "mm" or "in"). Correct bodies IN PLACE with edit_body
+  (move / set sides) and set_length instead of rebuilding. check_design reports the envelope, overlaps between
+  bodies and gaps between named pairs: run it after building and after edits.
+- Symmetric models: build one side and mirror_body(body, new_name, plane="right" | "front" | "top", at=...);
+  models centred on the default planes mirror with at=0.
 - Wrong body? delete_body (dry run first). Never delete a part's only body: build the replacement first,
   then delete the old one and rename_body the new one.
-- Angled / tilted panels: add_plane(base, offset, tilt_deg, tilt_axis, hinge) -> plane_id, then sketch_* with
+- Angled / tilted bodies: add_plane(base, offset, tilt_deg, tilt_axis, hinge) -> plane_id, then sketch_* with
   plane=plane_id and extrude. Convert model corner points to sketch 2D with the returned frame:
   a = (P - origin) . sketch_x, b = (P - origin) . sketch_y. Check `normal` for which way it leans.
-- Repeats: pattern_body(body, axis, count, spacing) for slats / shelves / legs (each copy a named body);
+- Repeats: pattern_body(body, axis, count, spacing) (each copy its own named body);
   pattern_features(body, features=<add_holes 'features_created'>, ...) for rows / grids / circles of holes or cuts.
-- SHAPE BUILDERS (traced from a drawing, corners = [[a, b, radius], ...] in the plane's sketch axes - no point
-  lists): sketch_profile (smooth profile), profile_body (body from a side profile + side-face rounds + mirror:
-  tailored panels, end frames, track arms), cushion_loft (tight upholstered seat / back cushion as one smooth
-  loft with crown and soft sides), add_rod (round leg / tube / bar between two points, leaning ok).
+- SHAPE BUILDERS (traced outlines, corners = [[a, b, radius], ...] in the plane's sketch axes - no point lists):
+  sketch_profile (smooth closed profile), profile_body (body from one view's outline + edge rounds + mirror),
+  profile_loft (loft through scaled copies of one profile: tapers, crowns, soft ends), add_rod (round bar
+  between two points, leaning ok).
 - Turned / tapered / bent shapes: revolve (half cross-section + axis), loft (sketch each section, then
   loft(profile_ids)), sweep (section profile + polyline path with bend_radius). New body via add_body first.
 - Hollow a body (Thin Wall): thin_wall(body, thickness, open_faces=["top"]). Round tube = solid cylinder (sketch_circle
   + extrude) then thin_wall with both end faces open. Boxes: any faces open; [] = closed shell.
+  Rectangular hollow sections: add_hollow_profile (kind "tube" = one body, "boards" = four plates).
 - Holes: add_holes(body, face, diameter, positions, depth | through) - many holes in one call, only that body.
   Counterbore / countersink / drill-point: add_hole_feature (real SE Hole features; angles in degrees).
-  Named presets (the user's Hole 'Saved Settings', e.g. "MINI-FIX-CAM"): list_hole_settings, then
+  Named presets (seeded from the user's Hole 'Saved Settings'): list_hole_settings, then
   add_hole_feature(setting="...") with just body / face / positions.
-- Longer / shorter: set_length(body, length, grow="end" | "start" | "symmetric") (panels, rods, tubes alike).
-- Hollow tubes / hollow wood frames: add_hollow_profile. Standard walls: metal 1/16, 1/8, 3/16, 1/4, 1/2 in;
-  wood 3/4 in (1/2 or 1 per project). Propose a standard wall when the drawing doesn't give one.
-- Model only what the drawing shows. Fronts cover case edges; 1/8" reveals only where a moving front could
-  hit something (sides, other fronts, a top above), none where it covers a panel edge with nothing beyond.
+- Longer / shorter: set_length(body, length, grow="end" | "start" | "symmetric") (plates, rods, tubes alike).
 - Every write returns `changes` (bodies created / volume changes / unchanged). Compare against the volume you
   expect from the dimensions after EVERY step, and use capture_view to look at the result.
 - "Rotate the model" = rotate_view: orbits the camera so all bodies turn together (middle-mouse drag);
   it never moves geometry and leaves the view rotated.
 - add_round defaults to dry_run=true: check the matched edges first, then repeat with dry_run=false.
   add_chamfer works the same way (on_face="top" = all edges around the top; setback2 / angle_deg for unequal).
-- "/measure <part> [mm] [all]" or "measure <part>" in chat = call measure_bodies ONCE (document=<part> if
-  given, units="mm" if "mm", visible_only=false if "all") and answer with its `reply` field only. No other text.
+- measure_bodies gives the overall size of what is shown; its `reply` field is a ready-to-show table.
 - If Solid Edge reports busy, a dialog or command is probably open; ask the user to finish it.
 """
 

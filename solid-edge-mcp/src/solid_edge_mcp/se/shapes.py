@@ -1,16 +1,13 @@
 """Pure 2D geometry for the shape-building tools (no COM, no third-party packages).
 
 Profiles are given as SHARP CORNERS + RADIUS each - [[a, b, r], ...] in a plane's sketch coordinates - the way a
-designer traces a side view; rounded_outline() turns them into points for a smooth closed spline. cushion_sections()
-makes the side-to-side loft sections of a tight cushion (the seating skill's accepted recipe, MODEL 2026-11-28):
-the profile at the centre, a small crown across the width and a SMOOTH 1" end closure toward a hidden reference
-face (the cushion's underside / rear), so the sides touch the end frames with soft edges and no flat strip.
+profile is traced from a drawing view; rounded_outline() turns them into points for a smooth closed spline.
+scaled_sections() makes loft-ready copies of one profile, each scaled toward a straight anchor line (and optionally
+stretched along it), all with the same point structure so the loft does not twist.
 All lengths here are in the caller's unit (the tools pass mm)."""
 from __future__ import annotations
 
 import math
-
-PILLOW_FR = (0.3, 0.55, 0.75, 0.88, 0.95, 0.985)      # end-closure fractions over the closure length
 
 
 # ---- outlines -----------------------------------------------------------------------------------------------
@@ -95,9 +92,9 @@ def _resample(path, m: int, l0: float):
     return out
 
 
-def front_back_points(outline, m: int = 36, l0: float = 12.0) -> tuple[list[list[float]], int]:
-    """2m points CCW starting at the front-most point (min a), split index m at the back-most point (max a): every
-    section of a side-to-side loft gets the same structure (no twist). Near-duplicates spread apart."""
+def min_max_points(outline, m: int = 36, l0: float = 12.0) -> tuple[list[list[float]], int]:
+    """2m points CCW starting at the min-a point, split index m at the max-a point: every section of a loft gets
+    the same structure (no twist). Near-duplicates spread apart."""
     loop = list(outline)
     if signed_area(loop) < 0:
         loop.reverse()
@@ -119,7 +116,7 @@ def front_back_points(outline, m: int = 36, l0: float = 12.0) -> tuple[list[list
 
 
 def _affine(pts, p0, p1, k: float, ls: float) -> list[list[float]]:
-    """Thickness x k toward the straight reference face p0-p1, length x ls about the middle of that face."""
+    """Distance from the anchor line p0-p1 x k, position along that line x ls about the profile's middle."""
     ux, uy = p1[0] - p0[0], p1[1] - p0[1]
     L = math.hypot(ux, uy)
     ux, uy = ux / L, uy / L
@@ -134,45 +131,26 @@ def _affine(pts, p0, p1, k: float, ls: float) -> list[list[float]]:
     return out
 
 
-def graded_stations(x_core: float) -> list[float]:
-    """Core stations from -x_core to +x_core: 0.5 / 1 / 1.5 ... spacing growing from each end to <= 3 (inches
-    scaled by the caller), so a dense end closure never sits next to a big gap (that made a wave, MODEL)."""
-    side, x, step = [], x_core, 0.5
-    while x > 1e-9:
-        side.append(x)
-        x -= step
-        step = min(step * 1.6, 3.0)
-    side = [s for s in side if s > 0.35 * min(3.0, x_core)] or [x_core]
-    return sorted([-s for s in side] + [0.0] + side)
-
-
-def cushion_sections(corners, ref_face, center: float, width: float, closure: float, crown: float,
-                     k_min: float, corner: float, unit: float, step: float, arc_step: float) -> list[dict]:
-    """Sections {c (station along the width), points, split} for a side-to-side cushion loft. unit = length of
-    one inch in the caller's units (spacing rules are in inches)."""
-    outline = rounded_outline(corners, step, arc_step)
-    base, split = front_back_points(outline)
-    p0, p1 = ref_face
-    us = [((x - p0[0]) * (p1[0] - p0[0]) + (y - p0[1]) * (p1[1] - p0[1])) / math.dist(p0, p1) for x, y in base]
-    length = max(us) - min(us)
-    half = width / 2.0
-    x_core = half - closure
-    if x_core <= 0:
-        raise ValueError("closure must be smaller than half the width.")
-    stations = [s * unit for s in graded_stations(x_core / unit)]
-    k_core = 1.0 - crown
+def scaled_sections(corners, anchor, stations, step: float, arc_step: float) -> list[dict]:
+    """Loft sections {offset, points, split} of ONE traced profile: per station {"offset", "scale", "stretch"}
+    the profile is scaled toward the straight anchor line ([[a0, b0], [a1, b1]], scale 1 = unchanged, 0 = flat on
+    the line) and stretched along it about its middle (stretch, default 1). Offsets must strictly increase or
+    decrease (loft order)."""
+    if len(stations) < 2:
+        raise ValueError("A loft needs at least 2 stations.")
+    if len(anchor) != 2 or any(len(p) != 2 for p in anchor) or math.dist(anchor[0], anchor[1]) < 1e-9:
+        raise ValueError("anchor must be two different points [[a0, b0], [a1, b1]].")
+    offs = [float(s["offset"]) for s in stations]
+    steps = [b - a for a, b in zip(offs, offs[1:])]
+    if not (all(d > 1e-9 for d in steps) or all(d < -1e-9 for d in steps)):
+        raise ValueError("Station offsets must strictly increase (or strictly decrease).")
+    base, split = min_max_points(rounded_outline(corners, step, arc_step))
+    p0, p1 = anchor
     out = []
-    for x in stations:
-        out.append({"c": center + x, "k": round(1.0 - crown * (x / x_core) ** 2, 4),
-                    "points": _affine(base, p0, p1, 1.0 - crown * (x / x_core) ** 2, 1.0), "split": split})
-    ends = []
-    for sgn in (-1, 1):
-        run = []
-        for f in PILLOW_FR:
-            e = math.sqrt(max(0.0, 1 - f * f))
-            k = k_core * (k_min + (1 - k_min) * e)              # SMOOTH: no plateau (a plateau showed as a trench)
-            ls = max(0.05, 1 - 2 * corner * (1 - e) / length)
-            run.append({"c": center + sgn * (x_core + f * closure), "k": round(k, 4),
-                        "points": _affine(base, p0, p1, k, ls), "split": split})
-        ends.append(run)
-    return list(reversed(ends[0])) + out + ends[1]
+    for s, off in zip(stations, offs):
+        k = float(s.get("scale", 1.0))
+        ls = float(s.get("stretch", 1.0))
+        if k <= 0 or ls <= 0:
+            raise ValueError("scale and stretch must be > 0.")
+        out.append({"offset": off, "points": _affine(base, p0, p1, k, ls), "split": split})
+    return out

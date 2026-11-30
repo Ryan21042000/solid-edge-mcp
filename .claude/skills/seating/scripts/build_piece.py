@@ -4,8 +4,8 @@ MCP - run in-process (same safety guards, every call logged):
 
 {"name": "Lounge chair", "units": "in", "expected_size": [26, 31.75, 28],
  "steps": [
-   {"tool": "cushion_loft", "name": "SEAT CUSHION", "corners": [[y, z, r], ...], "ref_face": [[..], [..]],
-    "width": 24},
+   {"tool": "cushion", "name": "SEAT CUSHION", "corners": [[y, z, r], ...], "ref_face": [[..], [..]],
+    "width": 24},          <- skill recipe: expanded by cushion_stations.py into a profile_loft call
    {"tool": "profile_body", "name": "END FRAME R", "plane": "right", "corners": [...], "thickness": 1,
     "start": 12, "edge_round": 0.5, "round_faces": "end", "mirror_name": "END FRAME L"},
    {"tool": "add_rod", "name": "FRONT LEG R", "start": [x, y, z], "end": [x, y, z], "diameter": 1,
@@ -23,18 +23,30 @@ SERVER venv:
 from __future__ import annotations
 
 import argparse
-import inspect
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sofa_kit as k  # noqa: E402  (call / run / new_part / finish; imports the server)
+from cushion_stations import cushion_stations  # noqa: E402
 from solid_edge_mcp import server  # noqa: E402
 
-def _takes_units(tool: str) -> bool:
-    fn = getattr(server, tool, None)
-    return fn is not None and "units" in inspect.signature(fn).parameters
+CUSHION_KEYS = ("center", "closure", "crown", "k_min", "corner")
+
+
+async def _unit_tools() -> set[str]:
+    """Server tools that take a `units` argument (from the tool schemas, like any MCP client sees them)."""
+    return {t.name for t in await server.mcp.list_tools() if "units" in (t.input_schema.get("properties") or {})}
+
+
+def _expand_cushion(s: dict, units: str) -> dict:
+    """Skill recipe step {"tool": "cushion", corners, ref_face, width, [center, closure, crown, k_min, corner]}
+    -> the generic profile_loft call."""
+    st = cushion_stations(s["corners"], s["ref_face"], s["width"], units=units,
+                          **{k_: s[k_] for k_ in CUSHION_KEYS if k_ in s})
+    return {"tool": "profile_loft", "name": s["name"], "plane": "right", "corners": s["corners"],
+            "anchor": st["anchor"], "stations": st["stations"], "units": units}
 
 
 def _names(step: dict) -> list[str]:
@@ -47,6 +59,7 @@ async def build(spec: dict, doc: str | None, only: set[str] | None) -> dict:
     doc = doc or await k.new_part(spec["name"])
     log: dict = {"document": doc, "steps": []}
     existing = set(await k.volumes(doc))
+    unit_tools = await _unit_tools()
     swap: list[str] = []
     for step in spec["steps"]:
         names = _names(step) or ([step["body"]] if step.get("body") else [])
@@ -57,9 +70,11 @@ async def build(spec: dict, doc: str | None, only: set[str] | None) -> dict:
             for n in [n for n in _names(step) if n in existing]:
                 await k.call("delete_body", document=doc, body=n, dry_run=False)
                 swap.append(n)
+        if s.get("tool") == "cushion":
+            s = _expand_cushion(s, s.get("units") or spec.get("units") or "in")
         tool = s.pop("tool")
         args = {"document": doc, **s}
-        if "units" not in args and spec.get("units") and _takes_units(tool):
+        if "units" not in args and spec.get("units") and tool in unit_tools:
             args["units"] = spec["units"]
         r = await k.call(tool, **args)
         log["steps"].append({"tool": tool, "bodies": names,

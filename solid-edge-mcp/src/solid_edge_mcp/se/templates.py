@@ -99,8 +99,8 @@ def _by_name(root: Path, name: str) -> list[Path]:
 def resolve_template(template: str, teamcenter: bool) -> Path:
     """Turn the template argument into an existing .par file.
 
-    Accepts a full path, a path relative to the template folder (e.g. 'Company\\CompanyPart.par') or a unique
-    file name ('CompanyPart.par'). In Teamcenter mode the file must be a Teamcenter-stored template; a local path is
+    Accepts a full path, a path relative to the template folder (e.g. 'MyCompany\\Part.par') or a unique
+    file name ('Part.par'). In Teamcenter mode the file must be a Teamcenter-stored template; a local path is
     refused with the Teamcenter equivalent named in the message."""
     root = _root(teamcenter)
     raw = Path(template.strip().strip('"'))
