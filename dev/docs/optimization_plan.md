@@ -1,0 +1,42 @@
+# Runtime optimization plan (saved 2026-11-30, do BEFORE releasing the server for real-work tests)
+
+User 2026-11-30: design requests take very long and the user can't tell when a build will finish.
+"Save this plan for optimization later, as before we release the server for real work test."
+
+## Measured (actions.log, write calls only, 1 s timestamps)
+
+| Build | Write calls | Wall time | Back-to-back (~SE time) | 15 s-5 min gaps (~Claude thinking) | > 5 min gaps (user review + long turns) |
+|---|---|---|---|---|---|
+| Credenza PARTNO (2026-11-29) | 159 | 71 min | ~7 min | ~16 min | ~48 min |
+| MODEL interactive (2026-11-28) | 532 | 60 min | ~4 min | ~18 min | ~38 min |
+| MODEL scripted rebuild | 92-129 | < 1 min | | | |
+| MODEL scripted | 37 | 2 min | | | |
+| MODEL V15 | 311 | 17 min | ~3 min | ~5 min | ~9 min |
+
+Conclusion: Solid Edge is fast; the time goes into Claude's turns between calls (thinking, reading images, one call
+per round trip) and rework (credenza: 27 delete_body). The same piece as one batch = ~1 min. Caveats: read tools
+(captures, measures) aren't logged; > 5 min gaps mix user review with long turns; time before the first write
+(reading the drawing, design sheet) isn't counted. Script: re-create from the table's method (group actions.log by
+document, bucket the gaps).
+
+## Plan (order agreed as a proposal; not started)
+
+Visibility - the user knows what is happening and how long it takes
+1. Plan + progress messages (rule, no code): before a build state "N bodies, ~K steps, ~X min"; then one short
+   line per finished step ("step 3/6: doors done"). Goes in the user's workspace CLAUDE.md (Design Engineer).
+2. Progress on Solid Edge's status bar from long tools ("step 5/12: DOOR 3") - UI only, no model change; verify the
+   API on a scratch part first. Later the add-in shows the same in its panel.
+3. `elapsed_s` in every tool result + `duration_ms` in actions.log -> measure instead of guess.
+
+Speed
+4. BIGGEST WIN: a generic batch tool `build_steps` (list of tool calls for a whole piece, run in one go, progress
+   reported, stop-on-error with a clear report). Replaces `seating/scripts/build_piece.py` as a server tool -> also
+   closes open item (a) (skill scripts importing server internals).
+5. More shape builders instead of point lists (sketch_from_points: 340 calls on MODEL, 292 on MODEL); surfacing
+   builders when the surfacing method is accepted.
+6. Less rework: check_design + one capture before showing; short design sheet (two-stage rule).
+7. Captures only at milestones (each image costs reading time).
+8. Optional FAST mode: screen updating off during a batch; default OFF (the user likes watching builds).
+9. Restart Solid Edge between long sessions (it slows down and can break lofts, gotchas G39).
+
+Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-measure after 3 so the gain shows.

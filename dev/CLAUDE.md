@@ -38,7 +38,9 @@ SE MCP/
 - OPEN (before any release): (a) seating scripts `build_piece.py`, `sofa_kit.py`, `loft_sections.py`,
   `subd_kit.py` still import `solid_edge_mcp` internals -> make them data-only (like `cushion_stations.py`) or turn
   the methods into generic tools; drop their hard-coded Company template; (b) `tests/live/live_shape_tools.py` borrows
-  the seating runner from Design Engineer -> give it its own fixture.
+  the seating runner from Design Engineer -> give it its own fixture; (c) RUNTIME OPTIMIZATION before the
+  real-work test release (user 2026-11-30): `docs/optimization_plan.md` (progress messages, status-bar progress,
+  elapsed_s logging, generic `build_steps` batch tool = biggest win and also closes (a)).
 - Release later = a plugin / the SE add-in with an IMPORT-SKILLS feature (memory se-addin-plan).
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
