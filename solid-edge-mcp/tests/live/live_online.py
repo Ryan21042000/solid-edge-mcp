@@ -122,6 +122,29 @@ async def main() -> None:
     check("add_panels (inches): LEFT SIDE", abs(vols.get("LEFT SIDE", 0) - exp) < 1,
           f"{vols.get('LEFT SIDE')} mm3 (expected {exp:.1f}); bodies={list(vols)}")
 
+    # 3b. 0.4.0 tools online: build_steps (+ thin_wall), show_sketches, show_bodies, elapsed_s, message filter
+    check("message filter registered on the COM worker", server.worker.message_filter.registered)
+    check("results carry elapsed_s", isinstance(lb, dict) and "elapsed_s" in lb)
+    bs = await call("build_steps", document=doc, units="in", steps=[
+        {"tool": "add_panels", "panels": [{"name": "TOP", "x": -12, "y": 0, "z": 29, "width": 24, "depth": 16,
+                                           "height": 1.5}]},
+        {"tool": "thin_wall", "body": "TOP", "thickness": 0.75, "open_faces": ["bottom"]},
+        {"tool": "show_sketches", "visible": False}])
+    check("build_steps online: 3/3 steps, none failed",
+          isinstance(bs, dict) and bs.get("ran") == 3 and bs.get("failed") == [],
+          json.dumps({k: bs.get(k) for k in ("ran", "of", "failed", "stopped_at")}) if isinstance(bs, dict)
+          else str(bs)[:200])
+    lb = await call("list_bodies", document=doc)
+    vols = {b["name"]: b["volume_mm3"] for b in lb["design_bodies"]}
+    exp = (24 * 16 * 1.5 - 22.5 * 14.5 * 0.75) * 25.4 ** 3
+    check("thin_wall (open bottom) online: TOP hollow volume", abs(vols.get("TOP", 0) - exp) < 1,
+          f"{vols.get('TOP')} mm3 (expected {exp:.1f})")
+    sb = await call("show_bodies", document=doc, bodies=["TOP"], only=True)
+    check("show_bodies online: isolate TOP", sb.get("visible") == ["TOP"] and len(sb.get("hidden", [])) == 2
+          and sb.get("environment") == "online", json.dumps({k: sb.get(k) for k in ("visible", "hidden")}))
+    sb = await call("show_bodies", document=doc)
+    check("show_bodies online: all visible again", sb.get("hidden") == [] and len(sb.get("visible", [])) == 3)
+
     # 4. refusals on the online part: each names the environment and the way out
     msgs = [await refused("save_scratch refused", "save_scratch", document=doc),
             await refused("close_scratch refused", "close_scratch", document=doc),
@@ -135,8 +158,25 @@ async def main() -> None:
     if foreign:
         await refused(f"write on '{foreign}' (not created by the server) refused", "add_body", document=foreign,
                       name="NOPE")
+        await refused(f"show_bodies on '{foreign}' refused", "show_bodies", document=foreign)
+        bs = await call("build_steps", document=foreign, steps=[{"tool": "show_sketches", "visible": False}])
+        check(f"build_steps on '{foreign}': step refused, nothing changed",
+              isinstance(bs, dict) and bs.get("failed") == [1], json.dumps(bs)[:200])
     else:
         print("SKIP  no foreign unsaved document open")
+    # a Teamcenter-managed (saved) document, if one is open: every write refused
+    tc_doc = next((n for n, x in info.items() if (x.get("teamcenter") or {}).get("managed")), None)
+    if tc_doc:
+        await refused(f"show_bodies on Teamcenter doc '{tc_doc}' refused", "show_bodies", document=tc_doc)
+    else:
+        print("SKIP  no Teamcenter-managed document open")
+    # a scratch-folder file: writable OFFLINE only
+    scratch_doc = next((n for n, x in info.items() if x.get("in_scratch_folder")), None)
+    if scratch_doc:
+        await refused(f"show_bodies on scratch file '{scratch_doc}' refused online", "show_bodies",
+                      document=scratch_doc)
+    else:
+        print("SKIP  no scratch-folder document open")
 
     # 6. still unsaved, template untouched
     ad = await call("get_active_document", document=doc)

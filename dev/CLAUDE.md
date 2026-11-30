@@ -115,6 +115,9 @@ Hard bans found in Phase 0:
   optional, only), show_sketches, 2 mm sketch_profile spacing (G42); 54 tools; live_build_steps 10/10. OFFLINE regression 2026-11-30 all pass: live_hollow 13/13,
   live_shape_tools 8/8 (after an SE restart, G39), live_phase3 14/14, live_design_tools 15/15,
   live_measure_reply 5/5. Known bug: delete_body on multi-feature loft bodies (G30).
+  After that (not yet reconnected at the time): show_bodies (55 tools), OLE message filter (G44). ONLINE regression
+  2026-11-30 (TC on, in-process with these): live_online 30/30 incl. build_steps + thin_wall + show_bodies online
+  and refusals on a foreign unsaved part.
 - Design work (learning to model through teaching pieces) now runs in `C:\RYAN\Design Engineer`: its CLAUDE.md
   holds the design rules, `.knowledge\solid_edge_design_log.md` the full learning log (moved verbatim from here).
   Here: build the tools those sessions ask for (e.g. surfacing tools once the method is accepted).
