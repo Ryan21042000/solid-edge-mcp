@@ -1,0 +1,174 @@
+# Solid Edge MCP Server
+
+Lets Claude (desktop app or Claude Code) read and carefully edit a **running** Siemens Solid Edge 2026 session
+through COM. Local stdio MCP server, Python 3.11, `pywin32`, `mcp` 2.x (`MCPServer`). Windows only.
+
+> **Status: under construction, not ready for other users.** See `CHANGELOG.md`.
+
+> Safety: the server only **attaches** to a running Solid Edge, never starts one, never calls Teamcenter/SEEC write
+> APIs, never changes Teamcenter files or your own documents, and logs every write. Rules: `core/safety.py`,
+> `core/environment.py`.
+
+## Layout
+
+```
+solid-edge-mcp/
+  pyproject.toml                package metadata, dependencies, `solid-edge-mcp` command
+  src/solid_edge_mcp/
+    server.py                   entry point (`python -m solid_edge_mcp`)
+    app.py                      MCPServer, COM worker, server instructions, run/write helpers
+    tools/                      the MCP tools, one module per area (info, view, bodies, holes, sketches,
+                                builders, finishing, files)
+    core/                       COM worker thread, safety rules, environments, units, data paths
+    se/                         Solid Edge operations (plain data in and out, run on the COM thread)
+  tests/unit/                   no Solid Edge needed: `python -m pytest`
+  tests/live/                   need a running Solid Edge (scratch parts only)
+```
+
+Runtime data lives outside the code, in `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA` overrides):
+`logs\server.log`, `logs\actions.log` (every write) and `hole_settings.json` (our own hole presets).
+Scratch documents: `C:\SE_MCP_Scratch` (env `SE_MCP_SCRATCH`).
+
+## Install
+
+```powershell
+cd "C:\RYAN\SE MCP\solid-edge-mcp"
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+### Behind the corporate proxy (SSL inspection)
+
+A fresh venv ships an old pip that doesn't trust the proxy's certificate. Bootstrap once with the Windows CA bundle,
+then plain `pip install` works (pip ≥ 24.2 uses the Windows certificate store):
+
+```powershell
+# export Windows root + intermediate certs (includes the corporate proxy CA)
+$out = ".certs\windows-ca-bundle.pem"; New-Item -ItemType Directory -Force .certs | Out-Null
+$sb = New-Object System.Text.StringBuilder
+foreach ($s in 'Cert:\LocalMachine\Root','Cert:\CurrentUser\Root','Cert:\LocalMachine\CA') {
+  foreach ($c in Get-ChildItem $s) { [void]$sb.AppendLine("-----BEGIN CERTIFICATE-----")
+    [void]$sb.AppendLine([Convert]::ToBase64String($c.RawData,'InsertLineBreaks'))
+    [void]$sb.AppendLine("-----END CERTIFICATE-----") } }
+[IO.File]::WriteAllText((Resolve-Path .).Path + "\$out", $sb.ToString())
+.\.venv\Scripts\python.exe -m pip install --cert $out --upgrade pip truststore
+```
+
+Don't disable SSL verification and don't use `--trusted-host`.
+
+## Register in Claude desktop
+
+Add to `%APPDATA%\Claude\claude_desktop_config.json` (merge into the existing file; keep other keys):
+
+```json
+{
+  "mcpServers": {
+    "solid-edge": {
+      "command": "C:\\RYAN\\SE MCP\\solid-edge-mcp\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "solid_edge_mcp"]
+    }
+  }
+}
+```
+
+Then **fully quit** Claude desktop (tray icon → Quit) and start it again. Solid Edge must be running when you use the tools.
+
+## Tools (Phase 2, read-only)
+
+| Tool | What it returns |
+|---|---|
+| `get_session_info` | SE version, open documents, Teamcenter flag, active doc |
+| `get_active_document` | name, path, type, display units, modeling mode, flags |
+| `list_variables` / `get_variable` | variables (and optionally dimensions): value mm/deg, formula |
+| `get_file_properties` | all property sets (Summary, Project, Custom, ...) |
+| `get_mass_properties` | stored mass/volume/area/CoM + bounding box (mm); never recomputes |
+| `list_features` | part feature tree with status |
+| `list_occurrences` | assembly tree + quantity rollup |
+| `capture_view` | PNG of the model window (camera restored afterwards) |
+| `rotate_view` | orbit the view so all bodies turn together (like middle-mouse drag); camera only, view left rotated |
+| `check_design` | envelope vs expected size, overlaps between bodies, gaps between named pairs (reveals) |
+| `measure_bodies` | bounding-box W×D×H of the bodies shown on screen (hidden skipped), inches + 1/32" fractions or mm, plus their envelope; any part, Teamcenter included |
+| `list_templates` | template files to choose from: Teamcenter-stored ones online, local ones offline |
+
+## Tools (Phase 3, write: scratch documents only)
+
+### Two working environments (2026-11-27)
+
+The server works in one of two environments, decided by Solid Edge's title bar (`src/solid_edge_mcp/core/environment.py`
+holds the rules). `get_session_info` reports which one is active, and every write result and refusal names it.
+
+| | **Online** (Teamcenter on) | **Offline** (Teamcenter off) |
+|---|---|---|
+| Detected by | title bar shows "Teamcenter" | anything else |
+| Templates (`list_templates`) | Teamcenter-stored (Solid Edge's local copy, `SEEC\...\Admin\Solid Edge Templates`) | local, `C:\Solid Edge 2026\Template` |
+| `new_part` | part kept **unsaved** in memory, returns its name ("Part4") | saved at once in `C:\SE_MCP_Scratch`, returns the path |
+| Server may change | only unsaved parts it created itself (since its last start) | only files in `C:\SE_MCP_Scratch` |
+| Save / close | **you** (you save into Teamcenter) | `save_scratch` / `close_scratch` |
+| `export`, `set_file_property` | refused | available |
+| Read tools | every open document, Teamcenter files included | same |
+
+In both environments Teamcenter files and your own documents are never changed, and every write is logged to
+`%LOCALAPPDATA%\SolidEdgeMCP\logs\actions.log`. Online, once you save the part into Teamcenter it is a Teamcenter file and every write tool
+refuses it. If the server restarts (e.g. `/mcp` reconnect), it can't change parts it created before.
+Solid Edge's own Teamcenter "Offline mode" still shows Teamcenter in the title bar, so it counts as online.
+
+Parts are **synchronous and multi-body**, built the way you work: Add Body → name → geometry.
+
+| Tool | What it does |
+|---|---|
+| `new_part` | new synchronous part from a template you choose: kept unsaved from a Teamcenter template (online), or saved straight into the scratch folder (offline) |
+| `add_body` | start a new named design body (like Add Body + typing the name) |
+| `add_panel` | box geometry for the new body: corner x/y/z + width/depth/height (mm) |
+| `add_panels` | a whole panel list in ONE call (mm or inches), each panel checked + overlap check |
+| `add_hollow_profile` | metal tube (1 body, optional corner radius) or hollow wood frame (4 boards) along X/Y/Z |
+| `edit_body` | move a body, or move one side of it, **in place** (synchronous face moves); other bodies untouched |
+| `delete_body` | remove one wrong body (dry run first); refuses shared features and the part's only body |
+| `add_holes` | round holes (many per call) into one body from a face (top/inside/+x...), blind depth or through; volume-checked |
+| `add_hole_feature` | real SE Hole features: simple / counterbore / countersink, flat or 118° bottom, blind or through; volume-checked |
+| `list_hole_settings` | read-only: named hole presets in `hole_settings.json` in the data folder (seeded from Solid Edge saved settings) |
+| `save_hole_setting` | add a named hole preset to our own profile (Solid Edge's Custom.XML is never written) |
+| `add_plane` | reference plane for angled / tilted panels (base + offset + tilt about a hinge line); returns plane_id + its exact sketch frame |
+| `thin_wall` | hollow a body to a wall thickness, leaving chosen faces open (open box, tube from a round post, closed shell) |
+| `revolve` | revolve a half cross-section about an axis (turned legs, feet, knobs; or a groove cut) |
+| `loft` | loft through 2+ sketched sections (tapered legs, square-to-round, flared shapes) |
+| `sweep` | sweep a section along a polyline path with bend radius (bent rails, handrails, mouldings) |
+| `sketch_profile` | smooth closed profile from traced corners + radii (no point lists) |
+| `profile_body` | body from a side profile: extrude, side-face rounds, optional mirror (end frames, track arms, tailored panels) |
+| `cushion_loft` | tight upholstered cushion as one smooth side-to-side loft (crown, soft sides touching the end frames) |
+| `add_rod` | round leg / tube / bar between two points (vertical or leaning), optional mirror |
+| `add_chamfer` | chamfer edges (equal, unequal, setback + angle) picked by face / axis / box; dry run first; volume-checked |
+| `pattern_features` | rectangular (1-2 directions) or circular pattern of a body's features (holes, cuts); copies stay in that body |
+| `pattern_body` | repeat a whole body N times along an axis, each copy its own named design body (slats, shelves, legs) |
+| `set_length` | lengthen / shorten a body in place: new length + which end moves (end / start / symmetric); panels, rods, tubes |
+| `mirror_body` | mirror one body into a new named design body (Detach Faces, no persist, Toggle Design/Construction); plane right/front/top + position |
+| `show_dimensions` | show/hide the live 3D dimensions (hidden automatically after building panels) |
+| `sketch_rectangle` / `sketch_from_points` / `sketch_circle` | closed profile on top/front/right (optionally offset); rectangles can have corner radii |
+| `extrude` | `mode=add`: new body or `body=` existing one. `mode=cut`: only the `cut_bodies` you name |
+| `add_round` | round edges of one body, selected by axis / bounding box; dry run first |
+| `rename_body` / `list_bodies` | rename a body; list bodies with volume and size |
+| `set_variable` / `set_file_property` | edit or create variables and custom properties |
+| `export` | STEP / X_T / STL / IGES (parts, assemblies), PDF / DXF / DWG (drafts) into `scratch\exports` |
+| `save_scratch` / `close_scratch` | save or close a scratch document |
+
+To let Claude edit one of your own files, Save As a copy into `C:\SE_MCP_Scratch` first.
+
+## Tools (Phase 4, drawings: read-only)
+
+| Tool | What it does |
+|---|---|
+| `get_draft_info` | working sheets, views (type, orientation, scale, up-to-date), model links, out-of-date list. Safe on Teamcenter drawings |
+
+Drawings are made manually; the server doesn't create or update drawings.
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest                         # unit tests, no Solid Edge needed
+.\.venv\Scripts\python.exe tests\live\stdio_smoke.py          # real stdio launch, like Claude desktop (read-only)
+.\.venv\Scripts\python.exe tests\live\live_tools.py           # every read tool in-process
+.\.venv\Scripts\python.exe tests\live\live_phase3.py          # export/variables/properties + safety refusals
+.\.venv\Scripts\python.exe tests\live\live_phase5.py          # synchronous multi-body cabinet, volume-checked
+.\.venv\Scripts\python.exe tests\live\live_design_tools.py    # add_panels / edit_body / check_design / show_dimensions
+```
+
+Most live tests write scratch parts and expect OFFLINE (Teamcenter off). Screenshots: `C:\SE_MCP_Scratch\captures\`.

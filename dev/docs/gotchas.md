@@ -1,0 +1,711 @@
+# Gotchas and how we handle them
+
+Source key:
+- **[TLB]**: verified from the Solid Edge 2026 type libraries on this machine (`explore/dump_signatures.py`)
+- **[LIVE]**: observed on this machine (`explore/probe_attach.py`, registry, gencache output)
+- **[SDK]**: Siemens Solid Edge SDK online help (ST6/ST7 pages, links inline)
+- **[PYW]**: pywin32 behavior / python-win32 mailing list
+- **[INF]**: my inference, not yet verified. Phase 1/3 must confirm.
+
+The SolidEdgeCommunity GitHub samples (C#) mainly wrap the same patterns documented in the SDK
+(`OleMessageFilter.Register()`, `SolidEdgeUtils.Connect`). Where I cite [SDK], the community samples do the same thing.
+
+---
+
+## G1. Internal units are meters, radians, kilograms
+
+All API values are SI "database units": distance m, angle rad, mass kg, so volume is m³ and density is kg/m³.
+**[SDK]** [Units of Measure](https://support.industrysoftware.automation.siemens.com/trainings/se/107/api/UnitsOfMeasure.html). The SDK example
+`AddFiniteExtrudedProtrusion(..., 0.1)` = 100 mm. **[SDK]** [Models.AddFiniteExtrudedProtrusion](https://support.industrysoftware.automation.siemens.com/trainings/se/107/api/SolidEdgePart~Models~AddFiniteExtrudedProtrusion.html)
+
+**Handling:** `se/units.py` is the only place conversions happen. MCP tools take and return **mm / deg / kg / mm³ / kg/m³**.
+Variables: `variable.Value` is SI. For strings with units (e.g. `"3/4 in"`), use `doc.UnitsOfMeasure.ParseUnit(igUnitDistance, s)`.
+Every return payload names its units explicitly (`"length_mm"`, not `"length"`).
+
+## G2. COM threading: Solid Edge is an out-of-proc STA server; FastMCP is async
+
+Siemens requires the client thread to be STA for their busy-handling to work. **[SDK]** [OleMessageFilter usage](https://support.industrysoftware.automation.siemens.com/trainings/se/106/api/OleMessageFilterUsage.html).
+COM interface pointers are apartment-bound, so a pointer created on one thread must not be used on another. **[PYW]**
+
+**Handling (`se/com_worker.py`):**
+- One dedicated `threading.Thread` calls `pythoncom.CoInitialize()` (STA by default) and owns the `Application` object.
+- `submit(fn, *args) -> concurrent.futures.Future`; async tools do `await asyncio.wrap_future(worker.submit(...))`.
+- The worker loop uses `queue.get(timeout=0.05)` and calls `pythoncom.PumpWaitingMessages()` between jobs (an STA thread must pump).
+- **COM objects never leave the worker thread.** Jobs return plain dicts, lists, floats and strs. Documents are re-resolved
+  inside each job by `FullName`, never cached across jobs.
+- One job runs at a time. No parallel COM.
+
+## G3. "Application is busy" / "Call was rejected by callee"
+
+HRESULTs `RPC_E_CALL_REJECTED 0x80010001` and `RPC_E_SERVERCALL_RETRYLATER 0x8001010A` are thrown when SE is busy
+(computing, or a **modal dialog is open**, which is common since you're using the same session). **[SDK]** same page.
+Siemens' fix is an `IMessageFilter`. **pywin32 312 does not expose `CoRegisterMessageFilter`** **[LIVE]**.
+
+**Handling:** in the worker, wrap each job in a retry loop on those two HRESULTs (back off 0.25 s up to 1 s,
+give up after ~30 s). The tool then returns: *"Solid Edge is busy. Is a dialog open?"* along with the raw HRESULT.
+Fallback if needed: register a real `IMessageFilter` via `comtypes` + `ctypes.oledll.ole32.CoRegisterMessageFilter`.
+Also available: `app.SetOLEServerBusyTimeout(ms)`. **[TLB]** But that changes app-global state, so I'd avoid it.
+
+## G4. Out-params and SAFEARRAYs from pywin32
+
+makepy shows two different patterns: **[TLB][LIVE]**
+- Pure `[out]` scalars (`VT_BYREF|VT_R8` = 16389, flag 2) default to `pythoncom.Missing`. Call with no args and get a tuple:
+  `x, y, z, ax, ay, az = occ.GetTransform()`.
+- `[in,out] SAFEARRAY(R8)*` (`VT_BYREF|VT_ARRAY|VT_R8` = 24581, flag 3) are **required** (`defaultNamedNotOptArg`).
+  You must pass a seed array. pywin32 returns the out values in the result tuple:
+  `mn, mx = body.GetRange([0.0]*3, [0.0]*3)`.
+  **Verified 2026-11-22 [LIVE]:** plain Python lists work as seeds. `Body.GetRange` and `Occurrence.GetRangeBox` return `(min, max)` tuples.
+  `Occurrence.GetTransform()` with no args returns a 6-tuple. No `VARIANT` wrapping needed so far.
+- `Model.GetPhysicalProperties` mixes both patterns: 7 `[out]` scalars plus 6 `[in,out]` arrays. Seed the arrays (CoG 3, CoV 3,
+  global moments 6, principal moments 3, principal axes 9, radii 3). **[TLB]** Sizes **verified [LIVE]**: the call returns a 13-tuple
+  in signature order (status, density, accuracy, volume, area, mass, then the 6 arrays, then relative accuracy). It's read-only: the part's `Dirty` stayed False.
+  A 2008 python-win32 thread shows SE out-param calls failing with "server threw an exception" when args were wrong. **[PYW]**
+  ([thread](https://mail.python.org/pipermail/python-win32/2008-January/006840.html))
+- Wrappers return early-bound typed classes: `Documents.Item()` gave `PartDocument` / `DraftDocument` objects directly. **[LIVE]**
+  For a generic `DISPATCH` return (e.g. `ActiveDocument`, `EdgebarFeatures.Item`), use `win32com.client.CastTo(obj, "PartDocument")`
+  or fall back to late-bound `getattr`.
+- Fallbacks if pywin32 can't marshal a call: `comtypes` (installed), then `pythonnet` + `interop.SolidEdge*.dll` (ships in `Program\`).
+
+## G5. Physical properties may be stale. Computing them is a write.
+
+`GetPhysicalProperties` returns the **stored** values, which may be "not computed, out of date, or up to date".
+Status 0 = out of date, 1 = up to date. Use `ComputePhysicalProperties*` to refresh. **[SDK]**
+[Model.GetPhysicalProperties](https://support.industrysoftware.automation.siemens.com/trainings/se/107/api/SolidEdgePart~Model~GetPhysicalProperties.html)
+
+**Handling:** `get_mass_properties` reads stored values and returns `status: "up_to_date" | "out_of_date"`.
+It never computes on a non-scratch doc, because computing updates stored props and can set `Dirty`. **[INF]**
+`ComputePhysicalPropertiesWithSpecifiedDensity` returns values without storing them **[INF]**. That could be a safe
+read path, and I'll test it on a scratch doc first. Bounding box comes from `Body.GetRange` (pure geometry query).
+
+## G6. Synchronous vs. ordered modeling
+
+Your session runs **synchronous** parts (window title "Synchronous Part"). **[LIVE]** `PartDocument.ModelingMode` is
+get/set (`Synchronous=1`, `Ordered=2`). **[TLB]** The `ProfileSets → Profile → ExtrudedProtrusions.AddFinite` workflow is the
+classic **ordered** API. The SDK examples assume it. **[SDK]**
+
+**Handling:** `new_part` sets `ModelingMode = seModelingModeOrdered` right after creating the scratch doc, before any feature.
+`list_features` reads **both** `Model.Features` (ordered) and `DesignEdgebarFeatures` (PathFinder, includes synchronous features).
+
+## G7. Base feature vs. later features
+
+`Models.AddFiniteExtrudedProtrusion` creates the **base** feature and fails if called twice. Later protrusions go through
+`Models.Item(1).ExtrudedProtrusions`. **[SDK]** (same page as G1)
+**Handling:** `extrude()` checks `Models.Count`. If it's 0, use the base-feature path, otherwise `Model.ExtrudedProtrusions/ExtrudedCutouts`.
+
+## G8. Profiles: `End()` returns a status instead of raising
+
+`Profile.End(igProfileClosed)` returns an INT. A non-zero value means an invalid profile. **[TLB][SDK]**
+**Handling:** check the return value and raise a clear error (`"profile not closed: status=N"`). Then delete the profile.
+Hide profiles after use (`Profile.Visible = False`), as the SDK sample does.
+
+## G9. Performance flags must always be restored
+
+`DelayCompute`, `ScreenUpdating`, `DisplayAlerts` and `Interactive` are app-global. **[TLB]** Current values are all at defaults
+(`False/True/True/True`). **[LIVE]** `Interactive=False` **locks you out of the UI**, so if we crash before restoring it, SE is frozen.
+**Handling:** a context manager `perf_mode()` that saves the four values, sets them, and restores them in `finally`.
+It runs only around write batches on scratch docs. `Interactive` is never touched by read tools. `DisplayAlerts=False` is only used
+for a known prompt (e.g. "save changes?" when closing a scratch doc).
+
+## G10. Attaching vs. starting
+
+`win32com.client.GetActiveObject("SolidEdge.Application")` attaches to the running instance and already returns the
+makepy-typed `Application`. **[LIVE]** If SE isn't running it raises `MK_E_UNAVAILABLE 0x800401E3`.
+**[INF]** (standard ROT behavior; the SDK "Connecting" page shows the same pattern with `Marshal.GetActiveObject`.)
+`Dispatch` / `EnsureDispatch("SolidEdge.Application")` **may start a second instance**, which is why Phase 0 generated wrappers
+from the `.tlb` files instead.
+**Handling:** the server **only attaches**. If SE isn't running, the tool returns "Solid Edge is not running. Start it and log in to Teamcenter."
+We never auto-start SE: a background instance would trigger a SEEC/Teamcenter login and use a license.
+If SE is closed mid-session, a call fails with `RPC_S_SERVER_UNAVAILABLE 0x800706BA` or `RPC_E_DISCONNECTED 0x80010108`.
+The worker then drops its `Application` and re-attaches on the next call.
+
+## G11. Templates
+
+`app.GetDefaultTemplatePath(DocType)` and `Documents.TemplatePath` exist. **[TLB]** The root is `C:\Solid Edge 2026\Template`, and the
+default standard is **ANSI Inch**. **[LIVE]** Your company templates are in `Template\Company\` (`CompanyPart.par`, `CompanyAssembly.asm`, `CompanyDraft.dft`).
+New doc: `Documents.Add("SolidEdge.PartDocument", template_path)`. **[TLB]**
+**Handling (decided):** no default template. The user picks per call. `new_part` without `template` returns the template list.
+
+## G12. Teamcenter / SEEC: where the danger is
+
+- `app.SolidEdgeTCE` exposes `CheckInDocumentsToTeamCenterServer`, `CheckOut…`, `SaveAsToTeamCenter`, `ReviseToTeamCenter`,
+  `ExecuteWorkflow`, `DeleteProject`, `DeleteFilesFromCache`, `OnUndoCheckOutDocuments`… **[TLB]**
+  **Handling:** `safety.py` never accesses `SolidEdgeTCE`, `SEECEvents` or the `*BIDM` methods. A unit test greps the code to enforce that.
+- Teamcenter docs open as **`ReadOnly=False`** (checked out / in work), **[LIVE]** so `doc.Save()` would write into the SEEC cache
+  and get uploaded on the next sync. `ReadOnly` is **not** a safety signal.
+- **TC detection:** the doc's `FullName` is under the SEEC cache `%APPDATA%\Siemens\Solid Edge\SEEC` (from HKCU `SEEC cache`). **[LIVE]**
+  Secondary hint: the window caption contains "Teamcenter". **[LIVE]**
+- Silent writers to block on non-scratch docs **[TLB]**: `Save`, `SaveAs` (re-points the doc), `Close(SaveChanges=True)`,
+  `Documents.Close()` (closes **all** docs), `PropertySets.Save` / `Properties.Save`, `Variables.Add/Edit`, `variable.Value/Formula` put,
+  `SeekWriteAccess`, `Dirty` put, `Status` put, `Recompute`, `PhysicalProperties.Update`, `ComputePhysicalProperties`,
+  `DrawingView.Update/ForceUpdate`, `DraftDocument.UpdateAll`, `PartsList.Update`.
+- **Safe export path:** `SaveCopyAs(path)` writes a copy without changing the open doc's identity. **[TLB description]**
+  Always use it for STEP/X_T/STL/PDF/DXF exports, and only to the scratch folder.
+
+## G13. You're working in the same session
+
+The user (you) keeps clicking around while Claude works. `ActiveDocument` can change between two tool calls. **[INF]**
+**Handling:** tools take an optional `document` (full path or name). Write tools **require** an explicit scratch document handle
+returned by `new_part`, never "whatever is active". Each job re-resolves the document by `FullName`.
+
+## G14. makepy cache lives in %TEMP%
+
+gencache wrote to `%TEMP%\gen_py\3.11`. **[LIVE]** Temp cleanup can delete it, and a half-written cache causes confusing errors.
+**Handling:** at startup, `gencache.EnsureModule(guid, 0, 1, 0)` for each of the 7 libraries. That's cheap when the cache is present
+and regenerates it otherwise. The cache could also be moved under the project via `win32com.__gen_path__`. Pick one in Phase 1.
+
+## G16. Phase 3 findings (all [LIVE], 2026-11-22)
+
+- **CompanyPart.par opens in synchronous mode.** `new_part` sets `ModelingMode = 2` (ordered) before any feature. This works on an empty doc.
+- **`RefPlane.Name` returns system names** (`RefPlane_1`). "Top (xy)" is the PathFinder `EdgebarName`. Base planes are resolved by **normal vector** instead.
+- **Sketch → model axes:** top: x→+X, y→+Y, normal +Z. **front: x→+X, y→+Z, normal −Y.** right: x→+Y, y→+Z, normal +X.
+  `igRight` (2) = extrude toward the plane normal, `igLeft` (1) = reverse. Cutouts with `ProfileSide=igLeft` remove the inside of a closed profile.
+- **`Models.AddFiniteExtrudedProtrusion` returns the `Model`**, not the feature. The feature is `Model.ExtrudedProtrusions.Item(1)`.
+- **A Python list of Profiles works for `SAFEARRAY(DISPATCH)`** (`[prof]`). No VARIANT wrapping needed.
+- **`Rounds.Add`: one edge per set.** `Rounds.Add(n, [e1..en], [r]*n)` works. `Rounds.Add(1, [[e1..en]], [r])` **succeeds silently but rounds only the first edge**.
+  Caught only by volume check (17.4 mm³ vs 139.1 expected). Lesson: verify every geometry change numerically.
+- **`Variables.Add(name, formula, unit)` reads numbers in the formula in DOCUMENT display units** (inches in CompanyPart): `"0.018"` → 0.4572 mm.
+  Create at `"0"`, then set `.Value` (SI). `variable.Value` put is SI (verified 18 → 19.05 mm).
+- **New part: `GetPhysicalProperties` returns `None` for the arrays** until mass props are computed once. Reported as `status: not_computed`.
+- **`SaveCopyAs` to `.stp` works with `DisplayAlerts=False`**. It produces valid ISO-10303-21, and the open doc's FullName/Dirty are unchanged.
+- **`PropertySets.Save()` after `Properties.Add`** commits a custom property (read back OK) on a scratch doc.
+
+## G17. The dirty flag is not proof of read-only
+
+The user reports SE marks a document changed after **any** interaction, even a view rotation. **[user]** So:
+- "`Dirty` unchanged" is only weak evidence that a call didn't modify data. Prefer volume/geometry/property read-backs.
+- `capture_view` moves the camera (then restores it), so it **may set Dirty on the user's document**. That's harmless for
+  model data, but tell the user if it happens. **[INF: verify on a clean doc]**
+- A document going dirty between calls is normal if the user is working in it. Check `logs/actions.log` before worrying.
+
+## G18. Draft findings (all [LIVE], 2026-11-22/23)
+
+- **Sheets:** `DraftDocument.Sheets` includes background sheets, a 2D-model sheet and one internal `DrawingViewSection`
+  sheet per view (18 of 22 on a real Company drawing). Filter on `SectionType == igWorkingSection` for real sheets.
+- **CompanyDraft.dft:** 3 working sheets (SECTION VIEWS, STONE, MAIN VIEWS; active = MAIN VIEWS), ANSI B 431.8 × 279.4 mm.
+  The title block is a ~72 mm strip on the right, plus material/components tables top-left. Usable area ≈ x 8–352, y 8–232 mm.
+- **`DrawingViews.AddPartView(link, orient, scale, x, y, type)`:** (x, y) = center of the view's box on the sheet.
+- **`AddByFold(front, igFoldUp)` = TopView placed above; `igFoldRight` = RightView to the right** (third angle). Folded
+  views follow the parent's position in their aligned axis and the parent's `ScaleFactor`. The dimetric is independent.
+- **`DrawingView.Range()` = box on the sheet, including a constant 6.35 mm border each side** (12.7 mm total) at any scale.
+- **`DrawingView.GetOrigin()` is a reference point, not the box center** (it can lie outside the view on real drawings).
+  Move views relatively: `SetOrigin(origin + (target_center − current_center))`.
+- Front view of the Company template looks along +Y (view vector (0,−1,0) reported), showing model X–Z.
+- **Edge display (2026-11-28, GR-100 drawing, `explore/make_draft.py`):** `DrawingView.Defaults_ShowHiddenEdges /
+  Defaults_ShowTangentEdges` change NOTHING on existing views. What works: `view.ModelMembers.Item(i).ShowHiddenEdges
+  / ShowTangentEdges` and, for MULTI-BODY parts (each design body counts as another part),
+  `view.ShowEdgesHiddenByOtherParts = False` - then `view.Update()` (scratch draft only). `DraftDocument` has no
+  `DraftFilePreferences` property. Subdivision cushions leave short stub lines near their corners (patch seams drawn
+  as visible edges). **User 2026-11-28: don't polish hidden / tangent lines - they do that hand work.**
+- CompanyDraft usable area check: front + top stacked limit the scale (sofa 54 x 37 x 33 -> 1:11.6 fit-to-page).
+
+## G19. Creating multi-body parts ([LIVE], 2026-11-23, explore/multibody_spike2.py)
+
+- `Models.AddBody(igPartType=1, "NAME")` does **not** create a Model immediately (`Models.Count` unchanged, no body
+  with that name yet). The **next base-feature call** creates the new design body with that name and makes it active:
+  - ordered: `Models.AddFiniteExtrudedProtrusion(...)` after AddBody gives a separate body (verified volumes exact).
+  - synchronous: `Models.AddBoxByTwoPoints(x1,y1,z1, x2,y2,z2, angle, depth, plane, igRight, False, None, 0)`
+    after AddBody gives a separate body (verified).
+- Calling `Models.AddFiniteExtrudedProtrusion` again **without** AddBody merges into the active body (one body).
+- `Model.BodyName` is settable (rename "Design Body_1" → "SIDE PANEL" works). `Model.IsBodyActive` shows the active body;
+  `Model.ActivateBody()` exists (switching back to an existing body: not yet tested).
+- Body booleans exist: `Model.Unions / Subtracts / Intersects`. Sketch curves exist: `Circles2d.AddByCenterRadius`,
+  `Arcs2d.AddByCenterStartEnd`, `Arcs2d.AddAsFillet`.
+
+**Synchronous multi-body, verified end-to-end (explore/sync_spike*.py, tests/live_phase5.py 18/18):**
+- `AddBoxByTwoPoints` **ignores the z of its points**: it places the box on the plane it's given. Use an offset
+  plane at the base height (`RefPlanes.AddParallelByDistance(top, z)`).
+- `ProfileSets.Add().Profiles.Add(plane)` sketches work in synchronous mode (no need for `Sketches`).
+- New body from a sketch: `AddBody(name)` then `Models.AddFiniteExtrudedProtrusion(1, [prof], side, depth)`.
+- **Add to an existing body:** `model.ActivateBody()` then `Models.AddFiniteExtrudedProtrusion` merges into it.
+- **Targeted cuts:** `model.ExtrudedCutouts.AddFiniteMultiBody(1, [prof], igLeft, side, depth, n, [bodies])` and
+  `AddThroughAllMultiBody(1, [prof], igLeft, side, n, [bodies])`. The array must hold **`Model.Body` objects**
+  (not Models). Only the listed bodies change; verified with a body directly underneath staying untouched.
+- `Rounds.Add(n, edges, radii)` on the body's own Model works in sync (same one-edge-per-set rule).
+- `Arcs2d.AddByCenterStartEnd(center, start, end)` goes **counter-clockwise**: a rounded rectangle drawn CCW with
+  keypoint relations (line end ↔ arc start=1, arc end=2 ↔ next line start) gives the exact area w·h − (4−π)r².
+- Sync box primitives automatically get **live 3D dimensions** (shown in the document's units).
+
+## G20. Editing bodies in place, view orbit, live dimensions ([LIVE], 2026-11-23)
+
+- **`Model.SyncLinearMove(n, faces, 0 /*ExtendTrim*/, 1 /*SelectSetPrecedence*/, None, 0,0,0, dx,dy,dz, None,
+  dist_m, False, False)`** moves exactly the faces passed. One face = resize that side; all of the body's faces
+  (`Body.Faces(igQueryAll=1)`) = move the body. Touching and coplanar faces of OTHER bodies do **not** follow
+  (explore/edit_spike3.py, tests/live_design_tools.py). Identify a side's faces by `Face.GetRange` being flat on the
+  axis at the body's min/max (several faces when a cut splits the side).
+- Live 3D dimensions (`doc.PMI.Dimensions`, 3 per box): **setting `Dimension.Value` silently does nothing**
+  (no error, no geometry change; the dims are driven, `Constraint=False`). `GetRelated(i)` gives the two faces, but
+  in a local frame. Use SyncLinearMove instead. `SetPMIEditDirection` enum: 1 origin, 2 measured, 3 symmetric.
+- SyncLinearMove **refuses to GROW a round body's flat end face** (hollow cylinder 0.75..19.25 -> 20): E_FAIL
+  0x80004005 for every MoveConnectedFace (0/1/2) x Precedence (1/2) combination, and Solid Edge pops a modal
+  "Direct Modify: The attempted modification cannot be made. Change the Design Intent settings..." dialog that
+  blocks the session until the user clicks OK. Shrinking the same faces worked. Now wrapped in quiet_alerts.
+  Workaround: extrude(mode="add", body=...) + re-cut.
+  **UPDATE 2026-11-24 (explore/lengthen_spike.py, tests/live_length.py): growing round AND hollow end faces now
+  works** (solid D4 cylinder and D4/D3 tube 50 -> 55 -> 50, exact volumes; hollow post with caps inside both ends
+  20 -> 22, caps unchanged), with live rules suspended + ExtendTrim + SelectSet precedence. The 2026-11-23 failure
+  was most likely Design Intent (live rules) still active at the time. `set_length` tool builds on this.
+- PMI route for lengthening: `doc.PMI.Dimensions.AddDistanceBetweenObjects(face1, pt, False, face2, pt, False)`
+  between the two end faces returned **None** (no error, no dimension). Not needed: face moves cover the user's 3
+  buttons (one end / other end / symmetric).
+- **A synchronous part became unusable** (every new extrude, with or without AddBody: E_FAIL 0x80004005) after
+  (a) refused SyncLinearMove attempts on its round body and (b) deleting its LAST body. Which one caused it is
+  unknown. delete_body now refuses to delete the only body: create the replacement first, then delete + rename.
+- `delete_body`: a Model's feature collections (e.g. `BoxFeatures`) also list OTHER bodies' features. Decide
+  ownership per feature via `feature.Faces(igQueryAll)` -> `face.Body` fingerprint (volume + range); refuse when
+  a feature's faces span several bodies (shared multi-body cut).
+- **`doc.PMI.ShowDimensions = False`** hides them all (document-wide, like PathFinder's PMI toggle); marks dirty.
+- `View.RotateCamera(angle, cx,cy,cz, ax,ay,az)` takes **degrees**; the eye orbits the given center; doesn't set Dirty.
+- Two captures in the same second overwrote each other; capture names now include milliseconds.
+
+## G21. Mirror in a synchronous multi-body part ([LIVE], 2026-11-24, explore/mirror_spike.py)
+
+- `Model.MirrorCopies.AddSync(n, [features], plane, False)` works: mirrors exactly (incl. cuts) but the copy is
+  **merged into the SOURCE body** (one design body, two lumps). AddBody first, or a seeded + ActivateBody'd target
+  body, does not change that.
+- `AddSync(..., True)` (detach) = separate copy, correct geometry, but as a **construction body**
+  (`doc.Constructions`). Same for `Model.Detach(faces)` and for `ConstructionModel.SaveBody(x_t)` +
+  `Models.AddBodyFeature(x_t)` (BodyFeature lands in Constructions even with a pending/active design body).
+- `Models.AddByConstruction(body | constructionModel)`: E_NOINTERFACE 0x80004002. `Models.AddBodyByTag(tag)` returned
+  the FIRST model (renaming it renamed LEFT SIDE!) and added a construction. ConstructionModel has no Delete;
+  deleting the MirrorCopy feature removes its construction body.
+- `MirrorParts.AddByBodies(plane, 1, [body], False)` returns a MirrorPart but changes nothing.
+- `MirrorCopies.AddSyncEx(..., [in,out] SAFEARRAY)` crashed the Python process (exit 5, no traceback) through
+  the makepy wrapper. **Works through raw `_oleobj_.InvokeTypes`** with explicit arg types and the out array
+  seeded `[None] * 16` (design._mirror_sync_ex). Passing `[model.Body]` (the body itself) works.
+- **SOLVED = the user's workflow:** Mirror with Detach Faces ON + Persist Mirror Associativity OFF
+  (`AddSyncEx` option 2) -> copy is a construction body -> **Toggle Design/Construction** =
+  `doc.Models.ToggleToDesigns.Add(1, [construction.Body])` -> new design body "Design Body_N" -> rename.
+  No construction body left behind. `mirror_body` tool, tests/live_mirror.py 12/12.
+
+## G22. Hole command ([LIVE], 2026-11-24, explore/hole_spike.py, tests/live_hole_feature.py)
+
+- `doc.HoleDataCollection.Add(type, diameter_m, CounterboreDiameter=, CounterboreDepth=, CountersinkDiameter=,
+  CountersinkAngle=, BottomAngle=)`: types 33 simple, 34 counterbore, 35 countersink (36 counterdrill, 37 tapped,
+  38 tapered). Lengths in METERS, **angles in DEGREES** (default CountersinkAngle 82; radians give a nearly
+  straight sink, no error). BottomAngle 0 = flat; 118 = drill point, depth measured to the flat shoulder.
+- Hole positions: profile on the face plane with `Profile.Holes2d.Add(x, y)`, then `End(1)` = 0.
+  **Several Holes2d points in ONE profile cut only the first hole** -> one profile per hole, all passed to
+  `Model.Holes.AddSyncMultiBody(n, profiles, side, igFinite 13 | igThroughAll 16, depth_m, data, 1, [body])`,
+  which cuts ONLY the listed bodies. `side` = igRight along the plane normal, igLeft against it.
+- Volumes match hand calculations exactly for simple / V-bottom / counterbore / countersink.
+
+## G23. Angled / tilted reference planes ([LIVE], 2026-11-24, explore/plane_frame_probe.py, tests/live_angled_plane.py)
+
+- `RefPlanes.AddAngularByAngle` via part.sketch_plane (tries sign/side/pivot variants, keeps the one whose normal
+  matches). Tilt sign is the right-hand rule about +axis: a front-plane panel hinged at its bottom edge LEANS BACK
+  (+Y) with tilt_deg = -10 about x.
+- A plane's sketch frame differs from its base plane (tilted front plane: sketch x = -X, while the plain front
+  plane has +X). Read it with `Profile.Convert2DCoordinate(x2d, y2d)` -> 3D (meters, out-params as a tuple).
+- **Deleting the helper profile, or its ProfileSet, also deletes the reference plane it sits on**; later calls on
+  the plane fail with 0x80010108 "object invoked has disconnected from its clients". Keep the helper, hidden.
+- Keep the frame directions at full precision: rounding them to 1e-6 put 700 mm corners ~0.0007 mm off
+  (volume off by ~3 mm3).
+
+## G24. Thin Wall ([LIVE], 2026-11-24, explore/thinwall_spike*.py) - CRASH HAZARD
+
+- **`Model.Thinwalls.Add(side, t, OpenFaces)` with open faces CRASHED SOLID EDGE.** Every way of passing the open
+  faces (list, VT_ARRAY|VT_DISPATCH, with or without the optional unique-thickness args) gave 0x80010105
+  "The server threw an exception"; after ~10 of those, Edge.exe died (APPCRASH, c0000374 heap corruption,
+  8:28 PM). **Do not call Thinwalls.Add with OpenFaces again** (spike4 was never run against a live session).
+- The body must be ACTIVE (`Model.ActivateBody()`) - user rule, confirmed: not active = call "succeeds", no change.
+  Active + NO open faces = works (closed hollow shell, exact volume). Deleting that ThinWall feature did not undo it.
+- Thin Wall with NO open faces works on any body (box or extruded, last built or not) when activated
+  (explore/thinwall_probe.py: 4 layouts, exact closed-shell volumes).
+- **A cut through a wall of a thin-walled body is absorbed into the Thinwall feature as an open face (geometry
+  correct, no ExtrudedCutout in the tree) but throws 0x80010105 every time.** Don't rely on it.
+- `thin_wall` tool therefore: no open faces -> Thinwalls.Add (closed shell); with open faces -> ONE pocket cut
+  of the inside region into the solid body from an open face (through when both ends of that axis are open).
+  Same shape as Thin Wall with those faces open, zero exceptions. tests/live_thin_wall.py 6/6.
+- When the user is in a command (e.g. demoing Thin Wall in their own part), API calls can fail too: ask them to
+  finish/close it first.
+- **Extrude with thin wall works and is exact:** `Models.AddExtrudedProtrusionWithThinWall(1, [profile], igRight,
+  igFinite 13, igRight, depth, None, 1, None, 44, 0.0, 44, 44, 0.0, 0, 44, 44, 0.0, 0.0, igNone 44, 44, 0.0, None,
+  1, None, 44, 0.0, 44, 44, 0.0, 0, 44, 44, 0.0, 0.0, True, False, True, thickness, side)` after AddBody ->
+  new named body. side igInside 4 = wall inside the sketch (OD = circle), igOutside 5 = wall outside.
+  D4 x 20 in, 1/4 wall: 965277.748 / 1093981.447 mm3 = hand calc exactly.
+
+## G25. Revolve / loft / sweep + exact ranges ([LIVE], 2026-11-24)
+
+- **Revolve** (explore/revolve_spike.py): one profile = closed outline + axis line (an outline edge or a separate line)
+  via `Profile.SetAxisOfRevolution(line)` -> RefAxis; `Models.AddFiniteRevolvedProtrusionSync(1, [prof], axis,
+  igRight, angle)` after AddBody. **Angle in RADIANS** (360 -> E_FAIL). Cut: `RevolvedCutouts.AddFiniteMultiBodySync(
+  1, [prof], axis, igLeft, igRight, angle, n, bodies)`. Pappus check exact.
+- **Loft** (explore/loft_spike.py): `Models.AddLoftedProtrusion` works in sync parts ONLY with explicitly typed
+  arrays (plain lists -> E_FAIL): VT_ARRAY|VT_DISPATCH sections, VT_ARRAY|VT_I4 [48]*n, VT_ARRAY|VT_VARIANT of
+  VT_ARRAY|VT_R8 origins (one vertex per section, own 2D coords), empty VT_ARRAY|VT_VARIANT segment maps, tangents 44.
+- **Sweep** (explore/sweep_spike.py): OPEN path profile = lines + arcs joined by keypoints, `End(0)`; section square
+  to the path start; `Models.AddSweptProtrusion(1, [path], [48], 1, [section], [48], [origin], [], igRight, 44, 0,
+  None, 44, 0, None)` typed like loft. Volume = area x path length exactly.
+- **`Body.GetRange` is LOOSE on spline (B-surface) faces**: lofted D100 vase read D124.9; `Body.GetExactRange` gave
+  D100.27. Same for planar / cylindrical bodies. All body boxes now go through part.body_range (exact first).
+
+## G26. Chamfer ([LIVE], 2026-11-24, explore/chamfer_spike.py, tests/live_chamfer.py)
+
+- `Model.Chamfers.AddEqualSetback(n, [e1..en], d)`: **one edge per set**. As ONE set (`1, [[e1..en]]`) only one edge
+  is chamfered and no error is raised (same trap as Rounds.Add, G16). The volume check caught it (1875 vs 8583).
+- `AddUnequalSetback(refFace, n, edges, d1, d2)`: d1 lies on the reference face. Every edge must be on that face.
+- `AddSetbackAngle(refFace, n, edges, d, angle)`: angle in RADIANS; depth on the other face = d * tan(angle).
+- Exact checks: straight outer edge d1 d2 L / 2, minus d1^2 d2 / 3 per corner where two chosen edges meet;
+  circle rim (Pappus) pi d1 d2 (r - d1/3) for a post top, pi d1 d2 (r + d1/3) for a hole rim. 3 edges per corner:
+  not predicted (tool says so).
+
+## G27. Patterns ([LIVE], 2026-11-24, explore/pattern_spike.py, explore/pattern_body_spike.py, tests/live_pattern.py)
+
+- `Model.Patterns.AddByRectangular(n, feats, plane, nx, ny, sx_m, sy_m, angle, 2 = sePatternFixedOffset, 1)` and
+  `AddByCircular(n, feats, plane, count, angle_RAD, [x, y, z]_m, 2, 1 = left side, False)` work in sync parts on
+  cut / Hole features (exact volumes). Pattern X / Y follow the plane's sketch axes: top (X, Y), front (X, Z),
+  right (Y, Z); positive spacing goes toward +axis.
+- Patterning a body's OWN features (its Box_n etc.) merges the copies INTO that body. To get separate bodies:
+  `Model.Detach(faces of one copy)` -> construction body -> `Models.ToggleToDesigns.Add(1, [construction.Body])` ->
+  rename; repeat per copy; the source returns to its own size and no construction bodies remain.
+- Copies that touch or overlap fuse into one lump and can't be detached: pattern_body requires spacing > size.
+
+## G28. Tapped (threaded) holes - NOT solved; DROPPED by the user 2026-11-24 ([LIVE], explore/tapped_*.py)
+
+- Thread tables: `C:\Solid Edge 2026\Preferences\HOLES.TXT` (nominal; internal minor; external minor; designation;
+  family; inch section in inches). A threaded hole is MODELED at the internal minor diameter (M6 -> 4.917,
+  1/4-20 UNC -> 0.1959 in); the thread itself is cosmetic.
+- `HoleDataCollection.Add(type, ...)` loads the user's SAVED last-used Hole settings unless
+  `IgnoreSavedDefaultValues=True` (first try read HoleType 36, diameter 0).
+- `HoleType = 37 (igTappedHole)` / 38 are never accepted: they read back as 36 (counterdrill), and a hole made
+  with it is a counterdrill (removed 1925 mm3 for "M6").
+- Simple (33) + thread fields: `ThreadNominalDiameter` set AFTER creation switches ThreadDepthMethod 44 -> 13
+  (finite, default 0.0508). But the hole made with it was D10.0 and the feature's thread data read back as
+  minor = nominal = -0.0254, description "" (lost). Without nominal: a plain D6 hole (thread data ignored).
+- `ThreadDataByDescription = "M6"` fills nothing. `AddEx(37, Standard="ISO Metric", Size="M6")` gives a D6.4
+  CLEARANCE hole (useful for bolt holes) but still type 36.
+- `Model.Threads.Add / AddEx(data, 1, [wall], [top face or edge])` (Thread command) -> E_INVALIDARG with plain
+  lists and with typed arrays.
+- Next step: read the HoleData of a threaded hole the USER makes in the UI (read-only) and copy it.
+- 2026-11-24: Thread plan CANCELLED by the user (with the Extrude thin-wall option and Box at an angle).
+
+## G29. Surfacing ([LIVE], 2026-11-24, explore/surf_spike1..5.py, explore/surf_probe.py) - STARTED
+
+- **NEVER call `PartDocument.Recompute()`, not even on scratch parts: it WIPES synchronous geometry.** Spike 4: after
+  Recompute every design body and surface read "no body"; the next Save made it permanent (empty part).
+- **Some results are DEFERRED until `doc.Save()`**: a thickened body (`Models.AddThickenFeature`) and a Replace Face
+  volume change are not readable in the same job (sleep 4 s, `Application.DoIdle()`, Recompute: no); right after
+  `doc.Save()` (scratch) they read exactly. Extruded / revolved / bounded / lofted / offset / stitched surfaces are
+  readable at once.
+- Typed arrays: params declared `ARRAY(DISPATCH)&` (24585: profiles, faces, edges, surfaces) take a PLAIN Python list;
+  a `VARIANT(VT_ARRAY|VT_DISPATCH)` wrapper is rejected in Python ("Objects for SAFEARRAYS must be sequences").
+  VARIANT wrappers only for params declared VARIANT (LoftedSurfaces.Add, like AddLoftedProtrusion).
+- Surfaces live in `doc.Constructions` ("Surface Body_n", `Body.IsSolid` False); measure with `Face.Area` (m2).
+- **Extruded surface**: `Constructions.ExtrudedSurfaces.AddFinite(1, [open profile End(0)], side, depth_m, False)`.
+  Synchronous (ModelingModeType 1), area exact. igSymmetric works (depth = total? spans +-0.5 m for 1.0).
+- **Revolved surface**: `RevolvedSurfaces.AddFinite(1, [prof], axis, igRight, angle_RAD, False)` with the axis from
+  `Profile.SetAxisOfRevolution(line)` and `End(16)` (igProfileRefAxisRequired). Synchronous, area exact.
+  `AddFiniteSync` -> E_NOINTERFACE (0x80004002) with the returned axis and with the Line2d: don't use it.
+- **Thicken -> NEW body**: `Models.AddBody(1, name)` then `Models.AddThickenFeature(side, t_m, n, [faces])`
+  (result after Save). **side igRight = along the face normal** (`Face.GetNormal`), igLeft = opposite. Arc front
+  R925 x 400, t 19: both sides exact (4691675.747 / 4596285.871); lamp shade cone t 3: exact (Pappus). The same
+  surface can be thickened again (it is not consumed). Feature "Thicken_n" is synchronous.
+- **Bounded surface** (Surface Patch): `SurfaceByBoundaries.Add(n, [edges])` RETURNS A TUPLE (edge array is
+  [in,out]): take `[0]`. Capping a circle edge: flat disc, area exact, synchronous.
+- **Stitch**: `StitchSurfaces.Add(n, [construction .Body objects])` (features -> "can not be converted to a COM
+  object"). Shade + cap = 2 faces, area exact, synchronous; the inputs' construction bodies become empty.
+- **Offset surface**: `OffsetSurfaces.Add(side, d_m, face)` area exact, but ModelingModeType 2 at creation.
+- **Lofted surface**: `LoftedSurfaces.Add(2, VARIANT(dispatch profiles), VARIANT(I4 [48,48]), VARIANT(origins),
+  44, 44, 44, 0.0, 44, 0.0, 0, VARIANT([]), False)` - area = numeric ruled blend (0.0007 %). Mode 2 at creation.
+- **Replace Face**: `Model.ReplaceFaces.Add(face, surface_face)` -> block top replaced by an arc surface, volume
+  exact after Save. ModelingModeType stays 2 (= seModelingModeOrdered?) - check PathFinder for an Ordered group.
+  Base RefPlanes also report 2 in pure synchronous parts, so 2 alone does not prove a hybrid part.
+- **BlueSurf WORKS** (explore/surf_spike6..10.py; recipe from the SE 107 API example SolidEdgePart~BlueSurfs~Add):
+  cross sections = `Profile.CurveBody.Curves` (NOT the profile: profiles / 2D arcs -> E_INVALIDARG 0x80070057),
+  origins = `Profile.CurveBody.CurveVertices.Item(1)` (Item(1) = the arc END vertex, Item(2) = start; same index on
+  every section), all four tangent types igNatural (113), magnitudes 0.0,
+  `BlueSurfs.Add(n, curves, origins, 113, 0.0, 113, 0.0, n_guides, guides_or_[None]*n, 113, 0.0, 113, 0.0, False,
+  False)` (may return a tuple: take [0]). Profiles from doc.Sketches.Add() AND from doc.ProfileSets.Add() both work.
+  Synchronous (ModelingModeType 1). Two arcs: area = ruled blend exactly (251261.433, same as the lofted surface).
+  **Guides**: `guides = [guide_profile.CurveBody.Curves]`, NumGuideCurves = len; a 3-point arc
+  (`Arcs2d.AddByStartAlongEnd`, in the 2D typelib) on the Right plane through both section middles -> surface bulges
+  exactly to the guide (range y -4120); two side guides on planes x = +-300 through the section ends -> middle
+  reaches exactly y0 - 130. Map model points to sketch coords with `part.plane_frame` (no axis guessing).
+  Thicken into a body works (chair back 15 mm: volume = 0.98 x area x t, concave side).
+- **BlueSurf with 3+ sections FAILS** in 12 variants: E_NOINTERFACE (guides [None]*3, natural) or E_FAIL (matched
+  origins either end, origins None, guides [] / None / [None]*1-3 / dummy curves, igNone tangents, straight-line
+  sections, ProfileSets). Adding the middle section afterwards: `SetCrossSections` ok but `SetOrigins` ->
+  E_NOINTERFACE, surface unchanged. Failed attempts leave NO feature behind. Workarounds that work: Lofted surface
+  through 3+ sections (passes exactly through the middle one), or BlueSurf 2 sections + guide curves. Next idea if
+  needed: read GetCrossSections / origins of a 3-section BlueSurf the USER makes in the UI (read-only).
+- ModelingModeType constants: seModelingModeSynchronous = 1, seModelingModeOrdered = 2.
+- **Split body by a surface WORKS** (explore/surf_spike11.py, SE 107 example): `model.Splits.Add(1, [model.Body], 1,
+  [surface ConstructionModel.Body], 0, 0)` (0 = igCreateMultipleDesignBodiesOnNonManifoldOption; 2 = single design
+  body, 1 = fail). Block 600x400x300 split by an arc surface: BLOCK keeps the bottom (45773149.2) and a NEW body
+  "Design Body_2" gets the top (26226850.8): both exact, readable immediately (no Save needed). Rename the new body.
+- **Intersection curve WORKS**: `Constructions.IntersectionCurves.Add(face1, face2)` with single Face objects ->
+  arc surface x plane at z 200 = exactly the arc at z 200. Synchronous.
+- **Project curve WORKS** (spike 12): `Constructions.ProjectCurves.Add(sketch_profile.CurveBody.Curves.Item(1), face,
+  sketch_plane, 6 igBoth, 82 igProjectOptionProject)` -> D100 circle on the Front plane projected onto the arc
+  surface: range exactly x -50..50, y -1050..-1048.65, z 150..250. The Curves COLLECTION / Circle2d / profile as
+  the curve -> E_NOINTERFACE; igRight/igLeft untested once igBoth worked.
+- **Keypoint curve WORKS**: `KeyPointCurves.AddEx(n, [0]*n (igSpacePoint), [None]*n, [0]*n, [x,y,z,... m], 1, 1)`
+  (natural ends) passes through the free points. EdgeSet `[]` -> E_INVALIDARG.
+- **Trim surface WORKS the user's way** (2026-11-24, user's UI demo: target surface, TOOL = another SURFACE crossing
+  it, then pick the REGION; explore/surf_spike14.py, SE 107 example SolidEdgePart~TrimSurfaces~AddByPointOnFace):
+  `target_feature.Parent.TrimSurfaces.AddByPointOnFace(3, [x, y, z] (m, a point ON the region), 3, [dx, dy, dz],
+  1, [target_feature.Faces(1)], 1, [tool_feature.Faces(1)])` - target/tool elements are FACES COLLECTIONS.
+  **The picked region is REMOVED** (arc 400 high cut by a flat surface at z 300: point above -> 183315.032 left =
+  R*theta*300 exact; point below -> 61105.011 = R*theta*100 exact). Result immediate (no Save). The tool surface
+  stays. The direction must HIT the target face at the point (use the face normal): (0, 0, 1) on a vertical surface
+  -> E_FAIL; (0, 1, 0) works. The returned object has no Name/ModelingModeType (read areas from the target faces).
+- **Curve-based Trim / Extend surface FAIL** (spikes 11-13): `ConstructionModel.TrimSurfaces.Add` with sketch curves,
+  Circle2d, an open line, or edges of a curve PROJECTED onto the surface -> E_NOINTERFACE (Circle2d: E_FAIL);
+  `ConstructionModel.ExtendSurfaces.Add(face, edges, d, igESNatural)` / `AddEx(edges, d, 3)` with feature or body
+  edges -> E_NOINTERFACE / E_FAIL. Spikes 15-16 (user: Extend = pick ONE edge, drag outward, never shorten): on a
+  FRESH surface every first call -> E_NOINTERFACE: Add(face, natural) / AddEx(linear, tangent) / Add1(.., target
+  surface body = "extend up to"), edges from the FACE's own `face.Edges` (as the SE 107 Add1 example) or from the
+  feature/body, owner feature.Parent or Constructions.Item(1), cylinder and BlueSurf alike. A failed try spoils the
+  surface: later calls on it give E_FAIL / E_INVALIDARG.
+- **Extend = API LIMITATION in synchronous parts (confirmed 2026-11-24 with the USER's UI demo)**: the UI Extend
+  (Select Edges: Chain -> Extent: Extend To / Finite Extent + Distance, Extent Type) made "Extend Surface_1",
+  synchronous (mode 1), status OK, in `doc.Constructions.Item(1).ExtendSurfaces` - the same collection the API
+  uses (top 400 -> 458.09, area exact for a straight natural extension). But on that UI-made feature EVERY API read
+  fails with the same E_NOINTERFACE (0x80004002): Distance, ExtensionType, Target, ShowDimensions, GetDimensions
+  (Suppress: 0x80004021). The ExtendSurface API interface is not implemented by synchronous extends, so it can
+  neither create nor read/edit them. Workarounds: create surfaces at the final size (bigger extent / angle /
+  longer sections), or make them oversized and Trim (AddByPointOnFace works). explore/extend_probe.py reads it. The ConstructionModel IS the right interface (checked). Likely ordered-only;
+  not pursued (synchronous rule). Workarounds: draw the wanted boundary directly (bounded surface from sketch
+  curves works), or Split + delete the unwanted piece.
+- Projecting onto a surface makes that surface's `ConstructionModel.Body` unreadable afterwards (E_NOINTERFACE);
+  a lofted surface's ConstructionModel.Body is unreadable until Save (E_FAIL) - read areas from the FEATURE's Faces.
+- Spike harness lesson: return only plain data from the COM job; a COM object in the result made json's
+  default=str call it on another thread -> 0x8001010E "interface marshalled for a different thread".
+
+## G30. Smooth spline-section lofts for upholstery ([LIVE], 2026-11-27/28, MODEL, explore/spline_loft_spike*.py)
+
+- **Spline sections**: `BSplineCurves2d.AddByPointsWithCloseOption(4, n, flat_m, True)` = one closed C2 curve
+  (no facets). A B-spline's keypoints are its FIT points: its end keypoint is n-1 (index 1 -> Profile.End -103).
+- **Matching points without creases (spike 16)**: deep U sections (shell with arms) fold as single closed splines;
+  OPEN pieces joined by keypoints loft but leave a CREASE line at every joint (spike 14, seat front / lip centre).
+  Fix: ONE closed spline, then `BSplineCurve2d.SplitAtPoints(x1, y1, x2, y2)` -> 2 pieces of the same curve; the
+  loft merges them into ONE smooth face. Further cuts: `piece.SplitAtPoint(x, y)` on the piece that holds the point
+  (E_INVALIDARG on the others; on the still-closed curve too). `GetClosestPoint` raises E_UNEXPECTED on spline
+  pieces. Tangent relations between open pieces: `AddTangent` E_FAIL; `AddEqualDirection` /
+  `AddTangentEqualCurvature` solve (End 0) but the loft then makes NOTHING (spike 15). Server: sketch_from_points
+  split_at does the split; falls back to open pieces and says "corner joints" if a split call fails.
+- **Lofts fail SILENTLY** (no error, no body): the server checks the volume. A failed loft SPENDS the pending
+  AddBody: even a known-good loft into it fails afterwards (spike 20) -> call add_body again (same name OK, spike 21).
+  A loft that RAISES (0x80004005) spends it too: the server now clears the pending body on both paths.
+- **One-loft closure limit (v12)**: a cushion pillow side lofts in one go only to f ~0.993 (k ~0.12); thinner
+  sections fail the multi-section loft although every pair lofts, and lofting those tip sections INTO the body
+  fails as well. Hide the cap instead (skill seating: pillow_end toward / corner_mm).
+- **Tiny end sections**: pairs loft, but the 2-3 smallest sections at a tip break multi-section lofts when the
+  shape changes faster than the spacing (offset domes: a thin tail vanishes -> back end jumps 52 mm). What lofts in
+  ONE go: copies scaled about the section's own MID-LINE (thickness x k, k = sqrt(1-f^2), length nearly kept) -
+  shell nose v4 to f 0.999, seat pillow sides to k 0.1. A section with a deep notch (back cushion tuft seam)
+  pinches: stop at k ~0.24.
+- **Hide end caps by orientation**: cushions lofted SIDE TO SIDE (x = const side profiles) carry the rounded front /
+  top in every section; the remaining caps are at the sides (pillow sides).
+- Rounds on loft caps: OK on clear-angle 2-piece cap edges (seat R15 mm, 2026-11-27) but the result was a flat
+  panel; on a thin lens cap R2 mm "worked" with a -1,019,077 mm3 (4 %) volume change and no visible change
+  (v10, 2026-11-28) - UNTRUSTED, not used.
+- **delete_body on a multi-feature LOFT body (v9)**: 5 lofted features listed; afterwards 2 still existed, 3 became
+  "Face Set" features and the body kept its full volume (check MISMATCH). delete_body is only verified on extruded
+  bodies; for loft bodies rebuild in a new part (or close without saving) until fixed.
+
+## G31. Subdivision modeling ([LIVE], 2026-11-28, explore/subd_spike1..5.py, subd_probe.py) - STARTED
+
+User: "approach an advanced surfacing method: Subdivision Modeling in the Surfacing tab"; "the most important thing
+is the designing logic, quite similar to Blender subdivision". SE's subdivision is based on OpenSubdiv (Siemens
+blog). API = makepy Part typelib:
+- `PartDocument.Constructions.SubdivisionFeatures.AddBox(center[3], dirX[3], dirY[3], dirZ[3], L, W, H, sx, sy,
+  sz)` (m) -> "Subdivision Feature_1", ModelingModeType 1 (SYNCHRONOUS). Also AddCylinder / AddSphere / AddTorus.
+  Creates 2 ConstructionModels: "Subdivision Body_1 Cage" (= feature.Parent) and "Subdivision Body_1".
+  `feature.GetSubdivisionBodies()` -> (n, cage bodies, subdivision bodies). Cage faces planar; the subdivision
+  body's faces are B-spline.
+- DRAG works: `cage_cm.SyncLinearMove(1, [face], 2, 0, None, 0,0,0, dx,dy,dz, None, dist_m, False, False)` with
+  faces from the FEATURE (`feature.Faces(1)`), connected type 2, precedence 0. Cage-body faces / vertices / edges,
+  or precedence 1 (the design-body pattern): E_INVALIDARG. `SetSubdivisionLiftSegmentCount(1, 1)` + move did NOT
+  extrude (face count unchanged) - lift mode not found yet.
+- `cage_cm.CageScale(n, faces, centre, 3 directions, 3 scales)` works (top faces x1.5); `cage_cm.CageOffset(1,
+  [face], 0.03, 0, 1)` works (push along the normal); `feature.SplitFacesWithOffset(1, [face], 30.0)` = inset
+  works (+faces).
+- `Models.ToggleToDesigns.Add(1, [subdivision body])` -> a DESIGN body copy ("Design Body_1"); the feature stays.
+- EDGE BLEND (`feature.SetBlendValue(edge, v)` / GetBlendValue): **3.0 = SMOOTH, 0.0 = SHARP crease** (codes;
+  non-integers -> 3, >= 4 -> 2; 1 / 2 = in between). Spike 6: a SPHERE / TORUS primitive has every edge AND vertex
+  at 3.0 and its body lies INSIDE the cage (Catmull-Clark). The BOX primitive is SHARP BY DESIGN (Siemens fact
+  sheet: "box and cylinder shapes allow sharp edges with smooth flowing surfaces"): its cage edges 0, vertices
+  refuse blends; setting its edges to 1-3 gives wavy fins OUTSIDE the cage -> don't smooth a box primitive.
+  **Start organic shapes from AddSphere(..., level 1) = a smooth CUBE cage (6 faces)**; level 2 / 3 = the same limit
+  surface with a pre-subdivided cage (96 / 384 faces). A feature's Edges / Faces = cage + body (cage faces planar
+  geom type -1909484335, body faces B-spline). Every blend change rebuilds the cage: re-fetch edges after each one.
+  Crease the 4 top edges of a cube cage -> flat, sharp-edged top on a soft body (spike 8).
+- LIFT = extrude: `cage_cm.SetSubdivisionLiftSegmentCount(1, 1)` then SyncLinearMove(..., bCopy=False) on a feature
+  face of a SMOOTH cage -> +4 cage faces (side walls), e.g. a dimple pushed into a cushion (spike 7). bCopy True ->
+  E_INVALIDARG. (On the sharp box in spike 4 the same move added no faces.)
+- Edge loops: `feature.SplitFacesUniform(n_splits, n_faces, faces, start_ref_edges, end_ref_edges)` works (refs =
+  each face's opposite edges); spike 8 gave 6 -> 8 faces with an uneven result - refine the reference edges.
+- SYMMETRY: `feature.StartSymmetry(RefPlane, 0)` (part.resolve_plane(doc, "right")) -> moving the +X face moves
+  the -X side too; `StopSymmetry()` produces the full cage (22 faces in spike 8).
+- Inset (SplitFacesWithOffset) added faces on the box (spike 4), not visibly on the level-2 sphere (spike 7).
+- **2026-11-28 spikes 9-12 (after the user's webinars, `../_reference/vid1|vid2`) - CORRECTIONS:**
+  - `SyncLinearMove` arg 3 = **MoveConnectedFaceTypes: 0 ExtendTrim, 1 TIP (plain move), 2 LIFT (extrude)**
+    (`seMoveConnectedFaceType*` in the typelib). Type 2 = what every earlier spike used, so EVERY move extruded
+    (+4 faces per face; spike 9's lumpy blob). `SetSubdivisionLiftSegmentCount(t, 0)` is E_INVALIDARG (min 1): it
+    sets the wall segments, not on/off. Lift on SEVERAL faces in one call = one REGION extrude (7 cells -> +16
+    walls). CageOffset type: 1 tip, 2 lift.
+  - TIP works on feature EDGES too (`feature.Edges(1)` filtered by range): vertical corner edges moved diagonally
+    -> rounded plan (spike 12).
+  - `SplitFacesWithOffset` on a smooth cube's face = a POKE (4 triangles + centre pole) whatever the percent.
+  - `SplitFacesUniform(n_cuts, nf, faces, starts, ends)`: n_cuts lines from start edge to end edge -> n_cuts + 1
+    equal strips. `SplitFacesNonUniform(nf, faces, starts, ends, n_cuts, xyz_on_first_start, xyz_on_first_end)`
+    cuts EXACTLY (xyz points flattened; parameters 0-1 -> E_INVALIDARG). On ONE face both leave n-gons on the
+    neighbours -> pass the whole CHAIN around the body (each face with its entering / leaving edge): clean quad
+    loops (chains of 4 / 8 / 12 faces verified). Helper: `.claude/skills/seating/scripts/subd_kit.py loop_cut`.
+  - Typelib also has `SubdivisionFeature.AddBox/AddSphere/AddCylinder/AddTorus` (more bodies in one feature),
+    `CreateBridge`, `DeleteCageElements`, `FillCage`, `AlignCageVerticesToCurve` - not tried yet.
+  - First real piece: TUB CHAIR SHELL (spike 12 = `subd_kit.py tub`, reproduced exactly: 276 L, 58 quads).
+
+- **2026-11-28 GR-100 sofa (first real subdivision CUSHIONS, `.claude/skills/seating/scripts/subd_kit.py
+  build_cushion` + `example_gr100_cushions.py`):** soft box cushion = smooth cube cage + support loops ~1" from every
+  edge (0.6" at the base) + the crown face's perimeter RING of edges tipped down (domed top) + the side faces'
+  CENTRE cells tipped out 0.2-0.25" (soft boxing, no flat side) + per-row edge moves for a taper (back cushion
+  following the arm flare). Tilted cages work: AddSphere takes the frame axes; loops in any frame use the edges'
+  TRUE end points (`Edge.GetEndPoints([0.0]*3, [0.0]*3)`), not range boxes. The body lies ON the cage plane where a
+  face's 3 x 3 grid is flat, so the cage box = the target box. `ToggleToDesigns.Add(1, [subd body])` MOVES the
+  subdivision body into the design bodies (rename via BodyName); the cage stays as a construction body that is
+  already hidden (Body.Visible False). Design body boxes match the STEP within 0.1".
+
+## G32. Cut material side follows the profile WINDING ([LIVE], 2026-11-28, tests/live_cut_winding.py 3/3)
+
+- `ExtrudedCutouts.AddFiniteMultiBody / AddThroughAllMultiBody(1, [prof], igLeft, ...)` and
+  `RevolvedCutouts.AddFiniteMultiBodySync(..., igLeft, ...)`: igLeft (material side) is the INSIDE only for a
+  COUNTER-CLOCKWISE outline. A clockwise polygon cut removed the RING between the body's outline and the profile and
+  kept the core (GR-100 frame cavity, twice: 58.6M / 71.7M mm3 removed instead of ~279M). Rectangles were always CCW,
+  so earlier tests never saw it. FIX (se/part.py): profiles record their winding (`_PROFILE_CW`, signed area of the
+  points) and cuts pass igRight for clockwise ones; revolve cuts likewise. Point order is untouched (lofts unaffected).
+  The running Claude Code MCP server needs a /mcp reconnect to load it; until then draw cut outlines CCW.
+- An extrude cut can raise RPC_E_SERVERFAULT (0x80010105, "The server threw an exception") and STILL be applied
+  (GR-100 bottom opening: volume dropped by exactly the expected 12.53M mm3). After a fault, list_bodies before retrying.
+- A cut whose profile only partly crosses the body made the same wrong-region choice; keep cut outlines fully
+  inside the body (closed cavity first, then a separate opening cut) - clean regardless of winding.
+
+## G33. Rounds on smooth-spline extrusions: volumes lie; capture_view left/back/bottom fail ([LIVE], 2026-11-28, MODEL)
+
+- `Body.Volume` after a Round on the side edges of a smooth closed-spline profile extrusion is NOT trustworthy:
+  the same r 0.5" round on the two sides of one symmetric extrusion reported +702,684 / -120,624 mm3 (expected
+  ~-80k each); splitting the spline (split_at) changed the extrusion's own volume by +0.7% and still gave
+  inconsistent deltas. The geometry looked right in captures (same family as G30's 4 % jump on loft caps).
+  Consequences: mirror_body's volume check says MISMATCH on such bodies (false alarm - the mirrored MODEL panel was
+  fine); judge these bodies by captures / sections, not volumes. Likely cause there: outline corners with r 0.5
+  = the round's r 0.5 (the round's inner offset degenerates to a point). Keep every convex outline corner radius
+  > ~1.5 x the edge round (MODEL rebuild: corners 1.5-2.4 with r 1.0 rounds -> no errors).
+- add_round's dry run on a face that is ALREADY rounded lists the round's tangent edges (they lie on that face);
+  rounding them again fails with 0x80004005. A listed edge count is not proof that the face is sharp.
+- capture_view / rotate_view start_view "left", "back", "bottom" -> 0x80070057 (the Company template's named views are
+  Iso / Front / Top / Right / Dimetric / Trimetric). Workaround: rotate_view(start_view="right", angle_deg=180,
+  axis="z"). TODO server: map left/back/bottom to right/front/top + a 180 deg camera turn.
+
+## G34. delete_body on subdivision-made bodies ([LIVE], 2026-11-28, MODEL)
+
+- A design body toggled out of a Subdivision feature (subd_kit.build_cushion) is still built by that feature, whose
+  other faces belong to its hidden CAGE (a construction body -> owner "?"). delete_body refused ("features also
+  shape other bodies: ['?', 'SEAT CUSHION']"). FIX (se/design.py delete_body): owners == {body, "?"} AND the
+  feature answers GetSubdivisionBodies() -> delete the feature (body + cage go together); other_bodies_changed
+  still verifies nothing else moved. Verified on both MODEL cushions. MCP server: /mcp reconnect to load.
+
+## G35. BlueSurf skin from a 3D curve network ([LIVE], 2026-11-28, explore/surf_skin_spike1..2.py, MODEL)
+
+- **Sections must be SKETCH profiles** (open `BSplineCurves2d.AddByPoints(4, n, uv)` on a plane through the
+  section, `prof.End(0) == 0`, `prof.CurveBody.Curves`, origin `CurveVertices.Item(1)`). KeyPointCurves as sections
+  fail (feature: E_FAIL even with 0 guides; Edges: E_NOINTERFACE).
+- **Guides CAN be 3D keypoint curves**: `KeyPointCurves.AddEx(n, [0]*n, [None]*n, [0]*n, xyz_m, 1, 1)` returns the
+  KeyPointCurve (it has NO Body and is not a top-level Constructions item; use the RETURN value), pass
+  `kpc.Edges(1)` (the Edges collection) as the guide. The feature itself -> E_INVALIDARG; Edges(1).Item(1) untested
+  after the collection worked. 2 sections + 5 interior guides (centre, seams, crests) -> 1 smooth face.
+- **Guides ON the section END points fail** (E_NOINTERFACE): the skin's side boundaries can't be steered. Make the
+  skin WIDER than the part and trim it with the solid (split body by surface) or another surface.
+- **Every BlueSurf needs FRESH section profiles**: re-using sections already consumed by an earlier BlueSurf makes
+  the next call fail (E_FAIL) - this looked like "guides don't work" until the sections were rebuilt per call.
+- A planar sketch guide on the right plane through both section middles failed here (E_FAIL) while the same points
+  as a keypoint curve worked - prefer keypoint curves for guides.
+- **ORDER: guides FIRST, then the section sketches, then BlueSurf with nothing in between** - keypoint curves (or
+  even reading `Constructions.Count`) after the sections make the sections' Curves handles stale: RPC disconnect
+  (0x80010108) or E_INVALIDARG. Grab `CurveBody.Curves` / `CurveVertices.Item(1)` right after `End(0)`.
+- **SPLIT each section curve at the guide ends** (`BSplineCurve2d.SplitAtPoint(u, v)` on the piece holding the
+  point): guide ends that only lie ON the spline fail intermittently (only the symmetric centre guide always
+  worked); at vertices 5 guides work. A seat -> back skin (front-plane section + top-plane section, guides turning
+  90 deg up the back) = 1 smooth face.
+- A part with a long failed-attempt history refused the same BlueSurf that worked first time in a FRESH part ->
+  build the skin first, then the solids.
+- **Split body by the skin WORKS on a lofted blank** (`Splits.Add(1, [m.Body], 1, [cm.Body], 0, 0)`, cm = newest
+  Constructions item): 2 design bodies, volumes immediate. The split-off piece can't be removed: delete_body
+  refuses (shared Protrusion / Split features), `Model.Delete` doesn't exist -> hide it: `model.Body.Visible =
+  False` (Model.Visible / ConstructionModel.Visible don't exist; KeyPointCurve / BlueSurf `.Visible` work).
+- After the split the kept body had only 2 faces (skin + the whole merged loft) -> ONE closed edge between them;
+  `Rounds.Add` on it: 4 mm OK, 8 / 15 mm E_FAIL (one tight spot anywhere along the loop fails the whole round).
+- (V15, 2026-11-28) **Split the section curves IN ORDER along the curve** and **snap** each split point onto the
+  nearest fitted point (< 0.01 mm): in arbitrary order one split failed on EVERY piece although it was exactly a
+  fitted point; guide ends 0.001 mm off (separate rounding) failed too. Write guide ends = the exact section points.
+- **Guides that twist apart fail in PAIRS**: every single guide worked, pairs of neighbouring guides failed
+  (E_NOINTERFACE) where the profile changed drastically (seam diving behind a crease while the crest climbed).
+  Freeze the cross-section outside the region that matters (the surface only has to cross the box there).
+  Guides closer than ~0.3" also failed. Several BlueSurfs in ONE part work (a failed one leaves nothing behind).
+- KeyPointCurves DO show as construction bodies "Curve Body_n" in list_bodies (Item(Count) after a BlueSurf is the
+  surface). `ConstructionModel.Name` reads None - address constructions by INDEX.
+
+## G36. Boolean features in synchronous parts ([LIVE], 2026-11-28, explore/bool_spike*.py, MODEL V15)
+
+- `Model.Subtracts.Add(nTargets, [target.Body], nTools, [tool.Body], [dir], TargetDesignBodyOption, 0)`,
+  `Model.Intersects.Add(..., opt, 0)`, `Model.Unions.Add(..., opt, 0)` (not BooleanFeatures - that is ordered).
+- **SURFACE tool** (construction `.Body`), option 0: removes ONE side - `dir 1` = the side the face normal points to
+  (`Face.GetNormal` at the mid param), `dir 2` = the other side. Exact volumes, immediate. = split + discard in one
+  step, nothing left to hide. Surfaces must cross the target completely.
+- **BODY tool**: option 0 -> E_NOINTERFACE; **option 1 works** (box minus box exact); the tool body stays (hide it).
+  Unions option 1 left the target's Body unreadable (not pursued). Intersects untested with option 1.
+- Construction handles held across other operations go STALE (the same subtract failed in the build, worked with
+  `Constructions.Item(i)` re-fetched) - fetch surfaces by index right before each boolean.
+- Rounds on a boolean shell: one edge set at a time picked by location (indices change after every round); the
+  order matters (nose 7.2 mm worked before the rim round, only 6 mm after it).
+
+## G37. Surface NETWORK -> solid, the user's SolidWorks workflow ([LIVE], 2026-11-29, explore/surf_net_spike.py)
+
+All synchronous (ModelingModeType 1), fresh scratch part, results immediate.
+- **Cross curve** (3D curve from 2 view sketches = SW projected curve): `Constructions.CrossCurves.Add(1, [profile1],
+  1, [profile2])` with PROFILE objects (top-view spline x right-view spline) -> "CrossCurve_1", 1 edge = the plan curve
+  lifted to the side curve's z(y), exact. Profiles must overlap in the shared axis (else no curve).
+- **Bounded surface** from 3D curves: `SurfaceByBoundaries.Add(4, [kpcurve.Edges(1).Item(1), ...])` (corners shared
+  exactly) = minimal patch, 1 face. **With a guide wire**: `Add3(4, edges, 0, [], [], 0, [], 1, [guide_edge], False,
+  0)` (plain EMPTY lists work) -> crown reaches the guide exactly (80.35 for 80); the guide ends SPLIT the boundary
+  edges (the patch then has 6 edges - pick neighbours' edges by END POINTS, all halves). The guided patch overshot the
+  boundary 9 mm in plan near the guide ends (pillow roll) - watch at seams.
+- **Tangency to a neighbour face**: `Add3(n, edges, nb, [shared face edges], [50]*nb, nb, [neighbour face]*nb, 0,
+  [None], False, 0)` - 50 tangent / 171 curvature -> exactly 0.0 deg across the join (natural 113: 80 deg crease).
+  BUT a tangent / curvature fill is a 4-FACE N-sided patch around a centre vertex (FaceMerge 0 and 1 the same, 2 ->
+  E_NOINTERFACE); natural = 1 face. Smooth single-face joins: one surface split by a curve, or BlueSurf.
+- **Stitch -> solid**: `StitchSurfaces.Add(6, [construction .Body x6], True, 1e-5)` of a CLOSED set (crowned top +
+  4 walls + bottom, all bounded from shared keypoint curves) -> a SOLID construction (`Body.IsSolid`) ->
+  `Models.ToggleToDesigns.Add(1, [body])` -> design body (rename it), 6 faces, volume readable at once.
+- **Intersect (auto trim)** = SW trim-mutual + knit + solid in one: the collection is on a CONSTRUCTION MODEL, not on
+  `doc.Constructions` (AttributeError there): `cm.IntersectSurfaces.AddByAutoTrim(3, [surface .Body x3], False,
+  True, True, 1e-5)` with OVERSIZED crossing surfaces (extruded wall tube + crowned top + flat bottom) -> "Intersect_1"
+  -> one solid construction (16,712,504 mm3 = box + crown) -> ToggleToDesigns. No exact boundaries needed.
+- Measuring joins: `Face.GetParamAtPoint(1, p_m, guess[2], [0.0], [0.0]*2, [0])` -> out tuple, params = `[3]`;
+  `[2]` (MaxDeviations) is a tolerance echo (1e-5), NOT the distance. From a bad guess it converges to a WRONG point
+  (64 mm off) - try a 5 x 5 grid of guesses, keep the one whose `GetPointAtParam` is nearest. `GetNormal` = the
+  finite-difference normal (sign = face orientation). `GetRange` of edges / faces is loose: use `GetEndPoints`.
+- explore/surf_show.py shows only named construction features (+ their vertices); surf_net_probe.py measures joins.
+
+## G38. Pattern / mirror copies and deleting bodies ([LIVE], 2026-11-29, credenza doors)
+
+- pattern_body copies stay tied to their source through the "Pattern n" feature (and mirror copies through
+  "Mirror n"): deleting the SOURCE (or a mirror source) also removes its pattern copies; delete_body on a copy is
+  refused ("feature also shapes other bodies"). NEVER send deletes of linked bodies in parallel.
+- After that mess the source body (DOOR 1) kept its geometry although delete_body deleted all its features
+  (body_removed false); cuts on it then fail E_FAIL; Model.Detach(all faces) and Model.DeleteFaces.Add(body faces)
+  both E_FAIL. Model has no Delete. Only the UI delete removes such a body.
+- Breaking a pattern: PartDocument.Break(n, [features]) -> E_INVALIDARG in 6 variants (makepy wrapper / raw
+  InvokeTypes / VARIANT arrays; edge-bar feature, Model.Patterns item, its Faces) on a fresh pattern too
+  (explore/break_spike.py). The UI Break turned it into "Face Set 1" that still spans both copies. Break has NO id in
+  constant.tlb PartCommandConstants (only PartPatternPattern 45010 / MirrorCopy 40243 / 45050) - StartCommand is
+  banned anyway. Deleting the Pattern feature deletes ALL its copies (break_spike2).
+- **FIX (2026-11-29): pattern_body now makes ONE pattern feature per copy** (count 2 at spacing x k): each copy
+  owns its own feature, so delete_body works on any single copy (break_spike3/4; tests/live_pattern.py 11/11).
+  Mirror copies were already one feature each. Deleting a SOURCE still takes the copies made from it.
+
+## G15. No local SDK help
+
+`C:\Solid Edge 2026\SDK` only contains a readme pointing to Support Center (`SDK_2026_English.exe`). **[LIVE]**
+The new docs site (`docs.sws.siemens.com`) requires login. The old ST6/ST7 pages are public and still accurate for these core interfaces.
+Optional: if you download `SESDK.chm`, I'll index it for later phases.

@@ -1,0 +1,153 @@
+"""Sketch tools: reference planes, sketches, extrude / revolve / loft / sweep."""
+from __future__ import annotations
+
+from ..se import design
+from ..se import part
+from ..app import WRITE, _scratch_doc, _write, mcp
+
+
+@mcp.tool(annotations=WRITE)
+async def add_plane(document: str, base: str, offset: float = 0.0, tilt_deg: float = 0.0,
+                    tilt_axis: str | None = None, hinge: float = 0.0, units: str = "mm") -> dict:
+    """Reference plane for ANGLED / TILTED panels in a scratch part (the user's way: create a plane at the
+    right angle, then model on it). Returns `plane_id` (e.g. "PL1") to pass as `plane` to sketch_rectangle /
+    sketch_circle / sketch_from_points, then extrude (extrudes along the tilted normal).
+    base: top | front | right; offset: parallel distance along the base plane's normal axis (+Z / +Y / +X world
+    coordinate: offset 380 on front = the plane y = 380).
+    tilt_deg about a hinge line parallel to world axis tilt_axis (right-hand rule about +axis, -89..89),
+    lying in the offset plane at `hinge` along the plane's other in-plane axis.
+    Example: back panel leaning back 10 deg from vertical, hinged at its bottom edge (y=380, z=0):
+      base="front", offset=380, tilt_deg=..., tilt_axis="x", hinge=0  (check `normal` in the result).
+    Returns the plane frame in model mm: origin (sketch 0,0), sketch_x, sketch_y, normal; a sketch point (a, b)
+    lands at origin + a*sketch_x + b*sketch_y."""
+    f = design._factor(units)
+    args = {"document": document, "base": base, "offset": offset, "tilt_deg": tilt_deg, "tilt_axis": tilt_axis,
+            "hinge": hinge, "units": units}
+    return await _write(lambda app: part.add_plane(_scratch_doc(app, document), base, offset * f, tilt_deg,
+                                                   tilt_axis, hinge * f), "add_plane", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def revolve(document: str, plane: str, points: list[list[float]], axis: list[list[float]],
+                  angle_deg: float = 360.0, mode: str = "add", body: str | None = None,
+                  cut_bodies: list[str] | None = None, offset: float = 0.0, units: str = "mm") -> dict:
+    """REVOLVE a closed outline about an axis (turned legs, round feet, knobs, bun feet, rings) in a scratch part.
+    points: the HALF cross-section as a closed outline of [a, b] sketch points on `plane` (top/front/right or a
+    plane_id from add_plane; axis mapping as in sketch_rectangle: front -> a = X, b = Z). It must lie on one
+    side of the axis (touching it is fine).
+    axis: two [a, b] points on the axis line, e.g. a vertical leg axis at x = 0 on the front plane:
+    axis=[[0, 0], [0, 100]]. angle_deg: 360 = full turn (less for a partial revolve).
+    mode="add": into the NEW body started with add_body (or into existing `body`); mode="cut": removes
+    material only from cut_bodies (e.g. a groove). units: mm or in (points, axis, offset).
+    Returns volume vs Pappus hand calculation (area x centroid distance x angle) and check."""
+    f = design._factor(units)
+    pts = [[float(p[0]) * f, float(p[1]) * f] for p in points]
+    ax = [[float(p[0]) * f, float(p[1]) * f] for p in axis]
+    args = {"document": document, "plane": plane, "points": points, "axis": axis, "angle_deg": angle_deg,
+            "mode": mode, "body": body, "cut_bodies": cut_bodies, "offset": offset, "units": units}
+    return await _write(lambda app: part.revolve(_scratch_doc(app, document), plane, pts, ax, angle_deg, mode, body,
+                                                 cut_bodies, offset * f), "revolve", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def loft(document: str, profile_ids: list[str], body: str | None = None) -> dict:
+    """LOFT a solid through 2 or more cross-sections, in order (tapered legs, square-to-round transitions,
+    flared bases). Make each section first with sketch_rectangle / sketch_circle / sketch_from_points on
+    parallel or angled planes (offset / add_plane), then loft(profile_ids=["P1", "P2", ...]).
+    The solid goes into the NEW body started with add_body (or into existing `body`). Sections are lined up
+    from their first corner (rectangles: their (x, y) corner; sketch_from_points: its first point), so draw
+    them the same way round to avoid twist.
+    UPHOLSTERY / organic shapes: use sketch_from_points(smooth=true) sections -> smooth surface, no facets.
+    Deep U-shaped sections (shell with arms): give each section split_at at matching points (bottom centre,
+    rim tips / outermost points, deck centre). If a long loft fails, loft it in parts INTO the same body
+    (body=...); tiny end sections (a nose) may need 2 sections per loft.
+    Returns the new body's volume and box: compare with a hand calculation where one exists (e.g. frustum
+    h/3 (A1 + A2 + sqrt(A1 A2)) for similar sections). Raises if the loft made no material."""
+    args = {"document": document, "profile_ids": profile_ids, "body": body}
+    return await _write(lambda app: part.loft(_scratch_doc(app, document), profile_ids, body), "loft", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def sweep(document: str, plane: str, path: list[list[float]], section_profile_id: str,
+                bend_radius: float = 0.0, offset: float = 0.0, body: str | None = None, units: str = "mm") -> dict:
+    """SWEEP a cross-section along a path (bent tubes / rails, handrails, mouldings along an edge, frames).
+    path: an OPEN polyline of [a, b] sketch points on `plane` (top/front/right or add_plane's plane_id; offset
+    moves the plane); bend_radius rounds every corner (a bent tube), 0 = sharp corners.
+    section_profile_id: a CLOSED profile from sketch_circle / sketch_rectangle / sketch_from_points drawn on a
+    plane SQUARE to the path at its FIRST point (e.g. path starting along +X on the front plane -> draw the
+    section on the right plane offset to the start's x). Into the NEW body from add_body, or existing `body`.
+    units: mm or in (path, bend_radius, offset). Returns path_length_mm and volume (= area x length)."""
+    f = design._factor(units)
+    pts = [[float(p[0]) * f, float(p[1]) * f] for p in path]
+    args = {"document": document, "plane": plane, "path": path, "section_profile_id": section_profile_id,
+            "bend_radius": bend_radius, "offset": offset, "body": body, "units": units}
+    return await _write(lambda app: part.sweep(_scratch_doc(app, document), plane, pts, section_profile_id,
+                                               bend_radius * f, offset * f, body), "sweep", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def sketch_rectangle(document: str, plane: str, x_mm: float, y_mm: float, width_mm: float,
+                           height_mm: float, offset_mm: float = 0.0, corner_radius_mm: float = 0.0) -> dict:
+    """Closed rectangle profile on a reference plane of a scratch part; returns `profile_id` for extrude.
+    corner_radius_mm > 0 rounds all four corners (e.g. a radiused top). (x_mm, y_mm) is the corner in the
+    sketch plane's 2D axes. Verified mapping to model axes:
+      top:   sketch x -> +X, sketch y -> +Y, normal -> +Z
+      front: sketch x -> +X, sketch y -> +Z, normal -> -Y   (note: normal points to -Y)
+      right: sketch x -> +Y, sketch y -> +Z, normal -> +X
+    offset_mm creates a parallel plane that far along the plane normal (negative = opposite side).
+    plane may also be a plane_id from add_plane (angled / tilted plane): coordinates are then in that plane's
+    sketch axes, see the frame add_plane returned."""
+    args = {"document": document, "plane": plane, "x_mm": x_mm, "y_mm": y_mm, "width_mm": width_mm,
+            "height_mm": height_mm, "offset_mm": offset_mm, "corner_radius_mm": corner_radius_mm}
+    return await _write(lambda app: part.sketch_rectangle(_scratch_doc(app, document), plane, x_mm, y_mm,
+                                                          width_mm, height_mm, offset_mm, corner_radius_mm),
+                        "sketch_rectangle", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def sketch_circle(document: str, plane: str, cx_mm: float, cy_mm: float, diameter_mm: float,
+                        offset_mm: float = 0.0) -> dict:
+    """Closed circle profile (e.g. a grommet or pipe hole) centred at (cx_mm, cy_mm) in the sketch plane's
+    2D axes; returns `profile_id` for extrude. Plane, offset and axis mapping as in sketch_rectangle."""
+    args = {"document": document, "plane": plane, "cx_mm": cx_mm, "cy_mm": cy_mm, "diameter_mm": diameter_mm,
+            "offset_mm": offset_mm}
+    return await _write(lambda app: part.sketch_circle(_scratch_doc(app, document), plane, cx_mm, cy_mm,
+                                                       diameter_mm, offset_mm), "sketch_circle", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def sketch_from_points(document: str, plane: str, points_mm: list[list[float]],
+                             offset_mm: float = 0.0, smooth: bool = False,
+                             split_at: list[int] | None = None) -> dict:
+    """Closed profile through points_mm [[x, y], ...] (closed automatically) on a reference plane of a scratch
+    part; returns `profile_id` for extrude / loft. plane, offset and the sketch-to-model axis mapping are the
+    same as in sketch_rectangle.
+    smooth=false (default): straight lines between the points (polygon, at least 3 points).
+    smooth=true: a SMOOTH curve through the points (B-spline, at least 4 points) - upholstery, cushions,
+      shells, organic outlines: no facets. Give ~30-80 points, denser where the outline turns tightly.
+    split_at (smooth only): point indices where the curve is split into separate smooth pieces joined end to
+      end (index 0 is always a split). Use it for loft sections that must match point-to-point, e.g. a
+      U-shaped shell section: [index of deck centre] or [right rim tip, deck centre, left rim tip]."""
+    args = {"document": document, "plane": plane, "points_mm": points_mm, "offset_mm": offset_mm,
+            "smooth": smooth, "split_at": split_at}
+    return await _write(lambda app: part.sketch_from_points(_scratch_doc(app, document), plane, points_mm,
+                                                            offset_mm, smooth, split_at), "sketch_from_points", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def extrude(document: str, profile_id: str, distance_mm: float | None = None,
+                  direction: str = "normal", mode: str = "add", through_all: bool = False,
+                  body: str | None = None, cut_bodies: list[str] | None = None) -> dict:
+    """Extrude a profile from sketch_*.
+    mode="add": the material becomes the NEW body started with add_body, or is added to the existing body
+    named in `body` (exactly one of the two).
+    mode="cut": removes material ONLY from the bodies listed in cut_bodies (names); other bodies are never
+    touched. through_all=true (cuts only) ignores distance_mm.
+    direction: normal (along the plane normal, e.g. +Z for top), reverse, or symmetric (add only).
+    Returns `changes` (created / volume change per body / unchanged) plus every body's box: check them."""
+    args = {"document": document, "profile_id": profile_id, "distance_mm": distance_mm,
+            "direction": direction, "mode": mode, "through_all": through_all, "body": body,
+            "cut_bodies": cut_bodies}
+    return await _write(lambda app: part.extrude(_scratch_doc(app, document), profile_id, distance_mm,
+                                                 direction, mode, through_all, body, cut_bodies),
+                        "extrude", args)

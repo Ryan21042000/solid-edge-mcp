@@ -1,0 +1,2 @@
+"""MCP tools, one module per area. Importing this package registers every tool on app.mcp."""
+from . import bodies, builders, files, finishing, holes, info, sketches, view  # noqa: F401

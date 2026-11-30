@@ -1,0 +1,19 @@
+# Python / build
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+
+# company drawings, designer files and reference material: never in version control
+_reference/
+_sketch/
+
+# local / machine-specific
+.claude/settings.local.json
+dev/certs/
+solid-edge-mcp/logs/
+*.bak*
+*.zip

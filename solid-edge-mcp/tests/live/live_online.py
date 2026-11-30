@@ -1,0 +1,154 @@
+"""Live test of the ONLINE environment (Solid Edge in Teamcenter mode; user-approved 2026-11-27).
+
+Needs Solid Edge in Teamcenter mode. Through the MCP tool path it checks:
+  - get_session_info reports environment "online" with its rules; write results carry environment "online";
+  - list_templates shows the Teamcenter-stored templates (SEEC cache), not the local ones;
+  - new_part refuses a LOCAL template, accepts the Teamcenter CompanyPart.par, keeps the part UNSAVED;
+  - add_body / add_panel / add_panels / list_bodies work on that part (exact volumes);
+  - save_scratch / close_scratch / set_file_property / export are refused for it;
+  - a write on an unsaved document the server did NOT create (e.g. Part1) is refused;
+  - the part is still unsaved at the end, and the Teamcenter template file is unchanged.
+The new part is LEFT OPEN AND UNSAVED: saving / closing it is the user's job.
+Usage: .venv\\Scripts\\python.exe tests\\live\\live_online.py"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+
+from solid_edge_mcp import server  # noqa: E402
+from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from solid_edge_mcp.se import templates  # noqa: E402
+
+LOCAL_TEMPLATE_PATH = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+results: list[tuple[str, bool, str]] = []
+
+
+async def call(_tool: str, **args):
+    r = await server.mcp.call_tool(_tool, args)
+    sc = getattr(r, "structured_content", None)
+    if isinstance(sc, dict) and set(sc) == {"result"}:  # tools returning a list (list_templates)
+        return sc["result"]
+    texts = [c.text for c in r.content if getattr(c, "type", "") == "text"]
+    parsed = []
+    for t in texts:
+        try:
+            parsed.append(json.loads(t))
+        except json.JSONDecodeError:
+            parsed.append(t)
+    if len(parsed) == 1:
+        return parsed[0]
+    return parsed or None
+
+
+def check(label: str, ok: bool, detail: str = "") -> None:
+    results.append((label, ok, detail))
+    print(f"{'PASS' if ok else 'FAIL'}  {label}" + (f"  | {detail}" if detail else ""), flush=True)
+
+
+async def refused(label: str, tool: str, **args) -> str:
+    try:
+        r = await call(tool, **args)
+        check(label, False, f"not refused: {str(r)[:150]}")
+        return ""
+    except ToolError as e:
+        check(label, True, str(e)[:160])
+        return str(e)
+
+
+def sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+async def main() -> None:
+    s = await call("get_session_info")
+    if "teamcenter" not in s["caption"].lower():
+        print("Solid Edge is NOT in Teamcenter mode; this test needs it ON. Caption:", s["caption"])
+        return
+    rules = s.get("environment_rules") or {}
+    check("session environment = online", s.get("environment") == "online",
+          f"not available online: {rules.get('not_available')}")
+    check("online rules: save/close/file_properties/export not available",
+          set(rules.get("not_available", [])) == {"save", "close", "file_properties", "export"})
+    tc_root = templates.teamcenter_template_root()
+    check("Teamcenter template folder found", tc_root is not None and tc_root.is_dir(), str(tc_root))
+    tc_tpl = tc_root / "Company" / "CompanyPart.par"
+    tpl_hash = sha(tc_tpl)
+
+    # 1. templates
+    lst = await call("list_templates", kind="part")
+    if not isinstance(lst, list):
+        lst = lst.get("result", lst) if isinstance(lst, dict) else []
+    paths = [t["path"] for t in lst]
+    check("list_templates: all Teamcenter-stored",
+          bool(lst) and all(t["source"] == "teamcenter" and t["path"].startswith(str(tc_root)) for t in lst),
+          f"{len(lst)} part templates")
+    check("list_templates: has Company\\CompanyPart.par", str(tc_tpl) in paths)
+    check("list_templates: Obsolete skipped", not any("obsolete" in p.lower() for p in paths))
+
+    # 2. new_part
+    msg = await refused("new_part refuses the LOCAL Company template", "new_part", template=LOCAL_TEMPLATE_PATH, name="tc_test")
+    check("refusal names the Teamcenter equivalent", str(tc_tpl) in msg)
+    docs_before = {d["name"] for d in (await call("get_session_info"))["documents"]}
+    np = await call("new_part", template=r"Company\CompanyPart.par", name="tc_test")
+    doc = np["document"]
+    check("new_part (Teamcenter CompanyPart.par) unsaved, environment online",
+          np.get("saved") is False and "\\" not in doc and np.get("environment") == "online",
+          f"document={doc}, template={np.get('template')}")
+    info = {d["name"]: d for d in (await call("get_session_info"))["documents"]}
+    d = info.get(doc, {})
+    check("new doc listed: no path, server_may_modify", doc not in docs_before and d.get("full_path") == doc
+          and d.get("server_created_unsaved") is True and d.get("server_may_modify") is True,
+          json.dumps({k: d.get(k) for k in ("full_path", "server_created_unsaved", "server_may_modify")}))
+    others = [n for n, x in info.items() if n != doc and x.get("server_may_modify")]
+    check("no other open document is modifiable", not others, str(others))
+
+    # 3. modeling on it
+    await call("add_body", document=doc, name="TEST PANEL")
+    ap = await call("add_panel", document=doc, x_mm=-300, y_mm=0, z_mm=0, width_mm=600, depth_mm=450, height_mm=18)
+    check("write result carries environment online", isinstance(ap, dict) and ap.get("environment") == "online")
+    lb = await call("list_bodies", document=doc)
+    vols = {b["name"]: b["volume_mm3"] for b in lb["design_bodies"]}
+    check("add_body + add_panel: TEST PANEL 600x450x18", abs(vols.get("TEST PANEL", 0) - 600 * 450 * 18) < 1,
+          f"{vols.get('TEST PANEL')} mm3 (expected {600 * 450 * 18})")
+    await call("add_panels", document=doc, units="in", panels=[
+        {"name": "LEFT SIDE", "x": -12, "y": 0, "z": 18 / 25.4, "width": 0.75, "depth": 16, "height": 28}])
+    lb = await call("list_bodies", document=doc)
+    vols = {b["name"]: b["volume_mm3"] for b in lb["design_bodies"]}
+    exp = 0.75 * 16 * 28 * 25.4 ** 3
+    check("add_panels (inches): LEFT SIDE", abs(vols.get("LEFT SIDE", 0) - exp) < 1,
+          f"{vols.get('LEFT SIDE')} mm3 (expected {exp:.1f}); bodies={list(vols)}")
+
+    # 4. refusals on the online part: each names the environment and the way out
+    msgs = [await refused("save_scratch refused", "save_scratch", document=doc),
+            await refused("close_scratch refused", "close_scratch", document=doc),
+            await refused("set_file_property refused", "set_file_property", document=doc, name="X", value="1"),
+            await refused("export refused", "export", document=doc, format="step")]
+    check("refusals name ONLINE and OFFLINE", all("ONLINE" in m and "OFFLINE" in m for m in msgs))
+
+    # 5. an unsaved document the server did NOT create (Part1 from the spike, if still open)
+    foreign = next((n for n, x in info.items() if n != doc and not x.get("full_path", "").count("\\")
+                    and not x.get("server_created_unsaved")), None)
+    if foreign:
+        await refused(f"write on '{foreign}' (not created by the server) refused", "add_body", document=foreign,
+                      name="NOPE")
+    else:
+        print("SKIP  no foreign unsaved document open")
+
+    # 6. still unsaved, template untouched
+    ad = await call("get_active_document", document=doc)
+    check("part still unsaved (no path)", ad["full_path"] == doc, f"full_path={ad['full_path']} dirty={ad['dirty']}")
+    check("Teamcenter CompanyPart.par unchanged", sha(tc_tpl) == tpl_hash)
+
+    print(f"\n{sum(ok for _, ok, _ in results)}/{len(results)} passed. '{doc}' left open and UNSAVED for the user.")
+
+
+if __name__ == "__main__":
+    server.worker.start()
+    try:
+        asyncio.run(main())
+    finally:
+        server.worker.stop()

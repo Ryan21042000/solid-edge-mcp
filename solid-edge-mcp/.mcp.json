@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "solid-edge": {
+      "type": "stdio",
+      "command": "C:\\RYAN\\SE MCP\\solid-edge-mcp\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "solid_edge_mcp"]
+    }
+  }
+}
