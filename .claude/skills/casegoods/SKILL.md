@@ -12,10 +12,23 @@ are teaching material; no piece specs or per-piece scripts are kept here (user r
 **Whenever you learn something new about casegoods, update this skill** (the lesson, not the piece):
 SKILL.md (workflow) and `references/design-rules.md` (reading, construction, defaults, verification).
 
+## The user's workspace comes first
+
+This skill works inside whatever workspace the user opens (their CLAUDE.md, knowledge files, skills, memory).
+Before the design sheet, look there for the company's standards: panel / wall thicknesses, reveals, plinth and
+toe-kick sizes, templates, naming, drawing conventions, hardware. Precedence:
+1. The user's explicit words in this conversation.
+2. The workspace's rules and standards (CLAUDE.md, knowledge / standards files, the user's own skills).
+3. This skill's defaults (`references/design-rules.md`) - only where 1 and 2 say nothing; name them as defaults in
+   the design sheet so the user can correct them.
+The workspace's working style applies too (how to reply, what to ask, where files may be written). Where it
+conflicts with this skill on HOW to model, follow the workspace and say so once. The server's safety rules are
+never overridden. Lessons go into this skill only when generic; company facts stay in the user's workspace.
+
 ## Ground rules (from the user)
 
 - Server environment rules apply (OFFLINE scratch / ONLINE unsaved new parts; never Recompute; synchronous only;
-  no generic COM). The user picks the TEMPLATE every time (Company standard: Company\CompanyPart.par) - ask.
+  no generic COM). The user picks the TEMPLATE every time (the workspace may name a standard one) - ask.
 - ONE part per drawing; never a new file for a correction (fix with edit_body). Every piece a named body, names
   from the drawing / BOM, else logical (LEFT SIDE, DIVIDER 2, BACK PANEL 3, DOOR 1, PLINTH FRONT).
 - Axes: center on X = 0, floor Z = 0, front = -Y; case BACK at Y = 0 when front/back is not symmetric.

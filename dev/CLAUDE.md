@@ -27,6 +27,14 @@ SE MCP/
   `tests/unit/test_server.py::test_instructions_and_tool_descriptions_are_generic`.
 - The package is installed editable in the venv, so every script just does `from solid_edge_mcp... import ...`
   (no sys.path hacks). New tool = add it to the right `tools/<area>.py`; new module in `core/` or `se/`.
+- **The server collaborates with the USER'S workspace** (user 2026-11-30): users open their own workspace (own
+  CLAUDE.md, standards, skills); server = tools, domain skills = methods + defaults, workspace = company standards
+  (precedence: user's words > workspace > skill defaults, written in both skills). Claude Code registration is
+  USER scope (`claude mcp add --scope user solid-edge -- <venv python> -m solid_edge_mcp`); no project
+  `.mcp.json` anywhere (removed from SE MCP, solid-edge-mcp and Design Engineer). CLI = the VS Code extension's
+  `resources\native-binary\claude.exe` (not on PATH). Plan: (1) user-scope registration DONE, (4) precedence DONE,
+  (2) skills as a plugin / user-level, (3) seating scripts stop importing server internals (data-only scripts like
+  cushion_stations.py, or new generic tools; also drop their hard-coded Company template).
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
 - Version control: local git repo at `SE MCP\` (branch main, first commit 2026-11-30). Git = Portable Git at

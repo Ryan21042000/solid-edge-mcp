@@ -12,6 +12,19 @@ their lessons are distilled here and improved; no specific piece design is store
 **Whenever you learn something new about designing seating, update this skill** - the lesson, not the piece:
 SKILL.md (workflow, checklist), `references/` (rules, recipes), `scripts/` and server tools (methods).
 
+## The user's workspace comes first
+
+This skill works inside whatever workspace the user opens (their CLAUDE.md, knowledge files, skills, memory).
+Before the design sheet, look there for the company's standards: seat heights / depths, foam and frame specs,
+leg and glide types, templates, naming, drawing conventions. Precedence:
+1. The user's explicit words in this conversation.
+2. The workspace's rules and standards (CLAUDE.md, knowledge / standards files, the user's own skills).
+3. This skill's defaults (`references/design-rules.md` section 2) - only where 1 and 2 say nothing; name them as
+   defaults in the design sheet so the user can correct them.
+The workspace's working style applies too (how to reply, what to ask, where files may be written). Where it
+conflicts with this skill on HOW to model, follow the workspace and say so once. The server's safety rules are
+never overridden. Lessons go into this skill only when generic; company facts stay in the user's workspace.
+
 ## Ground rules (from the user)
 
 - Server environment rules apply (scratch offline / unsaved new parts online; never Recompute; synchronous only;
