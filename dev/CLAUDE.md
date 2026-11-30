@@ -97,10 +97,9 @@ Hard bans found in Phase 0:
   edit_body, check_design, measure_bodies, holes + hole settings, planes, mirror, pattern, revolve/loft/sweep,
   chamfer, thin_wall, split_at smooth lofts. Tool list = `tools/` / README. API findings = `docs/gotchas.md`.
 - Server changes need a **/mcp reconnect** (= restart: parts created before can't be changed any more).
-  Pending reconnect: G32 cut-winding fix, split_at / loft fixes, G34 delete_body on subdivision bodies,
-  Design Intent OFF (new_part suspends live rules; edit_body no longer re-enables them - user rule 2026-11-28),
-  shape-builder tools (sketch_profile, profile_body, cushion_loft, add_rod). OFFLINE regression (live_phase3,
-  live_design_tools) not yet run with TC off. Known bug: delete_body on multi-feature loft bodies (G30).
+  0.2.0 is loaded (reconnected 2026-11-30). OFFLINE regression 2026-11-30 all pass: live_hollow 13/13,
+  live_shape_tools 8/8 (after an SE restart, G39), live_phase3 14/14, live_design_tools 15/15,
+  live_measure_reply 5/5. Known bug: delete_body on multi-feature loft bodies (G30).
 - **Current phase: learn to MODEL and DESIGN.** Design knowledge lives in the skills
   `c:\RYAN\SE MCP\.claude\skills\` (seating done v1; casegoods later) - ONLY there, never in the Design Engineer
   workspace. Update the skill with every design lesson.
