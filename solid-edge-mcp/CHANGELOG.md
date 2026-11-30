@@ -12,6 +12,9 @@ capture_view. Live test `tests/live/live_build_steps.py` 8/8 (6-step build 2.8 s
 - build_steps shows progress on Solid Edge's status bar ("SE MCP build: step 3/12: add_panels ... (5 s)", then
   "done, N/N steps" or "STOPPED at step n"); UI only (plan step 2, gotchas G40).
 - `tests/live/live_shape_tools.py` runs on build_steps with its own fixed fixture (no skill dependency), 9/9.
+- build_steps: step references "$n.field" (sketch -> extrude / loft), `steps_file` (big generated lists stay off
+  the chat), `"optional": true` steps (failure reported, build goes on), `only` follows add_body groups and
+  references. New tool `show_sketches` (54 tools). live_build_steps 10/10.
 
 ## 0.3.0 - 2026-11-30
 

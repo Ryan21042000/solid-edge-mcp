@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import Context
@@ -17,7 +18,7 @@ from ..app import WRITE, _log_call, log, mcp, worker
 
 # Not allowed inside a batch: no nesting, no new / closed documents, no images (a batch returns text only).
 NOT_IN_BATCH = {"build_steps", "new_part", "close_scratch", "capture_view"}
-STEP_KEYS = {"tool", "label"}
+STEP_KEYS = {"tool", "label", "optional"}
 SUMMARY_KEYS = ("new_body", "added_to_body", "cut_bodies", "changes", "volume_change_mm3", "volume_mm3", "status",
                 "check", "problems", "rounds", "round_errors", "edge_count", "mirror", "renamed", "body_removed",
                 "profile_id", "plane_id", "features_created", "built")
@@ -62,6 +63,24 @@ async def _status(text: str) -> None:
         await worker.run(job)
     except Exception:  # noqa: BLE001
         pass
+
+
+def _load_steps(path: str) -> list:
+    """Read a steps list from a .json file (a list, or {"steps": [...]}). Only parsed as data."""
+    p = Path(path)
+    if p.suffix.lower() != ".json":
+        raise ToolError("steps_file must be a .json file.")
+    if not p.is_file():
+        raise ToolError(f"steps_file not found: {p}")
+    try:
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise ToolError(f"steps_file can't be read as JSON: {e}") from None
+    if isinstance(data, dict):
+        data = data.get("steps")
+    if not isinstance(data, list):
+        raise ToolError('steps_file must hold a list of steps or {"steps": [...]}.')
+    return data
 
 
 async def _schemas() -> dict[str, dict]:
@@ -146,6 +165,7 @@ def _prepare(steps: list[dict], document: str, units: str | None, schemas: dict)
             owner = names[0]
         label = step.get("label") or ", ".join(names) or args.get("body") or ""
         calls.append({"n": i, "tool": tool, "label": label, "args": args, "names": names, "refs": refs,
+                      "optional": bool(step.get("optional")),
                       "owner": None if names or args.get("body") else owner})
     return calls, problems
 
@@ -183,13 +203,16 @@ def _select_only(calls: list[dict], wanted: set[str]) -> tuple[list[dict], list[
 
 
 @mcp.tool(annotations=WRITE)
-async def build_steps(document: str, steps: list[dict], units: str | None = None, only: list[str] | None = None,
+async def build_steps(document: str, steps: list[dict] | None = None, steps_file: str | None = None,
+                      units: str | None = None, only: list[str] | None = None,
                       stop_on_error: bool = True, check: bool = True, expected_size: list[float] | None = None,
                       validate_only: bool = False, ctx: Context | None = None) -> dict:
     """Run MANY tool calls of this server on one part in ONE call - the fast way to build a whole model.
     steps = [{"tool": "<tool name>", ...that tool's arguments, optional "label": "text for progress"}, ...]
     e.g. [{"tool": "add_body", "name": "A"}, {"tool": "add_panel", "x_mm": 0, ...},
           {"tool": "add_panels", "panels": [...]}, {"tool": "mirror_body", "body": "A", "new_name": "B", ...}]
+    - steps_file (instead of steps): path of a .json file holding the list (or {"steps": [...]}) - for big
+      generated lists (many sketch points) that would cost too much to send as arguments. Read only.
     - `document` is filled into every step (create the part with new_part first). `units` is added to every step
       whose tool takes units and doesn't set its own.
     - Every step is VALIDATED before anything runs (tool exists, argument names, required arguments); a bad list
@@ -197,6 +220,7 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
     - Each step runs through the normal tool: same safety rules, logged like a single call. Not allowed in a batch:
       build_steps, new_part, close_scratch, capture_view.
     - stop_on_error=true (default): stops at the first failing step and reports it with the steps not run.
+      A step with "optional": true never stops the build (e.g. a round that may not fit): its error is reported.
     - Use an earlier step's result: any argument value "$<step number>.<field>" (dotted for nested fields / list
       indexes), e.g. sketch at step 3 then {"tool": "extrude", "profile_id": "$3.profile_id", ...} or
       {"tool": "loft", "profile_ids": ["$3.profile_id", "$4.profile_id"]}; plane ids: "$2.plane_id".
@@ -207,6 +231,10 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
     Returns per step: n, tool, label, ok, elapsed_s, result summary or error; plus totals. Progress is shown per
     step on Solid Edge's status bar ("SE MCP build: step 3/12: add_panels ...") and sent as MCP progress."""
     t0 = time.perf_counter()
+    if (steps is None) == (steps_file is None):
+        raise ToolError("Give either `steps` or `steps_file`.")
+    if steps_file is not None:
+        steps = _load_steps(steps_file)
     schemas = await _schemas()
     calls, problems = _prepare(steps, document, units, schemas)
     if not steps:
@@ -262,9 +290,11 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
             entry.update(ok=True, result=_short(r))
         except Exception as e:  # noqa: BLE001
             entry.update(ok=False, error=str(e)[:800])
+            if c["optional"]:
+                entry["optional"] = True
         entry["elapsed_s"] = round(time.perf_counter() - ts, 2)
         results.append(entry)
-        if not entry["ok"] and stop_on_error:
+        if not entry["ok"] and stop_on_error and not c["optional"]:
             stopped_at = c["n"]
             break
     await progress(len(results), f"done, {len(results)}/{total} steps" if stopped_at is None

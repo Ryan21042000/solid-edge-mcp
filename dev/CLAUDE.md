@@ -35,10 +35,9 @@ SE MCP/
 - Registration: project `.mcp.json` in BOTH workspaces (SE MCP for live tests, Design Engineer for design work);
   the user approves each once (writing enabledMcpjsonServers myself was blocked). User-scope registration was
   tried and removed. CLI = the VS Code extension's `resources\native-binary\claude.exe` (not on PATH).
-- OPEN (before any release): (a) seating scripts `sofa_kit.py`, `loft_sections.py`, `subd_kit.py` still import
-  `solid_edge_mcp` internals -> make them data-only (like `cushion_stations.py`, which now prints a build_steps
-  step) or turn the methods into generic tools; drop their hard-coded Company template (build_piece.py RETIRED
-  2026-11-30, replaced by the `build_steps` tool); (b) DONE 2026-11-30: live_shape_tools uses build_steps with its
+- OPEN (before any release): (a) 2026-11-30: `sofa_kit.py`, `loft_sections.py`, `cushion_stations.py` are now
+  DATA ONLY (write build_steps steps files; build_piece.py retired). Left: `subd_kit.py` (subdivision cushions +
+  tub, raw COM on server internals + hard-coded Company template) -> needs generic subdivision tools (user to decide); (b) DONE 2026-11-30: live_shape_tools uses build_steps with its
   own fixed fixture (9/9); (c) RUNTIME OPTIMIZATION (user 2026-11-30): `docs/optimization_plan.md` - steps 1-4
   done (0.4.0); next: re-measure a real build, then step 5 with the surfacing work.
 - Release later = a plugin / the SE add-in with an IMPORT-SKILLS feature (memory se-addin-plan).

@@ -70,6 +70,13 @@ def test_stops_at_first_error(fake):
     assert [c[0] for c in f.calls] == ["add_body", "rename_body"]
 
 
+def test_optional_step_does_not_stop(fake):
+    fake(fail={"rename_body"})
+    steps = [STEPS[0], dict(STEPS[1], optional=True), STEPS[2]]
+    out = _run(document="P.par", steps=steps, check=False)
+    assert out["ran"] == 3 and out["failed"] == [2] and out["steps"][1]["optional"] and "stopped_at" not in out
+
+
 def test_continue_and_check(fake):
     f = fake(fail={"rename_body"})
     out = _run(document="P.par", steps=STEPS, stop_on_error=False, expected_size=[1, 2, 3], units="in")
@@ -100,6 +107,18 @@ def test_only_follows_add_body_and_references(fake):
              {"tool": "add_body", "name": "C"}]
     out = _run(document="P.par", steps=steps, only=["A"], check=False)
     assert out["rebuilt"] == ["A", "B"] and [s["n"] for s in out["steps"]] == [1, 2, 3, 4]
+
+
+def test_steps_file(fake, tmp_path):
+    f = fake()
+    p = tmp_path / "steps.json"
+    p.write_text(json.dumps({"steps": STEPS}), encoding="utf-8")
+    out = _run(document="P.par", steps_file=str(p), check=False)
+    assert out["ran"] == 3 and [c[0] for c in f.calls] == ["add_body", "rename_body", "add_body"]
+    with pytest.raises(Exception, match="either"):
+        _run(document="P.par")
+    with pytest.raises(Exception, match=r"\.json"):
+        _run(document="P.par", steps_file=str(tmp_path / "x.txt"))
 
 
 def test_only_rebuilds_just_the_named_panels(fake):
