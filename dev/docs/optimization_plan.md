@@ -65,5 +65,11 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   Correction round: my "fix" changed the X-base shape (user: first version was right) -> restored it, found the
   real cause (sketch_profile spline spacing, G42) and a delete_body leftover (G41) that damaged the part; final
   model in a new part, user OK at ~18:46 (~12 min total incl. the server fix). Rework, not SE, cost the time.
+- 2026-11-30 SECOND MEASURE, PARTNO trestle table (17 bodies: built-up top + edge band + cleats, rails, 4
+  splayed legs, notched half-round caps, stretchers; mirrors, cuts, step refs): drawing read 18:46 -> body list
+  ~18:48 -> user "Go" -> new_part 19:13:14 -> build_steps (stopped at step 6: cuts can't be symmetric) -> fixed
+  steps, `only` rebuild of legs/caps/stretchers -> done + checked 19:13:54. Go -> finished model ~1 min; SE time
+  0.4 min; 35 calls incl. inner steps, no gap > 15 s. First time right on shape (sizes exact, volumes = hand).
+  Old way for comparison: credenza 159 calls / 71 min.
 - Next: re-measure the next real build with runtime_stats.py; then step 5 (more shape builders / surfacing)
   together with the surfacing work. Optional 8 (fast mode) only if the user asks.
