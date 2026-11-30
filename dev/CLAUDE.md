@@ -29,10 +29,11 @@ SE MCP/
   (no sys.path hacks). New tool = add it to the right `tools/<area>.py`; new module in `core/` or `se/`.
 - **The server collaborates with the USER'S workspace** (user 2026-11-30): users open their own workspace (own
   CLAUDE.md, standards, skills); server = tools, domain skills = methods + defaults, workspace = company standards
-  (precedence: user's words > workspace > skill defaults, written in both skills). Claude Code registration is
-  USER scope (`claude mcp add --scope user solid-edge -- <venv python> -m solid_edge_mcp`); no project
-  `.mcp.json` anywhere (removed from SE MCP, solid-edge-mcp and Design Engineer). CLI = the VS Code extension's
-  `resources\native-binary\claude.exe` (not on PATH). Done: user-scope registration, precedence in both skills.
+  (precedence: user's words > workspace > skill defaults, written in both skills). Claude Code registration =
+  PROJECT scope, `SE MCP\.mcp.json` only (user chose B 2026-11-30: DE sessions don't load the tools; user-scope
+  registration was tried and removed; no .mcp.json in solid-edge-mcp\ or Design Engineer). Approval of the
+  project server is the USER's action (writing enabledMcpjsonServers was blocked). CLI = the VS Code extension's
+  `resources\native-binary\claude.exe` (not on PATH). Plugin = later, for releasing to other users.
   **DECISION (user 2026-11-30): keep SE MCP and the Design Engineer workspace SEPARATE.** SE MCP (server + casegoods
   / seating skills, kept here in `.claude/skills`, NOT moved to user level / plugin) does the DESIGN work; the DE
   workspace (redline / spec / design-helper, Company knowledge) does its own work. Don't merge, don't propose junctions or a

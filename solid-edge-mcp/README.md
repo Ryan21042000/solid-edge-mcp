@@ -73,17 +73,14 @@ Add to `%APPDATA%\Claude\claude_desktop_config.json` (merge into the existing fi
 
 Then **fully quit** Claude desktop (tray icon → Quit) and start it again. Solid Edge must be running when you use the tools.
 
-## Register in Claude Code (once per user, every workspace)
+## Register in Claude Code
 
-The server works with whatever workspace the user opens (their own CLAUDE.md, skills, standards); register it at
-USER scope so every workspace has it, instead of a `.mcp.json` per project:
+Project scope: the workspace's `.mcp.json` (here `SE MCP\.mcp.json`) starts the server with
+`.venv\Scripts\python.exe -m solid_edge_mcp`; approve it once when Claude Code asks (or in `/mcp`). Only that
+workspace loads the tools. To make it available in every workspace instead:
+`claude mcp add --scope user solid-edge -- "<venv python>" -m solid_edge_mcp` (and remove the project file).
 
-```
-claude mcp add --scope user solid-edge -- "C:\RYAN\SE MCP\solid-edge-mcp\.venv\Scripts\python.exe" -m solid_edge_mcp
-claude mcp get solid-edge        # Scope: User config, Status: Connected
-```
-
-Run `/mcp` (reconnect) in open sessions after a server change. Don't also add a project `.mcp.json` for it.
+Run `/mcp` (reconnect) in open sessions after a server change.
 
 ## Tools (Phase 2, read-only)
 
