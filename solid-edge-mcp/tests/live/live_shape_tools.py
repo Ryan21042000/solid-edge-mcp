@@ -8,7 +8,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[3] / ".claude" / "skills" / "seating" / "scripts"
+# TEMPORARY (2026-11-30): the seating skill moved to the user's workspace; this test still borrows its runner.
+# TODO: give the test its own fixture that calls the tools directly (no dependency on any skill).
+SKILL = Path(r"C:\RYAN\Design Engineer\.claude\skills\seating\scripts")
 sys.path.insert(0, str(SKILL))
 import build_piece  # noqa: E402
 import sofa_kit as k  # noqa: E402
