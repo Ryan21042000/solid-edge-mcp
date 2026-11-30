@@ -105,6 +105,9 @@ come from the user or the client's skills, not from the server.
 - MANY STEPS AT ONCE: build_steps(document, steps=[{"tool": ..., args}, ...]) runs a whole planned build in one
   call (validated first, stops at the first error, check_design at the end). Use it once the plan is agreed
   instead of one call per step; `only=[names]` rebuilds just those bodies. Single calls stay best for exploring.
+- SUBDIVISION (smooth organic bodies from a cage): soft_block = a soft rounded block in one call; or step by step
+  subd_start -> subd_loop_cut (all loops first) -> subd_move (mode lift = extrude, tip = shape; select cage faces /
+  edges by regions, dry_run first) -> subd_crease (optional) -> subd_finish(name) = a named design body.
 - Results carry `elapsed_s` (seconds the call spent in Solid Edge): use it to estimate how long the remaining
   steps of a build will take.
 - Every write returns `changes` (bodies created / volume changes / unchanged). Compare against the volume you

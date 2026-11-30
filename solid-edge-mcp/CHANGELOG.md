@@ -2,6 +2,13 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.5.0 - 2026-11-30
+Subdivision tools (61 tools): `subd_start`, `subd_loop_cut`, `subd_move` (region selection, tip / lift, dry_run),
+`subd_crease`, `subd_finish`, builder `soft_block`. Generic versions of the user workspace's raw-COM subdivision
+script (now data only: it writes build_steps files). Cage faces after moves can be twisted (non-planar): they are
+found by their straight edges. live_subdivision 15/15 (online): tub recipe from the generic tools = 276.0 L, as
+the old script.
+
 ## 0.4.0 - 2026-11-30
 - OLE message filter (core/message_filter.py): calls Solid Edge rejects as busy are resent for up to 30 s, writes included; `busy_waited_s` in results.
 - New tool `show_bodies` (show / hide / isolate design bodies of a scratch part; 55 tools).

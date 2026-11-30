@@ -73,3 +73,6 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   Old way for comparison: credenza 159 calls / 71 min.
 - Next: re-measure the next real build with runtime_stats.py; then step 5 (more shape builders / surfacing)
   together with the surfacing work. Optional 8 (fast mode) only if the user asks.
+- 2026-11-30 step 5 part A DONE (server 0.5.0, user "build both subd_kit and the surfacing work now"):
+  subdivision tools + soft_block; tub 10 steps 9 s, 4 soft blocks 39 s via build_steps. Part B = surfacing tools
+  (G37 method) - after the user's review of part A.

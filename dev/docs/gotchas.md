@@ -556,6 +556,11 @@ blog). API = makepy Part typelib:
   - Typelib also has `SubdivisionFeature.AddBox/AddSphere/AddCylinder/AddTorus` (more bodies in one feature),
     `CreateBridge`, `DeleteCageElements`, `FillCage`, `AlignCageVerticesToCurve` - not tried yet.
   - First real piece: TUB CHAIR SHELL (spike 12 = `subd_kit.py tub`, reproduced exactly: 276 L, 58 quads).
+- **2026-11-30 server tools (0.5.0, se/subdivision.py + tools/subdivision.py):** subd_start / subd_loop_cut /
+  subd_move / subd_crease / subd_finish / soft_block. Found while porting: after TIP moves some cage quads are
+  TWISTED (non-planar geometry type), so "planar feature faces" misses them (soft block: 34 of 54 found) ->
+  cage faces = planar OR 4 straight edges; cage face count from the cage BODY (cages[0].Faces(1).Count).
+  live_subdivision 15/15 online; the tub from generic region selections = 276.0 L exactly.
 
 - **2026-11-28 GR-100 sofa (first real subdivision CUSHIONS, `.claude/skills/seating/scripts/subd_kit.py
   build_cushion` + `example_gr100_cushions.py`):** soft box cushion = smooth cube cage + support loops ~1" from every

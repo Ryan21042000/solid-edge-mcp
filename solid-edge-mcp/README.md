@@ -106,6 +106,12 @@ Run `/mcp` (reconnect) in open sessions after a server change.
 it stops at the first error with the steps not run, reports MCP progress per step and ends with `check_design`.
 `only=[body names]` deletes and rebuilds just those bodies. A 6-step box builds in about 3 s.
 
+**Subdivision** (0.5.0): `soft_block` (a soft rounded block with a domed top, bulged sides, optional taper, in one
+call, ~10 s) and the step tools `subd_start` (smooth cube cage) -> `subd_loop_cut` (edge loops at exact positions)
+-> `subd_move` (cage faces / edges picked by regions; tip = move, lift = extrude; dry_run) -> `subd_crease` (edge
+sharpness 0-3) -> `subd_finish` (the smooth body becomes a named design body). Live test:
+`tests/live/live_subdivision.py`.
+
 ### Two working environments (2026-11-27)
 
 The server works in one of two environments, decided by Solid Edge's title bar (`src/solid_edge_mcp/core/environment.py`
