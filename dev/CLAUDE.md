@@ -118,6 +118,12 @@ Hard bans found in Phase 0:
   After that (not yet reconnected at the time): show_bodies (55 tools), OLE message filter (G44). ONLINE regression
   2026-11-30 (TC on, in-process with these): live_online 30/30 incl. build_steps + thin_wall + show_bodies online
   and refusals on a foreign unsaved part.
+  **0.6.0 loaded (reconnected 2026-11-30 late): 69 tools** = + subdivision (0.5.0: subd_start / subd_loop_cut /
+  subd_move / subd_crease / subd_finish / soft_block) + surfacing (0.6.0: curve_3d, cross_curve, surface_patch,
+  extrude_surface, skin_surface, surfaces_to_solid, cut_with_surface, list_surfaces). Regression 2026-11-30:
+  ONLINE live_online 30/30, live_subdivision 15/15, live_surfacing 8/8; OFFLINE live_subdivision 15/15,
+  live_surfacing 8/8, live_build_steps 10/10, live_hollow 13/13, live_shape_tools 9/9, live_phase3 14/14,
+  live_design_tools 15/15, live_measure_reply 5/5. Next real use: a surfaced shell build (design session in DE).
 - Design work (learning to model through teaching pieces) now runs in `C:\RYAN\Design Engineer`: its CLAUDE.md
   holds the design rules, `.knowledge\solid_edge_design_log.md` the full learning log (moved verbatim from here).
   Here: build the tools those sessions ask for (e.g. surfacing tools once the method is accepted).
