@@ -24,8 +24,10 @@ SE MCP/
   (no sys.path hacks). New tool = add it to the right `tools/<area>.py`; new module in `core/` or `se/`.
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
-- Version control: git NOT installed yet (user 2026-11-30); `.gitignore` ready at the root. Never push to GitHub
-  without the user's explicit OK (company code; drawings never).
+- Version control: local git repo at `SE MCP\` (branch main, first commit 2026-11-30). Git = Portable Git at
+  `C:\Users\tadoan\AppData\Local\Programs\Git\cmd\git.exe` (on the user PATH; older shells need the full path).
+  Commit after each finished step. No remote: never push to GitHub without the user's explicit OK (company code;
+  drawings never).
 
 ## Safety rules (non-negotiable, from the plan)
 
