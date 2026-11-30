@@ -51,4 +51,7 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   live 8/8. Still to do for open item (a): switch the Design Engineer seating skill from build_piece.py to
   build_steps (the `cushion` recipe step = run cushion_stations.py first, then a profile_loft step), then retire
   build_piece.py; sofa_kit / loft_sections / subd_kit remain.
-- Next: re-measure the next real build with runtime_stats.py; then step 2 (status-bar progress).
+- 2026-11-30: seating skill switched to build_steps (cushion_stations.py prints a profile_loft step with "name");
+  build_piece.py deleted from Design Engineer (git history keeps it); live_shape_tools rewritten on build_steps with
+  a fixed fixture, 9/9 (loft 5.0 s of 7.1 s).
+- Next: re-measure the next real build with runtime_stats.py; step 2 (status-bar progress).

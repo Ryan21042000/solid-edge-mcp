@@ -35,12 +35,12 @@ SE MCP/
 - Registration: project `.mcp.json` in BOTH workspaces (SE MCP for live tests, Design Engineer for design work);
   the user approves each once (writing enabledMcpjsonServers myself was blocked). User-scope registration was
   tried and removed. CLI = the VS Code extension's `resources\native-binary\claude.exe` (not on PATH).
-- OPEN (before any release): (a) seating scripts `build_piece.py`, `sofa_kit.py`, `loft_sections.py`,
-  `subd_kit.py` still import `solid_edge_mcp` internals -> make them data-only (like `cushion_stations.py`) or turn
-  the methods into generic tools; drop their hard-coded Company template; (b) `tests/live/live_shape_tools.py` borrows
-  the seating runner from Design Engineer -> give it its own fixture; (c) RUNTIME OPTIMIZATION before the
-  real-work test release (user 2026-11-30): `docs/optimization_plan.md` (progress messages, status-bar progress,
-  elapsed_s logging, generic `build_steps` batch tool = biggest win and also closes (a)).
+- OPEN (before any release): (a) seating scripts `sofa_kit.py`, `loft_sections.py`, `subd_kit.py` still import
+  `solid_edge_mcp` internals -> make them data-only (like `cushion_stations.py`, which now prints a build_steps
+  step) or turn the methods into generic tools; drop their hard-coded Company template (build_piece.py RETIRED
+  2026-11-30, replaced by the `build_steps` tool); (b) DONE 2026-11-30: live_shape_tools uses build_steps with its
+  own fixed fixture (9/9); (c) RUNTIME OPTIMIZATION (user 2026-11-30): `docs/optimization_plan.md` - steps 1, 3,
+  4 done; next step 2 (status-bar progress).
 - Release later = a plugin / the SE add-in with an IMPORT-SKILLS feature (memory se-addin-plan).
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
