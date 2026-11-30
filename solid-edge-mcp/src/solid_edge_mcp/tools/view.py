@@ -64,3 +64,16 @@ async def show_sketches(document: str, visible: bool = False) -> dict:
     args = {"document": document, "visible": visible}
     return await _write(lambda app: design.set_sketches_visible(_scratch_doc(app, document), visible),
                         "show_sketches", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def show_bodies(document: str, bodies: list[str] | None = None, visible: bool = True,
+                      only: bool = False) -> dict:
+    """Show or hide design bodies of a scratch part (display only, like the eye icon in PathFinder).
+    bodies=None -> all bodies. only=true -> the named bodies get `visible` and EVERY OTHER body the opposite:
+    show_bodies(doc, ["A"], only=true) isolates body A; show_bodies(doc) shows everything again.
+    Returns the visible / hidden body names. Show everything again when done: hidden bodies are skipped
+    by measure_bodies (visible_only) and invisible to the user."""
+    args = {"document": document, "bodies": bodies, "visible": visible, "only": only}
+    return await _write(lambda app: design.set_bodies_visible(_scratch_doc(app, document), bodies, visible, only),
+                        "show_bodies", args)

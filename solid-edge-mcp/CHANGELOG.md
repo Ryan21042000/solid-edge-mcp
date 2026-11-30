@@ -3,6 +3,7 @@
 The server is under construction; versions are internal milestones, not releases.
 
 ## 0.4.0 - 2026-11-30
+- New tool `show_bodies` (show / hide / isolate design bodies of a scratch part; 55 tools).
 
 New tool `build_steps` (optimization plan step 4, 53 tools): runs a list of this server's tool calls on one part
 in one call. Validates every step before anything runs, fills in `document` / `units`, MCP progress per step,
