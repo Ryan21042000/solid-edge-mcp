@@ -47,4 +47,8 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   buckets, top tools). Unit test `test_timing_in_results_and_logs`. Needs /mcp reconnect.
 - 2026-11-30 step 1 DONE: progress-message rule in Design Engineer CLAUDE.md (Process) - plan line before a build,
   one line per step, captures at milestones (also covers 7).
-- Next: step 4 `build_steps`; re-measure the next real build with runtime_stats.py.
+- 2026-11-30 step 4 DONE (server 0.4.0): `build_steps` tool (tools/batch.py), unit tests test_build_steps.py,
+  live 8/8. Still to do for open item (a): switch the Design Engineer seating skill from build_piece.py to
+  build_steps (the `cushion` recipe step = run cushion_stations.py first, then a profile_loft step), then retire
+  build_piece.py; sofa_kit / loft_sections / subd_kit remain.
+- Next: re-measure the next real build with runtime_stats.py; then step 2 (status-bar progress).

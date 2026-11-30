@@ -1,4 +1,4 @@
-"""Tool registry checks (no Solid Edge needed: importing the server doesn't attach to Solid Edge)."""
+﻿"""Tool registry checks (no Solid Edge needed: importing the server doesn't attach to Solid Edge)."""
 import asyncio
 import os
 import re
@@ -18,7 +18,7 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 52
+    assert len(_tools()) == 53
 
 
 def test_every_tool_documented():

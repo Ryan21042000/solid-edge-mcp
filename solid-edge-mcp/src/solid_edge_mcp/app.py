@@ -102,6 +102,9 @@ come from the user or the client's skills, not from the server.
   Named presets (seeded from the user's Hole 'Saved Settings'): list_hole_settings, then
   add_hole_feature(setting="...") with just body / face / positions.
 - Longer / shorter: set_length(body, length, grow="end" | "start" | "symmetric") (plates, rods, tubes alike).
+- MANY STEPS AT ONCE: build_steps(document, steps=[{"tool": ..., args}, ...]) runs a whole planned build in one
+  call (validated first, stops at the first error, check_design at the end). Use it once the plan is agreed
+  instead of one call per step; `only=[names]` rebuilds just those bodies. Single calls stay best for exploring.
 - Results carry `elapsed_s` (seconds the call spent in Solid Edge): use it to estimate how long the remaining
   steps of a build will take.
 - Every write returns `changes` (bodies created / volume changes / unchanged). Compare against the volume you

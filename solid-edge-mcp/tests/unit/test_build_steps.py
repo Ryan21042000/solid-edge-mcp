@@ -1,0 +1,93 @@
+"""build_steps without Solid Edge: validation, document/units fill-in, stop-on-error, `only` rebuild order."""
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from solid_edge_mcp import app, server  # noqa: F401  (server registers every tool)
+from solid_edge_mcp.tools import batch
+
+
+def _run(**kw):
+    return asyncio.run(batch.build_steps(**kw))
+
+
+def test_bad_steps_change_nothing():
+    out = _run(document="P.par", steps=[{"tool": "add_body", "name": "A"},
+                                        {"tool": "no_such_tool"},
+                                        {"tool": "add_body", "nmae": "B"},
+                                        {"tool": "new_part", "template": "x"},
+                                        {"tool": "add_body", "name": "C", "document": "Other.par"}])
+    assert out["ran"] == 0
+    joined = " | ".join(out["problems"])
+    assert "unknown tool 'no_such_tool'" in joined and "['nmae']" in joined
+    assert "new_part can't run" in joined and "don't pass another one" in joined
+
+
+def test_validate_only_fills_document_and_units():
+    out = _run(document="P.par", units="in", validate_only=True,
+               steps=[{"tool": "add_body", "name": "A", "label": "case"},
+                      {"tool": "add_panel", "x_mm": 0, "y_mm": 0, "z_mm": 0, "width_mm": 1, "depth_mm": 1, "height_mm": 1}])
+    assert out["valid"] and out["plan"][0] == "1. add_body case"
+    calls, problems = batch._prepare([{"tool": "add_panel", "x_mm": 0, "y_mm": 0, "z_mm": 0, "width_mm": 1, "depth_mm": 1,
+                                       "height_mm": 1}], "P.par", "in", asyncio.run(batch._schemas()))
+    assert not problems and calls[0]["args"]["document"] == "P.par" and "units" not in calls[0]["args"]
+
+
+class FakeCalls:
+    """Stands in for mcp.call_tool: records calls, fails the tools in `fail`."""
+
+    def __init__(self, fail=(), bodies=()):
+        self.calls, self.fail, self.bodies = [], set(fail), list(bodies)
+
+    async def __call__(self, name, args, context=None):
+        self.calls.append((name, args))
+        if name in self.fail:
+            return SimpleNamespace(is_error=True, content=[SimpleNamespace(type="text", text=f"{name} broke")])
+        payload = {"design_bodies": [{"name": b} for b in self.bodies]} if name == "list_bodies" else {"ok": name}
+        return SimpleNamespace(is_error=False, content=[SimpleNamespace(type="text", text=json.dumps(payload))])
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    def make(**kw):
+        f = FakeCalls(**kw)
+        monkeypatch.setattr(app.mcp, "call_tool", f)
+        return f
+    return make
+
+
+STEPS = [{"tool": "add_body", "name": "A"}, {"tool": "rename_body", "old_name": "A", "new_name": "B"},
+         {"tool": "add_body", "name": "C"}]
+
+
+def test_stops_at_first_error(fake):
+    f = fake(fail={"rename_body"})
+    out = _run(document="P.par", steps=STEPS, check=False)
+    assert out["ran"] == 2 and out["stopped_at"] == 2 and out["failed"] == [2]
+    assert out["steps"][1]["error"] == "rename_body broke" and out["not_run"] == ["3. add_body C"]
+    assert [c[0] for c in f.calls] == ["add_body", "rename_body"]
+
+
+def test_continue_and_check(fake):
+    f = fake(fail={"rename_body"})
+    out = _run(document="P.par", steps=STEPS, stop_on_error=False, expected_size=[1, 2, 3], units="in")
+    assert out["ran"] == 3 and out["failed"] == [2]
+    assert f.calls[-1] == ("check_design", {"document": "P.par", "units": "in", "expected_size": [1, 2, 3]})
+
+
+def test_only_rebuilds_just_the_named_panels(fake):
+    f = fake(bodies=["P1", "P2", "P3"])
+    steps = [{"tool": "add_panels", "panels": [{"name": n} for n in ("P1", "P2", "P3")]}]
+    out = _run(document="P.par", steps=steps, only=["P2"], check=False)
+    assert out["rebuilt"] == ["P2"]
+    assert f.calls[-1] == ("add_panels", {"document": "P.par", "panels": [{"name": "P2"}]})
+
+
+def test_only_deletes_then_reruns(fake):
+    f = fake(bodies=["A", "C"])
+    out = _run(document="P.par", steps=STEPS, only=["C"], check=False)
+    assert out["rebuilt"] == ["C"] and out["ran"] == 1
+    assert [c[0] for c in f.calls] == ["list_bodies", "delete_body", "add_body"]
+    assert f.calls[1][1] == {"document": "P.par", "body": "C", "dry_run": False}

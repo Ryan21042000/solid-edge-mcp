@@ -2,6 +2,14 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.4.0 - 2026-11-30
+
+New tool `build_steps` (optimization plan step 4, 53 tools): runs a list of this server's tool calls on one part
+in one call. Validates every step before anything runs, fills in `document` / `units`, MCP progress per step,
+stop-on-error with `not_run`, `only=[bodies]` rebuild (multi-panel steps rebuild just the named panels),
+check_design at the end, per-step `elapsed_s`. Not allowed inside: build_steps, new_part, close_scratch,
+capture_view. Live test `tests/live/live_build_steps.py` 8/8 (6-step build 2.8 s).
+
 ## 0.3.0 - 2026-11-30
 
 Runtime measuring (optimization plan step 3).

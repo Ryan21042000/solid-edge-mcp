@@ -101,6 +101,11 @@ Run `/mcp` (reconnect) in open sessions after a server change.
 
 ## Tools (Phase 3, write: scratch documents only)
 
+`build_steps` runs a whole list of the tool calls below on one part in ONE call: every step is validated first
+(tool, argument names, required arguments), each step goes through the normal tool (same safety rules and logs),
+it stops at the first error with the steps not run, reports MCP progress per step and ends with `check_design`.
+`only=[body names]` deletes and rebuilds just those bodies. A 6-step box builds in about 3 s.
+
 ### Two working environments (2026-11-27)
 
 The server works in one of two environments, decided by Solid Edge's title bar (`src/solid_edge_mcp/core/environment.py`
