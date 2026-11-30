@@ -32,9 +32,12 @@ SE MCP/
   (precedence: user's words > workspace > skill defaults, written in both skills). Claude Code registration is
   USER scope (`claude mcp add --scope user solid-edge -- <venv python> -m solid_edge_mcp`); no project
   `.mcp.json` anywhere (removed from SE MCP, solid-edge-mcp and Design Engineer). CLI = the VS Code extension's
-  `resources\native-binary\claude.exe` (not on PATH). Plan: (1) user-scope registration DONE, (4) precedence DONE,
-  (2) skills as a plugin / user-level, (3) seating scripts stop importing server internals (data-only scripts like
-  cushion_stations.py, or new generic tools; also drop their hard-coded Company template).
+  `resources\native-binary\claude.exe` (not on PATH). Done: user-scope registration, precedence in both skills.
+  **DECISION (user 2026-11-30): keep SE MCP and the Design Engineer workspace SEPARATE.** SE MCP (server + casegoods
+  / seating skills, kept here in `.claude/skills`, NOT moved to user level / plugin) does the DESIGN work; the DE
+  workspace (redline / spec / design-helper, Company knowledge) does its own work. Don't merge, don't propose junctions or a
+  plugin unless the user asks. Still open (low priority): seating scripts stop importing server internals
+  (data-only scripts like cushion_stations.py, or new generic tools; drop their hard-coded Company template).
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
 - Version control: local git repo at `SE MCP\` (branch main, first commit 2026-11-30). Git = Portable Git at
