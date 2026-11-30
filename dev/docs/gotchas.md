@@ -762,4 +762,5 @@ few seconds).
 - Live, SE did NOT reject calls in these cases (filter never triggered): Options dialog open, File Open dialog
   open (calls ran normally), and SE busy serving another process (large captures back to back): calls QUEUED and
   waited up to 7.3 s, then succeeded. So most "busy" states just slow a call down (see elapsed_s); rejections
-  (G3) need some other state, e.g. a UI command in progress - not reproduced yet.
+  (G3) were not reproduced: a UI command waiting for input (user test) also left calls running normally.
+  The filter stays as a safety net; no further busy work planned unless a rejection shows up in calls.log.
