@@ -114,7 +114,8 @@ come from the user or the client's skills, not from the server.
 - add_round defaults to dry_run=true: check the matched edges first, then repeat with dry_run=false.
   add_chamfer works the same way (on_face="top" = all edges around the top; setback2 / angle_deg for unequal).
 - measure_bodies gives the overall size of what is shown; its `reply` field is a ready-to-show table.
-- If Solid Edge reports busy, a dialog or command is probably open; ask the user to finish it.
+- Solid Edge busy (a dialog or command open): every call waits up to 30 s for it (`busy_waited_s` in the result
+  says it waited). If it still reports busy, ask the user to finish or cancel the open dialog / command.
 """
 
 mcp = MCPServer("solid-edge", instructions=INSTRUCTIONS)

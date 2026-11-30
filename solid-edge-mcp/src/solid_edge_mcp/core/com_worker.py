@@ -25,6 +25,8 @@ import pywintypes
 import win32com.client
 from win32com.client import gencache
 
+from .message_filter import MessageFilter
+
 log = logging.getLogger(__name__)
 
 # HRESULTs (signed 32-bit, as pywin32 reports them)
@@ -106,6 +108,8 @@ class ComWorker:
         self._app: Any = None
         self._busy_timeout_s = busy_timeout_s
         self.thread_id: int | None = None
+        # OLE message filter: COM resends a call SE rejected as busy (safe for writes: a rejected call never ran)
+        self.message_filter = MessageFilter(busy_timeout_s)
 
     # ---- public API -------------------------------------------------------
     def start(self) -> None:
@@ -138,6 +142,10 @@ class ComWorker:
         pythoncom.CoInitialize()  # STA
         self.thread_id = threading.get_ident()
         try:
+            try:
+                self.message_filter.register()
+            except OSError as e:  # fall back to the whole-job retry for reads
+                log.warning("OLE message filter not registered: %s", e)
             self._ensure_wrappers()
             while True:
                 try:
@@ -151,6 +159,10 @@ class ComWorker:
                     self._execute(job)
         finally:
             self._app = None
+            try:
+                self.message_filter.revoke()
+            except OSError:
+                pass
             pythoncom.CoUninitialize()
 
     def _ensure_wrappers(self) -> None:
@@ -174,9 +186,13 @@ class ComWorker:
         deadline = time.monotonic() + self._busy_timeout_s
         delay = 0.25
         reattached = False
+        self.message_filter.reset_stats()
         while True:
             try:
                 result = job.fn(self._get_app())
+                busy = self.message_filter.reset_stats()
+                if busy["busy_retries"] and isinstance(result, dict):
+                    result["busy_waited_s"] = round(busy["busy_waited_ms"] / 1000, 1)
                 job.future.set_result(result)
                 return
             except pywintypes.com_error as e:

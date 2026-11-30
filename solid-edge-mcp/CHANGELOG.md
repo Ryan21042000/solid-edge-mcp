@@ -3,6 +3,7 @@
 The server is under construction; versions are internal milestones, not releases.
 
 ## 0.4.0 - 2026-11-30
+- OLE message filter (core/message_filter.py): calls Solid Edge rejects as busy are resent for up to 30 s, writes included; `busy_waited_s` in results.
 - New tool `show_bodies` (show / hide / isolate design bodies of a scratch part; 55 tools).
 
 New tool `build_steps` (optimization plan step 4, 53 tools): runs a list of this server's tool calls on one part

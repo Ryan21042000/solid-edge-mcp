@@ -753,3 +753,13 @@ few seconds).
 - View.ApplyNamedView("Bottom") -> E_INVALIDARG (0x80070057) on a Company template part. capture_view / rotate_view
   now fall back to the opposite named view + RotateCamera 180 deg (bottom: about screen_right; back / left: about
   screen up). All 9 views capture on that part.
+
+## G44. Busy handling: OLE message filter ([LIVE], 2026-11-30)
+- core/message_filter.py = IMessageFilter built with ctypes (pywin32 has no CoRegisterMessageFilter), registered
+  on the COM worker thread: RetryRejectedCall resends a call SE rejects with SERVERCALL_RETRYLATER every 100 ms up
+  to 30 s (safe for writes: a rejected call never ran); results get `busy_waited_s` when it waited. Unit-tested
+  through the vtable + register/revoke on a real STA thread.
+- Live, SE did NOT reject calls in these cases (filter never triggered): Options dialog open, File Open dialog
+  open (calls ran normally), and SE busy serving another process (large captures back to back): calls QUEUED and
+  waited up to 7.3 s, then succeeded. So most "busy" states just slow a call down (see elapsed_s); rejections
+  (G3) need some other state, e.g. a UI command in progress - not reproduced yet.
