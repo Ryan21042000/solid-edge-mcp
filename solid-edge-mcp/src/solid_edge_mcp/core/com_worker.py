@@ -111,6 +111,10 @@ class ComWorker:
     def start(self) -> None:
         self._thread.start()
 
+    @property
+    def running(self) -> bool:
+        return self._thread.is_alive()
+
     def stop(self, timeout: float = 5.0) -> None:
         self._q.put(None)
         self._thread.join(timeout)

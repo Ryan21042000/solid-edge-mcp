@@ -39,8 +39,8 @@ SE MCP/
   `solid_edge_mcp` internals -> make them data-only (like `cushion_stations.py`, which now prints a build_steps
   step) or turn the methods into generic tools; drop their hard-coded Company template (build_piece.py RETIRED
   2026-11-30, replaced by the `build_steps` tool); (b) DONE 2026-11-30: live_shape_tools uses build_steps with its
-  own fixed fixture (9/9); (c) RUNTIME OPTIMIZATION (user 2026-11-30): `docs/optimization_plan.md` - steps 1, 3,
-  4 done; next step 2 (status-bar progress).
+  own fixed fixture (9/9); (c) RUNTIME OPTIMIZATION (user 2026-11-30): `docs/optimization_plan.md` - steps 1-4
+  done (0.4.0); next: re-measure a real build, then step 5 with the surfacing work.
 - Release later = a plugin / the SE add-in with an IMPORT-SKILLS feature (memory se-addin-plan).
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.

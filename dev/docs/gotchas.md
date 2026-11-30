@@ -717,3 +717,10 @@ All synchronous (ModelingModeType 1), fresh scratch part, results immediate.
 `C:\Solid Edge 2026\SDK` only contains a readme pointing to Support Center (`SDK_2026_English.exe`). **[LIVE]**
 The new docs site (`docs.sws.siemens.com`) requires login. The old ST6/ST7 pages are public and still accurate for these core interfaces.
 Optional: if you download `SESDK.chm`, I'll index it for later phases.
+
+## G40. Status bar text from the API ([LIVE], 2026-11-30)
+`Application.StatusBar` reads and writes the status bar text (UI only, no document touched; spikes
+`dev/explore/statusbar_spike.py`, `statusbar_after_build.py`). Solid Edge overwrites it with its own prompt after
+some commands (after add_body: "Click 'Draw' commands and create a closed sketch ..."), and closing a document
+clears it. So build_steps sets the text BEFORE every step and once at the end ("done, N/N steps"); the end text
+stays until Solid Edge writes its own. During a long step the user may see Solid Edge's prompt instead.

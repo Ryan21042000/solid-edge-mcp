@@ -12,7 +12,7 @@ from typing import Any
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ..app import WRITE, _log_call, log, mcp
+from ..app import WRITE, _log_call, log, mcp, worker
 
 # Not allowed inside a batch: no nesting, no new / closed documents, no images (a batch returns text only).
 NOT_IN_BATCH = {"build_steps", "new_part", "close_scratch", "capture_view"}
@@ -48,6 +48,19 @@ def _names(step: dict) -> list[str]:
     out = [step[k] for k in ("name", "new_name", "mirror_name") if isinstance(step.get(k), str)]
     out += [p["name"] for p in step.get("panels", []) if isinstance(p, dict) and p.get("name")]
     return out
+
+
+async def _status(text: str) -> None:
+    """Show `text` on Solid Edge's status bar (Application.StatusBar: UI only, no document touched; spike
+    dev/explore/statusbar_spike.py). Best effort: a failure never stops the build."""
+    def job(app: Any) -> None:
+        app.StatusBar = text
+    if not worker.running:  # unit tests: no COM thread
+        return
+    try:
+        await worker.run(job)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 async def _schemas() -> dict[str, dict]:
@@ -105,8 +118,8 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
     - only=[body names]: rebuild just the steps that create those bodies (name / new_name / mirror_name / panel
       names, or `body` for steps that change one): each such body is deleted first, then its steps run again.
     - check=true: check_design at the end (expected_size optional, in `units`).
-    Returns per step: n, tool, label, ok, elapsed_s, result summary or error; plus totals. Progress is reported
-    per step as MCP progress notifications."""
+    Returns per step: n, tool, label, ok, elapsed_s, result summary or error; plus totals. Progress is shown per
+    step on Solid Edge's status bar ("SE MCP build: step 3/12: add_panels ...") and sent as MCP progress."""
     t0 = time.perf_counter()
     schemas = await _schemas()
     calls, problems = _prepare(steps, document, units, schemas)
@@ -135,6 +148,7 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
     total = len(calls)
 
     async def progress(done: int, msg: str) -> None:
+        await _status(f"SE MCP build: {msg} ({time.perf_counter() - t0:.0f} s)")
         if ctx is None:
             return
         try:
@@ -169,7 +183,8 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
         if not entry["ok"] and stop_on_error:
             stopped_at = c["n"]
             break
-    await progress(len(results), "done" if stopped_at is None else f"stopped at step {stopped_at}")
+    await progress(len(results), f"done, {len(results)}/{total} steps" if stopped_at is None
+                   else f"STOPPED at step {stopped_at} (error)")
 
     out: dict = {"document": document, "ran": len(results), "of": total,
                  "failed": [r["n"] for r in results if not r["ok"]], "steps": results}

@@ -54,4 +54,8 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
 - 2026-11-30: seating skill switched to build_steps (cushion_stations.py prints a profile_loft step with "name");
   build_piece.py deleted from Design Engineer (git history keeps it); live_shape_tools rewritten on build_steps with
   a fixed fixture, 9/9 (loft 5.0 s of 7.1 s).
-- Next: re-measure the next real build with runtime_stats.py; step 2 (status-bar progress).
+- 2026-11-30 step 2 DONE (in 0.4.0): build_steps writes "SE MCP build: step i/N: tool label (t s)" to
+  Application.StatusBar before every step and "done" / "STOPPED" at the end. SE overwrites it with its own prompts
+  after some commands (G40). Single tool calls don't show status (they are short).
+- Next: re-measure the next real build with runtime_stats.py; then step 5 (more shape builders / surfacing)
+  together with the surfacing work. Optional 8 (fast mode) only if the user asks.

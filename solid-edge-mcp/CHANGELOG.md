@@ -9,6 +9,9 @@ in one call. Validates every step before anything runs, fills in `document` / `u
 stop-on-error with `not_run`, `only=[bodies]` rebuild (multi-panel steps rebuild just the named panels),
 check_design at the end, per-step `elapsed_s`. Not allowed inside: build_steps, new_part, close_scratch,
 capture_view. Live test `tests/live/live_build_steps.py` 8/8 (6-step build 2.8 s).
+- build_steps shows progress on Solid Edge's status bar ("SE MCP build: step 3/12: add_panels ... (5 s)", then
+  "done, N/N steps" or "STOPPED at step n"); UI only (plan step 2, gotchas G40).
+- `tests/live/live_shape_tools.py` runs on build_steps with its own fixed fixture (no skill dependency), 9/9.
 
 ## 0.3.0 - 2026-11-30
 
