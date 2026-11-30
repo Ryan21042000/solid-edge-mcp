@@ -111,8 +111,8 @@ Hard bans found in Phase 0:
   edit_body, check_design, measure_bodies, holes + hole settings, planes, mirror, pattern, revolve/loft/sweep,
   chamfer, thin_wall, split_at smooth lofts. Tool list = `tools/` / README. API findings = `docs/gotchas.md`.
 - Server changes need a **/mcp reconnect** (= restart: parts created before can't be changed any more).
-  0.2.0 is loaded (reconnected 2026-11-30); 0.4.0 (timing: elapsed_s, calls.log; build_steps batch tool, 53
-  tools; live_build_steps 8/8) needs a /mcp reconnect. OFFLINE regression 2026-11-30 all pass: live_hollow 13/13,
+  0.4.0 is loaded (reconnected 2026-11-30 evening): timing (elapsed_s, calls.log), build_steps (refs, steps_file,
+  optional, only), show_sketches, 2 mm sketch_profile spacing (G42); 54 tools; live_build_steps 10/10. OFFLINE regression 2026-11-30 all pass: live_hollow 13/13,
   live_shape_tools 8/8 (after an SE restart, G39), live_phase3 14/14, live_design_tools 15/15,
   live_measure_reply 5/5. Known bug: delete_body on multi-feature loft bodies (G30).
 - Design work (learning to model through teaching pieces) now runs in `C:\RYAN\Design Engineer`: its CLAUDE.md
