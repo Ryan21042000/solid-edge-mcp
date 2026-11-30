@@ -87,6 +87,29 @@ async def main() -> None:
     check("only=[BACK, SIDE R]: deleted + rebuilt, nothing duplicated",
           sorted(o.get("rebuilt", [])) == ["BACK", "SIDE R"] and not o["failed"] and after == set(bodies)
           and not o["check"]["overlaps"], f"rebuilt {o.get('rebuilt')}, ran {o['ran']}, bodies {len(after)}")
+    # step references: sketch -> extrude, two sketches -> loft; then rebuild one of them with only
+    ref_steps = [
+        {"tool": "add_body", "name": "POST"},
+        {"tool": "sketch_circle", "plane": "top", "cx_mm": 300, "cy_mm": 0, "diameter_mm": 40},
+        {"tool": "extrude", "profile_id": "$2.profile_id", "distance_mm": 200, "direction": "normal"},
+        {"tool": "add_body", "name": "TAPER"},
+        {"tool": "sketch_rectangle", "plane": "top", "x_mm": 380, "y_mm": -40, "width_mm": 80, "height_mm": 80},
+        {"tool": "sketch_rectangle", "plane": "top", "x_mm": 400, "y_mm": -20, "width_mm": 40, "height_mm": 40,
+         "offset_mm": 150},
+        {"tool": "loft", "profile_ids": ["$5.profile_id", "$6.profile_id"]},
+        {"tool": "show_sketches", "visible": False},
+    ]
+    s = await call("build_steps", document=doc, steps=ref_steps, check=False)
+    vols = {b["name"]: b["volume_mm3"] for b in (await call("list_bodies", document=doc))["design_bodies"]}
+    post = 3.14159 * 20 ** 2 * 200
+    check("references: sketch -> extrude, sketches -> loft", not s["failed"] and abs(vols["POST"] - post) < post * 0.01
+          and vols.get("TAPER", 0) > 0, f"POST {vols.get('POST')}, TAPER {vols.get('TAPER')}; "
+          + json.dumps([x.get("error") for x in s["steps"] if not x["ok"]]))
+    o2 = await call("build_steps", document=doc, steps=ref_steps[:7], only=["POST"], check=False)
+    vols2 = {b["name"]: b["volume_mm3"] for b in (await call("list_bodies", document=doc))["design_bodies"]}
+    check("only=[POST] reruns its add_body group (sketch + extrude)", o2.get("rebuilt") == ["POST"]
+          and [x["n"] for x in o2["steps"]] == [1, 2, 3] and abs(vols2["POST"] - post) < post * 0.01
+          and len(vols2) == len(vols), json.dumps(o2.get("problems") or [x["n"] for x in o2["steps"]]))
     await call("save_scratch", document=doc)
     await call("close_scratch", document=doc)
 

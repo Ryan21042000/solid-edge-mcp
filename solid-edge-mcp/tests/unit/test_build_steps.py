@@ -77,6 +77,31 @@ def test_continue_and_check(fake):
     assert f.calls[-1] == ("check_design", {"document": "P.par", "units": "in", "expected_size": [1, 2, 3]})
 
 
+def test_step_references(fake):
+    f = fake()
+    steps = [{"tool": "add_body", "name": "A"},
+             {"tool": "sketch_circle", "plane": "top", "cx_mm": 0, "cy_mm": 0, "diameter_mm": 10},
+             {"tool": "extrude", "profile_id": "$2.ok", "distance_mm": 5}]
+    out = _run(document="P.par", steps=steps, check=False)
+    assert out["ran"] == 3 and not out["failed"]
+    assert f.calls[2][1]["profile_id"] == "sketch_circle"          # FakeCalls returns {"ok": <tool>}
+    bad = _run(document="P.par", steps=[{"tool": "extrude", "profile_id": "$1.x", "distance_mm": 5}])
+    assert "EARLIER" in bad["problems"][0]
+    miss = _run(document="P.par", check=False, steps=steps[:2] + [dict(steps[2], profile_id="$2.nope")])
+    assert miss["failed"] == [3] and "has no 'nope'" in miss["steps"][2]["error"]
+
+
+def test_only_follows_add_body_and_references(fake):
+    f = fake(bodies=["A", "B", "C"])
+    steps = [{"tool": "add_body", "name": "A"},
+             {"tool": "sketch_circle", "plane": "top", "cx_mm": 0, "cy_mm": 0, "diameter_mm": 10},
+             {"tool": "extrude", "profile_id": "$2.ok", "distance_mm": 5},
+             {"tool": "mirror_body", "body": "A", "new_name": "B"},
+             {"tool": "add_body", "name": "C"}]
+    out = _run(document="P.par", steps=steps, only=["A"], check=False)
+    assert out["rebuilt"] == ["A", "B"] and [s["n"] for s in out["steps"]] == [1, 2, 3, 4]
+
+
 def test_only_rebuilds_just_the_named_panels(fake):
     f = fake(bodies=["P1", "P2", "P3"])
     steps = [{"tool": "add_panels", "panels": [{"name": n} for n in ("P1", "P2", "P3")]}]

@@ -56,6 +56,22 @@ def set_dimensions_visible(doc: Any, visible: bool) -> dict:
     return {"document": doc.FullName, "dimensions_visible": bool(doc.PMI.ShowDimensions)}
 
 
+def set_sketches_visible(doc: Any, visible: bool) -> dict:
+    """Show / hide every sketch profile of the part (display only: e.g. the outline a failed cut leaves on screen)."""
+    changed, failed = 0, 0
+    for i in range(1, doc.ProfileSets.Count + 1):
+        profs = doc.ProfileSets.Item(i).Profiles
+        for k in range(1, profs.Count + 1):
+            try:
+                p = profs.Item(k)
+                if bool(p.Visible) != bool(visible):
+                    p.Visible = bool(visible)
+                    changed += 1
+            except Exception:  # noqa: BLE001  (some profiles refuse; count them)
+                failed += 1
+    return {"document": doc.FullName, "sketches_visible": bool(visible), "changed": changed, "refused": failed}
+
+
 # ---- add_panels -----------------------------------------------------------------
 def add_panels(doc: Any, panels: list[dict], units: str = "mm", hide_dimensions: bool = True) -> dict:
     """Each panel: {name, x, y, z, width, depth, height} (corner + sizes along +X/+Y/+Z, in `units`).

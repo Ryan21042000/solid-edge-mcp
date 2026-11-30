@@ -18,7 +18,7 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 53
+    assert len(_tools()) == 54
 
 
 def test_every_tool_documented():

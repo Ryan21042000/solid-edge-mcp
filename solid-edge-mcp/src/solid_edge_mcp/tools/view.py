@@ -55,3 +55,12 @@ async def show_dimensions(document: str, visible: bool) -> dict:
     args = {"document": document, "visible": visible}
     return await _write(lambda app: design.set_dimensions_visible(_scratch_doc(app, document), visible),
                         "show_dimensions", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def show_sketches(document: str, visible: bool = False) -> dict:
+    """Show or hide ALL sketch profiles of a scratch part (display only, no geometry change). Hide them at the
+    end of a build: leftover outlines (e.g. from a cut that failed) stay on screen otherwise."""
+    args = {"document": document, "visible": visible}
+    return await _write(lambda app: design.set_sketches_visible(_scratch_doc(app, document), visible),
+                        "show_sketches", args)

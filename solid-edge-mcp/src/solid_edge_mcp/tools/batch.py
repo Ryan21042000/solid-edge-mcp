@@ -6,6 +6,7 @@ validates the list, fills in `document` / `units`, reports progress and collects
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any
 
@@ -67,9 +68,50 @@ async def _schemas() -> dict[str, dict]:
     return {t.name: t.input_schema or {} for t in await mcp.list_tools()}
 
 
+REF = re.compile(r"^\$(\d+)\.([A-Za-z_][\w.]*)$")   # "$3.profile_id" = field of step 3's result
+
+
+def _refs(v: Any) -> set[int]:
+    """Step numbers referenced anywhere inside an argument value."""
+    if isinstance(v, str):
+        m = REF.match(v)
+        return {int(m.group(1))} if m else set()
+    if isinstance(v, dict):
+        return set().union(*(_refs(x) for x in v.values())) if v else set()
+    if isinstance(v, list):
+        return set().union(*(_refs(x) for x in v)) if v else set()
+    return set()
+
+
+def _resolve(v: Any, done: dict[int, Any]) -> Any:
+    """Replace "$n.key[.sub]" strings by that field of step n's result."""
+    if isinstance(v, str):
+        m = REF.match(v)
+        if not m:
+            return v
+        n, path = int(m.group(1)), m.group(2).split(".")
+        if n not in done:
+            raise ValueError(f"{v}: step {n} has no result (failed or not run)")
+        cur = done[n]
+        for key in path:
+            if isinstance(cur, dict) and key in cur:
+                cur = cur[key]
+            elif isinstance(cur, list) and key.isdigit() and int(key) < len(cur):
+                cur = cur[int(key)]
+            else:
+                raise ValueError(f"{v}: step {n}'s result has no '{'.'.join(path)}'")
+        return cur
+    if isinstance(v, dict):
+        return {k: _resolve(x, done) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_resolve(x, done) for x in v]
+    return v
+
+
 def _prepare(steps: list[dict], document: str, units: str | None, schemas: dict) -> tuple[list[dict], list[str]]:
     """Validate every step BEFORE anything runs; return (calls, problems)."""
     calls, problems = [], []
+    owner = None   # body of the last add_body: later steps without a body name (sketch, extrude ...) belong to it
     for i, step in enumerate(steps, 1):
         if not isinstance(step, dict) or not isinstance(step.get("tool"), str):
             problems.append(f"step {i}: needs {{'tool': '<tool name>', ...args}}")
@@ -95,9 +137,49 @@ def _prepare(steps: list[dict], document: str, units: str | None, schemas: dict)
         missing = sorted(set(schemas[tool].get("required") or []) - set(args))
         if missing:
             problems.append(f"step {i} ({tool}): missing required argument(s) {missing}")
-        label = step.get("label") or ", ".join(_names(step)) or args.get("body") or ""
-        calls.append({"n": i, "tool": tool, "label": label, "args": args, "names": _names(step)})
+        refs = _refs(args)
+        bad = sorted(n for n in refs if not 1 <= n < i)
+        if bad:
+            problems.append(f"step {i} ({tool}): references {['$' + str(n) for n in bad]} must point to EARLIER steps")
+        names = _names(step)
+        if tool == "add_body" and names:
+            owner = names[0]
+        label = step.get("label") or ", ".join(names) or args.get("body") or ""
+        calls.append({"n": i, "tool": tool, "label": label, "args": args, "names": names, "refs": refs,
+                      "owner": None if names or args.get("body") else owner})
     return calls, problems
+
+
+def _select_only(calls: list[dict], wanted: set[str]) -> tuple[list[dict], list[str]]:
+    """Steps that (re)build the `wanted` bodies: creating / changing them, the unnamed steps after their add_body,
+    and every step those reference. Multi-panel steps keep just the wanted panels."""
+    keep = {c["n"] for c in calls
+            if set(c["names"]) & wanted or c["args"].get("body") in wanted or c["owner"] in wanted}
+    by_n = {c["n"]: c for c in calls}
+    direct = set(keep)
+    todo = list(keep)
+    while todo:
+        for n in by_n[todo.pop()]["refs"]:
+            if n not in keep:
+                keep.add(n)
+                todo.append(n)
+    problems = []
+    out = []
+    for c in calls:
+        if c["n"] not in keep:
+            continue
+        if isinstance(c["args"].get("panels"), list):
+            c["args"]["panels"] = [p for p in c["args"]["panels"] if p.get("name") in wanted]
+            c["names"] = [p["name"] for p in c["args"]["panels"]]
+            c["label"] = ", ".join(c["names"])
+            if not c["args"]["panels"]:
+                continue
+        others = [n for n in c["names"] if n not in wanted]
+        if others and c["n"] not in direct:
+            problems.append(f"step {c['n']} is needed by a rebuilt step but also creates {others}: rebuild those "
+                            f"too (add them to `only`)")
+        out.append(c)
+    return out, problems
 
 
 @mcp.tool(annotations=WRITE)
@@ -115,8 +197,12 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
     - Each step runs through the normal tool: same safety rules, logged like a single call. Not allowed in a batch:
       build_steps, new_part, close_scratch, capture_view.
     - stop_on_error=true (default): stops at the first failing step and reports it with the steps not run.
+    - Use an earlier step's result: any argument value "$<step number>.<field>" (dotted for nested fields / list
+      indexes), e.g. sketch at step 3 then {"tool": "extrude", "profile_id": "$3.profile_id", ...} or
+      {"tool": "loft", "profile_ids": ["$3.profile_id", "$4.profile_id"]}; plane ids: "$2.plane_id".
     - only=[body names]: rebuild just the steps that create those bodies (name / new_name / mirror_name / panel
-      names, or `body` for steps that change one): each such body is deleted first, then its steps run again.
+      names, or `body` for steps that change one), the unnamed steps after their add_body (sketches, extrudes)
+      and the steps those reference: each such body is deleted first, then its steps run again.
     - check=true: check_design at the end (expected_size optional, in `units`).
     Returns per step: n, tool, label, ok, elapsed_s, result summary or error; plus totals. Progress is shown per
     step on Solid Edge's status bar ("SE MCP build: step 3/12: add_panels ...") and sent as MCP progress."""
@@ -130,13 +216,9 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
 
     if only is not None:
         wanted = set(only)
-        calls = [c for c in calls if set(c["names"]) & wanted or c["args"].get("body") in wanted]
-        for c in calls:  # a multi-panel step rebuilds only the requested panels (the others stay untouched)
-            if isinstance(c["args"].get("panels"), list):
-                c["args"]["panels"] = [p for p in c["args"]["panels"] if p.get("name") in wanted]
-                c["names"] = [p["name"] for p in c["args"]["panels"]]
-                c["label"] = ", ".join(c["names"])
-        calls = [c for c in calls if not isinstance(c["args"].get("panels"), list) or c["args"]["panels"]]
+        calls, problems = _select_only(calls, wanted)
+        if problems:
+            return {"document": document, "ran": 0, "problems": problems, "note": "nothing was run"}
         if not calls:
             return {"document": document, "ran": 0, "problems": [f"no step creates or changes {sorted(wanted)}"]}
     if validate_only:
@@ -169,12 +251,14 @@ async def build_steps(document: str, steps: list[dict], units: str | None = None
                     "problems": [f"deleting the old bodies failed: {str(e)[:600]}"], "note": "no step was run"}
 
     stopped_at = None
+    done: dict[int, Any] = {}
     for i, c in enumerate(calls):
         await progress(i, f"step {i + 1}/{total}: {c['tool']} {c['label']}".rstrip())
         ts = time.perf_counter()
         entry = {"n": c["n"], "tool": c["tool"], "label": c["label"]}
         try:
-            r = _result_payload(await mcp.call_tool(c["tool"], c["args"]))
+            r = _result_payload(await mcp.call_tool(c["tool"], _resolve(c["args"], done) if c["refs"] else c["args"]))
+            done[c["n"]] = r
             entry.update(ok=True, result=_short(r))
         except Exception as e:  # noqa: BLE001
             entry.update(ok=False, error=str(e)[:800])
