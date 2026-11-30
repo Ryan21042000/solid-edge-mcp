@@ -731,3 +731,17 @@ stayed as "Round 13" + "Face Set 1" (body_removed false); a second delete_body d
 nothing (same as G38: only the user's UI delete removes it). BASE Y (same build) was deleted fine. build_steps
 now checks body_removed and stops before running anything, asking for the UI delete. Root cause open (rounds of
 profile_body on a body that touches others? repeated delete/rebuild in one part?).
+
+## G42. sketch_profile spline overshoot depends on point spacing ([LIVE], 2026-11-30, PARTNO X-base)
+One closed interpolating B-spline through the outline points overshoots where the spacing JUMPS (25.4 mm on
+straights -> 7.6 mm on arcs) and at r = 0 corners. 30" x 1.5" bar outline, box of the extruded body:
+| spacing (straight / arc) | r = 0 bottom corners | r = 0.15" bottom corners |
+| 25.4 / 7.6 (old) | 30.053 long, 0.120 below | 30.022, 0.038 below |
+| 3 / 3 | 30.027, 0.009 below | 30.004, 0.0025 below |
+| 2 / 2 (NEW default) | 30.015, 0.006 below | 30.0014, 0.0011 below |
+sketch_profile / profile_body now use even 2 mm spacing (tools/builders.py STEP_MM). profile_loft keeps 25.4 / 7.6
+(loft sections need equal point counts; not re-tested).
+G41 follow-up: after the user's UI delete of the leftover, the next delete/rebuild in that part deleted both bars
+fine, but the new extrude then failed E_FAIL (0x80004005) right after its sketch; the identical steps built cleanly
+in a fresh part. A part that went through G38/G41 stays damaged: rebuild in a NEW part (build_steps makes that a
+few seconds).

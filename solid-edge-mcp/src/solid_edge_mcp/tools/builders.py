@@ -24,18 +24,26 @@ def _corners_mm(corners: list[list[float]], f: float) -> list[list[float]]:
     return out
 
 
+# Point spacing of sketch_profile outlines (straights, arcs). EVEN 2 mm spacing: with 25.4 / 7.6 the smooth spline
+# overshot where the spacing jumped (a 30" bar came out 30.05 long and 0.12 below its base line); 2 mm keeps it
+# within 0.001" (gotchas G42, 2026-11-30).
+STEP_MM, ARC_STEP_MM = 2.0, 2.0
+
+
 @mcp.tool(annotations=WRITE)
 async def sketch_profile(document: str, plane: str, corners: list[list[float]], offset: float = 0.0,
                          units: str = "mm") -> dict:
     """SMOOTH closed profile from SHARP CORNERS + RADIUS each - the way you trace an outline from a drawing view:
     corners = [[a, b, r], ...] in the plane's sketch axes (right plane: a = Y, b = Z; front: a = X, b = Z; top:
-    a = X, b = Y), r = 0 for a sharp corner; a large radius on a near-straight corner gives a gentle curve. Keep
+    a = X, b = Y), r = 0 for a sharp corner; a large radius on a near-straight corner gives a gentle curve. One
+    smooth spline can't make a truly sharp corner: an r = 0 corner bulges ~0.2 mm past its point; where the exact
+    size matters, give such corners a small radius (e.g. 4 mm / 0.15"). Keep
     every CONVEX corner radius > 1.5 x any edge round you will add later (else the round degenerates). The server
     builds the points (no point lists needed) and draws one smooth closed spline. offset moves the plane (right
     plane: offset = X; top: offset = Z; front: offset = -Y). units: mm or in. Returns profile_id (for extrude /
     loft) and the point count."""
     f = design._factor(units)
-    pts = shapes.rounded_outline(_corners_mm(corners, f), step=25.4, arc_step=7.6)
+    pts = shapes.rounded_outline(_corners_mm(corners, f), step=STEP_MM, arc_step=ARC_STEP_MM)
     r = await sketch_from_points(document, plane, [[round(a, 3), round(b, 3)] for a, b in pts], offset * f,
                                  True, None)
     r["points_generated"] = len(pts)
