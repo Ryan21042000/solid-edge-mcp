@@ -204,16 +204,20 @@ def quiet_alerts(app: Any) -> Iterator[None]:
 
 
 # ---- action log (rule 4) ---------------------------------------------------------
-def log_action(tool: str, args: dict, document: str | None, outcome: str, detail: Any = None) -> None:
-    """Append one JSON line to <data>/logs/actions.log: timestamp, tool, args, document, outcome, detail."""
+def log_action(tool: str, args: dict, document: str | None, outcome: str, detail: Any = None,
+               duration_ms: int | None = None) -> None:
+    """Append one JSON line to <data>/logs/actions.log: timestamp, tool, args, document, outcome, detail
+    (+ duration_ms = time the call spent in Solid Edge, when known)."""
     ACTION_LOG.parent.mkdir(parents=True, exist_ok=True)
     rec = {
-        "ts": dt.datetime.now().isoformat(timespec="seconds"),
+        "ts": dt.datetime.now().isoformat(timespec="milliseconds"),
         "tool": tool,
         "args": args,
         "document": document,
         "outcome": outcome,
         "detail": detail,
     }
+    if duration_ms is not None:
+        rec["duration_ms"] = duration_ms
     with ACTION_LOG.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, default=str) + "\n")

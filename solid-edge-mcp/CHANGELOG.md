@@ -2,6 +2,16 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.3.0 - 2026-11-30
+
+Runtime measuring (optimization plan step 3).
+
+- Every dict result carries `elapsed_s` (time the call spent in Solid Edge); the instructions tell the model to
+  use it for time estimates.
+- New `logs\calls.log`: one line per tool call, read AND write (ts, tool, kind, ms, ok).
+- `logs\actions.log`: timestamps now in milliseconds, plus `duration_ms` on every write.
+- Dev: `dev/scripts/runtime_stats.py` summarises calls.log per session (SE time vs gaps between calls).
+
 ## 0.2.0 - 2026-11-30
 
 The server is now fully generic: no domain rules, company names or trade standards in what it tells the model.

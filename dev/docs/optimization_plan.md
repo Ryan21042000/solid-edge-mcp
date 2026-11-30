@@ -40,3 +40,11 @@ Speed
 9. Restart Solid Edge between long sessions (it slows down and can break lofts, gotchas G39).
 
 Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-measure after 3 so the gain shows.
+
+## Progress
+- 2026-11-30 step 3 DONE (server 0.3.0): `elapsed_s` in dict results, `logs\calls.log` (every call, read + write,
+  ms), `duration_ms` + ms timestamps in actions.log, `dev/scripts/runtime_stats.py` (per session: SE time vs gap
+  buckets, top tools). Unit test `test_timing_in_results_and_logs`. Needs /mcp reconnect.
+- 2026-11-30 step 1 DONE: progress-message rule in Design Engineer CLAUDE.md (Process) - plan line before a build,
+  one line per step, captures at milestones (also covers 7).
+- Next: step 4 `build_steps`; re-measure the next real build with runtime_stats.py.

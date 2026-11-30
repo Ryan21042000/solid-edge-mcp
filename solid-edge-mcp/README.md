@@ -26,7 +26,7 @@ solid-edge-mcp/
 ```
 
 Runtime data lives outside the code, in `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA` overrides):
-`logs\server.log`, `logs\actions.log` (every write) and `hole_settings.json` (our own hole presets).
+`logs\server.log`, `logs\actions.log` (every write), `logs\calls.log` (every tool call with its time in ms) and `hole_settings.json` (our own hole presets).
 Scratch documents: `C:\SE_MCP_Scratch` (env `SE_MCP_SCRATCH`).
 
 ## Install

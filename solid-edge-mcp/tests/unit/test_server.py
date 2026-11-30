@@ -50,6 +50,31 @@ def test_instructions_and_tool_descriptions_are_generic():
     assert not {k: v for k, v in hits.items() if v}
 
 
+def test_timing_in_results_and_logs(tmp_path, monkeypatch):
+    """Reads and writes report elapsed_s; calls.log gets every call, actions.log gets duration_ms (plan step 3)."""
+    import json
+    from solid_edge_mcp import app
+    from solid_edge_mcp.core import environment, safety
+
+    class FakeWorker:
+        async def run(self, fn, retry_busy=True):
+            return fn(None)
+
+    monkeypatch.setattr(app, "worker", FakeWorker())
+    monkeypatch.setattr(app, "CALLS_LOG", tmp_path / "calls.log")
+    monkeypatch.setattr(safety, "ACTION_LOG", tmp_path / "actions.log")
+    monkeypatch.setattr(environment, "current", lambda _app: "offline")
+
+    r = asyncio.run(app._run(lambda _app: {"x": 1}, "list_bodies"))
+    w = asyncio.run(app._write(lambda _app: {"document": "d.par"}, "add_body", {"name": "A"}))
+    assert isinstance(r["elapsed_s"], float) and isinstance(w["elapsed_s"], float)
+    calls = [json.loads(s) for s in (tmp_path / "calls.log").read_text().splitlines()]
+    assert [(c["tool"], c["kind"], c["ok"]) for c in calls] == [("list_bodies", "read", True),
+                                                                ("add_body", "write", True)]
+    action = json.loads((tmp_path / "actions.log").read_text().splitlines()[-1])
+    assert action["tool"] == "add_body" and isinstance(action["duration_ms"], int)
+
+
 def test_data_folder_env_override(tmp_path):
     code = "from solid_edge_mcp.core import paths, safety; print(paths.DATA_DIR); print(safety.ACTION_LOG)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,

@@ -4,8 +4,10 @@ Never print to stdout: stdout is the MCP stdio channel. Logs go to <data>/logs/s
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import logging
+import time
 from typing import Any, Callable
 
 from mcp.server.mcpserver import MCPServer
@@ -27,7 +29,25 @@ logging.basicConfig(
 )
 log = logging.getLogger("se-mcp")
 
-log = logging.getLogger("se-mcp")
+# One JSON line per tool call (read AND write): ts, tool, kind, ms, ok. With actions.log this gives the full
+# timeline of a session, incl. captures / measures, so runtime can be measured (dev/scripts/runtime_stats.py).
+CALLS_LOG = LOG_DIR / "calls.log"
+
+
+def _log_call(tool: str, kind: str, ms: int, ok: bool) -> None:
+    try:
+        rec = {"ts": dt.datetime.now().isoformat(timespec="milliseconds"), "tool": tool, "kind": kind,
+               "ms": ms, "ok": ok}
+        with CALLS_LOG.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+    except OSError:
+        pass  # timing is best effort; never fail a tool because of it
+
+
+def _elapsed(t0: float) -> tuple[int, float]:
+    """(milliseconds, seconds rounded to 0.01) since t0."""
+    dt_s = time.perf_counter() - t0
+    return int(dt_s * 1000), round(dt_s, 2)
 
 INSTRUCTIONS = """\
 Tools for reading and modeling in a live Siemens Solid Edge 2026 session (the user's own, possibly
@@ -82,6 +102,8 @@ come from the user or the client's skills, not from the server.
   Named presets (seeded from the user's Hole 'Saved Settings'): list_hole_settings, then
   add_hole_feature(setting="...") with just body / face / positions.
 - Longer / shorter: set_length(body, length, grow="end" | "start" | "symmetric") (plates, rods, tubes alike).
+- Results carry `elapsed_s` (seconds the call spent in Solid Edge): use it to estimate how long the remaining
+  steps of a build will take.
 - Every write returns `changes` (bodies created / volume changes / unchanged). Compare against the volume you
   expect from the dimensions after EVERY step, and use capture_view to look at the result.
 - "Rotate the model" = rotate_view: orbits the camera so all bodies turn together (middle-mouse drag);
@@ -115,11 +137,18 @@ def _tool_error(e: BaseException, tool: str) -> ToolError:
 
 
 async def _run(fn: Callable[[Any], Any], tool: str) -> Any:
-    """Run a READ job fn(app) on the COM thread (retried while SE is busy)."""
+    """Run a READ job fn(app) on the COM thread (retried while SE is busy). Dict results get `elapsed_s`."""
+    t0 = time.perf_counter()
     try:
-        return await worker.run(fn)
+        result = await worker.run(fn)
     except Exception as e:  # noqa: BLE001
+        _log_call(tool, "read", _elapsed(t0)[0], False)
         raise _tool_error(e, tool) from None
+    ms, secs = _elapsed(t0)
+    _log_call(tool, "read", ms, True)
+    if isinstance(result, dict):
+        result.setdefault("elapsed_s", secs)
+    return result
 
 
 _NO_AUTO_FIT = {"rotate_view", "close_scratch"}  # rotate_view has its own `fit`; close_scratch leaves no window
@@ -149,19 +178,26 @@ async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
             out.setdefault("environment", environment.current(app))
         return out
 
+    t0 = time.perf_counter()
     try:
         result = await worker.run(job, retry_busy=False)
     except Exception as e:  # noqa: BLE001
+        ms = _elapsed(t0)[0]
+        _log_call(tool, "write", ms, False)
         log_action(tool, args, args.get("document"), "error" if not isinstance(e, WriteRefused) else "refused",
-                   e.to_dict() if isinstance(e, SolidEdgeError) else str(e))
+                   e.to_dict() if isinstance(e, SolidEdgeError) else str(e), duration_ms=ms)
         raise _tool_error(e, tool) from None
+    ms, secs = _elapsed(t0)
+    _log_call(tool, "write", ms, True)
+    if isinstance(result, dict):
+        result["elapsed_s"] = secs
     summary = {k: result.get(k) for k in ("feature", "status", "volume_change_mm3", "path", "created",
                                           "before", "after", "edge_count", "changes", "pending_body",
                                           "placement_check", "new_body", "added_to_body", "cut_bodies",
                                           "renamed", "check", "steps", "built", "problems",
                                           "dimensions_visible", "would_delete_features", "deleted_features",
                                           "other_bodies_changed", "body_removed", "environment") if k in result}
-    log_action(tool, args, result.get("document"), "ok", summary)
+    log_action(tool, args, result.get("document"), "ok", summary, duration_ms=ms)
     return result
 
 
