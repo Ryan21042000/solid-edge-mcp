@@ -57,5 +57,10 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
 - 2026-11-30 step 2 DONE (in 0.4.0): build_steps writes "SE MCP build: step i/N: tool label (t s)" to
   Application.StatusBar before every step and "done" / "STOPPED" at the end. SE overwrites it with its own prompts
   after some commands (G40). Single tool calls don't show status (they are short).
+- 2026-11-30 FIRST REAL MEASURE, PARTNO pedestal table (6 bodies, simple): drawing read 18:34:25 -> body list
+  -> user "Go" -> one build_steps (10 steps, 3.0 s) -> 2 fix rounds with only=[BASE X, BASE Y] (3.7 s, 4.9 s)
+  -> done 18:37:52 = ~3.5 min wall incl. the user's reply; SE time 0.4 min (runtime_stats: 66 calls incl. inner
+  steps, gaps 15 s-5 min only 0.3 min). Old way (credenza, 27 bodies): 159 single calls / 71 min. Not like for like
+  (the table is far simpler) - measure a casegood of credenza size next for a fair number.
 - Next: re-measure the next real build with runtime_stats.py; then step 5 (more shape builders / surfacing)
   together with the surfacing work. Optional 8 (fast mode) only if the user asks.
