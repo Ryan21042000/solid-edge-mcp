@@ -53,7 +53,7 @@ namespace SeChatAddIn
             Controls.Add(_log);
             Controls.Add(_status);
             Controls.Add(bottom);
-            Controls.Add(title);
+            title.Dispose();   // the window caption says "Claude" already
 
             _timer.Tick += (s, e) => _status.Text = $"Working... {(DateTime.Now - _busySince).TotalSeconds:0} s";
             S.Line += OnLine;
@@ -83,7 +83,7 @@ namespace SeChatAddIn
                 var text = _input.Text.Trim();
                 if (text.Length == 0) return;
                 _input.Clear();
-                S.Send(text);
+                S.Send(text, _owner.ContextLine());
             }
             catch (Exception e) { Log.Error("ChatPanel.Send", e); }
         }

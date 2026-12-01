@@ -6,7 +6,7 @@ Needs Solid Edge in Teamcenter mode. Through the MCP tool path it checks:
   - new_part refuses a LOCAL template, accepts the Teamcenter CompanyPart.par, keeps the part UNSAVED;
   - add_body / add_panel / add_panels / list_bodies work on that part (exact volumes);
   - save_scratch / close_scratch / set_file_property / export are refused for it;
-  - a write on an unsaved document the server did NOT create (e.g. Part1) is refused;
+  - an unsaved part the server did NOT create (one the user opened, e.g. Part1) is ALLOWED (user 2026-12-01);
   - the part is still unsaved at the end, and the Teamcenter template file is unchanged.
 The new part is LEFT OPEN AND UNSAVED: saving / closing it is the user's job.
 Usage: .venv\\Scripts\\python.exe tests\\live\\live_online.py"""
@@ -152,18 +152,18 @@ async def main() -> None:
             await refused("export refused", "export", document=doc, format="step")]
     check("refusals name ONLINE and OFFLINE", all("ONLINE" in m and "OFFLINE" in m for m in msgs))
 
-    # 5. an unsaved document the server did NOT create (Part1 from the spike, if still open)
+    # 5. an unsaved part the server did NOT create (one the user opened): ALLOWED since 2026-12-01 (user decision
+    #    "any unsaved part"); only a harmless step is run on it
     foreign = next((n for n, x in info.items() if n != doc and not x.get("full_path", "").count("\\")
-                    and not x.get("server_created_unsaved")), None)
+                    and not x.get("server_created_unsaved") and x.get("type") in ("part", "sync_part")), None)
     if foreign:
-        await refused(f"write on '{foreign}' (not created by the server) refused", "add_body", document=foreign,
-                      name="NOPE")
-        await refused(f"show_bodies on '{foreign}' refused", "show_bodies", document=foreign)
+        check(f"session info: server_may_modify '{foreign}' (unsaved, user-opened)",
+              info[foreign].get("server_may_modify") is True, json.dumps(info[foreign])[:160])
         bs = await call("build_steps", document=foreign, steps=[{"tool": "show_sketches", "visible": False}])
-        check(f"build_steps on '{foreign}': step refused, nothing changed",
-              isinstance(bs, dict) and bs.get("failed") == [1], json.dumps(bs)[:200])
+        check(f"build_steps on user-opened unsaved '{foreign}' allowed", isinstance(bs, dict) and not bs.get("failed"),
+              json.dumps(bs)[:200])
     else:
-        print("SKIP  no foreign unsaved document open")
+        print("SKIP  no user-opened unsaved part open")
     # a Teamcenter-managed (saved) document, if one is open: every write refused
     tc_doc = next((n for n, x in info.items() if (x.get("teamcenter") or {}).get("managed")), None)
     if tc_doc:

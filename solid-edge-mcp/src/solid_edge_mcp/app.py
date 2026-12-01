@@ -64,14 +64,16 @@ come from the user or the client's skills, not from the server.
   every write result carries `environment` too. Read tools work the same in both, on every open document.
   * ONLINE = Teamcenter on (caption "Solid Edge 2026 - Teamcenter"): new_part uses a TEAMCENTER-STORED
     template (list_templates shows them) and keeps the part UNSAVED in memory; it returns the part's name
-    (e.g. "Part4"). The write tools change only such unsaved parts created in this server session.
+    (e.g. "Part4"). The write tools change only parts that have NEVER been saved: new_part's, or a new part the
+    user opened themselves (e.g. the one open while they chat with you) - use that one instead of a new_part.
     Saving and closing are the USER's job (they save into Teamcenter): never offer to save or close.
     save_scratch, close_scratch, set_file_property and export are refused online. Once the user saves the
     part it is a Teamcenter file and every write tool refuses it.
   * OFFLINE = Teamcenter off: new_part uses a local template and saves the part at once in the scratch folder
-    (C:\\SE_MCP_Scratch by default); it returns the full path. The write tools change only scratch files.
+    (C:\\SE_MCP_Scratch by default); it returns the full path. The write tools change scratch files and parts
+    that have never been saved (a new part the user opened).
     save_scratch, close_scratch, set_file_property and export (a copy into <scratch>\\exports) are available.
-  * Both: Teamcenter files and the user's own documents are NEVER changed. Always pass `document` explicitly
+  * Both: Teamcenter files and the user's SAVED documents are NEVER changed. Always pass `document` explicitly
     to write tools (the name or path new_part returned). A refusal says which environment allows the action.
 - Parts are SYNCHRONOUS and MULTI-BODY. Workflow (like Add Body, type the name, create geometry):
     new_part(template) -> add_body("A") -> add_panel(x, y, z, width, depth, height)

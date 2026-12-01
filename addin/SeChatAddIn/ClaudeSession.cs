@@ -64,12 +64,14 @@ namespace SeChatAddIn
             return null;
         }
 
-        public void Send(string text)
+        /// `text` is shown; `context` (unseen, e.g. the active document) is sent before it.
+        public void Send(string text, string context = null)
         {
             if (Busy) { Emit("info", "Still working on the last message - wait or press Stop."); return; }
             if (_proc == null || _proc.HasExited) Start();
             if (_proc == null) return;
             Emit("you", text);
+            if (!string.IsNullOrEmpty(context)) text = context + "\n" + text;
             _reply.Clear();
             _turnStart = DateTime.Now;
             SetBusy(true);

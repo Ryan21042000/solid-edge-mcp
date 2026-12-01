@@ -2,6 +2,12 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.6.4 - 2026-12-01
+- Write rule relaxed (user decision for the Solid Edge chat panel: "any unsaved part"): the write tools may change
+  ANY part that has never been saved (no file: not on disk, not in Teamcenter) - new_part's or one the user opened
+  as new - online and offline (`safety.is_unsaved_part`). Saved files, Teamcenter files and (online) save / close /
+  export stay refused. live_online's foreign-part check now expects "allowed".
+
 ## 0.6.3 - 2026-12-01
 71 tools.
 - `get_selection` (read): what the user selected in Solid Edge (faces, bodies, PathFinder bodies / features;

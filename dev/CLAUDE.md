@@ -54,6 +54,8 @@ SE MCP/
 1. **Never** call Teamcenter/SEEC write operations: check-in, check-out, revise, save to Teamcenter, delete. Read-only TC queries only later, with user approval.
 2. **Never save over an existing file.** Writes go to the scratch folder (`C:\SE_MCP_Scratch\`, env `SE_MCP_SCRATCH`) or Save As with a new name.
 3. Modeling tools run only on documents the server created, or that the user explicitly marked as scratch.
+   **User decision 2026-12-01 (chat panel): also ANY part that has never been saved** (no file: a new part the user
+   opened). Saved files and Teamcenter files stay off-limits (`safety.is_unsaved_part`).
 4. Every tool that changes geometry or properties logs tool name, args, document path and timestamp to `<data>\logs\actions.log`.
 5. If unsure whether a call modifies data, treat it as a write and ask the user.
 

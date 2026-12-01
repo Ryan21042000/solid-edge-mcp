@@ -123,6 +123,19 @@ def is_tc_new_doc(doc: Any) -> bool:
     return same
 
 
+_UNSAVED_PART_TYPES = {1, 4, 8, 9}   # part / sheet metal (ordered + sync) - se.session.PART_TYPES
+
+
+def is_unsaved_part(doc: Any) -> bool:
+    """True for a part that has NEVER been saved: no path, so no file anywhere (not on disk, not in Teamcenter).
+    User decision 2026-12-01: "any unsaved part" may be modified - also one the user created (e.g. the part they
+    have open while chatting in the Solid Edge panel), not only new_part's. Saved files stay off-limits online."""
+    try:
+        return not doc.Path and not doc.FullName.count("\\") and int(doc.Type) in _UNSAVED_PART_TYPES
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _offline_doc_problem(doc: Any) -> str | None:
     """Why the OFFLINE rules don't let the server modify `doc` (None = it may)."""
     full = doc.FullName or ""
@@ -141,7 +154,8 @@ def _offline_doc_problem(doc: Any) -> str | None:
 def server_may_modify(env: str, doc: Any) -> bool:
     """Whether the write tools may change `doc` in environment `env` (for reporting; guards use require_scratch)."""
     try:
-        return is_tc_new_doc(doc) if env == environment.ONLINE else _offline_doc_problem(doc) is None
+        return is_tc_new_doc(doc) or is_unsaved_part(doc) or (env != environment.ONLINE
+                                                               and _offline_doc_problem(doc) is None)
     except Exception:  # noqa: BLE001
         return False
 
@@ -150,15 +164,17 @@ def require_scratch(app: Any, doc: Any, action: str = "modify", tool: str | None
     """Raise WriteRefused unless the current environment lets the server do `action` on doc.
     Returns its full path (or its name if unsaved).
 
-    ONLINE: only "modify", and only on an unsaved part that new_part created in this process.
-    OFFLINE: any action, on scratch documents only."""
+    ONLINE: only "modify", and only on an UNSAVED part (never saved: no file; new_part's or the user's own).
+    OFFLINE: any action on scratch documents; "modify" also on an unsaved part (user decision 2026-12-01)."""
     env = require_allowed(app, action, tool)
     if env == environment.ONLINE:
-        if is_tc_new_doc(doc):
+        if is_tc_new_doc(doc) or is_unsaved_part(doc):
             return str(doc.Name)
-        raise WriteRefused(f"{environment.POLICY[env]['label']}: write tools only change unsaved parts that new_part "
-                           f"created in this session; '{doc.Name}' is not one. Teamcenter files and the user's own "
-                           "documents are never changed. Call new_part to start one.")
+        raise WriteRefused(f"{environment.POLICY[env]['label']}: write tools only change parts that have never "
+                           f"been saved; '{doc.Name}' is a saved file. Teamcenter files and saved documents are never "
+                           "changed. Open a new part (or call new_part) to work in.")
+    if action == "modify" and is_unsaved_part(doc):
+        return str(doc.Name)
     problem = _offline_doc_problem(doc)
     if problem:
         raise WriteRefused(problem)
