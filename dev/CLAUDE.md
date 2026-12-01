@@ -40,7 +40,8 @@ SE MCP/
   too (server 0.5.0 subdivision tools; sofa_kit emits the cushion rows as soft_block steps); (b) DONE 2026-11-30: live_shape_tools uses build_steps with its
   own fixed fixture (9/9); (c) RUNTIME OPTIMIZATION (user 2026-11-30): `docs/optimization_plan.md` - steps 1-4
   done (0.4.0); next: re-measure a real build, then step 5 with the surfacing work.
-- Release later = a plugin / the SE add-in with an IMPORT-SKILLS feature (memory se-addin-plan).
+- SE add-in DROPPED (user 2026-12-01: little value without Claude embedded; a chat panel would need an API key /
+  Agent SDK). Release later, if ever = portable folder or a Claude Code plugin (memory se-addin-plan keeps notes).
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
 - Version control: local git repo at `SE MCP\` (branch main, first commit 2026-11-30). Git = Portable Git at
