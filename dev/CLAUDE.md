@@ -126,7 +126,7 @@ Hard bans found in Phase 0:
   live_design_tools 15/15, live_measure_reply 5/5. 2026-12-01 MODEL V16 test (DE): 70 write calls / 8.2 min
   (V15: 311 / 17 min), 5 server issues PARKED in gotchas G45. User then PARKED SEATING ("seatings/sofas are
   complicated"): the DE seating skill is marked UNDER CONSTRUCTION / NOT AVAILABLE; work continues on other items.
-  **0.6.1 written 2026-12-01, NOT YET LOADED (needs /mcp reconnect):** check_design real solid overlaps per piece
+  **0.6.1 LOADED (reconnected 2026-12-01, verified on Part8: box_only_pairs 4, 1 real overlap, 0.38 s):** check_design real solid overlaps per piece
   (G46), build_steps summaries keep surface_id + clearer log line; unit 47 pass, live_online 30/30 in-process.
   Casegoods runs 2026-12-01 (DE, no-planning workflow): PARTNO 9 min, PARTNO 1.5 min, PARTNO 3.4 min.
 - Design work runs in `C:\RYAN\Design Engineer`: modeling is SELF-CONTAINED in its `casegoods` / `seating` skills
