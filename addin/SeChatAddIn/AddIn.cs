@@ -1,7 +1,6 @@
-// Solid Edge add-in (0.4.0): Claude DOCKED in every document's EdgeBar (user 2026-12-01: "I still want docked chat
-// window") + a floating window owned by Solid Edge for the start screen (no document = no EdgeBar). All of them show
-// the same conversation (ClaudeSession.Shared). The floating window shows while no document is open and hides when
-// the first docked page appears; Ctrl+Alt+C toggles it any time. Close (X) just hides it.
+// Solid Edge add-in (0.5.0): Claude DOCKED in every document's EdgeBar - the only place it lives (user 2026-12-01:
+// "remove floating chat window ... chat window now only work in active document"). Every page shows the same
+// conversation (ClaudeSession.Shared). No document open = no chat.
 // Rule: NOTHING may throw into Solid Edge - every entry point catches and logs (C:\SE_AddIn\addin.log).
 using System;
 using System.Collections.Generic;
@@ -20,8 +19,6 @@ namespace SeChatAddIn
         public const string ClsId = "6D2C9E41-8B3A-4F7E-9C15-2A7B5E0D4C93";
 
         private object _app;
-        private ChatWindow _window;
-        private KeyHook _hook;
         private ISolidEdgeBarEx2 _edgeBar;
         private IConnectionPoint _edgeBarCp;
         private int _edgeBarCookie;
@@ -41,11 +38,6 @@ namespace SeChatAddIn
             {
                 Log.Write($"OnConnection mode={ConnectMode} pid={System.Diagnostics.Process.GetCurrentProcess().Id}");
                 _app = Application;
-                var seHwnd = new IntPtr((int)((dynamic)Application).hWnd);
-                _window = new ChatWindow(this, seHwnd);
-                _window.ShowDocked();
-                _hook = new KeyHook(Keys.C, ctrl: true, alt: true, onPress: Toggle);
-                Log.Write($"chat window shown (owner hWnd={seHwnd}); Ctrl+Alt+C toggles");
                 try
                 {
                     _edgeBar = (ISolidEdgeBarEx2)AddInInstance;
@@ -55,7 +47,7 @@ namespace SeChatAddIn
                     _edgeBarCp.Advise(this, out _edgeBarCookie);
                     Log.Write($"EdgeBar events advised, cookie {_edgeBarCookie}");
                 }
-                catch (Exception e) { Log.Error("EdgeBar setup (floating window only)", e); }
+                catch (Exception e) { Log.Error("EdgeBar setup (no chat panel)", e); }
             }
             catch (Exception e) { Log.Error("OnConnection", e); }
         }
@@ -72,13 +64,10 @@ namespace SeChatAddIn
             {
                 Log.Write($"OnDisconnection mode={DisconnectMode}");
                 ClaudeSession.Shared.Shutdown();
-                _hook?.Dispose();
                 foreach (var p in _pages.ToArray()) Remove(p);
                 if (_edgeBarCp != null && _edgeBarCookie != 0) _edgeBarCp.Unadvise(_edgeBarCookie);
                 _edgeBarCp = null; _edgeBar = null;
-                _window?.SavePlace();
-                _window?.CloseForGood();
-                _window = null; _hook = null; _app = null;
+                _app = null;
             }
             catch (Exception e) { Log.Error("OnDisconnection", e); }
         }
@@ -101,7 +90,6 @@ namespace SeChatAddIn
                 host.Fit();
                 panel.Show();
                 _pages.Add(new Page { Document = theDocument, HWnd = hWnd, Panel = panel, Host = host });
-                if (_window != null && _window.Visible) { _window.SavePlace(); _window.Hide(); }   // docked now
             }
             catch (Exception e) { Log.Error("AddPage", e); }
         }
@@ -112,7 +100,6 @@ namespace SeChatAddIn
             {
                 var p = _pages.Find(x => ReferenceEquals(x.Document, theDocument));
                 if (p != null) Remove(p);
-                if (_pages.Count == 0 && _window != null && !_window.Visible) _window.ShowDocked();   // back to start screen
             }
             catch (Exception e) { Log.Error("RemovePage", e); }
         }
@@ -138,12 +125,6 @@ namespace SeChatAddIn
         private static string DocName(object doc)
         {
             try { return ((dynamic)doc).Name; } catch { return "?"; }
-        }
-
-        private void Toggle()
-        {
-            try { if (_window != null) { if (_window.Visible) _window.Hide(); else _window.ShowDocked(); } }
-            catch (Exception e) { Log.Error("Toggle", e); }
         }
 
         // ---- helpers used by the panel -----------------------------------------------------------------
