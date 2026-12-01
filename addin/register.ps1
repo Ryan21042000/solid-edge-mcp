@@ -15,6 +15,10 @@ if (Test-Path $target) {   # loaded by a running Solid Edge = locked: close Soli
     catch { throw "C:\SE_AddIn\SeChatAddIn.dll is in use (Solid Edge has it loaded): close Solid Edge first." }
 }
 Copy-Item $src $dest -Force
+# 0.6.0 web panel: the WebView2 dlls next to ours (resolved by AddIn.AssemblyResolve) + the native loader
+$bin = Split-Path $src
+foreach ($f in "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll") { Copy-Item (Join-Path $bin $f) $dest -Force }
+Copy-Item (Join-Path $bin "runtimes/win-x64/native/WebView2Loader.dll") $dest -Force
 $dll = Join-Path $dest "SeChatAddIn.dll"
 $ver = (Get-Item $dll).VersionInfo.FileVersion
 $asm = "SeChatAddIn, Version=$ver, Culture=neutral, PublicKeyToken=null"
@@ -35,7 +39,7 @@ Set-ItemProperty $inproc "CodeBase" ("file:///" + $dll.Replace("\", "/"))
 New-Item -Force "$root\ProgId" | Out-Null
 Set-ItemProperty "$root\ProgId" "(default)" $progId
 New-Item -Force "$root\Summary" | Out-Null
-Set-ItemProperty "$root\Summary" "409" "Claude chat panel (phase 1 hello world)"
+Set-ItemProperty "$root\Summary" "409" "Claude chat panel for Solid Edge"
 New-Item -Force "$root\Implemented Categories\{26B1D2D1-2B03-11D2-B589-080036E8B802}" | Out-Null   # Solid Edge AddIn
 New-Item -Force "$root\Implemented Categories\{62C8FE65-4EBB-45E7-B440-6E39B2CDBF29}" | Out-Null   # .NET category
 # environments, as Solid Edge's own 3D Print add-in lists them (part / assembly / draft / synchronous ...)

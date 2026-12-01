@@ -198,6 +198,11 @@ namespace SeChatAddIn
                 if (r.TryGetValue("isSidechain", out var sc) && sc is bool b && b) continue;
                 if (!(r.TryGetValue("message", out var m) && m is Dictionary<string, object> mm)) continue;
                 mm.TryGetValue("content", out var c);
+                if (type == "user" && c is object[] parts)
+                    foreach (var o in parts)
+                        if (o is Dictionary<string, object> tr && Str(tr, "type") == "tool_result")
+                            Transcript.Add(Tuple.Create("toolres", Str(tr, "tool_use_id") + "\u0001" +
+                                (tr.TryGetValue("is_error", out var ie) && ie is bool eb && eb ? "error" : "ok")));
                 if (type == "user")
                 {
                     string text = c as string;
@@ -219,7 +224,7 @@ namespace SeChatAddIn
                         if (Str(bd, "type") == "text" && !string.IsNullOrEmpty(Str(bd, "text")))
                             Transcript.Add(Tuple.Create("claude", Str(bd, "text")));
                         else if (Str(bd, "type") == "tool_use")
-                            Transcript.Add(Tuple.Create("tool", Pretty(Str(bd, "name"))));
+                            Transcript.Add(Tuple.Create("tool", ToolLine(bd)));
                     }
             }
         }
@@ -271,6 +276,127 @@ namespace SeChatAddIn
         }
 
         public void Shutdown() => Kill();
+
+        private string ToolLine(Dictionary<string, object> b)
+        {
+            string detail = "";
+            try
+            {
+                if (b.TryGetValue("input", out var inp) && inp != null)
+                {
+                    detail = _json.Serialize(inp);
+                    if (detail.Length > 400) detail = detail.Substring(0, 400) + "...";
+                }
+            }
+            catch { }
+            return Pretty(Str(b, "name")) + "\u0001" + (Str(b, "id") ?? "") + "\u0001" + detail;
+        }
+
+        // ---- sign-in (claude auth status / login / logout; the user's own Claude account) ----------------------
+        public event Action AuthNeeded;                // a reply failed because nobody is signed in
+        public event Action<string> AuthOutput;        // text printed by `claude auth login` (URL, prompts)
+        public event Action<bool> AuthFinished;        // login process ended (signed in?)
+        private Process _login;
+
+        private static bool LooksLikeAuth(string msg)
+        {
+            var m = (msg ?? "").ToLowerInvariant();
+            return m.Contains("/login") || m.Contains("not logged in") || m.Contains("invalid api key") ||
+                   m.Contains("authentication") || m.Contains("oauth") || m.Contains("401");
+        }
+
+        private void FireAuthNeeded()
+        {
+            try { AuthNeeded?.Invoke(); } catch (Exception e) { Log.Error("AuthNeeded handler", e); }
+        }
+
+        /// `claude auth status --json` (0.3 s): loggedIn, email, subscriptionType, authMethod, orgName. Null = unknown.
+        public Dictionary<string, object> AuthStatus()
+        {
+            var exe = FindClaude();
+            if (exe == null) return null;
+            try
+            {
+                var psi = new ProcessStartInfo(exe, "auth status --json")
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+                    RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8
+                };
+                using (var p = Process.Start(psi))
+                {
+                    var text = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit(15000);
+                    return _json.DeserializeObject(text.TrimStart('\uFEFF')) as Dictionary<string, object>;
+                }
+            }
+            catch (Exception e) { Log.Error("AuthStatus", e); return null; }
+        }
+
+        /// Start `claude auth login` (opens the browser). mode: "claudeai" (subscription), "console" (API billing), "sso".
+        public void Login(string mode)
+        {
+            var exe = FindClaude();
+            if (exe == null) { AuthOutput?.Invoke("claude.exe not found."); return; }
+            try { if (_login != null && !_login.HasExited) _login.Kill(); } catch { }
+            var flag = mode == "console" ? "--console" : mode == "sso" ? "--sso" : "--claudeai";
+            var psi = new ProcessStartInfo(exe, "auth login " + flag)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+            };
+            try
+            {
+                Kill();   // a chat process signed in with the old login would keep failing
+                var p = Process.Start(psi);
+                _login = p;
+                Log.Write($"auth login {flag} pid={p.Id}");
+                Action<StreamReader> pump = rd =>
+                {
+                    try { string l; while ((l = rd.ReadLine()) != null) if (l.Trim().Length > 0) AuthOutput?.Invoke(l); }
+                    catch { }
+                };
+                new Thread(() => pump(p.StandardOutput)) { IsBackground = true }.Start();
+                new Thread(() => pump(p.StandardError)) { IsBackground = true }.Start();
+                new Thread(() =>
+                {
+                    p.WaitForExit();
+                    var st = AuthStatus();
+                    bool ok = st != null && st.TryGetValue("loggedIn", out var li) && li is bool lb && lb;
+                    Log.Write($"auth login ended exit={p.ExitCode} signedIn={ok}");
+                    try { AuthFinished?.Invoke(ok); } catch (Exception e) { Log.Error("AuthFinished handler", e); }
+                }) { IsBackground = true }.Start();
+            }
+            catch (Exception e) { Log.Error("Login", e); AuthOutput?.Invoke("Could not start sign-in: " + e.Message); }
+        }
+
+        /// Text typed into the sign-in page (e.g. a code the browser shows) goes to the login process.
+        public void LoginInput(string text)
+        {
+            try { _login?.StandardInput.WriteLine(text); _login?.StandardInput.Flush(); }
+            catch (Exception e) { Log.Error("LoginInput", e); }
+        }
+
+        public void CancelLogin()
+        {
+            try { if (_login != null && !_login.HasExited) _login.Kill(); } catch { }
+        }
+
+        /// Sign out of Claude Code on this computer (VS Code's Claude too).
+        public void Logout()
+        {
+            var exe = FindClaude();
+            if (exe == null) return;
+            Kill();
+            try
+            {
+                using (var p = Process.Start(new ProcessStartInfo(exe, "auth logout")
+                       { UseShellExecute = false, CreateNoWindow = true }))
+                    p.WaitForExit(15000);
+                Log.Write("auth logout");
+            }
+            catch (Exception e) { Log.Error("Logout", e); }
+        }
 
         /// Answer a permission question from the panel (first answer wins; every panel hides its card).
         public void Answer(string requestId, bool allow)
@@ -390,7 +516,7 @@ namespace SeChatAddIn
                 case "assistant":
                     foreach (var b in Blocks(r))
                     {
-                        if (Str(b, "type") == "tool_use") Emit("tool", Pretty(Str(b, "name")));
+                        if (Str(b, "type") == "tool_use") Emit("tool", ToolLine(b));
                         else if (Str(b, "type") == "text")
                         {   // a finished text block: the streamed text, or the block itself if nothing streamed
                             var text = _reply.Length > 0 ? _reply.ToString() : Str(b, "text");
@@ -398,6 +524,12 @@ namespace SeChatAddIn
                             if (!string.IsNullOrEmpty(text)) Emit("claude", text);
                         }
                     }
+                    break;
+                case "user":
+                    foreach (var b in Blocks(r))
+                        if (Str(b, "type") == "tool_result")
+                            Emit("toolres", Str(b, "tool_use_id") + "\u0001" +
+                                 (b.TryGetValue("is_error", out var ie) && ie is bool eb && eb ? "error" : "ok"));
                     break;
                 case "control_request":
                     var rid = Str(r, "request_id");
@@ -418,7 +550,12 @@ namespace SeChatAddIn
                 case "result":
                     if (_reply.Length > 0) { Emit("claude", _reply.ToString()); _reply.Clear(); }
                     var secs = (DateTime.Now - _turnStart).TotalSeconds;
-                    if (Str(r, "subtype") != "success") Emit("error", "Claude: " + (Str(r, "result") ?? Str(r, "subtype")));
+                    if (Str(r, "subtype") != "success" || (r.TryGetValue("is_error", out var re) && re is bool rb && rb))
+                    {
+                        var msg = Str(r, "result") ?? Str(r, "subtype") ?? "";
+                        Emit("error", "Claude: " + msg);
+                        if (LooksLikeAuth(msg)) FireAuthNeeded();
+                    }
                     Emit("info", $"({secs:0} s)");
                     SessionId = Str(r, "session_id") ?? SessionId;
                     RememberChat();

@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude</title>
+<style>
+/* Claude panel for Solid Edge (look 1, user 2026-12-01). Light only: it sits inside Solid Edge's light UI. */
+:root {
+  --bg: #ffffff; --fg: #1d2433; --muted: #6b7382; --faint: #9aa1ad; --line: #eceff3; --line2: #d5dae2;
+  --soft: #f6f7f9; --you: #eef1f6; --accent: #d97757; --accent-d: #c4613f; --ok: #2f8a57; --err: #c2412d;
+  --warn-bg: #fff7e0; --warn-line: #f0d68a;
+  --font: "Segoe UI", system-ui, sans-serif; --mono: "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 13px/1.5 var(--font); display: flex; flex-direction: column;
+       overflow: hidden; user-select: text; }
+button, select, textarea, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+/* header */
+.head { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-bottom: 1px solid var(--line); flex: none; }
+.logo { width: 20px; height: 20px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; flex: none; }
+.logo i { width: 8px; height: 8px; background: #fff; border-radius: 2px; transform: rotate(45deg); }
+.head .name { font-weight: 600; flex: 1; min-width: 0; }
+.sel { border: 1px solid var(--line2); border-radius: 6px; background: var(--bg); padding: 1px 2px; font-size: 11.5px;
+       color: var(--muted); max-width: 74px; }
+.sel:disabled { opacity: .55; }
+.ib { width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center;
+      color: #5b6475; flex: none; }
+.ib:hover { background: var(--soft); }
+.ib:focus-visible, .btn:focus-visible, .sel:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* popovers */
+.pop { position: absolute; top: 40px; right: 8px; left: 8px; max-height: 60%; overflow: auto; background: var(--bg);
+       border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 8px 24px rgba(20,30,50,.16); padding: 4px; z-index: 20; }
+.pop .it { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.pop .it:hover { background: var(--soft); }
+.pop .it.cur { background: var(--you); cursor: default; }
+.pop .it small { color: var(--faint); font-size: 11px; }
+.pop .empty, .pop .hd { padding: 8px; color: var(--muted); font-size: 12px; }
+.pop .hd { font-weight: 600; color: var(--fg); }
+.pop .sep { border-top: 1px solid var(--line); margin: 4px 0; }
+
+/* conversation */
+.body { flex: 1; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.you { align-self: flex-end; max-width: 86%; background: var(--you); border-radius: 14px 14px 4px 14px; padding: 7px 11px;
+       white-space: pre-wrap; overflow-wrap: anywhere; }
+.claude { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { font-size: 11px; color: #4d5667; background: var(--soft); border: 1px solid #e3e6eb; border-radius: 999px;
+        padding: 1px 8px; display: inline-flex; gap: 5px; align-items: center; cursor: pointer; max-width: 100%; }
+.chip .st { width: 10px; height: 10px; display: inline-grid; place-items: center; font-weight: 700; }
+.chip.run .st { border: 1.5px solid var(--line2); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+.chip.ok .st::before { content: "✓"; color: var(--ok); }
+.chip.error .st::before { content: "!"; color: var(--err); }
+.chip.done .st::before { content: "·"; color: var(--faint); }
+.detail { font: 11px/1.4 var(--mono); color: var(--muted); background: var(--soft); border-radius: 6px; padding: 6px 8px;
+          white-space: pre-wrap; overflow-wrap: anywhere; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .chip.run .st, .dots i { animation: none; } }
+.md { overflow-wrap: anywhere; min-width: 0; }
+.md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
+.md p { margin: 0 0 6px; }
+.md ul, .md ol { margin: 0 0 6px; padding-left: 18px; }
+.md li { margin: 1px 0; }
+.md h1, .md h2, .md h3 { font-size: 13.5px; margin: 8px 0 4px; }
+.md code { font: 11.5px var(--mono); background: #f3f4f7; padding: 1px 4px; border-radius: 4px; }
+.md pre { background: #f6f7f9; border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow-x: auto; margin: 0 0 6px; }
+.md pre code { background: none; padding: 0; white-space: pre; }
+.md blockquote { margin: 0 0 6px; padding-left: 9px; border-left: 3px solid var(--line2); color: var(--muted); }
+.md .tbl { overflow-x: auto; margin: 0 0 6px; }
+.md table { border-collapse: collapse; font-size: 12px; }
+.md th, .md td { border-bottom: 1px solid var(--line); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+.md th { color: var(--muted); font-weight: 600; }
+.md td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.md a { color: #2b5797; cursor: pointer; text-decoration: underline; }
+.time { font-size: 11px; color: var(--faint); }
+.note { align-self: center; font-size: 11.5px; color: var(--faint); text-align: center; max-width: 92%; }
+.err { color: var(--err); background: #fdf1ee; border: 1px solid #f3d3cb; border-radius: 8px; padding: 6px 9px;
+       font-size: 12px; overflow-wrap: anywhere; }
+.dots { display: flex; gap: 4px; padding: 2px; align-items: center; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: #c8ccd4; animation: blink 1.2s infinite; }
+.dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+.dots span { font-size: 11px; color: var(--faint); margin-left: 4px; }
+@keyframes blink { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+.welcome { color: var(--muted); font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; padding: 6px 2px; }
+.welcome b { color: var(--fg); }
+.welcome .ex { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; cursor: pointer; color: var(--fg); }
+.welcome .ex:hover { background: var(--soft); }
+
+/* permission card */
+.ask { margin: 0 8px 6px; border: 1px solid var(--warn-line); background: var(--warn-bg); border-radius: 10px; padding: 8px 9px;
+       display: flex; flex-direction: column; gap: 6px; flex: none; }
+.ask .what { font: 11.5px/1.4 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.ask .row { display: flex; gap: 6px; justify-content: flex-end; }
+.btn { border: 1px solid var(--line2); background: var(--bg); border-radius: 7px; padding: 3px 12px; }
+.btn:hover { background: var(--soft); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.pri:hover { background: var(--accent-d); }
+.btn.wide { width: 100%; padding: 7px 12px; }
+
+/* input */
+.foot { padding: 6px 8px 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; flex: none; }
+.input { display: flex; align-items: flex-end; gap: 6px; border: 1px solid var(--line2); border-radius: 12px; padding: 6px 6px 6px 10px; }
+.input:focus-within { border-color: #b9c0cb; box-shadow: 0 0 0 3px rgba(217,119,87,.12); }
+textarea { flex: 1; border: 0; outline: 0; resize: none; min-height: 20px; max-height: 160px; padding: 3px 0; background: transparent; }
+textarea::placeholder { color: var(--faint); }
+.send { width: 28px; height: 28px; border-radius: 8px; border: 0; background: var(--accent); display: grid; place-items: center; flex: none; }
+.send:hover { background: var(--accent-d); }
+.send:disabled { background: #e3c3b6; cursor: default; }
+.send.stop { background: var(--fg); }
+.ctx { display: flex; gap: 5px; flex-wrap: wrap; font-size: 11px; color: #7b8494; }
+.pill { border: 1px solid #e3e6eb; border-radius: 999px; padding: 0 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pill.live::before, .pill.ro::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+       margin-right: 5px; vertical-align: 1px; background: var(--ok); }
+.pill.ro::before { background: var(--faint); }
+
+/* sign-in */
+.signin { position: absolute; inset: 0; background: var(--bg); z-index: 30; display: flex; flex-direction: column;
+          align-items: stretch; justify-content: center; gap: 12px; padding: 24px 18px; text-align: center; }
+.signin .big { width: 44px; height: 44px; border-radius: 12px; background: var(--accent); display: grid; place-items: center; align-self: center; }
+.signin .big i { width: 16px; height: 16px; background: #fff; border-radius: 4px; transform: rotate(45deg); }
+.signin h1 { font-size: 17px; margin: 4px 0 0; }
+.signin p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.signin .alt { display: flex; flex-direction: column; gap: 6px; }
+.signin .link { background: none; border: 0; color: #2b5797; font-size: 12px; text-decoration: underline; padding: 2px; }
+.signin .out { text-align: left; font: 11px/1.45 var(--mono); color: var(--muted); background: var(--soft); border-radius: 8px;
+               padding: 7px 9px; max-height: 140px; overflow: auto; overflow-wrap: anywhere; }
+.signin .out a { color: #2b5797; cursor: pointer; }
+.signin .code { display: flex; gap: 6px; }
+.signin .code input { flex: 1; min-width: 0; border: 1px solid var(--line2); border-radius: 7px; padding: 5px 8px; }
+.signin .fine { font-size: 11px; color: var(--faint); }
+.spinner { width: 22px; height: 22px; border: 2.5px solid var(--line2); border-top-color: var(--accent); border-radius: 50%;
+           animation: spin .8s linear infinite; align-self: center; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="logo"><i></i></div><span class="name">Claude</span>
+  <select id="model" class="sel" title="Model (default = Claude Code's default)"></select>
+  <select id="effort" class="sel" title="Effort: higher is slower and more careful"></select>
+  <button id="newBtn" class="ib" title="New chat" aria-label="New chat">
+    <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+  <button id="chatsBtn" class="ib" title="Earlier chats" aria-label="Earlier chats">
+    <svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 3.5h10M2 7h10M2 10.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <button id="acctBtn" class="ib" title="Account" aria-label="Account">
+    <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 12c.8-2.2 2.5-3.2 4.5-3.2s3.7 1 4.5 3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+</div>
+<div id="pop" class="pop" hidden></div>
+<div id="body" class="body" aria-live="polite"></div>
+<div id="asks"></div>
+<div class="foot">
+  <div class="input">
+    <textarea id="text" rows="1" placeholder="Ask Claude… (Shift+Enter for a new line)"></textarea>
+    <button id="send" class="send" title="Send" aria-label="Send">
+      <svg id="sendIcon" width="14" height="14" viewBox="0 0 14 14"><path d="M2 7h9M7.5 3.5 11 7l-3.5 3.5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg id="stopIcon" width="12" height="12" viewBox="0 0 12 12" hidden><rect x="2" y="2" width="8" height="8" rx="1.5" fill="#fff"/></svg>
+    </button>
+  </div>
+  <div class="ctx" id="ctx"></div>
+</div>
+
+<div id="signin" class="signin" hidden>
+  <div class="big"><i></i></div>
+  <h1>Sign in to Claude</h1>
+  <div id="siChecking" hidden><div class="spinner"></div><p style="margin-top:10px">Checking your sign-in…</p></div>
+  <div id="siChoose" class="alt" hidden>
+    <p>Use your own Claude account. Your browser opens to sign in, then come back here.</p>
+    <button class="btn pri wide" data-login="claudeai">Sign in with Claude</button>
+    <button class="btn wide" data-login="sso">Single sign-on (SSO)</button>
+    <button class="link" data-login="console">Use an Anthropic Console account (API billing)</button>
+    <p class="fine">Claude Code on this computer shares the sign-in, so VS Code's Claude uses it too.</p>
+  </div>
+  <div id="siWorking" class="alt" hidden>
+    <div class="spinner"></div>
+    <p>Finish signing in in your browser. This page continues by itself.</p>
+    <div id="siOut" class="out" hidden></div>
+    <p class="fine">If the browser shows a code, paste it here:</p>
+    <div class="code"><input id="siCode" placeholder="Code from the browser" aria-label="Code from the browser"><button id="siCodeBtn" class="btn">Send</button></div>
+    <button id="siCancel" class="link">Cancel</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const post = m => window.chrome.webview.postMessage(m);
+const body = $("body"), text = $("text"), send = $("send"), pop = $("pop");
+let busy = false, group = null, stream = null, auth = { state: "unknown" }, ctxInfo = null, actualModel = null, seVer = "";
+const chips = new Map();
+
+// ---- markdown (small, safe: everything is escaped first) ----
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
+  s = esc(s)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a data-url="$2">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a data-url="$2">$2</a>')
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<i>$2</i>")
+    .replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, "$1<i>$2</i>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => "<code>" + esc(codes[+i]) + "</code>");
+}
+const isNum = c => /^[-+]?[\d.,]+\s*(mm|in|"|°|%|s|mm3|mm²|mm³)?$/.test(c.trim());
+function md(src) {
+  const lines = src.replace(/\r/g, "").split("\n"), out = [];
+  let i = 0;
+  while (i < lines.length) {
+    let l = lines[i];
+    if (/^```/.test(l)) {
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++; out.push("<pre><code>" + esc(buf.join("\n")) + "</code></pre>"); continue;
+    }
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      const row = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      const head = row(l); i += 2; const rows = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(row(lines[i++]));
+      out.push('<div class="tbl"><table><tr>' + head.map(h => "<th>" + inline(h) + "</th>").join("") + "</tr>" +
+        rows.map(r => "<tr>" + r.map(c => (isNum(c) ? '<td class="num">' : "<td>") + inline(c) + "</td>").join("") + "</tr>").join("") +
+        "</table></div>");
+      continue;
+    }
+    let h = /^(#{1,4})\s+(.*)$/.exec(l);
+    if (h) { out.push("<h3>" + inline(h[2]) + "</h3>"); i++; continue; }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
+      const ordered = /^\s*\d/.test(l), items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
+        let item = lines[i++].replace(/^\s*([-*+]|\d+[.)])\s+/, "");
+        while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) item += " " + lines[i++].trim();
+        items.push("<li>" + inline(item) + "</li>");
+      }
+      out.push((ordered ? "<ol>" : "<ul>") + items.join("") + (ordered ? "</ol>" : "</ul>")); continue;
+    }
+    if (/^>\s?/.test(l)) {
+      const buf = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ""));
+      out.push("<blockquote>" + inline(buf.join(" ")) + "</blockquote>"); continue;
+    }
+    if (!l.trim()) { i++; continue; }
+    const buf = [l]; i++;
+    while (i < lines.length && lines[i].trim() && !/^(```|#{1,4}\s|\s*([-*+]|\d+[.)])\s|>|\s*\|)/.test(lines[i])) buf.push(lines[i++]);
+    out.push("<p>" + buf.map(inline).join("<br>") + "</p>");
+  }
+  return out.join("");
+}
+
+// ---- conversation ----
+const atBottom = () => body.scrollHeight - body.scrollTop - body.clientHeight < 60;
+function scroll(force) { if (force || atBottom()) body.scrollTop = body.scrollHeight; }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function claudeGroup() {
+  if (!group) { group = el("div", "claude"); body.appendChild(group); }
+  return group;
+}
+function lastChips() {
+  const g = claudeGroup(), last = g.lastElementChild;
+  if (last && last.classList.contains("chips")) return last;
+  const c = el("div", "chips"); g.appendChild(c); return c;
+}
+function endStream(finalText) {
+  if (!stream) return false;
+  if (finalText != null) stream.el.innerHTML = md(finalText);
+  stream = null; return true;
+}
+function welcome() {
+  const w = el("div", "welcome");
+  w.innerHTML = "<div><b>Claude for Solid Edge</b>" + (seVer ? " · Solid Edge " + esc(seVer) : "") +
+    "</div><div>Claude works in the part that's open here and uses your design skills. Select a face or body and say “this”.</div>";
+  for (const ex of ["Add a 600 × 400 × 18 mm panel named TOP", "Tilt this face 10° about its bottom edge", "Check the design for overlaps"]) {
+    const b = el("div", "ex"); b.textContent = ex; b.onclick = () => { text.value = ex; grow(); text.focus(); }; w.appendChild(b);
+  }
+  body.appendChild(w);
+}
+function line(kind, t, live) {
+  switch (kind) {
+    case "you": { endStream(); group = null; const d = el("div", "you"); d.textContent = t; body.appendChild(d); scroll(true); return; }
+    case "claude": {
+      if (endStream(t)) { scroll(); return; }
+      const d = el("div", "md"); d.innerHTML = md(t); claudeGroup().appendChild(d); scroll(); return;
+    }
+    case "tool": {
+      endStream();
+      const [name, id, detail] = t.split("\u0001");
+      const c = el("span", "chip " + (live ? "run" : "done"));
+      c.innerHTML = '<span class="st"></span>' + esc(name.replace(/^Solid Edge: /, ""));
+      c.title = name + (detail ? "\n" + detail : "");
+      c.onclick = () => {
+        const n = c.parentElement.nextElementSibling;
+        if (n && n.classList.contains("detail") && n.dataset.for === id) { n.remove(); return; }
+        const dd = el("div", "detail"); dd.dataset.for = id; dd.textContent = name + "\n" + (detail || "(no input)");
+        c.parentElement.after(dd);
+      };
+      lastChips().appendChild(c); if (id) chips.set(id, c); scroll(); return;
+    }
+    case "toolres": {
+      const [id, st] = t.split("\u0001"); const c = chips.get(id);
+      if (c) { c.classList.remove("run", "done"); c.classList.add(st === "error" ? "error" : "ok"); }
+      return;
+    }
+    case "error": { endStream(); const d = el("div", "err"); d.textContent = t; (group || body).appendChild(d); scroll(); return; }
+    case "info": {
+      const m = /^\((\d+) s\)$/.exec(t);
+      if (m) { const d = el("span", "time", m[1] + " s"); claudeGroup().appendChild(d); group = null; scroll(); return; }
+      if (/^(Starting Claude|Resuming the conversation)/.test(t)) return;
+      const d = el("div", "note"); d.textContent = t; body.appendChild(d); scroll(); return;
+    }
+    default: { const d = el("div", "md"); d.innerHTML = md(t); claudeGroup().appendChild(d); scroll(); }
+  }
+}
+function delta(t) {
+  if (!stream) { const d = el("div", "md"); claudeGroup().appendChild(d); stream = { el: d, raw: "" }; }
+  stream.raw += t; stream.el.innerHTML = md(stream.raw); scroll();
+}
+let dots = null, busySince = 0, timer = null;
+function setBusy(b) {
+  busy = b;
+  send.classList.toggle("stop", b); send.title = b ? "Stop" : "Send";
+  $("sendIcon").hidden = b; $("stopIcon").hidden = !b;
+  $("model").disabled = $("effort").disabled = b;
+  if (b) {
+    busySince = Date.now();
+    dots = el("div", "dots", "<i></i><i></i><i></i><span></span>"); body.appendChild(dots); scroll(true);
+    timer = setInterval(() => { const s = dots && dots.querySelector("span"); if (s) s.textContent = Math.round((Date.now() - busySince) / 1000) + " s"; }, 1000);
+  } else {
+    if (dots) dots.remove(); dots = null; clearInterval(timer); endStream();
+    for (const c of document.querySelectorAll(".chip.run")) { c.classList.remove("run"); c.classList.add("done"); }
+  }
+  updateSend();
+}
+const keepDotsLast = () => { if (dots && dots !== body.lastElementChild) body.appendChild(dots); };
+
+// ---- input ----
+function grow() { text.style.height = "auto"; text.style.height = Math.min(text.scrollHeight, 160) + "px"; updateSend(); }
+function updateSend() { send.disabled = !busy && (!text.value.trim() || auth.state !== "in"); }
+function doSend() {
+  if (busy) { post({ t: "stop" }); return; }
+  const v = text.value.trim(); if (!v || auth.state !== "in") return;
+  text.value = ""; grow(); post({ t: "send", text: v });
+}
+text.addEventListener("input", grow);
+text.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doSend(); } });
+send.onclick = doSend;
+
+// ---- header ----
+function fillSelect(sel, label, items, value) {
+  sel.innerHTML = ""; sel.appendChild(new Option(label, ""));
+  for (const it of items) sel.appendChild(new Option(it, it));
+  sel.value = value || "";
+}
+function choice() { post({ t: "choice", model: $("model").value || null, effort: $("effort").value || null }); }
+$("model").onchange = choice; $("effort").onchange = choice;
+$("newBtn").onclick = () => { closePop(); post({ t: "new" }); };
+$("chatsBtn").onclick = e => { e.stopPropagation(); if (!pop.hidden && pop.dataset.kind === "chats") return closePop(); post({ t: "chats" }); };
+$("acctBtn").onclick = e => { e.stopPropagation(); if (!pop.hidden && pop.dataset.kind === "acct") return closePop(); showAccount(); };
+function closePop() { pop.hidden = true; pop.dataset.kind = ""; }
+document.addEventListener("click", e => { if (!pop.hidden && !pop.contains(e.target)) closePop(); });
+function showChats(list) {
+  pop.innerHTML = ""; pop.dataset.kind = "chats";
+  pop.appendChild(el("div", "hd", "Earlier chats"));
+  if (!list.length) pop.appendChild(el("div", "empty", "No earlier chats yet. Chats are listed after their first reply."));
+  for (const c of list) {
+    const it = el("div", "it" + (c.current ? " cur" : ""));
+    it.innerHTML = "<span>" + esc(c.title.length > 70 ? c.title.slice(0, 69) + "…" : c.title) + "</span><small>" + esc(c.when) + (c.current ? " · open now" : "") + "</small>";
+    if (!c.current) it.onclick = () => { closePop(); post({ t: "open", id: c.id }); };
+    pop.appendChild(it);
+  }
+  pop.hidden = false;
+}
+function showAccount() {
+  pop.innerHTML = ""; pop.dataset.kind = "acct";
+  const who = auth.state === "in" ? (auth.email || "Signed in") : "Not signed in";
+  pop.appendChild(el("div", "hd", esc(who)));
+  if (auth.state === "in") {
+    pop.appendChild(el("div", "empty", esc([auth.plan && ("Plan: " + auth.plan), auth.org].filter(Boolean).join(" · ") || "Claude account")));
+    pop.appendChild(el("div", "sep"));
+    const o = el("div", "it", "<span>Sign out</span><small>Also signs out Claude in VS Code on this computer</small>");
+    o.onclick = () => { closePop(); post({ t: "logout" }); }; pop.appendChild(o);
+  } else {
+    const o = el("div", "it", "<span>Sign in</span>"); o.onclick = () => { closePop(); showSignin("out"); }; pop.appendChild(o);
+  }
+  pop.hidden = false;
+}
+
+// ---- context pills ----
+function renderCtx() {
+  const c = $("ctx"); c.innerHTML = "";
+  if (ctxInfo && ctxInfo.doc) {
+    const p = el("span", "pill " + (ctxInfo.unsaved ? "live" : "ro"));
+    p.textContent = ctxInfo.doc + (ctxInfo.unsaved ? " · unsaved" : " · saved, read-only");
+    p.title = ctxInfo.unsaved ? "Claude builds in this part" : "Saved files are never changed";
+    c.appendChild(p);
+    if (ctxInfo.sel > 0) { const s = el("span", "pill"); s.textContent = ctxInfo.sel + " selected"; c.appendChild(s); }
+  }
+  if (actualModel) { const m = el("span", "pill"); m.textContent = actualModel.replace(/^claude-/, ""); c.appendChild(m); }
+}
+
+// ---- permission cards ----
+function ask(m) {
+  const a = el("div", "ask"); a.dataset.id = m.id;
+  a.innerHTML = "<div>Claude wants to use <b>" + esc(m.tool) + "</b></div>" + (m.what ? '<div class="what">' + esc(m.what) + "</div>" : "") +
+    '<div class="row"><button class="btn">Deny</button><button class="btn pri">Allow</button></div>';
+  const [deny, allow] = a.querySelectorAll("button");
+  deny.onclick = () => post({ t: "answer", id: m.id, allow: false });
+  allow.onclick = () => post({ t: "answer", id: m.id, allow: true });
+  $("asks").appendChild(a); allow.focus();
+}
+function askDone(id) { for (const a of document.querySelectorAll(".ask")) if (a.dataset.id === id) a.remove(); }
+
+// ---- sign-in ----
+function showSignin(state) {
+  const s = $("signin");
+  s.hidden = !(state === "out" || state === "working" || state === "checking-first");
+  $("siChecking").hidden = state !== "checking-first";
+  $("siChoose").hidden = state !== "out";
+  $("siWorking").hidden = state !== "working";
+  if (state === "working") { $("siOut").innerHTML = ""; $("siOut").hidden = true; $("siCode").value = ""; }
+}
+let firstCheck = true;
+function onAuth(m) {
+  auth = m;
+  if (m.state === "checking") { if (firstCheck) showSignin("checking-first"); }
+  else if (m.state === "working") showSignin("working");
+  else if (m.state === "out") showSignin("out");
+  else { firstCheck = false; showSignin("none"); }   // "in", or "unknown" (claude.exe answers later)
+  if (m.state === "in" || m.state === "out") firstCheck = false;
+  updateSend();
+}
+for (const b of document.querySelectorAll("[data-login]")) b.onclick = () => post({ t: "login", mode: b.dataset.login });
+$("siCancel").onclick = () => post({ t: "logincancel" });
+$("siCodeBtn").onclick = () => { const v = $("siCode").value.trim(); if (v) { post({ t: "logincode", text: v }); $("siCode").value = ""; } };
+function authLine(t) {
+  const o = $("siOut"); o.hidden = false;
+  const d = el("div"); d.innerHTML = esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a data-url="$1">$1</a>');
+  o.appendChild(d); o.scrollTop = o.scrollHeight;
+}
+
+// links open in the user's browser
+document.addEventListener("click", e => { const a = e.target.closest("a[data-url]"); if (a) { e.preventDefault(); post({ t: "openurl", url: a.dataset.url }); } });
+
+// ---- messages from the add-in ----
+window.chrome.webview.addEventListener("message", ev => {
+  const m = ev.data;
+  switch (m.t) {
+    case "init":
+      body.innerHTML = ""; group = null; stream = null; chips.clear(); dots = null; seVer = m.se || "";
+      fillSelect($("model"), "model", m.models, m.model); fillSelect($("effort"), "effort", m.efforts, m.effort);
+      actualModel = m.actualModel;
+      if (!m.transcript.length) welcome();
+      for (const [k, t] of m.transcript) line(k, t, false);
+      setBusy(m.busy); renderCtx(); scroll(true); break;
+    case "line": line(m.kind, m.text, true); keepDotsLast(); break;
+    case "delta": delta(m.text); keepDotsLast(); break;
+    case "busy": actualModel = m.actualModel || actualModel; setBusy(m.busy); renderCtx(); break;
+    case "choice": $("model").value = m.model || ""; $("effort").value = m.effort || ""; break;
+    case "ctx": ctxInfo = m; actualModel = m.actualModel || actualModel; renderCtx(); break;
+    case "chats": showChats(m.list); break;
+    case "ask": ask(m); break;
+    case "askdone": askDone(m.id); break;
+    case "auth": onAuth(m); break;
+    case "authline": authLine(m.text); break;
+  }
+});
+post({ t: "ready" });
+text.focus();
+</script>
+</body>
+</html>

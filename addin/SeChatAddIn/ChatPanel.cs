@@ -6,6 +6,7 @@ using System.Windows.Forms;
 
 namespace SeChatAddIn
 {
+    /// Plain WinForms chat: the FALLBACK when WebView2 can't start (WebChatPanel is the normal one).
     internal class ChatPanel : UserControl
     {
         private readonly AddIn _owner;
@@ -214,6 +215,8 @@ namespace SeChatAddIn
 
         private void Show(string kind, string text)
         {
+            if (kind == "toolres") return;                                       // shown as chips in the web panel only
+            if (kind == "tool") text = text.Split('\u0001')[0];                  // name \u0001 id \u0001 input
             switch (kind)
             {
                 case "you": StartBlock(Color.FromArgb(0, 84, 147), FontStyle.Bold); _log.AppendText(text); break;

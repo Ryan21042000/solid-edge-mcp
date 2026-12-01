@@ -18,6 +18,23 @@ namespace SeChatAddIn
     {
         public const string ClsId = "6D2C9E41-8B3A-4F7E-9C15-2A7B5E0D4C93";
 
+        // Solid Edge loads us from C:\SE_AddIn by CodeBase; .NET looks for our other dlls (WebView2) in Solid Edge's
+        // Program folder. Resolve them from our own folder.
+        internal static readonly string Folder = System.IO.Path.GetDirectoryName(typeof(AddIn).Assembly.Location);
+
+        static AddIn()
+        {
+            AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
+            {
+                try
+                {
+                    var file = System.IO.Path.Combine(Folder, new System.Reflection.AssemblyName(e.Name).Name + ".dll");
+                    return System.IO.File.Exists(file) ? System.Reflection.Assembly.LoadFrom(file) : null;
+                }
+                catch { return null; }
+            };
+        }
+
         private object _app;
         private ISolidEdgeBarEx2 _edgeBar;
         private IConnectionPoint _edgeBarCp;
@@ -28,7 +45,7 @@ namespace SeChatAddIn
         {
             public object Document;
             public int HWnd;
-            public ChatPanel Panel;
+            public Control Panel;
             public PageHost Host;
         }
 
@@ -83,7 +100,7 @@ namespace SeChatAddIn
                                     Type.Missing, Type.Missing, Type.Missing, out int hWnd);
                 Log.Write($"AddPage '{DocName(theDocument)}': EdgeBar page hWnd={hWnd}");
                 if (hWnd == 0) return;
-                var panel = new ChatPanel(this);
+                var panel = PanelFactory.Create(this);
                 panel.CreateControl();
                 Native.SetParent(panel.Handle, (IntPtr)hWnd);
                 var host = new PageHost((IntPtr)hWnd, panel);
@@ -136,6 +153,22 @@ namespace SeChatAddIn
         internal string ActiveDocumentName()
         {
             try { return ((dynamic)_app).ActiveDocument?.Name ?? "(none)"; } catch { return "(none)"; }
+        }
+
+        /// What the status tags show: active document, unsaved?, selected items. Null = unknown.
+        internal Tuple<string, bool, int> ContextInfo()
+        {
+            try
+            {
+                dynamic app = _app;
+                if ((int)app.Documents.Count == 0) return null;
+                dynamic doc = app.ActiveDocument;
+                string path = doc.Path;
+                int sel = 0;
+                try { sel = (int)doc.SelectSet.Count; } catch { }
+                return Tuple.Create((string)doc.Name, string.IsNullOrEmpty(path), sel);
+            }
+            catch { return null; }
         }
 
         /// One context line sent (unseen) with every message, so Claude works in the part the user has open.
