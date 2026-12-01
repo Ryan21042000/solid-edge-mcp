@@ -821,4 +821,14 @@ rings in captures are display seams where overlapping rings meet, present in sou
   one face = tilt it (end face 10 deg about its bottom edge: taper, volume +31,740 mm3 exact).
 - bCopy=True (Ctrl-drag) makes a NEW design body named "Design Body_N" (rename it); the source stays.
 - Wheel reorientation in the UI (Shift/Ctrl + origin / bearing, align to edge) needs no API: we pass the
-  direction / axis directly. Untested: ExtentKeyPtObj / StartKeyPtObj (move up to a keypoint), bDetach.
+  direction / axis directly.
+- Probe 2 (`explore/steering_wheel_probe2.py`, offline scratch):
+  * Connected-face modes extend/trim (0), tip (1), lift (2): identical on a step face meeting square neighbours
+    (riser +30 mm: +240,000 mm3 each); they differ only at angled neighbours (not tested).
+  * Moving ONE hole cylinder face moves the hole (d35 at 0,0 -> 100,0), panel volume and box unchanged. Pick the
+    cylinder by its range (x AND y extent > 0), not "spans the thickness" (that also catches end faces).
+  * **bDetach=True: COM error -2147467259 and afterwards doc.Models.Count = 0 (the part's bodies unreadable).
+    NEVER use detach.**
+  * ExtentKeyPtObj (move up to a vertex, distance 0, with or without StartKeyPtObj): the face went 1000 mm
+    (= 1 m, looks like a default) instead of to the vertex. Don't use keypoint extents: compute the distance
+    from coordinates (we always know them).
