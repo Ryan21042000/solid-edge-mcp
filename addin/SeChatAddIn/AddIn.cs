@@ -62,6 +62,7 @@ namespace SeChatAddIn
             try
             {
                 Log.Write($"OnDisconnection mode={DisconnectMode}");
+                ClaudeSession.Shared.Shutdown();
                 foreach (var p in _pages.ToArray()) Remove(p);
                 if (_edgeBarCp != null && _edgeBarCookie != 0) _edgeBarCp.Unadvise(_edgeBarCookie);
                 _edgeBarCp = null; _edgeBar = null; _addIn = null; _app = null;
