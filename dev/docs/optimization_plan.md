@@ -101,3 +101,8 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   13:25:40 = 3.0 MIN, no failed calls; upper stone = first body, underside on Z = 0 (envelope Z -31.25..0.75).
   Reading still the biggest part (1.6 min, one 97 s think). New 0.6.1 check found 1 REAL overlap there (lower
   stone x right back panel, 1/4 x 3/4 x 3/4 in) and dropped 4 false ones.
+- 2026-12-01 DRAWING READER (DE casegoods/scripts/drawing_read.py: dimension table per view, ~1 s) + 5 pieces in
+  ONE session (14:00:52 -> 14:13:13 = 12.3 min, 131 calls, 0 failed, SE 2.3 min): reading per piece 07C 1.0 min,
+  07D 0.6, 07E 0.25, 07F 1.6, credenza 01F (32 bodies, tambours) 3.2 min; credenza total 5.6 min vs 71 min the
+  old way. Waste left: an inch->mm slip by Claude (rebuild of 2 bodies) -> server idea: units="in" on sketch /
+  extrude tools; mirror_body MISMATCH (+0.25% volume) on swept tambour rings -> server check.
