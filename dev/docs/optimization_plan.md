@@ -93,3 +93,7 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   shop-drawing work (skill self-contained). PARTNO table (7 bodies): message 13:01:08 -> built 13:02:17 ->
   report 13:02:36 = 1.5 MIN TOTAL (build_steps 13 steps 4.2 s). Remaining waste: `python`/`py` not on PATH
   (2 failed calls; skill now names the full path), searched for runtime_stats (path now in the skill).
+- 2026-12-01 PARTNO (21 bodies, 6 sheets, two-level stone tops, sliding doors, tapered legs; first run of the
+  self-contained skill): message 13:06:39 -> reading done 13:08:26 (1.8 min, one 86 s think) -> build_steps 16 s
+  -> report 13:10:01 = 3.4 MIN TOTAL, 0 failed server calls, size exact, no overlaps. Waste: 6 Reads of guessed
+  page-PNG names (skill now names them), 35 s composing the steps. Old way for comparison: credenza 71 min.
