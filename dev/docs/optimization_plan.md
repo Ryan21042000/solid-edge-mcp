@@ -97,3 +97,7 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   self-contained skill): message 13:06:39 -> reading done 13:08:26 (1.8 min, one 86 s think) -> build_steps 16 s
   -> report 13:10:01 = 3.4 MIN TOTAL, 0 failed server calls, size exact, no overlaps. Waste: 6 Reads of guessed
   page-PNG names (skill now names them), 35 s composing the steps. Old way for comparison: credenza 71 min.
+- 2026-12-01 PARTNO again with the TOP-FIRST rule (online, Part8, 25 bodies / 34 steps): 13:22:40 -> report
+  13:25:40 = 3.0 MIN, no failed calls; upper stone = first body, underside on Z = 0 (envelope Z -31.25..0.75).
+  Reading still the biggest part (1.6 min, one 97 s think). New 0.6.1 check found 1 REAL overlap there (lower
+  stone x right back panel, 1/4 x 3/4 x 3/4 in) and dropped 4 false ones.
