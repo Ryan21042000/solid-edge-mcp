@@ -123,7 +123,9 @@ Hard bans found in Phase 0:
   extrude_surface, skin_surface, surfaces_to_solid, cut_with_surface, list_surfaces). Regression 2026-11-30:
   ONLINE live_online 30/30, live_subdivision 15/15, live_surfacing 8/8; OFFLINE live_subdivision 15/15,
   live_surfacing 8/8, live_build_steps 10/10, live_hollow 13/13, live_shape_tools 9/9, live_phase3 14/14,
-  live_design_tools 15/15, live_measure_reply 5/5. Next real use: a surfaced shell build (design session in DE).
+  live_design_tools 15/15, live_measure_reply 5/5. 2026-12-01 MODEL V16 test (DE): 70 write calls / 8.2 min
+  (V15: 311 / 17 min), 5 server issues PARKED in gotchas G45. User then PARKED SEATING ("seatings/sofas are
+  complicated"): the DE seating skill is marked UNDER CONSTRUCTION / NOT AVAILABLE; work continues on other items.
 - Design work (learning to model through teaching pieces) now runs in `C:\RYAN\Design Engineer`: its CLAUDE.md
   holds the design rules, `.knowledge\solid_edge_design_log.md` the full learning log (moved verbatim from here).
   Here: build the tools those sessions ask for (e.g. surfacing tools once the method is accepted).

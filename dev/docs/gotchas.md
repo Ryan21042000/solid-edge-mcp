@@ -775,3 +775,17 @@ few seconds).
   waited up to 7.3 s, then succeeded. So most "busy" states just slow a call down (see elapsed_s); rejections
   (G3) were not reproduced: a UI command waiting for input (user test) also left calls running normally.
   The filter stays as a safety net; no further busy work planned unless a rejection shows up in calls.log.
+
+## G45. OPEN, PARKED: surfacing failures in the MODEL V16 test ([LIVE], 2026-12-01, not yet reproduced)
+Design session in Design Engineer (shell from three-view tubes + guided skin). All raw errors were 0x80004005 with
+no detail. Args are in actions.log 2026-12-01 12:31-12:36; `dev/explore/v16_replay.py <experiment>` replays them
+on a new scratch part (not run yet: the user parked seating on 2026-12-01, "seatings/sofas are complicated").
+1. surfaces_to_solid intersect, 3 closed extruded tubes (plan / side / front outlines) + 1 skin -> 50 s, then
+   E_FAIL. The 3 tubes alone worked in 3 s, but the designer reported a box-like result (unverified).
+2. skin_surface E_FAIL once a design body exists in the part (same args succeeded in an empty part).
+3. cut_with_surface with a closed front-outline tube E_FAIL twice (plan and side tubes cut fine). Suspect: the
+   remove side was the opposite of the normal (Subtracts side 2) on a closed tube.
+4. extrude(mode=cut, through_all) of a smooth closed profile (1384 points) on the front plane offset 330.2 mm
+   (outside the body) -> E_FAIL in both directions.
+5. build_steps step summaries drop surface_id (only list_surfaces shows it). Also the build_steps log line counts
+   attempted steps ("8/8" though step 8 failed).
