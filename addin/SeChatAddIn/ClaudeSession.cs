@@ -38,6 +38,13 @@ namespace SeChatAddIn
         public event Action<string, string> Line;      // kind (you / claude / tool / info / error), text
         public event Action<string> Delta;             // streamed text of the current reply
         public event Action<bool> BusyChanged;
+        public event Action Reset;                     // the conversation was replaced (New / Open): redraw from Transcript
+
+        internal sealed class ChatInfo { public string Id, Title; public DateTime When; }
+        private static string ChatsFile => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SolidEdgeMCP", "chats.txt");
+        private string _title;          // first message of the current chat (its name in the Chats list)
+        private string _listedId;       // the id it is listed under (resume may hand out a new id)
 
         private Process _proc;
         private StreamWriter _stdin;
@@ -71,6 +78,7 @@ namespace SeChatAddIn
             if (_proc == null || _proc.HasExited) Start();
             if (_proc == null) return;
             Emit("you", text);
+            if (_title == null) _title = text.Replace('\r', ' ').Replace('\n', ' ');
             if (!string.IsNullOrEmpty(context)) text = context + "\n" + text;
             _reply.Clear();
             _turnStart = DateTime.Now;
@@ -99,14 +107,120 @@ namespace SeChatAddIn
             if (Busy) { Emit("info", "Stopped."); SetBusy(false); }
         }
 
-        /// Forget the conversation: the next message starts a new one.
+        /// Forget the conversation: the next message starts a new one (the old one stays in the Chats list).
         public void New()
         {
             Kill();
-            SessionId = null;
+            SessionId = null; _title = null; _listedId = null;
             Transcript.Clear();
             SetBusy(false);
-            Emit("info", "New conversation.");
+            Transcript.Add(Tuple.Create("info", "New chat. Earlier chats: Chats button."));
+            FireReset();
+        }
+
+        /// Continue an earlier chat: its messages are read back from Claude Code's own transcript file.
+        public void Open(ChatInfo chat)
+        {
+            Kill();
+            SessionId = chat.Id; _title = chat.Title; _listedId = chat.Id;
+            Transcript.Clear();
+            SetBusy(false);
+            try { LoadHistory(chat.Id); } catch (Exception e) { Log.Error("LoadHistory", e); }
+            Transcript.Add(Tuple.Create("info", $"Reopened chat from {chat.When:g}. Type to continue."));
+            FireReset();
+        }
+
+        private void FireReset()
+        {
+            try { Reset?.Invoke(); } catch (Exception e) { Log.Error("Reset handler", e); }
+        }
+
+        /// Claude Code keeps every session in ~/.claude/projects/<cwd with non-alphanumerics as '-'>/<id>.jsonl.
+        private void LoadHistory(string id)
+        {
+            var dir = System.Text.RegularExpressions.Regex.Replace(WorkingDirectory, "[^A-Za-z0-9]", "-");
+            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                                    ".claude", "projects", dir, id + ".jsonl");
+            if (!File.Exists(file)) { Transcript.Add(Tuple.Create("info", "(earlier messages not found)")); return; }
+            foreach (var line in File.ReadLines(file, Encoding.UTF8))
+            {
+                Dictionary<string, object> r;
+                try { r = _json.DeserializeObject(line) as Dictionary<string, object>; } catch { continue; }
+                var type = Str(r, "type");
+                if (type != "user" && type != "assistant") continue;
+                if (r.TryGetValue("isSidechain", out var sc) && sc is bool b && b) continue;
+                if (!(r.TryGetValue("message", out var m) && m is Dictionary<string, object> mm)) continue;
+                mm.TryGetValue("content", out var c);
+                if (type == "user")
+                {
+                    string text = c as string;
+                    if (text == null && c is object[] arr)
+                        foreach (var o in arr)
+                            if (o is Dictionary<string, object> bd && Str(bd, "type") == "text") text = Str(bd, "text");
+                    if (string.IsNullOrEmpty(text)) continue;                 // tool results
+                    if (text.StartsWith("[Solid Edge:"))                       // our unseen context line
+                    {
+                        int nl = text.IndexOf('\n');
+                        text = nl >= 0 ? text.Substring(nl + 1) : "";
+                    }
+                    if (text.StartsWith("<")) continue;                        // harness notes
+                    if (text.Trim().Length > 0) Transcript.Add(Tuple.Create("you", text));
+                }
+                else
+                    foreach (var bd in Blocks(r))
+                    {
+                        if (Str(bd, "type") == "text" && !string.IsNullOrEmpty(Str(bd, "text")))
+                            Transcript.Add(Tuple.Create("claude", Str(bd, "text")));
+                        else if (Str(bd, "type") == "tool_use")
+                            Transcript.Add(Tuple.Create("tool", Pretty(Str(bd, "name"))));
+                    }
+            }
+        }
+
+        /// The add-in's chats, newest first.
+        public static List<ChatInfo> RecentChats(int max = 20)
+        {
+            var list = ReadChats();
+            list.Sort((a, b) => b.When.CompareTo(a.When));
+            return list.Count > max ? list.GetRange(0, max) : list;
+        }
+
+        private static List<ChatInfo> ReadChats()
+        {
+            var list = new List<ChatInfo>();
+            try
+            {
+                if (!File.Exists(ChatsFile)) return list;
+                foreach (var line in File.ReadAllLines(ChatsFile, Encoding.UTF8))
+                {
+                    var p = line.Split(new[] { '\t' }, 3);
+                    if (p.Length == 3 && DateTime.TryParse(p[1], null,
+                            System.Globalization.DateTimeStyles.RoundtripKind, out var when))
+                        list.Add(new ChatInfo { Id = p[0], When = when, Title = p[2] });
+                }
+            }
+            catch (Exception e) { Log.Error("ReadChats", e); }
+            return list;
+        }
+
+        /// Remember the current chat (after each reply): id, time, first message.
+        private void RememberChat()
+        {
+            try
+            {
+                if (SessionId == null) return;
+                var list = ReadChats();
+                list.RemoveAll(x => x.Id == SessionId || (_listedId != null && x.Id == _listedId));
+                list.Add(new ChatInfo { Id = SessionId, When = DateTime.Now, Title = _title ?? "(chat)" });
+                _listedId = SessionId;
+                list.Sort((a, b) => b.When.CompareTo(a.When));
+                if (list.Count > 50) list.RemoveRange(50, list.Count - 50);
+                Directory.CreateDirectory(Path.GetDirectoryName(ChatsFile));
+                var lines = new List<string>();
+                foreach (var x in list) lines.Add($"{x.Id}\t{x.When:o}\t{x.Title.Replace('\t', ' ')}");
+                File.WriteAllLines(ChatsFile, lines, new UTF8Encoding(false));
+            }
+            catch (Exception e) { Log.Error("RememberChat", e); }
         }
 
         public void Shutdown() => Kill();
@@ -213,6 +327,7 @@ namespace SeChatAddIn
                     if (Str(r, "subtype") != "success") Emit("error", "Claude: " + (Str(r, "result") ?? Str(r, "subtype")));
                     Emit("info", $"({secs:0} s)");
                     SessionId = Str(r, "session_id") ?? SessionId;
+                    RememberChat();
                     SetBusy(false);
                     break;
             }

@@ -135,9 +135,8 @@ Hard bans found in Phase 0:
   (G46), build_steps summaries keep surface_id + clearer log line; unit 47 pass, live_online 30/30 in-process.
   Casegoods runs 2026-12-01 (DE, no-planning workflow): PARTNO 9 min, PARTNO 1.5 min, PARTNO 3.4 min.
   **0.7.0 LOADED (reconnected 2026-12-01): 72 tools** = + move_faces (the Steering
-  Wheel, se/steering.py, G48); live_move_faces 10/10 offline. Add-in 0.4.0 built (docked EdgeBar + start-screen
-  window), not yet installed (needs SE closed, then addin
-egister.ps1).
+  Wheel, se/steering.py, G48); live_move_faces 10/10 offline. Add-in 0.4.0 installed 2026-12-01 (docked EdgeBar +
+  start-screen window).
   **0.6.3 written 2026-12-01, NOT YET LOADED (needs /mcp reconnect): 71 tools** = + get_selection, check_changes,
   changed_outside_server on writes (se/selection.py, se/watch.py); live_selection 9/9 online.
   0.6.2 (loaded + online regression 2026-12-01: live_online 27/27, units 3/3, subdivision 15/15, surfacing 8/8):

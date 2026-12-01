@@ -162,6 +162,7 @@ namespace SeChatAddIn
         {
             try
             {
+                if ((int)((dynamic)_app).Documents.Count == 0) return "[Solid Edge: no document open]";
                 dynamic doc = ((dynamic)_app).ActiveDocument;
                 if (doc == null) return "[Solid Edge: no document open]";
                 string path = doc.Path;
