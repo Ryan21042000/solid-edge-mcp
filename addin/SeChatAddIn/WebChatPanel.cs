@@ -51,6 +51,7 @@ namespace SeChatAddIn
             S.Line += OnLine; S.Delta += OnDelta; S.BusyChanged += OnBusy; S.Reset += OnReset;
             S.PermissionAsked += OnAsk; S.PermissionDone += OnAskDone;
             S.AuthNeeded += OnAuthNeeded; S.AuthOutput += OnAuthOutput; S.AuthFinished += OnAuthFinished;
+            S.ThemeChanged += OnTheme;
             _ctxTimer.Tick += (s, e) => PushContext(false);
             Init();
         }
@@ -151,6 +152,13 @@ namespace SeChatAddIn
                     case "logincancel": S.CancelLogin(); CheckAuth(true); break;
                     case "logout": S.Logout(); CheckAuth(true); break;
                     case "openurl": OpenExternal(Str(m, "url")); break;
+                    case "theme": S.SetTheme(Str(m, "value")); break;
+                    case "skills": SendSkills(null); break;
+                    case "skillsopen":
+                        System.IO.Directory.CreateDirectory(SkillStore.Folder);
+                        Process.Start(new ProcessStartInfo("explorer.exe", "\"" + SkillStore.Folder + "\"") { UseShellExecute = true });
+                        break;
+                    case "skillimport": ImportSkill(Str(m, "kind"), Str(m, "source"), m.TryGetValue("overwrite", out var ow) && ow is bool owb && owb); break;
                 }
             }
             catch (Exception ex) { Log.Error("OnWebMessage", ex); }
@@ -165,11 +173,46 @@ namespace SeChatAddIn
             {
                 ["t"] = "init", ["transcript"] = tr, ["busy"] = S.Busy, ["actualModel"] = S.Model,
                 ["models"] = ClaudeSession.Models, ["efforts"] = ClaudeSession.Efforts,
-                ["model"] = S.ModelChoice, ["effort"] = S.EffortChoice,
+                ["model"] = S.ModelChoice, ["effort"] = S.EffortChoice, ["theme"] = S.Theme,
                 ["version"] = typeof(AddIn).Assembly.GetName().Version.ToString(3),
                 ["se"] = _owner.SolidEdgeVersion()
             });
             PushContext(true);
+        }
+
+        private void SendSkills(Dictionary<string, object> result)
+        {
+            var list = new List<object>();
+            foreach (var sk in SkillStore.List())
+                list.Add(new Dictionary<string, object> { ["name"] = sk.Name, ["desc"] = sk.Description });
+            var msg = new Dictionary<string, object> { ["t"] = "skills", ["folder"] = SkillStore.Folder, ["list"] = list };
+            if (result != null) msg["result"] = result;
+            Post(msg);
+        }
+
+        /// kind "folder" / "zip" opens a picker; "again" re-runs `source` (after the user said replace).
+        private void ImportSkill(string kind, string source, bool overwrite)
+        {
+            if (kind == "folder")
+                using (var dlg = new FolderBrowserDialog { Description = "Choose a skill folder (with SKILL.md), or a folder of skills", ShowNewFolderButton = false })
+                {
+                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    source = dlg.SelectedPath;
+                }
+            else if (kind == "zip")
+                using (var dlg = new OpenFileDialog { Title = "Choose a skill .zip", Filter = "Skill package (*.zip)|*.zip" })
+                {
+                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    source = dlg.FileName;
+                }
+            if (string.IsNullOrEmpty(source)) return;
+            var r = SkillStore.Import(source, overwrite);
+            if (r.Imported.Count > 0)
+                S.ReloadSkills((r.Imported.Count == 1 ? "Skill imported: " : "Skills imported: ") + string.Join(", ", r.Imported) + ".");
+            SendSkills(new Dictionary<string, object>
+            {
+                ["source"] = source, ["imported"] = r.Imported, ["conflicts"] = r.Conflicts, ["problems"] = r.Problems
+            });
         }
 
         private void SendChoice() =>
@@ -223,6 +266,7 @@ namespace SeChatAddIn
             if (!busy) SendChoice();
         });
         private void OnReset() => Ui(SendInit);
+        private void OnTheme() => Ui(() => Post(new Dictionary<string, object> { ["t"] = "theme", ["value"] = S.Theme }));
         private void OnAsk(string id, string tool, string what) => Ui(() =>
             Post(new Dictionary<string, object> { ["t"] = "ask", ["id"] = id, ["tool"] = tool, ["what"] = what }));
         private void OnAskDone(string id) => Ui(() => Post(new Dictionary<string, object> { ["t"] = "askdone", ["id"] = id }));
@@ -252,6 +296,7 @@ namespace SeChatAddIn
             S.Line -= OnLine; S.Delta -= OnDelta; S.BusyChanged -= OnBusy; S.Reset -= OnReset;
             S.PermissionAsked -= OnAsk; S.PermissionDone -= OnAskDone;
             S.AuthNeeded -= OnAuthNeeded; S.AuthOutput -= OnAuthOutput; S.AuthFinished -= OnAuthFinished;
+            S.ThemeChanged -= OnTheme;
         }
 
         protected override void Dispose(bool disposing)

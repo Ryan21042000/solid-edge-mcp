@@ -29,9 +29,28 @@ namespace SeChatAddIn
                         if (kv.Length != 2) continue;
                         if (kv[0] == "model" && Array.IndexOf(Models, kv[1]) >= 0) ModelChoice = kv[1];
                         if (kv[0] == "effort" && Array.IndexOf(Efforts, kv[1]) >= 0) EffortChoice = kv[1];
+                        if (kv[0] == "theme" && (kv[1] == "light" || kv[1] == "dark")) Theme = kv[1];
                     }
             }
             catch (Exception e) { Log.Error("read chat settings", e); }
+        }
+
+        /// Panel colours: null = follow Windows, "light" or "dark". Every open panel switches.
+        public void SetTheme(string theme)
+        {
+            Theme = theme == "light" || theme == "dark" ? theme : null;
+            SaveSettings();
+            try { ThemeChanged?.Invoke(); } catch (Exception e) { Log.Error("ThemeChanged handler", e); }
+        }
+
+        private void SaveSettings()
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));
+                File.WriteAllLines(SettingsFile, new[] { $"model={ModelChoice}", $"effort={EffortChoice}", $"theme={Theme}" });
+            }
+            catch (Exception e) { Log.Error("save chat settings", e); }
         }
 
         /// Change model / effort (null = default). Takes effect from the next message: a running claude is ended and
@@ -41,12 +60,7 @@ namespace SeChatAddIn
             if (Busy) return false;
             if (model == ModelChoice && effort == EffortChoice) return true;
             ModelChoice = model; EffortChoice = effort;
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));
-                File.WriteAllLines(SettingsFile, new[] { $"model={model}", $"effort={effort}" });
-            }
-            catch (Exception e) { Log.Error("save chat settings", e); }
+            SaveSettings();
             Kill();
             Emit("info", $"Model: {model ?? "default"}, effort: {effort ?? "default"} (from the next message).");
             return true;
@@ -70,6 +84,8 @@ namespace SeChatAddIn
         public static readonly string[] Efforts = { "low", "medium", "high", "xhigh", "max" };
         public string ModelChoice { get; private set; }
         public string EffortChoice { get; private set; }
+        public string Theme { get; private set; }            // null = follow Windows, "light", "dark"
+        public event Action ThemeChanged;
         private static string SettingsFile => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SolidEdgeMCP", "chat_settings.txt");
         public string Model { get; private set; }
@@ -276,6 +292,13 @@ namespace SeChatAddIn
         }
 
         public void Shutdown() => Kill();
+
+        /// Skills are read when claude starts: end an idle process so the next message loads the new ones.
+        public void ReloadSkills(string what)
+        {
+            if (!Busy) Kill();
+            Emit("info", what + (Busy ? " It loads after this reply." : " Claude uses it from your next message."));
+        }
 
         private string ToolLine(Dictionary<string, object> b)
         {
