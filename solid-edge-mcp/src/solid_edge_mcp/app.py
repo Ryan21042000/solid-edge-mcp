@@ -83,6 +83,8 @@ come from the user or the client's skills, not from the server.
 - Several box bodies at once: add_panels (one call, units "mm" or "in"). Correct bodies IN PLACE with edit_body
   (move / set sides) and set_length instead of rebuilding. check_design reports the envelope, overlaps between
   bodies and gaps between named pairs: run it after building and after edits.
+- move_faces = the Steering Wheel: move a face / hole / body any direction, tilt or turn it about an axis,
+  copy it (copy_name); on the user's selection (use_selection=true) or body + side. Never rebuild for that.
 - The user works in the same part between your steps. get_selection = what they selected ("this face", "that
   body") with body names; check_changes = what changed since your last write (bodies added / removed / resized /
   moved). A write result with `changed_outside_server` means the user edited the part: re-read sizes before

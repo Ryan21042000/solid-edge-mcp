@@ -2,6 +2,15 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.7.0 - 2026-12-01
+72 tools.
+- New tool `move_faces` = the Steering Wheel (se/steering.py; API = Model.SyncLinearMove / SyncRotate, gotchas G48):
+  move faces / a hole / a whole body in any direction, tilt or turn them about an axis (two points or x/y/z through
+  the centre), copy a whole body (`copy_name`, renamed from "Design Body_N"); faces from the user's selection
+  (`use_selection`) or body + side / whole_body; connected faces extend_trim / tip / lift. Detach and keypoint
+  extents are deliberately not offered (detach broke the part; keypoint extents moved 1 m). The check compares face
+  ranges too, so a moved hole (same box + volume) counts as changed. live_move_faces 10/10 (offline).
+
 ## 0.6.4 - 2026-12-01
 - Write rule relaxed (user decision for the Solid Edge chat panel: "any unsaved part"): the write tools may change
   ANY part that has never been saved (no file: not on disk, not in Teamcenter) - new_part's or one the user opened

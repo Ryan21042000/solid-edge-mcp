@@ -5,6 +5,7 @@ from typing import Any
 
 from ..se import design
 from ..se import part
+from ..se import steering
 from ..se.session import PART_TYPES, resolve_document
 from ..app import READ_ONLY, WRITE, _require_type, _run, _scratch_doc, _write, mcp
 from .info import list_templates
@@ -122,6 +123,34 @@ async def set_length(document: str, body: str, length: float, units: str = "mm",
     args = {"document": document, "body": body, "length": length, "units": units, "axis": axis, "grow": grow}
     return await _write(lambda app: design.set_length(_scratch_doc(app, document), body, length, units, axis, grow),
                         "set_length", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def move_faces(document: str, body: str | None = None, side: str | None = None, whole_body: bool = False,
+                     use_selection: bool = False, direction: list[float] | None = None,
+                     distance: float | None = None, angle: float | None = None,
+                     axis: str | None = None, axis_start: list[float] | None = None,
+                     axis_end: list[float] | None = None, copy_name: str | None = None,
+                     connected: str = "extend_trim", units: str = "mm") -> dict:
+    """The Steering Wheel: move or rotate faces or a whole body IN PLACE (synchronous), any direction / axis.
+    WHAT: use_selection=true = the face(s) or body the user selected in Solid Edge ("this face", "this hole",
+      "this part"); or body + side ("+x" / "-z" / "top" / "front" ...: that flat side face) or body + whole_body=true.
+    MOVE (arrow / plane): direction [dx, dy, dz] (any, normalised) + distance (> 0). One face = that face moves
+      (resize / reshape); a hole's face = the hole moves; whole body = the body moves.
+    ROTATE (ring): angle (deg) about axis_start -> axis_end (two [x, y, z] points; right-hand rule), or
+      axis="x"/"y"/"z" through the centre of the moved faces. One face = tilt it (taper, splay), whole body = turn.
+    copy_name: copy the whole body to the moved / rotated place as a new body with this name (Ctrl-drag copy).
+    connected: how neighbouring faces follow: "extend_trim" (default), "tip" or "lift".
+    units: "mm" or "in". Returns before / after, check (ok / MISMATCH / NO CHANGE) and other_bodies_changed
+    (must be empty). Need to stop at another face? Compute the distance from the coordinates."""
+    args = {"document": document, "body": body, "side": side, "whole_body": whole_body,
+            "use_selection": use_selection, "direction": direction, "distance": distance, "angle": angle,
+            "axis": axis, "axis_start": axis_start, "axis_end": axis_end, "copy_name": copy_name,
+            "connected": connected, "units": units}
+    return await _write(lambda app: steering.move_faces(_scratch_doc(app, document), body, side, whole_body,
+                                                        use_selection, direction, distance, axis_start, axis_end,
+                                                        axis, angle, copy_name, connected, units),
+                        "move_faces", args)
 
 
 @mcp.tool(annotations=WRITE)

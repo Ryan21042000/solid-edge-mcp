@@ -1,0 +1,214 @@
+"""move_faces: the Steering Wheel as a tool (user 2026-12-01).
+
+[LIVE 2026-12-01, gotchas G48, explore/steering_wheel_probe*.py] Arrow = Model.SyncLinearMove, ring =
+Model.SyncRotate (axis by two points, angle in radians, right-hand rule about start -> end), bCopy = Ctrl-drag copy
+(a new design body "Design Body_N"). Planar move = a linear move in a direction inside the plane, so not separate.
+NOT used: bDetach (COM error, then the part's bodies read empty) and keypoint extents (moved 1 m instead of to the
+vertex) - distances are computed from coordinates instead.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from . import part
+from .design import AXES, _all_boxes, _body_out, _factor, _faces, _faces_at, _fingerprint, _r, TOL_MM
+from ..core.safety import quiet_alerts
+from ..core.util import safe
+
+SELECT_SET_PRECEDENCE = 1
+CONNECTED = {"extend_trim": 0, "extend": 0, "tip": 1, "lift": 2}
+_SIDE_ALIASES = {"top": "+z", "bottom": "-z", "right": "+x", "left": "-x", "back": "+y", "front": "-y"}
+
+
+def _side(spec: str) -> tuple[int, int]:
+    s = _SIDE_ALIASES.get(spec.strip().lower(), spec.strip().lower())
+    if len(s) != 2 or s[0] not in "+-" or s[1] not in AXES:
+        raise ValueError("side must be +x / -x / +y / -y / +z / -z or top / bottom / left / right / front / back.")
+    return AXES.index(s[1]), 1 if s[0] == "+" else -1
+
+
+def _from_selection(doc: Any) -> tuple[Any, list[Any], bool, str]:
+    """(model, faces, whole_body, how) from the user's selection: faces of ONE body, or one body."""
+    models = part._design_models(doc)
+    by_print = {safe(lambda m=m: _fingerprint(m.Body)): m for m in models}
+    ss = doc.SelectSet
+    if ss.Count == 0:
+        raise ValueError("Nothing is selected in Solid Edge. Ask the user to select the face(s) or body, "
+                         "or pass body + side / whole_body.")
+    owner, faces, whole = None, [], False
+    for i in range(1, ss.Count + 1):
+        it = ss.Item(i)
+        bn = safe(lambda: it.BodyName)
+        if bn:                                       # a design body picked in PathFinder
+            m, whole = part._model_named(doc, bn), True
+        else:
+            kind = safe(lambda: it._oleobj_.GetTypeInfo().GetDocumentation(-1)[0]) or "?"
+            b = it if kind == "Body" else safe(lambda: it.Body)
+            m = by_print.get(safe(lambda: _fingerprint(b))) if b is not None else None
+            if m is None:
+                raise ValueError(f"Selected item {i} ({kind}) is not a face or body of a design body.")
+            if kind == "Body":
+                whole = True
+            else:
+                faces.append(it)
+        if owner is not None and safe(lambda: owner.BodyName) != safe(lambda: m.BodyName):
+            raise ValueError("The selection spans several bodies; move_faces works on one body at a time.")
+        owner = m
+    if whole:
+        return owner, _faces(owner), True, "selection (whole body)"
+    return owner, faces, False, f"selection ({len(faces)} face(s))"
+
+
+def _face_print(m: Any) -> list[tuple]:
+    """The body's faces as sorted ranges (mm, 0.01): shows a change that keeps box and volume (a moved hole)."""
+    out = []
+    for fc in _faces(m):
+        r = safe(lambda fc=fc: fc.GetRange([0.0] * 3, [0.0] * 3))
+        if r:
+            out.append(tuple(round(v * 1000, 2) for v in list(r[0]) + list(r[1])))
+    return sorted(out)
+
+
+def move_faces(doc: Any, body: str | None = None, side: str | None = None, whole_body: bool = False,
+               use_selection: bool = False, direction: list[float] | None = None, distance: float | None = None,
+               axis_start: list[float] | None = None, axis_end: list[float] | None = None,
+               axis: str | None = None, angle: float | None = None, copy_name: str | None = None,
+               connected: str = "extend_trim", units: str = "mm") -> dict:
+    part._require_sync(doc)
+    f = _factor(units)
+    mode = CONNECTED.get((connected or "").strip().lower())
+    if mode is None:
+        raise ValueError("connected must be 'extend_trim', 'tip' or 'lift'.")
+    linear = distance is not None
+    rotate = angle is not None
+    if linear == rotate:
+        raise ValueError("Give EITHER direction + distance (move) OR angle + an axis (rotate).")
+
+    # ---- which faces -------------------------------------------------------------------------------------
+    if use_selection:
+        if body or side or whole_body:
+            raise ValueError("use_selection=true takes the faces from the selection; don't pass body / side.")
+        m, faces, whole, how = _from_selection(doc)
+    else:
+        if not body:
+            raise ValueError("Pass body (+ side or whole_body=true), or use_selection=true.")
+        m = part._model_named(doc, body)
+        if whole_body == bool(side):
+            raise ValueError("Pass exactly one of side (one flat face) or whole_body=true.")
+        if whole_body:
+            faces, whole, how = _faces(m), True, "whole body"
+        else:
+            ax, sign = _side(side)
+            mn, mx = part.body_range(m.Body)
+            val = (mx[ax] if sign > 0 else mn[ax]) * 1000
+            faces = _faces_at(m, ax, val)
+            if not faces:
+                raise ValueError(f"Body has no flat {side} face (curved or angled there); select the face in "
+                                 "Solid Edge and use use_selection=true.")
+            whole, how = False, f"{('+' if sign > 0 else '-')}{AXES[ax]} side face(s)"
+    name = safe(lambda: m.BodyName)
+    if copy_name is not None and not whole:
+        raise ValueError("copy_name copies a WHOLE body: use whole_body=true or select the body.")
+    if copy_name is not None and not copy_name.strip():
+        raise ValueError("copy_name must not be empty.")
+
+    # ---- the move ----------------------------------------------------------------------------------------
+    before = _all_boxes(doc)
+    faces_before = _face_print(m)
+    if copy_name and copy_name.strip() in before:
+        raise ValueError(f"A body named '{copy_name.strip()}' already exists.")
+    doc.SuspendLiveRules(True)  # user rule: design intent OFF
+    copy = copy_name is not None
+    if linear:
+        d = [float(v) for v in (direction or [])]
+        n = math.sqrt(sum(v * v for v in d)) if len(d) == 3 else 0.0
+        if n < 1e-12:
+            raise ValueError("direction must be [dx, dy, dz] (not all zero).")
+        if float(distance) <= 0:
+            raise ValueError("distance must be positive (reverse the direction to go the other way).")
+        u, dist_mm = [v / n for v in d], float(distance) * f
+        action = {"move": {"direction": [round(v, 6) for v in u], "distance": _r(dist_mm, f)}}
+        call = lambda: m.SyncLinearMove(len(faces), faces, mode, SELECT_SET_PRECEDENCE, None, 0.0, 0.0, 0.0,  # noqa: E731
+                                        u[0], u[1], u[2], None, dist_mm / 1000.0, copy, False)
+    else:
+        if axis:
+            a = AXES.find(axis.strip().lower())
+            if a < 0 or len(axis.strip()) != 1:
+                raise ValueError("axis must be x, y or z (through the centre of the moved faces).")
+            if axis_start or axis_end:
+                raise ValueError("Pass axis OR axis_start + axis_end, not both.")
+            lo = [min(fc.GetRange([0.0] * 3, [0.0] * 3)[0][i] for fc in faces) * 1000 for i in range(3)]
+            hi = [max(fc.GetRange([0.0] * 3, [0.0] * 3)[1][i] for fc in faces) * 1000 for i in range(3)]
+            p0 = [(x + y) / 2 for x, y in zip(lo, hi)]
+            p1 = list(p0)
+            p1[a] += 100.0
+        else:
+            if not axis_start or not axis_end or len(axis_start) != 3 or len(axis_end) != 3:
+                raise ValueError("Rotation needs axis_start + axis_end ([x, y, z] points) or axis='x'/'y'/'z'.")
+            p0, p1 = [float(v) * f for v in axis_start], [float(v) * f for v in axis_end]
+            if math.dist(p0, p1) < 1e-6:
+                raise ValueError("axis_start and axis_end must differ.")
+        ang = float(angle)
+        if abs(ang) < 1e-9:
+            raise ValueError("angle must not be 0.")
+        action = {"rotate": {"angle_deg": ang, "axis_start": [_r(v, f) for v in p0], "axis_end": [_r(v, f) for v in p1],
+                             "rule": "right-hand about axis_start -> axis_end"}}
+        call = lambda: m.SyncRotate(len(faces), faces, mode, SELECT_SET_PRECEDENCE,  # noqa: E731
+                                    None, p0[0] / 1000, p0[1] / 1000, p0[2] / 1000,
+                                    None, p1[0] / 1000, p1[1] / 1000, p1[2] / 1000, math.radians(ang), copy, False)
+    try:
+        with quiet_alerts(doc.Application):
+            call()
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"Solid Edge refused the move ({e!r:.140}). Try connected='tip' or 'lift', a smaller "
+                           "step, or move the whole body.") from e
+
+    # ---- check -------------------------------------------------------------------------------------------
+    after = _all_boxes(doc)
+    new_bodies = [n for n in after if n not in before]
+    copied = None
+    if copy:
+        if len(new_bodies) != 1:
+            raise RuntimeError(f"Copy expected one new body, found {new_bodies}.")
+        part.rename_body(doc, new_bodies[0], copy_name.strip())
+        after = _all_boxes(doc)
+        copied = copy_name.strip()
+    changed = []
+    for n, (mn, mx, vol) in before.items():
+        if n not in after:
+            changed.append(n)
+            continue
+        amn, amx, avol = after[n]
+        if any(abs(x - y) > TOL_MM for x, y in zip(mn + mx, amn + amx)) or abs(vol - avol) > 0.5:
+            changed.append(n)
+    if name not in changed and name in after and _face_print(part._model_named(doc, name)) != faces_before:
+        changed.append(name)   # faces moved inside the same box and volume (e.g. a hole)
+    others = [n for n in changed if n != name]
+    removed = [n for n in before if n not in after]
+    out = {"document": doc.FullName, "body": name, "faces": how, "face_count": len(faces), "units": units,
+           "connected": connected, **action,
+           "before": _body_out(name, before[name], f),
+           "after": _body_out(name, after[name], f) if name in after else None,
+           "other_bodies_changed": others, "bodies_removed": removed}
+    expected = None
+    if linear and whole and not copy:   # a whole-body move keeps size and shifts the box exactly
+        mn, mx, _ = before[name]
+        sh = [v * dist_mm for v in u]
+        expected = ([a + s for a, s in zip(mn, sh)], [a + s for a, s in zip(mx, sh)])
+    if copy:
+        out["copy"] = _body_out(copied, after[copied], f)
+        src_ok = name not in changed
+        cvol, svol = after[copied][2], after[name][2]
+        out["check"] = "ok" if src_ok and not others and abs(cvol - svol) <= max(0.5, 1e-4 * svol) else "MISMATCH"
+    elif expected:
+        amn, amx, _ = after[name]
+        ok = all(abs(x - y) < TOL_MM for x, y in zip(expected[0] + expected[1], amn + amx))
+        out["check"] = "ok" if ok and not others and not removed else "MISMATCH"
+    else:
+        out["check"] = "ok" if name in changed and not others and not removed else (
+            "NO CHANGE" if name not in changed else "MISMATCH")
+        out["volume_change_mm3"] = round(after[name][2] - before[name][2], 2) if name in after else None
+    if out["check"] != "ok":
+        out["note"] = "Check the result (capture_view) before going on; other bodies must not change."
+    return out

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solid-edge-mcp"
-version = "0.6.4"
+version = "0.7.0"
 description = "MCP server that drives a running Siemens Solid Edge 2026 session through COM (Windows). Under construction."
 readme = "README.md"
 requires-python = ">=3.11"
