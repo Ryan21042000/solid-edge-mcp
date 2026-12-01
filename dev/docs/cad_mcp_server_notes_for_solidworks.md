@@ -75,6 +75,36 @@ Register it in Claude Code with a project `.mcp.json`:
 Claude Desktop uses the same block in `claude_desktop_config.json`. After every server code change you must
 reconnect (`/mcp`), which restarts the server.
 
+### Project layout (the one we use, with SolidWorks names)
+
+```
+sw-mcp/                          the repo
+  CLAUDE.md                      rules for Claude: safety, architecture, status (points to dev/CLAUDE.md)
+  solidworks-mcp/                THE SERVER ONLY (what you would ship)
+    pyproject.toml  README.md  CHANGELOG.md  .venv/
+    src/sw_mcp/
+      server.py                  entry point: python -m sw_mcp
+      app.py                     the MCP app, the worker, server INSTRUCTIONS, helpers _run (read) / _write (write)
+      core/                      no CAD logic:
+        com_worker.py            the one STA thread + OLE message filter
+        safety.py                is it a vault file? scratch only? the action log
+        environment.py           the environment rules (e.g. vault online / offline) in ONE table
+        units.py                 mm / in <-> m, deg <-> rad: the only place that converts
+        paths.py                 data folder for logs and settings
+      sw/                        the SolidWorks operations (plain functions that get the app object):
+        session.py  part.py  design.py (add_panels, edit_body, check_design ...)  drawing.py ...
+      tools/                     thin MCP tool wrappers by area, each calls _run / _write:
+        info.py  bodies.py  sketches.py  finishing.py  batch.py (build_steps) ...
+    tests/unit/                  pytest, no SolidWorks
+    tests/live/                  scripts against the running app (scratch parts)
+  dev/                           NEVER shipped: CLAUDE.md, docs/ (gotchas.md, plans), explore/ (API spikes), scripts/
+```
+Rules that keep it clean: a new tool = a thin wrapper in `tools/<area>.py` + the operation in `sw/`; units are
+converted only in the wrapper / `core/units.py`; every write goes through `_write` (safety check + log + timing);
+`environment.py` is the single place that decides what is allowed where.
+The skills live in the USER'S workspace (another folder, e.g. `MyDesignWork/.claude/skills/casegoods/SKILL.md` +
+`references/` + `scripts/`), never in the server repo.
+
 ## 2. Safety first (do this before any write tool)
 
 - **Never write to the vault.** No PDM check-in, check-out, state change or delete. Treat every document under the
