@@ -1,4 +1,4 @@
-﻿"""Tool registry checks (no Solid Edge needed: importing the server doesn't attach to Solid Edge)."""
+"""Tool registry checks (no Solid Edge needed: importing the server doesn't attach to Solid Edge)."""
 import asyncio
 import os
 import re
@@ -10,7 +10,7 @@ from solid_edge_mcp import server
 READ_TOOLS = {"get_session_info", "get_active_document", "list_variables", "get_variable", "get_file_properties",
               "get_mass_properties", "list_features", "list_occurrences", "get_draft_info", "list_templates",
               "capture_view", "list_hole_settings", "check_design", "measure_bodies", "list_bodies",
-              "list_surfaces"}
+              "list_surfaces", "get_selection", "check_changes"}
 NEVER_A_TOOL = {"run_python", "run_com", "recompute", "check_in", "check_out", "run_macro", "start_command"}
 
 
@@ -19,7 +19,7 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 69
+    assert len(_tools()) == 71
 
 
 def test_every_tool_documented():

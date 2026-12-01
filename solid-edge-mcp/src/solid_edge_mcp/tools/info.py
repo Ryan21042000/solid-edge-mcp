@@ -130,3 +130,44 @@ async def list_templates(kind: str | None = None, include_obsolete: bool = False
         return templates.list_templates(kind, teamcenter=tc, include_obsolete=include_obsolete)
     except RuntimeError as e:
         raise ToolError(str(e)) from None
+
+
+# ---- selection + change detection (2026-12-01) ---------------------------------------
+@mcp.tool(annotations=READ_ONLY)
+async def get_selection(document: str | None = None, units: str = "mm") -> dict:
+    """What the user has SELECTED in Solid Edge right now (read-only; any part, default the active one): each
+    selected item (face, edge, body, body or feature in PathFinder) with the named design body it belongs to,
+    its box (min / max), and for a face its area, middle point and normal. `bodies` = all bodies touched.
+    Use it when the user says "this", "the selected one", "fix that face". Also reports changed_outside_server
+    (see check_changes). units: "mm" or "in" for the coordinates."""
+    from ..se import design, selection, watch
+
+    def job(app: Any) -> dict:
+        doc = resolve_document(app, document)
+        out = selection.get_selection(doc, design._factor(units))
+        out["units"] = units
+        ch = watch.compare(app, doc.FullName)
+        if ch:
+            out["changed_outside_server"] = ch
+        return out
+    return await _run(job, "get_selection")
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def check_changes(document: str, accept: bool = False) -> dict:
+    """Has the part changed since THIS server last wrote to it (the user edited it in Solid Edge: bodies added,
+    removed, moved or resized)? Call it before continuing work on a part the user may have touched. Returns
+    `changes` ({} = none) with each changed body's volume change and new box (mm); `known` = false when the server
+    has not written to this part in this session. accept=true makes the current state the new baseline (after
+    you have taken the user's changes into account). Nothing in the document is changed."""
+    from ..se import watch
+
+    def job(app: Any) -> dict:
+        doc = resolve_document(app, document)
+        ch = watch.compare(app, doc.FullName)
+        out = {"document": doc.FullName, "known": ch is not None, "changes": ch or {}}
+        if accept:
+            watch.remember(app, doc.FullName)
+            out["accepted"] = True
+        return out
+    return await _run(job, "check_changes")

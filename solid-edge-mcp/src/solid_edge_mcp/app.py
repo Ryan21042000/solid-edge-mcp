@@ -4,6 +4,7 @@ Never print to stdout: stdout is the MCP stdio channel. Logs go to <data>/logs/s
 """
 from __future__ import annotations
 
+import contextvars
 import datetime as dt
 import json
 import logging
@@ -19,6 +20,7 @@ from .core.com_worker import ComWorker, SolidEdgeError
 from .core.paths import LOG_DIR
 from .core.safety import WriteRefused, log_action, require_scratch
 from .se import document as se_doc  # not `document`: tools use that name for their argument
+from .se import watch
 from .se.session import DOC_TYPES, DocumentNotFound, resolve_document
 
 LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -79,6 +81,10 @@ come from the user or the client's skills, not from the server.
 - Several box bodies at once: add_panels (one call, units "mm" or "in"). Correct bodies IN PLACE with edit_body
   (move / set sides) and set_length instead of rebuilding. check_design reports the envelope, overlaps between
   bodies and gaps between named pairs: run it after building and after edits.
+- The user works in the same part between your steps. get_selection = what they selected ("this face", "that
+  body") with body names; check_changes = what changed since your last write (bodies added / removed / resized /
+  moved). A write result with `changed_outside_server` means the user edited the part: re-read sizes before
+  continuing, never undo their change without asking.
 - Symmetric models: build one side and mirror_body(body, new_name, plane="right" | "front" | "top", at=...);
   models centred on the default planes mirror with at=0.
 - Wrong body? delete_body (dry run first). Never delete a part's only body: build the replacement first,
@@ -179,14 +185,32 @@ def _fit_after(app: Any, result: Any, tool: str) -> None:
         pass
 
 
+IN_BATCH: contextvars.ContextVar[bool] = contextvars.ContextVar("in_batch", default=False)
+
+
 async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
     """Run a WRITE job: never retried on busy, always logged to <data>/logs/actions.log (rule 4).
-    The camera is left alone (AUTO_FIT off, user 2026-11-27)."""
+    The camera is left alone (AUTO_FIT off, user 2026-11-27).
+    Change detection (se/watch.py): before the write the part is compared with what the server last left
+    (result `changed_outside_server` when the user edited it); after the write its state is remembered.
+    Inside build_steps (IN_BATCH) build_steps does that once for the whole batch instead of per step."""
+    batch = IN_BATCH.get()            # read here: context vars don't reach the COM thread
+    doc_arg = args.get("document")
+
     def job(app: Any) -> dict:
-        out = fn(app)
+        outside = None if batch else watch.compare(app, doc_arg)
+        out = None
+        try:
+            out = fn(app)
+        finally:
+            if not batch:
+                target = out.get("document") if isinstance(out, dict) and out.get("document") else doc_arg
+                watch.remember(app, target)
         _fit_after(app, out, tool)
         if isinstance(out, dict):
             out.setdefault("environment", environment.current(app))
+            if outside:
+                out["changed_outside_server"] = outside
         return out
 
     t0 = time.perf_counter()

@@ -130,7 +130,10 @@ Hard bans found in Phase 0:
   **0.6.1 LOADED (reconnected 2026-12-01, verified on Part8: box_only_pairs 4, 1 real overlap, 0.38 s):** check_design real solid overlaps per piece
   (G46), build_steps summaries keep surface_id + clearer log line; unit 47 pass, live_online 30/30 in-process.
   Casegoods runs 2026-12-01 (DE, no-planning workflow): PARTNO 9 min, PARTNO 1.5 min, PARTNO 3.4 min.
-  **0.6.2 written 2026-12-01, NOT YET LOADED (needs /mcp reconnect):** sketch_rectangle / sketch_circle /
+  **0.6.3 written 2026-12-01, NOT YET LOADED (needs /mcp reconnect): 71 tools** = + get_selection, check_changes,
+  changed_outside_server on writes (se/selection.py, se/watch.py); live_selection 9/9 online.
+  0.6.2 (loaded + online regression 2026-12-01: live_online 27/27, units 3/3, subdivision 15/15, surfacing 8/8):
+  sketch_rectangle / sketch_circle /
   sketch_from_points / extrude / add_round take `units` with plain arg names (old *_mm names rejected);
   mirror_body / pattern_body settle a volume mismatch with exact shell sums (G47: Body.Volume approximate on
   sweeps / lofts; Shell.Volume 20 s on a loft, so never by default). live_units 3/3.

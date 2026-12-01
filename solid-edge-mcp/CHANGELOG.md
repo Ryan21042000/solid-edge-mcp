@@ -2,6 +2,17 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.6.3 - 2026-12-01
+71 tools.
+- `get_selection` (read): what the user selected in Solid Edge (faces, bodies, PathFinder bodies / features;
+  edges and curves placed by position), each with its design body name, box, and for faces area + middle point +
+  normal (se/selection.py; SelectSet probe explore/selection_probe.py).
+- Change detection (se/watch.py): after every server write the part's bodies are remembered (volume + box, ~5 ms
+  per body); the next write returns `changed_outside_server` when the user edited the part; `check_changes` (read)
+  reports it on request (`accept=true` = new baseline). build_steps compares once before and remembers once after
+  the batch (not per step).
+- live_selection 9/9 (online); unit tests test_watch.py (51 total).
+
 ## 0.6.2 - 2026-12-01
 - `sketch_rectangle`, `sketch_circle`, `sketch_from_points`, `extrude`, `add_round` take `units` ("mm" / "in"),
   with plain argument names (x, y, width, height, offset, corner_radius, cx, cy, diameter, points, distance,

@@ -14,7 +14,8 @@ from typing import Any
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ..app import WRITE, _log_call, log, mcp, worker
+from ..app import IN_BATCH, WRITE, _log_call, log, mcp, worker
+from ..se import watch
 
 # Not allowed inside a batch: no nesting, no new / closed documents, no images (a batch returns text only).
 NOT_IN_BATCH = {"build_steps", "new_part", "close_scratch", "capture_view"}
@@ -255,80 +256,96 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
         return {"document": document, "valid": True, "steps": len(calls),
                 "plan": [f"{c['n']}. {c['tool']} {c['label']}".rstrip() for c in calls]}
 
-    results: list[dict] = []
-    rebuilt: list[str] = []
-    total = len(calls)
+    async def _execute() -> dict:
+        results: list[dict] = []
+        rebuilt: list[str] = []
+        total = len(calls)
 
-    async def progress(done: int, msg: str) -> None:
-        await _status(f"SE MCP build: {msg} ({time.perf_counter() - t0:.0f} s)")
-        if ctx is None:
-            return
-        try:
-            await ctx.report_progress(done, total, msg)
-        except Exception:  # noqa: BLE001  (progress is best effort)
-            pass
+        async def progress(done: int, msg: str) -> None:
+            await _status(f"SE MCP build: {msg} ({time.perf_counter() - t0:.0f} s)")
+            if ctx is None:
+                return
+            try:
+                await ctx.report_progress(done, total, msg)
+            except Exception:  # noqa: BLE001  (progress is best effort)
+                pass
 
-    if only is not None:
-        try:
-            listing = _result_payload(await mcp.call_tool("list_bodies", {"document": document}))
-            existing = {b["name"] for b in (listing or {}).get("design_bodies", [])}
-            for name in [n for n in dict.fromkeys(n for c in calls for n in c["names"]) if n in existing]:
-                d = _result_payload(await mcp.call_tool("delete_body",
-                                                        {"document": document, "body": name, "dry_run": False}))
-                if isinstance(d, dict) and d.get("body_removed") is False:
-                    # gotchas G38: all its features deleted but Solid Edge keeps the geometry (a "Face Set");
-                    # the API can't remove it, only the user's delete in Solid Edge can.
-                    return {"document": document, "ran": 0, "deleted_before_rebuild": rebuilt,
-                            "problems": [f"delete_body left '{name}' in the part (features {d.get('deleted_features')} "
-                                         "deleted, geometry kept). Ask the user to delete that body in Solid Edge, "
-                                         "then run the rebuild again."], "note": "no step was run"}
-                rebuilt.append(name)
-        except Exception as e:  # noqa: BLE001
-            return {"document": document, "ran": 0, "deleted_before_rebuild": rebuilt,
-                    "problems": [f"deleting the old bodies failed: {str(e)[:600]}"], "note": "no step was run"}
+        if only is not None:
+            try:
+                listing = _result_payload(await mcp.call_tool("list_bodies", {"document": document}))
+                existing = {b["name"] for b in (listing or {}).get("design_bodies", [])}
+                for name in [n for n in dict.fromkeys(n for c in calls for n in c["names"]) if n in existing]:
+                    d = _result_payload(await mcp.call_tool("delete_body",
+                                                            {"document": document, "body": name, "dry_run": False}))
+                    if isinstance(d, dict) and d.get("body_removed") is False:
+                        # gotchas G38: all its features deleted but Solid Edge keeps the geometry (a "Face Set");
+                        # the API can't remove it, only the user's delete in Solid Edge can.
+                        return {"document": document, "ran": 0, "deleted_before_rebuild": rebuilt,
+                                "problems": [f"delete_body left '{name}' in the part (features {d.get('deleted_features')} "
+                                             "deleted, geometry kept). Ask the user to delete that body in Solid Edge, "
+                                             "then run the rebuild again."], "note": "no step was run"}
+                    rebuilt.append(name)
+            except Exception as e:  # noqa: BLE001
+                return {"document": document, "ran": 0, "deleted_before_rebuild": rebuilt,
+                        "problems": [f"deleting the old bodies failed: {str(e)[:600]}"], "note": "no step was run"}
 
-    stopped_at = None
-    done: dict[int, Any] = {}
-    for i, c in enumerate(calls):
-        await progress(i, f"step {i + 1}/{total}: {c['tool']} {c['label']}".rstrip())
-        ts = time.perf_counter()
-        entry = {"n": c["n"], "tool": c["tool"], "label": c["label"]}
-        try:
-            r = _result_payload(await mcp.call_tool(c["tool"], _resolve(c["args"], done) if c["refs"] else c["args"]))
-            done[c["n"]] = r
-            entry.update(ok=True, result=_short(r))
-        except Exception as e:  # noqa: BLE001
-            entry.update(ok=False, error=str(e)[:800])
-            if c["optional"]:
-                entry["optional"] = True
-        entry["elapsed_s"] = round(time.perf_counter() - ts, 2)
-        results.append(entry)
-        if not entry["ok"] and stop_on_error and not c["optional"]:
-            stopped_at = c["n"]
-            break
-    await progress(len(results), f"done, {len(results)}/{total} steps" if stopped_at is None
-                   else f"STOPPED at step {stopped_at} (error)")
+        stopped_at = None
+        done: dict[int, Any] = {}
+        for i, c in enumerate(calls):
+            await progress(i, f"step {i + 1}/{total}: {c['tool']} {c['label']}".rstrip())
+            ts = time.perf_counter()
+            entry = {"n": c["n"], "tool": c["tool"], "label": c["label"]}
+            try:
+                r = _result_payload(await mcp.call_tool(c["tool"], _resolve(c["args"], done) if c["refs"] else c["args"]))
+                done[c["n"]] = r
+                entry.update(ok=True, result=_short(r))
+            except Exception as e:  # noqa: BLE001
+                entry.update(ok=False, error=str(e)[:800])
+                if c["optional"]:
+                    entry["optional"] = True
+            entry["elapsed_s"] = round(time.perf_counter() - ts, 2)
+            results.append(entry)
+            if not entry["ok"] and stop_on_error and not c["optional"]:
+                stopped_at = c["n"]
+                break
+        await progress(len(results), f"done, {len(results)}/{total} steps" if stopped_at is None
+                       else f"STOPPED at step {stopped_at} (error)")
 
-    out: dict = {"document": document, "ran": len(results), "of": total,
-                 "failed": [r["n"] for r in results if not r["ok"]], "steps": results}
-    if stopped_at is not None:
-        out["stopped_at"] = stopped_at
-        out["not_run"] = [f"{c['n']}. {c['tool']} {c['label']}".rstrip() for c in calls[len(results):]]
-    if rebuilt:
-        out["rebuilt"] = rebuilt
-    if check:
-        args = {"document": document}
-        if units:
-            args["units"] = units
-        if expected_size:
-            args["expected_size"] = expected_size
-        try:
-            out["check"] = _result_payload(await mcp.call_tool("check_design", args))
-        except Exception as e:  # noqa: BLE001
-            out["check"] = {"error": str(e)[:400]}
-    out["elapsed_s"] = round(time.perf_counter() - t0, 2)
-    _log_call("build_steps", "batch", int(out["elapsed_s"] * 1000), not out["failed"])
-    log.info("build_steps %s: ran %d/%d steps, %d ok, failed %s%s, %s s", document, len(results), total,
-             sum(r["ok"] for r in results), out["failed"] or "none",
-             f", STOPPED at {stopped_at}" if stopped_at is not None else "", out["elapsed_s"])
+        out: dict = {"document": document, "ran": len(results), "of": total,
+                     "failed": [r["n"] for r in results if not r["ok"]], "steps": results}
+        if stopped_at is not None:
+            out["stopped_at"] = stopped_at
+            out["not_run"] = [f"{c['n']}. {c['tool']} {c['label']}".rstrip() for c in calls[len(results):]]
+        if rebuilt:
+            out["rebuilt"] = rebuilt
+        if check:
+            args = {"document": document}
+            if units:
+                args["units"] = units
+            if expected_size:
+                args["expected_size"] = expected_size
+            try:
+                out["check"] = _result_payload(await mcp.call_tool("check_design", args))
+            except Exception as e:  # noqa: BLE001
+                out["check"] = {"error": str(e)[:400]}
+        out["elapsed_s"] = round(time.perf_counter() - t0, 2)
+        _log_call("build_steps", "batch", int(out["elapsed_s"] * 1000), not out["failed"])
+        log.info("build_steps %s: ran %d/%d steps, %d ok, failed %s%s, %s s", document, len(results), total,
+                 sum(r["ok"] for r in results), out["failed"] or "none",
+                 f", STOPPED at {stopped_at}" if stopped_at is not None else "", out["elapsed_s"])
+        return out
+
+    # change detection (se/watch.py): compare once before, remember once after - not per step
+    live = worker.running                 # unit tests run build_steps without the COM thread
+    outside = await worker.run(lambda app: watch.compare(app, document)) if live else None
+    token = IN_BATCH.set(True)
+    try:
+        out = await _execute()
+    finally:
+        IN_BATCH.reset(token)
+        if live:
+            await worker.run(lambda app: watch.remember(app, document))
+    if outside:
+        out["changed_outside_server"] = outside
     return out
+

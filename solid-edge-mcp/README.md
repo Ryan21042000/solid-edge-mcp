@@ -95,7 +95,9 @@ Run `/mcp` (reconnect) in open sessions after a server change.
 | `list_occurrences` | assembly tree + quantity rollup |
 | `capture_view` | PNG of the model window (camera restored afterwards) |
 | `rotate_view` | orbit the view so all bodies turn together (like middle-mouse drag); camera only, view left rotated |
-| `check_design` | envelope vs expected size, overlaps between bodies, gaps between named pairs |
+| `check_design` | envelope vs expected size, real (solid) overlaps between bodies, gaps between named pairs |
+| `get_selection` | what the user selected (faces, bodies, PathFinder items) with the design body each belongs to |
+| `check_changes` | bodies the user added / removed / resized / moved since the server's last write to the part |
 | `measure_bodies` | bounding-box W×D×H of the bodies shown on screen (hidden skipped), mm (default) or inches + 1/32" fractions, plus their envelope and a ready-to-show `reply` table; any part, Teamcenter included |
 | `list_templates` | template files to choose from: Teamcenter-stored ones online, local ones offline |
 
