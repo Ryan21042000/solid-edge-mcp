@@ -809,3 +809,16 @@ Body.Volume (2,601,418.6 vs 2,607,960.3) -> mirror_body raised a false MISMATCH.
 Body.Volume ~ms but -0.22 % on that loft). Fix (0.6.2): volumes stay Body.Volume; `part.body_volume(exact=True)`
 (solid minus void shells) only settles a copy-vs-source mismatch in mirror_body / pattern_body. The short light dashes seen on the
 rings in captures are display seams where overlapping rings meet, present in source and copy - not a defect.
+
+## G48. Steering Wheel = Model.SyncLinearMove / SyncPlanarMove / SyncRotate ([LIVE], 2026-12-01)
+`explore/steering_wheel_probe.py` (CompanyPart, live rules suspended, quiet_alerts): all six cases exact.
+- Arrow = `SyncLinearMove(n, faces, 0 extend/trim, 1 select-set precedence, None, 0,0,0, dx,dy,dz, None, dist_m,
+  bCopy, bDetach)`. One face = resize (top face +12 mm: 18 -> 30); ALL faces = move the body; any unit direction
+  works (1,1,0 diagonal 100 mm exact).
+- Plane tool = `SyncPlanarMove(n, faces, 0, 1, nx,ny,nz, None, 0,0,0, dx,dy,dz, None, dist_m, bCopy, bDetach)`.
+- Ring = `SyncRotate(n, faces, 0, 1, None, ax0,ay0,az0, None, ax1,ay1,az1, angle_RAD, bCopy, bDetach)`, axis by
+  two points (m). All faces = rotate the body (200x100 box 30 deg about its centre: extents 223.2 x 186.6 exact);
+  one face = tilt it (end face 10 deg about its bottom edge: taper, volume +31,740 mm3 exact).
+- bCopy=True (Ctrl-drag) makes a NEW design body named "Design Body_N" (rename it); the source stays.
+- Wheel reorientation in the UI (Shift/Ctrl + origin / bearing, align to edge) needs no API: we pass the
+  direction / axis directly. Untested: ExtentKeyPtObj / StartKeyPtObj (move up to a keypoint), bDetach.
