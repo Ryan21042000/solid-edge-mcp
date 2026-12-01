@@ -88,3 +88,8 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   runtime_stats only counts from the first server call, so reading time is invisible there. Proposed: short body
   list (no build planning before "go"), drawing text first + max 2-3 crops, a ~3 min target for the body list,
   first-message-to-body-list time in the report.
+- 2026-12-01 user: "No build planning, just take quick action" + "only read what belongs to the designing skills"
+  -> DE casegoods: no approval gate, build at once, read only the skill + drawing; modeling separated from the
+  shop-drawing work (skill self-contained). PARTNO table (7 bodies): message 13:01:08 -> built 13:02:17 ->
+  report 13:02:36 = 1.5 MIN TOTAL (build_steps 13 steps 4.2 s). Remaining waste: `python`/`py` not on PATH
+  (2 failed calls; skill now names the full path), searched for runtime_stats (path now in the skill).
