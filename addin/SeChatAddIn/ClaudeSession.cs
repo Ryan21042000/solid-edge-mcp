@@ -18,6 +18,40 @@ namespace SeChatAddIn
     {
         public static readonly ClaudeSession Shared = new ClaudeSession();
 
+        private ClaudeSession()
+        {
+            try
+            {
+                if (File.Exists(SettingsFile))
+                    foreach (var line in File.ReadAllLines(SettingsFile))
+                    {
+                        var kv = line.Split(new[] { '=' }, 2);
+                        if (kv.Length != 2) continue;
+                        if (kv[0] == "model" && Array.IndexOf(Models, kv[1]) >= 0) ModelChoice = kv[1];
+                        if (kv[0] == "effort" && Array.IndexOf(Efforts, kv[1]) >= 0) EffortChoice = kv[1];
+                    }
+            }
+            catch (Exception e) { Log.Error("read chat settings", e); }
+        }
+
+        /// Change model / effort (null = default). Takes effect from the next message: a running claude is ended and
+        /// the next message resumes the same conversation with the new flags. Refused while a reply is running.
+        public bool SetModelEffort(string model, string effort)
+        {
+            if (Busy) return false;
+            if (model == ModelChoice && effort == EffortChoice) return true;
+            ModelChoice = model; EffortChoice = effort;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));
+                File.WriteAllLines(SettingsFile, new[] { $"model={model}", $"effort={effort}" });
+            }
+            catch (Exception e) { Log.Error("save chat settings", e); }
+            Kill();
+            Emit("info", $"Model: {model ?? "default"}, effort: {effort ?? "default"} (from the next message).");
+            return true;
+        }
+
         // what may run without asking (no prompts in this mode; approve buttons = phase 3)
         private static readonly string[] Allowed =
         {
@@ -31,6 +65,13 @@ namespace SeChatAddIn
 
         public string WorkingDirectory = Environment.GetEnvironmentVariable("SE_CHAT_CWD") ?? @"C:\RYAN\Design Engineer";
         public string SessionId { get; private set; }
+        // Model / effort chosen in the panel (null = Claude Code's default); passed as --model / --effort, saved.
+        public static readonly string[] Models = { "opus", "sonnet", "haiku", "fable" };
+        public static readonly string[] Efforts = { "low", "medium", "high", "xhigh", "max" };
+        public string ModelChoice { get; private set; }
+        public string EffortChoice { get; private set; }
+        private static string SettingsFile => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SolidEdgeMCP", "chat_settings.txt");
         public string Model { get; private set; }
         public bool Busy { get; private set; }
         public readonly List<Tuple<string, string>> Transcript = new List<Tuple<string, string>>();  // (kind, text)
@@ -38,7 +79,13 @@ namespace SeChatAddIn
         public event Action<string, string> Line;      // kind (you / claude / tool / info / error), text
         public event Action<string> Delta;             // streamed text of the current reply
         public event Action<bool> BusyChanged;
-        public event Action Reset;                     // the conversation was replaced (New / Open): redraw from Transcript
+        public event Action Reset;
+        // Claude asks before a tool the allow-list doesn't cover (e.g. editing a skill under .claude\): the panel
+        // shows Allow / Deny and calls Answer(). Verified 2026-12-01: --permission-prompt-tool stdio sends
+        // control_request can_use_tool; a control_response allow / deny lets it go on.
+        public event Action<string, string, string> PermissionAsked;   // request id, tool, what (file / command)
+        public event Action<string> PermissionDone;                    // request id (answered or dropped)
+        private readonly Dictionary<string, Dictionary<string, object>> _asks = new Dictionary<string, Dictionary<string, object>>();                     // the conversation was replaced (New / Open): redraw from Transcript
 
         internal sealed class ChatInfo { public string Id, Title; public DateTime When; }
         private static string ChatsFile => Path.Combine(
@@ -225,15 +272,46 @@ namespace SeChatAddIn
 
         public void Shutdown() => Kill();
 
+        /// Answer a permission question from the panel (first answer wins; every panel hides its card).
+        public void Answer(string requestId, bool allow)
+        {
+            Dictionary<string, object> req;
+            lock (_asks) { if (!_asks.TryGetValue(requestId, out req)) return; _asks.Remove(requestId); }
+            var response = allow
+                ? new Dictionary<string, object> { ["behavior"] = "allow",
+                      ["updatedInput"] = req.TryGetValue("input", out var inp) ? inp : new Dictionary<string, object>() }
+                : new Dictionary<string, object> { ["behavior"] = "deny", ["message"] = "The user denied this in the Solid Edge panel." };
+            WriteJson(new Dictionary<string, object> { ["type"] = "control_response", ["response"] =
+                new Dictionary<string, object> { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = response } });
+            Emit("info", allow ? "Allowed." : "Denied.");
+            Log.Write($"permission {(allow ? "allowed" : "denied")}: {Str(req, "tool_name")} {Str(req, "description")}");
+            try { PermissionDone?.Invoke(requestId); } catch (Exception e) { Log.Error("PermissionDone handler", e); }
+        }
+
+        private void DropAsks()
+        {
+            string[] ids;
+            lock (_asks) { ids = new string[_asks.Count]; _asks.Keys.CopyTo(ids, 0); _asks.Clear(); }
+            foreach (var id in ids) try { PermissionDone?.Invoke(id); } catch { }
+        }
+
+        private void WriteJson(object o)
+        {
+            try { lock (_json) { _stdin?.WriteLine(_json.Serialize(o)); _stdin?.Flush(); } }
+            catch (Exception e) { Log.Error("WriteJson", e); }
+        }
+
         private void Start()
         {
             var exe = FindClaude();
             if (exe == null) { Emit("error", "claude.exe not found (install Claude Code, or the VS Code extension)."); return; }
             var args = new StringBuilder("-p --input-format stream-json --output-format stream-json --verbose ");
-            args.Append("--include-partial-messages --permission-mode acceptEdits ");
+            args.Append("--include-partial-messages --permission-mode acceptEdits --permission-prompt-tool stdio ");
             args.Append("--allowedTools");
             foreach (var a in Allowed) args.Append(' ').Append(Quote(a));
             args.Append(" --append-system-prompt ").Append(Quote(SystemNote));
+            if (ModelChoice != null) args.Append(" --model ").Append(ModelChoice);
+            if (EffortChoice != null) args.Append(" --effort ").Append(EffortChoice);
             if (SessionId != null) args.Append(" --resume ").Append(SessionId);
             var psi = new ProcessStartInfo(exe, args.ToString())
             {
@@ -249,7 +327,7 @@ namespace SeChatAddIn
                 var p = _proc;
                 new Thread(() => ReadLoop(p)) { IsBackground = true, Name = "claude stdout" }.Start();
                 new Thread(() => ErrLoop(p)) { IsBackground = true, Name = "claude stderr" }.Start();
-                Log.Write($"claude started pid={_proc.Id} cwd={WorkingDirectory} resume={SessionId ?? "-"}");
+                Log.Write($"claude started pid={_proc.Id} cwd={WorkingDirectory} resume={SessionId ?? "-"} model={ModelChoice ?? "-"} effort={EffortChoice ?? "-"}");
                 Emit("info", SessionId == null ? "Starting Claude..." : "Resuming the conversation...");
             }
             catch (Exception e)
@@ -321,6 +399,22 @@ namespace SeChatAddIn
                         }
                     }
                     break;
+                case "control_request":
+                    var rid = Str(r, "request_id");
+                    var req = r.TryGetValue("request", out var rq) ? rq as Dictionary<string, object> : null;
+                    if (rid == null || req == null) break;
+                    if (Str(req, "subtype") == "can_use_tool")
+                    {
+                        lock (_asks) _asks[rid] = req;
+                        var tool = Str(req, "display_name") ?? Str(req, "tool_name") ?? "a tool";
+                        Emit("info", $"Claude asks to use {tool}: {Str(req, "description")}");
+                        try { PermissionAsked?.Invoke(rid, Pretty(Str(req, "tool_name")), Str(req, "description") ?? ""); }
+                        catch (Exception ex) { Log.Error("PermissionAsked handler", ex); }
+                    }
+                    else WriteJson(new Dictionary<string, object> { ["type"] = "control_response", ["response"] =
+                        new Dictionary<string, object> { ["subtype"] = "error", ["request_id"] = rid,
+                                                         ["error"] = "not supported by the Solid Edge panel" } });
+                    break;
                 case "result":
                     if (_reply.Length > 0) { Emit("claude", _reply.ToString()); _reply.Clear(); }
                     var secs = (DateTime.Now - _turnStart).TotalSeconds;
@@ -375,6 +469,7 @@ namespace SeChatAddIn
             catch (Exception e) { Log.Error("Kill", e); }
             _proc = null;
             _stdin = null;
+            DropAsks();
         }
 
         private static string Str(Dictionary<string, object> d, string k) =>

@@ -186,6 +186,18 @@ def list_bodies(doc: Any, include_construction: bool = False) -> dict:
             "note": "size_xyz_mm is measured along the model X/Y/Z axes."}
 
 
+RPC_E_SERVERFAULT = -2147417851  # 0x80010105 "The server threw an exception"
+
+
+def _is_server_fault(e: Exception) -> bool:
+    """True for RPC_E_SERVERFAULT (also when it arrives inside the EXCEPINFO scode)."""
+    args = getattr(e, "args", ())
+    codes = {args[0]} if args else set()
+    if len(args) > 2 and isinstance(args[2], tuple) and len(args[2]) > 5:
+        codes.add(args[2][5])
+    return RPC_E_SERVERFAULT in codes or (RPC_E_SERVERFAULT & 0xFFFFFFFF) in codes
+
+
 def _bodies_snapshot(doc: Any) -> dict[str, float]:
     return {safe(lambda: m.BodyName): round(body_volume(m.Body) * 1e9, 3) for m in _design_models(doc)}
 
@@ -723,6 +735,7 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
         raise ValueError("distance must be > 0 (or use through_all for cuts)")
     depth = mm_to_m(distance_mm) if distance_mm else 0.0
     before = _bodies_snapshot(doc)
+    fault_note = None
     pending = _PENDING_BODY.get(doc.FullName)
 
     if mode == "add":
@@ -744,10 +757,23 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
         arr = [m.Body for m in models]  # verified: Body objects, not Models
         coll = models[0].ExtrudedCutouts
         mat = _cut_side(profile_id)
-        if through_all:
-            coll.AddThroughAllMultiBody(1, [prof], mat, side, len(arr), arr)
-        else:
-            coll.AddFiniteMultiBody(1, [prof], mat, side, depth, len(arr), arr)
+        try:
+            if through_all:
+                coll.AddThroughAllMultiBody(1, [prof], mat, side, len(arr), arr)
+            else:
+                coll.AddFiniteMultiBody(1, [prof], mat, side, depth, len(arr), arr)
+        except Exception as e:  # noqa: BLE001
+            # gotchas G32: the cut can raise RPC_E_SERVERFAULT (0x80010105) and STILL be applied. Accept it only when
+            # a named body really lost material; otherwise it is a real failure.
+            if not _is_server_fault(e):
+                raise
+            check = _bodies_snapshot(doc)
+            lost = [n for n in cut_bodies if n in check and n in before
+                    and check[n] < before[n] - 0.5]
+            if not lost:
+                raise
+            fault_note = ("Solid Edge reported an internal fault (0x80010105) but the cut WAS applied "
+                          f"(material removed from {lost}). Check the cut looks right (capture_view).")
         result_target = {"cut_bodies": cut_bodies}
     safe(lambda: setattr(prof, "Visible", False))
     safe(lambda: setattr(doc.PMI, "ShowDimensions", False))  # user: live 3D dimensions hidden (as add_panel)
@@ -762,8 +788,11 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
         stray = [n for n in changes["volume_change_mm3"] if n not in cut_bodies]
         if stray:
             changes["warning_other_bodies_changed"] = stray
-    return {"document": doc.FullName, **result_target, "changes": changes,
-            "bodies": [_body_info(m) for m in _design_models(doc)]}
+    out = {"document": doc.FullName, **result_target, "changes": changes,
+           "bodies": [_body_info(m) for m in _design_models(doc)]}
+    if fault_note:
+        out["note"] = fault_note
+    return out
 
 
 # ---- revolve ------------------------------------------------------------------

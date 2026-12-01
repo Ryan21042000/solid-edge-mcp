@@ -2,6 +2,11 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.7.1 - 2026-12-01
+- `extrude` cuts: when Solid Edge raises RPC_E_SERVERFAULT (0x80010105) but the named bodies DID lose material
+  (gotchas G32, seen again in the chat panel on a plinth cut), the result is returned with a `note` instead of an
+  error; no material removed = still an error.
+
 ## 0.7.0 - 2026-12-01
 72 tools.
 - New tool `move_faces` = the Steering Wheel (se/steering.py; API = Model.SyncLinearMove / SyncRotate, gotchas G48):
