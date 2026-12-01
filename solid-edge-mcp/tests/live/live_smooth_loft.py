@@ -41,8 +41,8 @@ def vol_of(r: dict, name: str) -> float:
 async def sections(doc, secs, split=None):
     ids = []
     for s in secs:
-        r = await call("sketch_from_points", document=doc, plane=s["plane"], points_mm=s["points_mm"],
-                       offset_mm=s["offset_mm"], smooth=True, split_at=split(s) if split else None)
+        r = await call("sketch_from_points", document=doc, plane=s["plane"], points=s["points_mm"],
+                       offset=s["offset_mm"], smooth=True, split_at=split(s) if split else None)
         ids.append(r["profile_id"])
     return ids
 
@@ -55,8 +55,8 @@ async def main() -> None:
     def circle(d, n=40):
         return [[d / 2 * math.cos(2 * math.pi * k / n) + 600, d / 2 * math.sin(2 * math.pi * k / n)] for k in range(n)]
     await call("add_body", document=doc, name="SMOOTH FRUSTUM")
-    a = await call("sketch_from_points", document=doc, plane="top", points_mm=circle(100), smooth=True)
-    b = await call("sketch_from_points", document=doc, plane="top", points_mm=circle(60), offset_mm=200, smooth=True)
+    a = await call("sketch_from_points", document=doc, plane="top", points=circle(100), smooth=True)
+    b = await call("sketch_from_points", document=doc, plane="top", points=circle(60), offset=200, smooth=True)
     check("smooth sketch: one closed spline", a.get("segments") == 1 and "closed" in a.get("curve", ""), str(a.get("curve")))
     r = await call("loft", document=doc, profile_ids=[a["profile_id"], b["profile_id"]])
     exp = math.pi * 200 / 3 * (50 ** 2 + 50 * 30 + 30 ** 2)
@@ -64,10 +64,10 @@ async def main() -> None:
     check("smooth loft: circle sections = frustum within 0.2 %", abs(v / exp - 1) < 0.002, f"{v} / {round(exp, 1)}")
 
     # 2 polygon default unchanged; split_at without smooth refused
-    p = await call("sketch_from_points", document=doc, plane="top", points_mm=[[0, 0], [10, 0], [10, 10]])
+    p = await call("sketch_from_points", document=doc, plane="top", points=[[0, 0], [10, 0], [10, 10]])
     check("default sketch_from_points is still a polygon", p.get("segments") == 3 and "curve" not in p, str(p))
     try:
-        await call("sketch_from_points", document=doc, plane="top", points_mm=[[0, 0], [10, 0], [10, 10], [0, 10]],
+        await call("sketch_from_points", document=doc, plane="top", points=[[0, 0], [10, 0], [10, 10], [0, 10]],
                    split_at=[2])
         check("split_at without smooth refused", False, "not refused")
     except ToolError as e:
@@ -84,8 +84,8 @@ async def main() -> None:
     nose = [s for s in data["shell"] if s["c"] <= -12.0 + 1e-9]
     half = lambda s: [len(s["points_mm"]) // 2]  # noqa: E731
     await call("add_body", document=doc, name="SHELL")
-    r = await call("sketch_from_points", document=doc, plane=main[0]["plane"], points_mm=main[0]["points_mm"],
-                   offset_mm=main[0]["offset_mm"], smooth=True, split_at=half(main[0]))
+    r = await call("sketch_from_points", document=doc, plane=main[0]["plane"], points=main[0]["points_mm"],
+                   offset=main[0]["offset_mm"], smooth=True, split_at=half(main[0]))
     check("split_at -> 2 pieces with SMOOTH joints (closed spline split)",
           r.get("segments") == 2 and "smooth joints" in r.get("curve", ""), str(r.get("curve")))
     ids = [r["profile_id"]] + await sections(doc, main[1:], half)
@@ -105,8 +105,8 @@ async def main() -> None:
     # 5b three split points: [n/4, n/2] -> 3 pieces, smooth joints (or the reported corner-joint fallback)
     s = main[5]
     n = len(s["points_mm"])
-    r = await call("sketch_from_points", document=doc, plane=s["plane"], points_mm=s["points_mm"],
-                   offset_mm=s["offset_mm"] + 2000, smooth=True, split_at=[n // 4, n // 2])
+    r = await call("sketch_from_points", document=doc, plane=s["plane"], points=s["points_mm"],
+                   offset=s["offset_mm"] + 2000, smooth=True, split_at=[n // 4, n // 2])
     check("split_at with 2 indices -> 3 pieces, smooth joints",
           r.get("segments") == 3 and "smooth joints" in r.get("curve", ""), str(r.get("curve")))
 

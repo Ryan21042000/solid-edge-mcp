@@ -87,8 +87,8 @@ async def main() -> None:
 
     # B. intersect (spike S5 at x 1400)
     X = 1400.0
-    pr = await call("sketch_rectangle", document=doc, plane="top", x_mm=X - W, y_mm=-D, width_mm=2 * W,
-                    height_mm=2 * D, offset_mm=-150)
+    pr = await call("sketch_rectangle", document=doc, plane="top", x=X - W, y=-D, width=2 * W,
+                    height=2 * D, offset=-150)
     tube = await attempt("B tube", call("extrude_surface", document=doc, profile_id=pr["profile_id"], distance=350))
     Wo, Do = W + 60, D + 60
     ta, tb, tc, td = [X - Wo, -Do, 0.0], [X + Wo, -Do, 0.0], [X + Wo, Do, 0.0], [X - Wo, Do, 0.0]

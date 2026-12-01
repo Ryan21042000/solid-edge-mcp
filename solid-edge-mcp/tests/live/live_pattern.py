@@ -68,8 +68,8 @@ async def main() -> None:
 
     # 3) circle of 8 holes in a round table top
     await call("add_body", document=doc, name="ROUND TOP")
-    p = await call("sketch_circle", document=doc, plane="top", cx_mm=0, cy_mm=-800, diameter_mm=600, offset_mm=0)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=18, direction="normal", mode="add")
+    p = await call("sketch_circle", document=doc, plane="top", cx=0, cy=-800, diameter=600, offset=0)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=18, direction="normal", mode="add")
     h = await call("add_holes", document=doc, body="ROUND TOP", face="top", diameter=8, positions=[[200, -800]],
                    depth=10)
     r = await call("pattern_features", document=doc, body="ROUND TOP", features=h["features_created"],

@@ -28,23 +28,26 @@ async def thin_wall(document: str, body: str, thickness: float, open_faces: list
 
 
 @mcp.tool(annotations=WRITE)
-async def add_round(document: str, body: str, radius_mm: float, parallel_to: str | None = None,
-                    within_bbox_min_mm: list[float] | None = None, within_bbox_max_mm: list[float] | None = None,
-                    dry_run: bool = True) -> dict:
+async def add_round(document: str, body: str, radius: float, parallel_to: str | None = None,
+                    within_bbox_min: list[float] | None = None, within_bbox_max: list[float] | None = None,
+                    dry_run: bool = True, units: str = "mm") -> dict:
     """Round (fillet) edges of one named body of a scratch part, chosen by geometry. Selectors combine
-    with AND: parallel_to (x/y/z: straight edges along that axis), within_bbox_min_mm + within_bbox_max_mm
-    (edges lying fully inside that box, in model mm). dry_run=true (default) only lists the matched edges
-    with their end points; confirm the count, then call again with dry_run=false."""
+    with AND: parallel_to (x/y/z: straight edges along that axis), within_bbox_min + within_bbox_max
+    (edges lying fully inside that box, model coordinates). units: "mm" or "in" for radius and the box.
+    dry_run=true (default) only lists the matched edges with their end points (mm); confirm the count, then
+    call again with dry_run=false."""
+    f = design._factor(units)
     box = None
-    if within_bbox_min_mm or within_bbox_max_mm:
-        if not (within_bbox_min_mm and within_bbox_max_mm):
-            raise ToolError("Give both within_bbox_min_mm and within_bbox_max_mm.")
-        box = {"min": within_bbox_min_mm, "max": within_bbox_max_mm}
-    args = {"document": document, "body": body, "radius_mm": radius_mm, "parallel_to": parallel_to,
-            "within_bbox_mm": box, "dry_run": dry_run}
+    if within_bbox_min or within_bbox_max:
+        if not (within_bbox_min and within_bbox_max):
+            raise ToolError("Give both within_bbox_min and within_bbox_max.")
+        box = {"min": [float(v) * f for v in within_bbox_min], "max": [float(v) * f for v in within_bbox_max]}
+    args = {"document": document, "body": body, "radius": radius, "parallel_to": parallel_to,
+            "within_bbox_min": within_bbox_min, "within_bbox_max": within_bbox_max, "dry_run": dry_run,
+            "units": units}
 
     def job(app: Any) -> dict:
-        return part.add_round(_scratch_doc(app, document), body, radius_mm, parallel_to, box, dry_run)
+        return part.add_round(_scratch_doc(app, document), body, radius * f, parallel_to, box, dry_run)
     if dry_run:
         return await _run(job, "add_round")
     return await _write(job, "add_round", args)

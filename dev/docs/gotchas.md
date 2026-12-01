@@ -799,3 +799,13 @@ inside a void shell). 25 bodies: 0.47 s. Sampling can miss an overlap thinner th
 non-box shapes (boxes: the shared box IS the overlap).
 Also: in-process scripts must call `server.worker.start()` (the live tests do) - without it the first tool call
 waits forever (v16_replay / spike hung 2026-12-01 for that reason).
+
+## G47. Body.Volume is not exact on mitered sweeps - use the shell sum ([LIVE], 2026-12-01)
+`explore/volume_truth_probe.py`: a circle swept along a mitered U path (bend 0) read Body.Volume +0.52 % against
+the exact pi r^2 L (790,767.7 -> 794,851.8 mm3); the sum of Body.Shells(k).Volume was exact (790,767.71). Box and
+revolve: both exact. `explore/tambour_mirror_probe.py` (PARTNO tambour rings, 9 overlapping swept rings, back
+halves cut): the mirrored copy had the SAME single closed shell (2,596,679.8) and same faces / edges, but a different
+Body.Volume (2,601,418.6 vs 2,607,960.3) -> mirror_body raised a false MISMATCH. Shell.Volume is SLOW on lofts: 20 s per read, not cached (explore/volume_speed_probe.py; ms on boxes / sweeps;
+Body.Volume ~ms but -0.22 % on that loft). Fix (0.6.2): volumes stay Body.Volume; `part.body_volume(exact=True)`
+(solid minus void shells) only settles a copy-vs-source mismatch in mirror_body / pattern_body. The short light dashes seen on the
+rings in captures are display seams where overlapping rings meet, present in source and copy - not a defect.

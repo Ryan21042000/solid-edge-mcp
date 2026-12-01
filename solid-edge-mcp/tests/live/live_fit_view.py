@@ -57,8 +57,8 @@ async def main() -> None:
     check("camera followed the 2400 mm panel (zoom changed)", not same(c0, c1), f"scale {c0[10]:.5f} -> {c1[10]:.5f}")
     # a small body far away: the view must zoom OUT to keep both in view
     await call("add_body", document=doc, name="FAR BLOCK")
-    p = await call("sketch_rectangle", document=doc, plane="top", x_mm=3000, y_mm=0, width_mm=50, height_mm=50)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=50, direction="normal", mode="add")
+    p = await call("sketch_rectangle", document=doc, plane="top", x=3000, y=0, width=50, height=50)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=50, direction="normal", mode="add")
     c2 = await camera(doc)
     check("after extrude the view is already fitted", same(c2, await camera(doc, refit=True)), f"scale {c2[10]:.5f}")
     check("view zoomed out for the far block", not same(c1, c2), f"scale {c1[10]:.5f} -> {c2[10]:.5f}")

@@ -130,6 +130,10 @@ Hard bans found in Phase 0:
   **0.6.1 LOADED (reconnected 2026-12-01, verified on Part8: box_only_pairs 4, 1 real overlap, 0.38 s):** check_design real solid overlaps per piece
   (G46), build_steps summaries keep surface_id + clearer log line; unit 47 pass, live_online 30/30 in-process.
   Casegoods runs 2026-12-01 (DE, no-planning workflow): PARTNO 9 min, PARTNO 1.5 min, PARTNO 3.4 min.
+  **0.6.2 written 2026-12-01, NOT YET LOADED (needs /mcp reconnect):** sketch_rectangle / sketch_circle /
+  sketch_from_points / extrude / add_round take `units` with plain arg names (old *_mm names rejected);
+  mirror_body / pattern_body settle a volume mismatch with exact shell sums (G47: Body.Volume approximate on
+  sweeps / lofts; Shell.Volume 20 s on a loft, so never by default). live_units 3/3.
 - Design work runs in `C:\RYAN\Design Engineer`: modeling is SELF-CONTAINED in its `casegoods` / `seating` skills
   (separated from the shop-drawing work 2026-12-01); learning log in `.design_history\solid_edge_design_log.md`.
   Here: build the tools those sessions ask for (e.g. surfacing tools once the method is accepted).

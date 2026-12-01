@@ -37,7 +37,7 @@ def _r(v_mm: float, f: float) -> float:
 def _box_mm(m: Any) -> tuple[list[float], list[float], float]:
     b = m.Body
     mn, mx = part.body_range(b)   # exact range (GetRange is loose on spline surfaces)
-    return [v * 1000 for v in mn], [v * 1000 for v in mx], b.Volume * 1e9
+    return [v * 1000 for v in mn], [v * 1000 for v in mx], part.body_volume(b) * 1e9
 
 
 def _all_boxes(doc: Any) -> dict[str, tuple[list[float], list[float], float]]:
@@ -924,7 +924,12 @@ def _pattern_body_once(doc: Any, body: str, axis: str, count: int, spacing: floa
     for k, nm in enumerate(made, start=1):
         cmn, cmx, cv = after[nm]
         exp_mn = [v + (k * sp if i == a else 0) for i, v in enumerate(mn0)]
-        good = abs(cv - v0) < max(0.5, v0 * 1e-6) and all(abs(p - q) < TOL_MM for p, q in zip(cmn, exp_mn))
+        same_vol = abs(cv - v0) < max(0.5, v0 * 1e-6)
+        if not same_vol:   # approximate Body.Volume on sweeps / lofts (G47): compare exact shell sums
+            es = part.body_volume(part._model_named(doc, name).Body, exact=True) * 1e9
+            en = part.body_volume(part._model_named(doc, nm).Body, exact=True) * 1e9
+            same_vol = abs(es - en) < max(0.5, es * 1e-7)
+        good = same_vol and all(abs(p - q) < TOL_MM for p, q in zip(cmn, exp_mn))
         ok &= good
         copies.append({"name": nm, "min": [_r(v, f) for v in cmn], "max": [_r(v, f) for v in cmx], "ok": good})
     src_ok = abs(after[name][2] - v0) < max(0.5, v0 * 1e-6) and all(
@@ -1108,7 +1113,7 @@ def add_chamfer(doc: Any, body: str, setback: float, setback2: float | None = No
 # ---- delete_body ------------------------------------------------------------------
 def _fingerprint(body: Any) -> tuple:
     mn, mx = part.body_range(body)
-    return (round(body.Volume * 1e9, 1),) + tuple(round(v * 1000, 3) for v in list(mn) + list(mx))
+    return (round(part.body_volume(body) * 1e9, 1),) + tuple(round(v * 1000, 3) for v in list(mn) + list(mx))
 
 
 def _feature_owners(feat: Any, prints: dict[tuple, str]) -> set[str] | None:
@@ -1251,7 +1256,12 @@ def mirror_body(doc: Any, body: str, new_name: str, plane: str = "right", at: fl
     part._model_named(doc, new[0]).BodyName = new_name
     after = _all_boxes(doc)
     nmn, nmx, nvol = after[new_name]
-    placed = all(abs(a - b) < TOL_MM for a, b in zip(nmn + nmx, exp_min + exp_max)) and abs(nvol - svol) < 0.5
+    vol_ok, vol_check = abs(nvol - svol) < 0.5, "Body.Volume"
+    if not vol_ok:   # Body.Volume is approximate on sweeps / lofts (G47): settle it with the exact shell sums
+        es = part.body_volume(part._model_named(doc, src_name).Body, exact=True) * 1e9
+        en = part.body_volume(part._model_named(doc, new_name).Body, exact=True) * 1e9
+        vol_ok, vol_check = abs(es - en) < max(0.5, es * 1e-7), f"exact shells {es:.1f} vs {en:.1f} mm3"
+    placed = all(abs(a - b) < TOL_MM for a, b in zip(nmn + nmx, exp_min + exp_max)) and vol_ok
     changed = [n for n in before if n not in after or any(
         abs(a - b) > TOL_MM for a, b in zip(before[n][0] + before[n][1], after[n][0] + after[n][1]))
         or abs(before[n][2] - after[n][2]) > 0.01]
@@ -1262,6 +1272,7 @@ def mirror_body(doc: Any, body: str, new_name: str, plane: str = "right", at: fl
             "new_box": _body_out(new_name, after[new_name], f),
             "expected_min": [_r(v, f) for v in exp_min], "expected_max": [_r(v, f) for v in exp_max],
             "check": "ok" if placed and not changed and left_over == 0 else "MISMATCH",
+            "volume_check": vol_check,
             "other_bodies_changed": changed, "construction_bodies_left": left_over}
 
 

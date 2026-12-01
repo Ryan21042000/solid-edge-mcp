@@ -57,14 +57,14 @@ async def body(doc: str, name: str) -> dict:
 
 async def round_body(doc, name, plane, cx, cy, d, length, offset=0.0, inner=None):
     await call("add_body", document=doc, name=name)
-    p = await call("sketch_circle", document=doc, plane=plane, cx_mm=cx * IN, cy_mm=cy * IN, diameter_mm=d * IN,
-                   offset_mm=offset * IN)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=length * IN, direction="normal",
+    p = await call("sketch_circle", document=doc, plane=plane, cx=cx * IN, cy=cy * IN, diameter=d * IN,
+                   offset=offset * IN)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=length * IN, direction="normal",
                mode="add")
     if inner:
-        p = await call("sketch_circle", document=doc, plane=plane, cx_mm=cx * IN, cy_mm=cy * IN,
-                       diameter_mm=inner * IN, offset_mm=offset * IN)
-        await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=None, direction="normal",
+        p = await call("sketch_circle", document=doc, plane=plane, cx=cx * IN, cy=cy * IN,
+                       diameter=inner * IN, offset=offset * IN)
+        await call("extrude", document=doc, profile_id=p["profile_id"], distance=None, direction="normal",
                    mode="cut", through_all=True, cut_bodies=[name])
 
 

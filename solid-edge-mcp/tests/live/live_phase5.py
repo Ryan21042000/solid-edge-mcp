@@ -69,27 +69,27 @@ async def main() -> None:
     await expect_error("refuse 2nd add_body while SHELF pending", "add_body", document=doc, name="X")
 
     # shaped body via sketch + extrude
-    p = (await call("sketch_rectangle", document=doc, plane="top", offset_mm=300, x_mm=18, y_mm=0,
-                    width_mm=564, height_mm=430))["profile_id"]
-    r = await call("extrude", document=doc, profile_id=p, distance_mm=18, mode="add")
+    p = (await call("sketch_rectangle", document=doc, plane="top", offset=300, x=18, y=0,
+                    width=564, height=430))["profile_id"]
+    r = await call("extrude", document=doc, profile_id=p, distance=18, mode="add")
     check("SHELF from sketch+extrude", r.get("new_body") == "SHELF" and near(r["changes"]["created"].get("SHELF", 0),
           564 * 430 * 18), json.dumps(r["changes"]))
     await expect_error("refuse duplicate body name TOP", "add_body", document=doc, name="TOP")
-    p = (await call("sketch_rectangle", document=doc, plane="top", x_mm=100, y_mm=100, width_mm=10,
-                    height_mm=10))["profile_id"]
+    p = (await call("sketch_rectangle", document=doc, plane="top", x=100, y=100, width=10,
+                    height=10))["profile_id"]
     await expect_error("refuse extrude add with no target body", "extrude", document=doc, profile_id=p,
-                       distance_mm=5, mode="add")
+                       distance=5, mode="add")
 
     # targeted cuts
-    p = (await call("sketch_rectangle", document=doc, plane="right", offset_mm=18, x_mm=444, y_mm=0,
-                    width_mm=6, height_mm=700))["profile_id"]
-    r = await call("extrude", document=doc, profile_id=p, distance_mm=9, direction="reverse", mode="cut",
+    p = (await call("sketch_rectangle", document=doc, plane="right", offset=18, x=444, y=0,
+                    width=6, height=700))["profile_id"]
+    r = await call("extrude", document=doc, profile_id=p, distance=9, direction="reverse", mode="cut",
                    cut_bodies=["SIDE PANEL L"])
     ch = r["changes"]["volume_change_mm3"]
     check("rabbet 6x9x700 only in SIDE PANEL L", list(ch) == ["SIDE PANEL L"] and near(ch["SIDE PANEL L"], -37800),
           json.dumps(ch))
-    p = (await call("sketch_circle", document=doc, plane="top", offset_mm=718, cx_mm=300, cy_mm=225,
-                    diameter_mm=35))["profile_id"]
+    p = (await call("sketch_circle", document=doc, plane="top", offset=718, cx=300, cy=225,
+                    diameter=35))["profile_id"]
     r = await call("extrude", document=doc, profile_id=p, through_all=True, direction="reverse", mode="cut",
                    cut_bodies=["TOP"])
     ch = r["changes"]["volume_change_mm3"]
@@ -99,26 +99,26 @@ async def main() -> None:
 
     # rounded-corner stone top
     await call("add_body", document=doc, name="STONE TOP")
-    p_info = await call("sketch_rectangle", document=doc, plane="top", offset_mm=718, x_mm=-10, y_mm=-10,
-                        width_mm=620, height_mm=470, corner_radius_mm=50)
-    r = await call("extrude", document=doc, profile_id=p_info["profile_id"], distance_mm=20, mode="add")
+    p_info = await call("sketch_rectangle", document=doc, plane="top", offset=718, x=-10, y=-10,
+                        width=620, height=470, corner_radius=50)
+    r = await call("extrude", document=doc, profile_id=p_info["profile_id"], distance=20, mode="add")
     exp = p_info["expected_area_mm2"] * 20
     got = r["changes"]["created"].get("STONE TOP", 0)
     check("STONE TOP R50 corners volume", near(got, exp, 1.0), f"{got} exp {exp:.2f}")
 
     # add to an existing body
-    p = (await call("sketch_rectangle", document=doc, plane="front", x_mm=0, y_mm=100, width_mm=18,
-                    height_mm=50))["profile_id"]
-    r = await call("extrude", document=doc, profile_id=p, distance_mm=50, mode="add", body="SIDE PANEL L")
+    p = (await call("sketch_rectangle", document=doc, plane="front", x=0, y=100, width=18,
+                    height=50))["profile_id"]
+    r = await call("extrude", document=doc, profile_id=p, distance=50, mode="add", body="SIDE PANEL L")
     ch = r["changes"]["volume_change_mm3"]
     check("add 18x50x50 block to SIDE PANEL L", list(ch) == ["SIDE PANEL L"] and near(ch["SIDE PANEL L"], 45000),
           json.dumps(ch))
 
     # round on TOP's two top edges along X
-    box = dict(within_bbox_min_mm=[-1, -1, 717.9], within_bbox_max_mm=[601, 451, 718.1])
-    dry = await call("add_round", document=doc, body="TOP", radius_mm=3, parallel_to="x", **box)
+    box = dict(within_bbox_min=[-1, -1, 717.9], within_bbox_max=[601, 451, 718.1])
+    dry = await call("add_round", document=doc, body="TOP", radius=3, parallel_to="x", **box)
     check("round dry run: 2 edges", dry["edge_count"] == 2, f"{dry['edge_count']}")
-    r = await call("add_round", document=doc, body="TOP", radius_mm=3, parallel_to="x", dry_run=False, **box)
+    r = await call("add_round", document=doc, body="TOP", radius=3, parallel_to="x", dry_run=False, **box)
     ch = r["changes"]["volume_change_mm3"]
     exp = -2 * (9 - math.pi * 9 / 4) * 600
     check("round r3 removes 2317.70 from TOP only", list(ch) == ["TOP"] and near(ch["TOP"], exp, 0.05),

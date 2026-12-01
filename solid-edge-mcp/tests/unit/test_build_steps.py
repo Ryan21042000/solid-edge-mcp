@@ -35,6 +35,22 @@ def test_validate_only_fills_document_and_units():
     assert not problems and calls[0]["args"]["document"] == "P.par" and "units" not in calls[0]["args"]
 
 
+def test_inch_batch_reaches_sketch_extrude_and_round():
+    """0.6.2: sketch_* / extrude / add_round take units, so one units='in' covers the whole batch."""
+    steps = [{"tool": "sketch_rectangle", "plane": "top", "x": 0, "y": 0, "width": 2, "height": 3},
+             {"tool": "sketch_circle", "plane": "top", "cx": 0, "cy": 0, "diameter": 1},
+             {"tool": "sketch_from_points", "plane": "top", "points": [[0, 0], [1, 0], [1, 1]]},
+             {"tool": "extrude", "profile_id": "P1", "distance": 0.75},
+             {"tool": "add_round", "body": "A", "radius": 0.125},
+             {"tool": "extrude", "profile_id": "P2", "distance": 10, "units": "mm"}]
+    calls, problems = batch._prepare(steps, "P.par", "in", asyncio.run(batch._schemas()))
+    assert not problems
+    assert [c["args"]["units"] for c in calls] == ["in", "in", "in", "in", "in", "mm"]
+    old, problems = batch._prepare([{"tool": "extrude", "profile_id": "P1", "distance_mm": 5}], "P.par", "in",
+                                   asyncio.run(batch._schemas()))
+    assert problems and "distance_mm" in " ".join(problems)
+
+
 class FakeCalls:
     """Stands in for mcp.call_tool: records calls, fails the tools in `fail`."""
 
@@ -87,12 +103,12 @@ def test_continue_and_check(fake):
 def test_step_references(fake):
     f = fake()
     steps = [{"tool": "add_body", "name": "A"},
-             {"tool": "sketch_circle", "plane": "top", "cx_mm": 0, "cy_mm": 0, "diameter_mm": 10},
-             {"tool": "extrude", "profile_id": "$2.ok", "distance_mm": 5}]
+             {"tool": "sketch_circle", "plane": "top", "cx": 0, "cy": 0, "diameter": 10},
+             {"tool": "extrude", "profile_id": "$2.ok", "distance": 5}]
     out = _run(document="P.par", steps=steps, check=False)
     assert out["ran"] == 3 and not out["failed"]
     assert f.calls[2][1]["profile_id"] == "sketch_circle"          # FakeCalls returns {"ok": <tool>}
-    bad = _run(document="P.par", steps=[{"tool": "extrude", "profile_id": "$1.x", "distance_mm": 5}])
+    bad = _run(document="P.par", steps=[{"tool": "extrude", "profile_id": "$1.x", "distance": 5}])
     assert "EARLIER" in bad["problems"][0]
     miss = _run(document="P.par", check=False, steps=steps[:2] + [dict(steps[2], profile_id="$2.nope")])
     assert miss["failed"] == [3] and "has no 'nope'" in miss["steps"][2]["error"]
@@ -101,8 +117,8 @@ def test_step_references(fake):
 def test_only_follows_add_body_and_references(fake):
     f = fake(bodies=["A", "B", "C"])
     steps = [{"tool": "add_body", "name": "A"},
-             {"tool": "sketch_circle", "plane": "top", "cx_mm": 0, "cy_mm": 0, "diameter_mm": 10},
-             {"tool": "extrude", "profile_id": "$2.ok", "distance_mm": 5},
+             {"tool": "sketch_circle", "plane": "top", "cx": 0, "cy": 0, "diameter": 10},
+             {"tool": "extrude", "profile_id": "$2.ok", "distance": 5},
              {"tool": "mirror_body", "body": "A", "new_name": "B"},
              {"tool": "add_body", "name": "C"}]
     out = _run(document="P.par", steps=steps, only=["A"], check=False)

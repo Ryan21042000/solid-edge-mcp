@@ -298,7 +298,8 @@ def to_design_body(doc: Any, feat: Any, name: str) -> dict:
         raise RuntimeError(f"expected one new design body after the toggle, got {len(new)}")
     new[0].BodyName = name
     lo, hi = new[0].Body.GetExactRange([0.0] * 3, [0.0] * 3)[:2]
-    return {"name": name, "volume_mm3": round(new[0].Body.Volume * 1e9, 1), "box_mm": [mm(lo), mm(hi)]}
+    from .part import body_volume
+    return {"name": name, "volume_mm3": round(body_volume(new[0].Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)]}
 
 
 # ---------- builder: soft block (rounded box with domed top, bulged sides, optional taper) ----------

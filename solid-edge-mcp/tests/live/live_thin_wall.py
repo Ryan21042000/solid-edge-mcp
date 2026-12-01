@@ -60,8 +60,8 @@ async def main() -> None:
         {"name": "NEIGHBOR", "x": 30, "y": 0, "z": 0, "width": 4, "depth": 4, "height": 4},
     ])
     await call("add_body", document=doc, name="POST")
-    p = await call("sketch_circle", document=doc, plane="top", cx_mm=20 * IN, cy_mm=8 * IN, diameter_mm=4 * IN)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=20 * IN, direction="normal", mode="add")
+    p = await call("sketch_circle", document=doc, plane="top", cx=20 * IN, cy=8 * IN, diameter=4 * IN)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=20 * IN, direction="normal", mode="add")
 
     t = 0.75
     r = await call("thin_wall", document=doc, body="BOX", thickness=t, open_faces=["top"], units="in")
@@ -76,8 +76,8 @@ async def main() -> None:
     ok_tw("closed shell 10 cube, 1/2 wall", r, 10 ** 3 - 9 ** 3)
 
     await call("add_body", document=doc, name="ROD")
-    p = await call("sketch_circle", document=doc, plane="top", cx_mm=40 * IN, cy_mm=8 * IN, diameter_mm=2 * IN)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=10 * IN, direction="normal", mode="add")
+    p = await call("sketch_circle", document=doc, plane="top", cx=40 * IN, cy=8 * IN, diameter=2 * IN)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=10 * IN, direction="normal", mode="add")
     await refused("refuses opening a round post's side face", "thin_wall", document=doc, body="ROD", thickness=0.25,
                   open_faces=["right"], units="in")
     await refused("refuses a wall thicker than half the body", "thin_wall", document=doc, body="NEIGHBOR",

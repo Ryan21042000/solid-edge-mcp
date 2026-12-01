@@ -34,10 +34,10 @@ async def main() -> None:
         {"name": "C", "x": 150, "y": 0, "z": 0, "width": 100, "depth": 100, "height": 100},
         {"name": "D", "x": 400, "y": 0, "z": 0, "width": 50, "depth": 50, "height": 50}])
     await call("add_body", document=doc, name="B")
-    p = await call("sketch_circle", document=doc, plane="top", cx_mm=325, cy_mm=50, diameter_mm=60)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=80, mode="add")
-    p = await call("sketch_rectangle", document=doc, plane="top", x_mm=50, y_mm=40, width_mm=150, height_mm=20)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=50, mode="cut",
+    p = await call("sketch_circle", document=doc, plane="top", cx=325, cy=50, diameter=60)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=80, mode="add")
+    p = await call("sketch_rectangle", document=doc, plane="top", x=50, y=40, width=150, height=20)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=50, mode="cut",
                cut_bodies=["A", "C"])
     start = {b["name"]: b["volume_mm3"] for b in (await call("list_bodies", document=doc))["design_bodies"]}
     print("start:", start)

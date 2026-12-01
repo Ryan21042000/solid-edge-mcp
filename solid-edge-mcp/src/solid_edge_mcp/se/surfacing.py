@@ -331,7 +331,7 @@ def surfaces_to_solid(doc: Any, sids: list[str], name: str, method: str = "inter
         safe(lambda feat=feat: setattr(feat, "Visible", False))
     hide_curves(doc)
     lo, hi = m.Body.GetExactRange([0.0] * 3, [0.0] * 3)[:2]
-    return {"design_body": {"name": name, "volume_mm3": round(m.Body.Volume * 1e9, 1), "box_mm": [mm(lo), mm(hi)],
+    return {"design_body": {"name": name, "volume_mm3": round(part.body_volume(m.Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)],
                             "faces": safe(lambda: m.Body.Faces(1).Count)}, "method": method}
 
 
@@ -348,10 +348,10 @@ def cut_with_surface(doc: Any, body: str, sid: str, remove_toward: list[float]) 
     if abs(dot) < 1e-3:
         raise ValueError(f"remove_toward is parallel to the surface (normal {nrm}): give a direction across it")
     side = 1 if dot > 0 else 2
-    vol0 = m.Body.Volume
+    vol0 = part.body_volume(m.Body)
     m.Subtracts.Add(1, [m.Body], 1, [cm.Body], [side], 0, 0)
     m2 = part._model_named(doc, body)
-    vol1 = m2.Body.Volume
+    vol1 = part.body_volume(m2.Body)
     safe(lambda: setattr(feat, "Visible", False))
     hide_curves(doc)
     return {"body": body, "removed_mm3": round((vol0 - vol1) * 1e9, 1), "volume_after_mm3": round(vol1 * 1e9, 1),

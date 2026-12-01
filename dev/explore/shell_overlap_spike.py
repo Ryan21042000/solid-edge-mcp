@@ -51,9 +51,9 @@ async def main():
         {"name": "B", "x": 100, "y": 0, "z": 0, "width": 50, "depth": 100, "height": 100},
         {"name": "C", "x": -40, "y": 0, "z": 0, "width": 50, "depth": 100, "height": 50},
         {"name": "LEG", "x": 0, "y": 0, "z": -50, "width": 20, "depth": 20, "height": 50}])
-    p = await call("sketch_rectangle", document=doc, plane="top", x_mm=80, y_mm=80, width_mm=20, height_mm=20,
-                   offset_mm=-50)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=50, mode="add", body="LEG")
+    p = await call("sketch_rectangle", document=doc, plane="top", x=80, y=80, width=20, height=20,
+                   offset=-50)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=50, mode="add", body="LEG")
     await call("add_panels", document=doc, units="mm", panels=[
         {"name": "RAIL", "x": 20, "y": 0, "z": -30, "width": 60, "depth": 20, "height": 10}])
     cd = await call("check_design", document=doc)

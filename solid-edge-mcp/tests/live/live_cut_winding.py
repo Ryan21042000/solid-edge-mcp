@@ -42,9 +42,9 @@ async def main() -> None:
         # each in its own spot so the second cut doesn't land in the first pocket
         shifted = [[x + (-50 if label.startswith("CCW") else 50), y] for x, y in pts]
         shifted = [[max(min(x, 95), -95), y] for x, y in shifted]
-        prof = (await call("sketch_from_points", document=doc, plane="top", offset_mm=100, points_mm=shifted))
+        prof = (await call("sketch_from_points", document=doc, plane="top", offset=100, points=shifted))
         r = await call("extrude", document=doc, profile_id=prof["profile_id"], mode="cut", cut_bodies=["BLOCK"],
-                       direction="reverse", distance_mm=10)
+                       direction="reverse", distance=10)
         xs = [p[0] for p in shifted]
         area = (max(xs) - min(xs)) * 80
         removed = -r["changes"]["volume_change_mm3"].get("BLOCK", 0.0)

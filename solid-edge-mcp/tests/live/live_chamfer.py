@@ -56,8 +56,8 @@ async def main() -> None:
         {"name": "CUBE", "x": 20, "y": 0, "z": 0, "width": 4, "depth": 4, "height": 4},
     ])
     await call("add_body", document=doc, name="POST")
-    p = await call("sketch_circle", document=doc, plane="top", cx_mm=500, cy_mm=0, diameter_mm=50)
-    await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=300, direction="normal", mode="add")
+    p = await call("sketch_circle", document=doc, plane="top", cx=500, cy=0, diameter=50)
+    await call("extrude", document=doc, profile_id=p["profile_id"], distance=300, direction="normal", mode="add")
 
     d = 0.125 * IN
     W, D = 24 * IN, 16 * IN

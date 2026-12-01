@@ -31,6 +31,30 @@ def body_range(body: Any) -> tuple[list[float], list[float]]:
     return list(r[0]), list(r[1])
 
 
+def body_volume(body: Any, exact: bool = False) -> float:
+    """Volume of a Body in m3. Default: Body.Volume (fast, ~ms). exact=True: the SHELL sum (solid minus void
+    shells), falling back to Body.Volume.
+    [LIVE 2026-12-01, explore/volume_truth_probe.py + volume_speed_probe.py] Body.Volume is approximate on swept /
+    lofted spline bodies (a mitered swept ring +0.52 %, a loft -0.22 %, a mirrored copy of identical geometry read
+    a different figure: tambour rings +0.25 %) but stable for an unchanged body; boxes / revolves exact. The shell
+    sum is exact but SLOW on lofts (20 s per read, not cached; ms on boxes / sweeps) -> use exact only to settle
+    a copy-vs-source mismatch (mirror_body / pattern_body)."""
+    if not exact:
+        return float(body.Volume)
+    try:
+        sh = body.Shells
+        total = 0.0
+        for k in range(1, sh.Count + 1):
+            s = sh.Item(k)
+            v = abs(float(s.Volume))
+            total += -v if s.IsVoid else v
+        if total > 0:
+            return total
+    except Exception:  # noqa: BLE001 - not a solid with shells: use the body's own figure
+        pass
+    return float(body.Volume)
+
+
 def _union_range(ranges: list[tuple[list[float], list[float]]]) -> dict | None:
     if not ranges:
         return None
@@ -58,7 +82,7 @@ def mass_properties(doc: Any) -> dict:
         if cog is None:  # never computed (e.g. brand-new part): SE returns no arrays
             per_model.append({"name": name, "status": "not_computed", "density_kg_m3": None,
                               "volume_mm3": None, "area_mm2": None, "mass_kg": None, "center_of_mass_mm": None,
-                              "geometry_volume_mm3": round(body.Volume * 1e9, 1)})
+                              "geometry_volume_mm3": round(body_volume(body) * 1e9, 1)})
         else:
             per_model.append({
                 "name": name,
@@ -140,7 +164,7 @@ def _body_info(m: Any) -> dict:
     b = m.Body
     mn, mx = body_range(b)
     size = [round((q - p) * 1000, 3) for p, q in zip(mn, mx)]
-    return {"name": safe(lambda: m.BodyName), "volume_mm3": round(b.Volume * 1e9, 2),
+    return {"name": safe(lambda: m.BodyName), "volume_mm3": round(body_volume(b) * 1e9, 2),
             "bbox_min_mm": pt_mm(mn), "bbox_max_mm": pt_mm(mx), "size_xyz_mm": size,
             "active": bool(safe(lambda: m.IsBodyActive, False))}
 
@@ -163,7 +187,7 @@ def list_bodies(doc: Any, include_construction: bool = False) -> dict:
 
 
 def _bodies_snapshot(doc: Any) -> dict[str, float]:
-    return {safe(lambda: m.BodyName): round(m.Body.Volume * 1e9, 3) for m in _design_models(doc)}
+    return {safe(lambda: m.BodyName): round(body_volume(m.Body) * 1e9, 3) for m in _design_models(doc)}
 
 
 def _changes(before: dict[str, float], after: dict[str, float]) -> dict:
@@ -563,7 +587,7 @@ def sketch_rectangle(doc: Any, plane: str, x_mm: float, y_mm: float, w_mm: float
 def sketch_circle(doc: Any, plane: str, cx_mm: float, cy_mm: float, diameter_mm: float,
                   offset_mm: float = 0.0) -> dict:
     if diameter_mm <= 0:
-        raise ValueError("diameter_mm must be positive.")
+        raise ValueError("diameter must be positive.")
     rp, plane_desc = resolve_plane(doc, plane, offset_mm)
     prof = doc.ProfileSets.Add().Profiles.Add(rp)
     prof.Circles2d.AddByCenterRadius(mm_to_m(cx_mm), mm_to_m(cy_mm), mm_to_m(diameter_mm / 2))
@@ -696,7 +720,7 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
     if mode == "cut" and side == igSymmetric:
         raise ValueError("Cuts take direction normal or reverse.")
     if not through_all and (distance_mm is None or distance_mm <= 0):
-        raise ValueError("distance_mm must be > 0 (or use through_all for cuts)")
+        raise ValueError("distance must be > 0 (or use through_all for cuts)")
     depth = mm_to_m(distance_mm) if distance_mm else 0.0
     before = _bodies_snapshot(doc)
     pending = _PENDING_BODY.get(doc.FullName)
@@ -1072,7 +1096,7 @@ def add_round(doc: Any, body: str, radius_mm: float, parallel_to: str | None = N
     if not (parallel_to or within_bbox_mm):
         raise ValueError("Give at least one selector: parallel_to and/or within_bbox_mm.")
     if radius_mm <= 0:
-        raise ValueError("radius_mm must be > 0")
+        raise ValueError("radius must be > 0")
     found = find_edges(doc, body, parallel_to, within_bbox_mm)
     result = {"document": doc.FullName, "body": body, "radius_mm": radius_mm, "edge_count": len(found),
               "edges": [d for _, d in found]}

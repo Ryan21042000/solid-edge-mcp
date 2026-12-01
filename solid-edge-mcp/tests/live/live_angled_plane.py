@@ -55,10 +55,10 @@ def in_plane_dir(fr: dict, world_axis: int) -> list[float]:
 
 async def panel_on_plane(doc, name, fr, plane_id, corners):
     await call("add_body", document=doc, name=name)
-    p = await call("sketch_from_points", document=doc, plane=plane_id, points_mm=[to2d(fr, c) for c in corners])
+    p = await call("sketch_from_points", document=doc, plane=plane_id, points=[to2d(fr, c) for c in corners])
     for direction in ("normal", "reverse"):
         pass
-    return await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=18, direction="normal",
+    return await call("extrude", document=doc, profile_id=p["profile_id"], distance=18, direction="normal",
                       mode="add")
 
 

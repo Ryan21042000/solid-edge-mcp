@@ -45,13 +45,13 @@ def vol_of(r: dict, name: str) -> float:
 
 
 async def rect(doc, plane, x, y, w, h, offset=0.0):
-    return (await call("sketch_rectangle", document=doc, plane=plane, x_mm=x, y_mm=y, width_mm=w, height_mm=h,
-                       offset_mm=offset))["profile_id"]
+    return (await call("sketch_rectangle", document=doc, plane=plane, x=x, y=y, width=w, height=h,
+                       offset=offset))["profile_id"]
 
 
 async def circ(doc, plane, cx, cy, d, offset=0.0):
-    return (await call("sketch_circle", document=doc, plane=plane, cx_mm=cx, cy_mm=cy, diameter_mm=d,
-                       offset_mm=offset))["profile_id"]
+    return (await call("sketch_circle", document=doc, plane=plane, cx=cx, cy=cy, diameter=d,
+                       offset=offset))["profile_id"]
 
 
 async def main() -> None:

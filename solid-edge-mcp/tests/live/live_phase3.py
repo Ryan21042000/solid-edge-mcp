@@ -49,7 +49,7 @@ async def main() -> None:
     # 1. safety refusals on the user's own files
     for p in user_docs:
         await expect_refused(f"refuse sketch on {Path(p).name}", "sketch_rectangle", document=p, plane="top",
-                             x_mm=0, y_mm=0, width_mm=10, height_mm=10)
+                             x=0, y=0, width=10, height=10)
         await expect_refused(f"refuse property on {Path(p).name}", "set_file_property", document=p,
                              name="X", value="y")
         await expect_refused(f"refuse save on {Path(p).name}", "save_scratch", document=p)
@@ -64,16 +64,16 @@ async def main() -> None:
     check("new_part in scratch", panel.lower().startswith(r"c:\se_mcp_scratch"), panel)
     # synchronous multi-body workflow (Phase 5): add_body -> sketch -> extrude
     await call("add_body", document=panel, name="PANEL")
-    p1 = (await call("sketch_rectangle", document=panel, plane="top", x_mm=0, y_mm=0,
-                     width_mm=600, height_mm=450))["profile_id"]
-    e1 = await call("extrude", document=panel, profile_id=p1, distance_mm=18, direction="normal", mode="add")
+    p1 = (await call("sketch_rectangle", document=panel, plane="top", x=0, y=0,
+                     width=600, height=450))["profile_id"]
+    e1 = await call("extrude", document=panel, profile_id=p1, distance=18, direction="normal", mode="add")
     vol1 = e1["changes"]["created"].get("PANEL", 0)
     check("panel volume 600x450x18", abs(vol1 - 4_860_000) < 0.5, json.dumps(e1["changes"]))
 
     # rabbet on the inside face (z=18): strip 600 x 6 along the y=450 edge, cut 9 mm back toward -Z
-    p2 = (await call("sketch_rectangle", document=panel, plane="top", offset_mm=18, x_mm=0, y_mm=444,
-                     width_mm=600, height_mm=6))["profile_id"]
-    e2 = await call("extrude", document=panel, profile_id=p2, distance_mm=9, direction="reverse", mode="cut",
+    p2 = (await call("sketch_rectangle", document=panel, plane="top", offset=18, x=0, y=444,
+                     width=600, height=6))["profile_id"]
+    e2 = await call("extrude", document=panel, profile_id=p2, distance=9, direction="reverse", mode="cut",
                     cut_bodies=["PANEL"])
     ch = e2["changes"]["volume_change_mm3"].get("PANEL", 0)
     check("rabbet removes 600x6x9 = 32,400", abs(ch + 32_400) < 0.5, json.dumps(e2["changes"]))
@@ -100,10 +100,10 @@ async def main() -> None:
     blk = (await call("new_part", template=Company, name="round_test"))["document"]
     await call("add_body", document=blk, name="BLOCK")
     await call("add_panel", document=blk, x_mm=0, y_mm=0, z_mm=0, width_mm=100, depth_mm=100, height_mm=18)
-    dry = await call("add_round", document=blk, body="BLOCK", radius_mm=5, parallel_to="z")
+    dry = await call("add_round", document=blk, body="BLOCK", radius=5, parallel_to="z")
     check("round dry run finds 4 vertical edges", dry["edge_count"] == 4 and dry["dry_run"],
           f"{dry['edge_count']} edges")
-    rd = await call("add_round", document=blk, body="BLOCK", radius_mm=5, parallel_to="z", dry_run=False)
+    rd = await call("add_round", document=blk, body="BLOCK", radius=5, parallel_to="z", dry_run=False)
     exp_removed = 4 * (25 - math.pi * 25 / 4) * 18
     got = -rd["changes"]["volume_change_mm3"].get("BLOCK", 0)
     check(f"round removes {exp_removed:.3f} mm3", abs(got - exp_removed) < 0.01, f"removed={got}")

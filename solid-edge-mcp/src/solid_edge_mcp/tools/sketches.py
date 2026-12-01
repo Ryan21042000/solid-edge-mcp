@@ -86,68 +86,77 @@ async def sweep(document: str, plane: str, path: list[list[float]], section_prof
 
 
 @mcp.tool(annotations=WRITE)
-async def sketch_rectangle(document: str, plane: str, x_mm: float, y_mm: float, width_mm: float,
-                           height_mm: float, offset_mm: float = 0.0, corner_radius_mm: float = 0.0) -> dict:
+async def sketch_rectangle(document: str, plane: str, x: float, y: float, width: float, height: float,
+                           offset: float = 0.0, corner_radius: float = 0.0, units: str = "mm") -> dict:
     """Closed rectangle profile on a reference plane of a scratch part; returns `profile_id` for extrude.
-    corner_radius_mm > 0 rounds all four corners. (x_mm, y_mm) is the corner in the
+    units: "mm" or "in" for every length here (inch drawings: pass inches, no conversion).
+    corner_radius > 0 rounds all four corners. (x, y) is the corner in the
     sketch plane's 2D axes. Verified mapping to model axes:
       top:   sketch x -> +X, sketch y -> +Y, normal -> +Z
       front: sketch x -> +X, sketch y -> +Z, normal -> -Y   (note: normal points to -Y)
       right: sketch x -> +Y, sketch y -> +Z, normal -> +X
-    offset_mm creates a parallel plane that far along the plane normal (negative = opposite side).
+    offset creates a parallel plane that far along the plane normal (negative = opposite side).
     plane may also be a plane_id from add_plane (angled / tilted plane): coordinates are then in that plane's
     sketch axes, see the frame add_plane returned."""
-    args = {"document": document, "plane": plane, "x_mm": x_mm, "y_mm": y_mm, "width_mm": width_mm,
-            "height_mm": height_mm, "offset_mm": offset_mm, "corner_radius_mm": corner_radius_mm}
-    return await _write(lambda app: part.sketch_rectangle(_scratch_doc(app, document), plane, x_mm, y_mm,
-                                                          width_mm, height_mm, offset_mm, corner_radius_mm),
+    f = design._factor(units)
+    args = {"document": document, "plane": plane, "x": x, "y": y, "width": width, "height": height,
+            "offset": offset, "corner_radius": corner_radius, "units": units}
+    return await _write(lambda app: part.sketch_rectangle(_scratch_doc(app, document), plane, x * f, y * f,
+                                                          width * f, height * f, offset * f, corner_radius * f),
                         "sketch_rectangle", args)
 
 
 @mcp.tool(annotations=WRITE)
-async def sketch_circle(document: str, plane: str, cx_mm: float, cy_mm: float, diameter_mm: float,
-                        offset_mm: float = 0.0) -> dict:
-    """Closed circle profile (a round bar, pin or hole) centred at (cx_mm, cy_mm) in the sketch plane's
-    2D axes; returns `profile_id` for extrude. Plane, offset and axis mapping as in sketch_rectangle."""
-    args = {"document": document, "plane": plane, "cx_mm": cx_mm, "cy_mm": cy_mm, "diameter_mm": diameter_mm,
-            "offset_mm": offset_mm}
-    return await _write(lambda app: part.sketch_circle(_scratch_doc(app, document), plane, cx_mm, cy_mm,
-                                                       diameter_mm, offset_mm), "sketch_circle", args)
+async def sketch_circle(document: str, plane: str, cx: float, cy: float, diameter: float,
+                        offset: float = 0.0, units: str = "mm") -> dict:
+    """Closed circle profile (a round bar, pin or hole) centred at (cx, cy) in the sketch plane's
+    2D axes; returns `profile_id` for extrude. Plane, offset and axis mapping as in sketch_rectangle.
+    units: "mm" or "in" for every length here."""
+    f = design._factor(units)
+    args = {"document": document, "plane": plane, "cx": cx, "cy": cy, "diameter": diameter, "offset": offset,
+            "units": units}
+    return await _write(lambda app: part.sketch_circle(_scratch_doc(app, document), plane, cx * f, cy * f,
+                                                       diameter * f, offset * f), "sketch_circle", args)
 
 
 @mcp.tool(annotations=WRITE)
-async def sketch_from_points(document: str, plane: str, points_mm: list[list[float]],
-                             offset_mm: float = 0.0, smooth: bool = False,
-                             split_at: list[int] | None = None) -> dict:
-    """Closed profile through points_mm [[x, y], ...] (closed automatically) on a reference plane of a scratch
+async def sketch_from_points(document: str, plane: str, points: list[list[float]],
+                             offset: float = 0.0, smooth: bool = False,
+                             split_at: list[int] | None = None, units: str = "mm") -> dict:
+    """Closed profile through points [[x, y], ...] (closed automatically) on a reference plane of a scratch
     part; returns `profile_id` for extrude / loft. plane, offset and the sketch-to-model axis mapping are the
-    same as in sketch_rectangle.
+    same as in sketch_rectangle. units: "mm" or "in" for points and offset.
     smooth=false (default): straight lines between the points (polygon, at least 3 points).
     smooth=true: a SMOOTH curve through the points (B-spline, at least 4 points) - free-form and organic
       outlines: no facets. Give ~30-80 points, denser where the outline turns tightly.
     split_at (smooth only): point indices where the curve is split into separate smooth pieces joined end to
       end (index 0 is always a split). Use it for loft sections that must match point-to-point, e.g. a
       U-shaped section: [index of inner centre] or [right rim tip, inner centre, left rim tip]."""
-    args = {"document": document, "plane": plane, "points_mm": points_mm, "offset_mm": offset_mm,
-            "smooth": smooth, "split_at": split_at}
-    return await _write(lambda app: part.sketch_from_points(_scratch_doc(app, document), plane, points_mm,
-                                                            offset_mm, smooth, split_at), "sketch_from_points", args)
+    f = design._factor(units)
+    pts = [[float(p[0]) * f, float(p[1]) * f] for p in points]
+    args = {"document": document, "plane": plane, "points": points, "offset": offset,
+            "smooth": smooth, "split_at": split_at, "units": units}
+    return await _write(lambda app: part.sketch_from_points(_scratch_doc(app, document), plane, pts,
+                                                            offset * f, smooth, split_at), "sketch_from_points", args)
 
 
 @mcp.tool(annotations=WRITE)
-async def extrude(document: str, profile_id: str, distance_mm: float | None = None,
+async def extrude(document: str, profile_id: str, distance: float | None = None,
                   direction: str = "normal", mode: str = "add", through_all: bool = False,
-                  body: str | None = None, cut_bodies: list[str] | None = None) -> dict:
-    """Extrude a profile from sketch_*.
+                  body: str | None = None, cut_bodies: list[str] | None = None, units: str = "mm") -> dict:
+    """Extrude a profile from sketch_*. units: "mm" or "in" for distance.
     mode="add": the material becomes the NEW body started with add_body, or is added to the existing body
     named in `body` (exactly one of the two).
     mode="cut": removes material ONLY from the bodies listed in cut_bodies (names); other bodies are never
-    touched. through_all=true (cuts only) ignores distance_mm.
+    touched. through_all=true (cuts only) ignores distance.
     direction: normal (along the plane normal, e.g. +Z for top), reverse, or symmetric (add only).
-    Returns `changes` (created / volume change per body / unchanged) plus every body's box: check them."""
-    args = {"document": document, "profile_id": profile_id, "distance_mm": distance_mm,
+    Returns `changes` (created / volume change per body / unchanged, in mm3) plus every body's box (mm):
+    check them."""
+    f = design._factor(units)
+    args = {"document": document, "profile_id": profile_id, "distance": distance,
             "direction": direction, "mode": mode, "through_all": through_all, "body": body,
-            "cut_bodies": cut_bodies}
-    return await _write(lambda app: part.extrude(_scratch_doc(app, document), profile_id, distance_mm,
+            "cut_bodies": cut_bodies, "units": units}
+    return await _write(lambda app: part.extrude(_scratch_doc(app, document), profile_id,
+                                                 distance * f if distance else distance,
                                                  direction, mode, through_all, body, cut_bodies),
                         "extrude", args)

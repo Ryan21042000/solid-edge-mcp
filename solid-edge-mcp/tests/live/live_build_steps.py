@@ -42,7 +42,7 @@ STEPS = [
     {"tool": "add_body", "name": "SHELF"},
     {"tool": "add_panel", "x_mm": -14.25 * 25.4, "y_mm": -7.5 * 25.4, "z_mm": 9 * 25.4,
      "width_mm": 28.5 * 25.4, "depth_mm": 15 * 25.4, "height_mm": 0.75 * 25.4},
-    {"tool": "add_round", "body": "TOP", "radius_mm": 3, "parallel_to": "x", "dry_run": False},
+    {"tool": "add_round", "body": "TOP", "radius": 3, "parallel_to": "x", "dry_run": False},
     {"tool": "edit_body", "body": "SHELF", "move": [0, 0, 1]},
 ]
 
@@ -90,12 +90,12 @@ async def main() -> None:
     # step references: sketch -> extrude, two sketches -> loft; then rebuild one of them with only
     ref_steps = [
         {"tool": "add_body", "name": "POST"},
-        {"tool": "sketch_circle", "plane": "top", "cx_mm": 300, "cy_mm": 0, "diameter_mm": 40},
-        {"tool": "extrude", "profile_id": "$2.profile_id", "distance_mm": 200, "direction": "normal"},
+        {"tool": "sketch_circle", "plane": "top", "cx": 300, "cy": 0, "diameter": 40},
+        {"tool": "extrude", "profile_id": "$2.profile_id", "distance": 200, "direction": "normal"},
         {"tool": "add_body", "name": "TAPER"},
-        {"tool": "sketch_rectangle", "plane": "top", "x_mm": 380, "y_mm": -40, "width_mm": 80, "height_mm": 80},
-        {"tool": "sketch_rectangle", "plane": "top", "x_mm": 400, "y_mm": -20, "width_mm": 40, "height_mm": 40,
-         "offset_mm": 150},
+        {"tool": "sketch_rectangle", "plane": "top", "x": 380, "y": -40, "width": 80, "height": 80},
+        {"tool": "sketch_rectangle", "plane": "top", "x": 400, "y": -20, "width": 40, "height": 40,
+         "offset": 150},
         {"tool": "loft", "profile_ids": ["$5.profile_id", "$6.profile_id"]},
         {"tool": "show_sketches", "visible": False},
     ]

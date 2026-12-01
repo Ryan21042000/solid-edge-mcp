@@ -53,9 +53,9 @@ async def main() -> None:
         {"name": "FRONT RAIL", "x": -11.25, "y": 0, "z": 25, "width": 22.5, "depth": 0.75, "height": 3.75},
     ])
     # notch in LEFT END's front-top corner (2 x 2 in), so the copy must carry it
-    p = await call("sketch_rectangle", document=doc, plane="right", x_mm=0, y_mm=(28.75 - 2) * 25.4,
-                   width_mm=2 * 25.4, height_mm=2 * 25.4, offset_mm=-12 * 25.4)
-    cut = await call("extrude", document=doc, profile_id=p["profile_id"], distance_mm=0.75 * 25.4,
+    p = await call("sketch_rectangle", document=doc, plane="right", x=0, y=(28.75 - 2) * 25.4,
+                   width=2 * 25.4, height=2 * 25.4, offset=-12 * 25.4)
+    cut = await call("extrude", document=doc, profile_id=p["profile_id"], distance=0.75 * 25.4,
                      direction="normal", mode="cut", cut_bodies=["LEFT END"])
     check("notch cut in LEFT END only", list(cut["changes"]["volume_change_mm3"]) == ["LEFT END"])
 

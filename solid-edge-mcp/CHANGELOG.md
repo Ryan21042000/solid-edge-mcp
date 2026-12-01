@@ -2,6 +2,18 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.6.2 - 2026-12-01
+- `sketch_rectangle`, `sketch_circle`, `sketch_from_points`, `extrude`, `add_round` take `units` ("mm" / "in"),
+  with plain argument names (x, y, width, height, offset, corner_radius, cx, cy, diameter, points, distance,
+  radius, within_bbox_min / max) like sweep / revolve / add_panels. One `build_steps(units="in")` now covers a
+  whole inch build - no hand conversion (a 0.02 mm slip cost a rebuild in the PARTNO run). The old *_mm names
+  are rejected (build_steps validation names them). Live tests + seating scripts updated; live_units 3/3.
+- `mirror_body` / `pattern_body`: when a copy's Body.Volume differs from its source, the EXACT shell sums settle it
+  (`part.body_volume(exact=True)`; result field `volume_check`). Body.Volume is approximate on sweeps / lofts
+  (+0.52 % on a mitered swept ring, -0.22 % on a loft; gotchas G47) and gave a false MISMATCH on the PARTNO
+  tambour rings (identical geometry read +0.25 %). Everywhere else volumes stay Body.Volume: the shell sum takes
+  20 s per read on a loft (ms on boxes / sweeps).
+
 ## 0.6.1 - 2026-12-01
 - `check_design` (and `add_panels`' overlap list): overlaps are checked on the SOLIDS, per separate piece
   (Body.Shells), confirmed by point sampling (Shell.IsPointInside), with the shared size + sampled volume.
