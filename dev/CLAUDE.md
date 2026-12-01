@@ -85,7 +85,9 @@ Hard bans found in Phase 0:
 - Solid Edge 2026 (v226, build 226.00.07.004) at `C:\Solid Edge 2026\`. Type libraries are in `Program\*.tlb`. makepy cache is in `%TEMP%\gen_py\3.11` (regenerated at worker start).
 - The SolidWorks translator is installed (`Program\SW.dll`, `SW2SE.exe`, `SWDataMigration.exe`): SE opens .sldprt /
   .sldasm. The server has NO open/import tool yet (2026-11-28); a designer STEP feeds `seating/scripts` directly.
-- Templates: `C:\Solid Edge 2026\Template\`; company ones are in `Template\Company\` (CompanyPart.par, CompanyAssembly.asm, CompanyDraft.dft). **No default template: the user chooses each time** (`new_part` without a template returns the list).
+- Templates: `C:\Solid Edge 2026\Template\`; company ones are in `Template\Company\` (CompanyPart.par, CompanyAssembly.asm, CompanyDraft.dft). **Default template = CompanyPart** (user rule 2026-12-01; was "user chooses each time"); the rule lives in the
+  user's workspace (DE CLAUDE.md + casegoods skill), never in the server (`new_part` without a template still
+  returns the list). Live tests here use CompanyPart too.
 - User works interactively in the same SE session (synchronous parts, Teamcenter). Resolve docs by `FullName` per job; never assume the active doc is stable.
 - `SESDK.chm` not available yet (user waiting on Siemens Support Center access). Verify API behavior empirically on scratch docs.
 
