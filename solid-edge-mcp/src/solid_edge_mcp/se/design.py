@@ -44,6 +44,65 @@ def _all_boxes(doc: Any) -> dict[str, tuple[list[float], list[float], float]]:
     return {safe(lambda: m.BodyName): _box_mm(m) for m in part._design_models(doc)}
 
 
+def _all_pieces(doc: Any) -> dict[str, dict | None]:
+    """Per design body: its separate pieces (non-void shells, exact boxes in mm) and all shells for the
+    inside test. Verified 2026-12-01 (explore/shell_overlap_spike.py): Body.Shells = one shell per disjoint
+    piece; Shell.GetExactRange / IsPointInside / IsVoid. None when a body's shells can't be read."""
+    out: dict[str, dict | None] = {}
+    for m in part._design_models(doc):
+        name = safe(lambda: m.BodyName)
+        try:
+            sh = m.Body.Shells
+            shells = [sh.Item(k) for k in range(1, sh.Count + 1)]
+            solid, voids = [], []
+            for s in shells:
+                if s.IsVoid:
+                    voids.append(s)
+                    continue
+                lo, hi = s.GetExactRange([0.0] * 3, [0.0] * 3)[:2]
+                solid.append(([v * 1000 for v in lo], [v * 1000 for v in hi], s))
+            out[name] = {"pieces": solid, "voids": voids} if solid else None
+        except Exception:  # noqa: BLE001 - fall back to the bounding box for this body
+            out[name] = None
+    return out
+
+
+def _inside(body: dict, p_m: list[float]) -> bool:
+    return any(s.IsPointInside(p_m) for _, _, s in body["pieces"]) and \
+        not any(v.IsPointInside(p_m) for v in body["voids"])
+
+
+def _solid_overlap(a: dict | None, b: dict | None, n: int = 6) -> dict | None:
+    """Do two bodies' solids share space? For every pair of their pieces whose boxes overlap, sample an n x n x n
+    grid of cell centres in the shared box and test each point inside both solids. Returns {} when they only
+    touch / miss, {"size", "volume_mm3"} (shared region, sampled volume) when they overlap, None if unreadable."""
+    if a is None or b is None:
+        return None
+    lo_all, hi_all, vol = None, None, 0.0
+    for alo, ahi, _ in a["pieces"]:
+        for blo, bhi, _ in b["pieces"]:
+            lo = [max(alo[k], blo[k]) for k in range(3)]
+            hi = [min(ahi[k], bhi[k]) for k in range(3)]
+            if not all(h - l > TOL_MM for l, h in zip(lo, hi)):
+                continue
+            step = [(h - l) / n for l, h in zip(lo, hi)]
+            hits = 0
+            for i in range(n):
+                for j in range(n):
+                    for k in range(n):
+                        p = [(lo[0] + (i + 0.5) * step[0]) / 1000, (lo[1] + (j + 0.5) * step[1]) / 1000,
+                             (lo[2] + (k + 0.5) * step[2]) / 1000]
+                        if _inside(a, p) and _inside(b, p):
+                            hits += 1
+            if hits:
+                vol += hits / n ** 3 * math.prod(h - l for l, h in zip(lo, hi))
+                lo_all = lo if lo_all is None else [min(x, y) for x, y in zip(lo_all, lo)]
+                hi_all = hi if hi_all is None else [max(x, y) for x, y in zip(hi_all, hi)]
+    if lo_all is None:
+        return {}
+    return {"size": [h - l for l, h in zip(lo_all, hi_all)], "volume_mm3": round(vol, 1)}
+
+
 def _body_out(name: str, box: tuple, f: float) -> dict:
     mn, mx, vol = box
     return {"name": name, "min": [_r(v, f) for v in mn], "max": [_r(v, f) for v in mx],
@@ -1340,12 +1399,23 @@ def check_design(doc: Any, units: str = "mm", expected_size: list[float] | None 
         env["size_check"] = "ok" if all(abs(a - float(b)) * f < TOL_MM for a, b in zip(size, expected_size)) \
             else "MISMATCH"
     names = list(boxes)
-    overlaps = []
+    overlaps, touching = [], 0
+    pieces = None
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             ov = [min(boxes[a][1][k], boxes[b][1][k]) - max(boxes[a][0][k], boxes[b][0][k]) for k in range(3)]
-            if all(o > TOL_MM for o in ov):
-                overlaps.append({"a": a, "b": b, "overlap": [_r(o, f) for o in ov]})
+            if not all(o > TOL_MM for o in ov):
+                continue
+            if pieces is None:
+                pieces = _all_pieces(doc)
+            real = _solid_overlap(pieces.get(a), pieces.get(b))
+            if real is None:            # shells unreadable: keep the bounding-box result
+                overlaps.append({"a": a, "b": b, "overlap": [_r(o, f) for o in ov], "checked": "bounding box"})
+            elif real:
+                overlaps.append({"a": a, "b": b, "overlap": [_r(o, f) for o in real["size"]],
+                                 "overlap_volume_mm3": real["volume_mm3"], "checked": "solid"})
+            else:
+                touching += 1
     gaps = []
     for pr in pairs or []:
         if len(pr) != 2 or pr[0] not in boxes or pr[1] not in boxes:
@@ -1355,9 +1425,12 @@ def check_design(doc: Any, units: str = "mm", expected_size: list[float] | None 
         g = [max(bmn[k] - amx[k], amn[k] - bmx[k]) for k in range(3)]
         gaps.append({"pair": pr, "gap_xyz": [_r(v, f) for v in g]})
     return {"document": doc.FullName, "units": units, "bodies": len(boxes), "envelope": env,
-            "overlaps": overlaps, "gaps": gaps,
-            "note": "Overlaps use bounding boxes (exact for rectangular panels; round or cut bodies may show "
-                    "false overlaps). Gap: + clearance, - overlap, 0 touching.",
+            "overlaps": overlaps, "box_only_pairs": touching, "gaps": gaps,
+            "note": "Overlaps are checked on the solids, per separate piece (a body may hold several): only "
+                    "bodies whose material really shares space are listed (overlap = size of the shared region, "
+                    "volume estimated by sampling). box_only_pairs = body pairs whose bounding boxes overlap but "
+                    "whose solids only touch or miss (miters, multi-piece bodies) - not problems. Gaps use "
+                    "bounding boxes: + clearance, - overlap, 0 touching.",
             "body_boxes": [_body_out(n, boxes[n], f) for n in names]}
 
 

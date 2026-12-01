@@ -2,6 +2,16 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.6.1 - 2026-12-01
+- `check_design` (and `add_panels`' overlap list): overlaps are checked on the SOLIDS, per separate piece
+  (Body.Shells), confirmed by point sampling (Shell.IsPointInside), with the shared size + sampled volume.
+  Bodies that only touch, mitered joints and multi-piece bodies (4 legs in one body) are no longer reported;
+  `box_only_pairs` counts them. Unreadable shells fall back to the bounding box (`checked: "bounding box"`).
+  25-body part: 0.47 s; filtered 4 false alarms and kept 1 real overlap.
+- `build_steps`: step summaries keep `surface_id`, `curve_id`, `design_body`, `removed_side`, `pending_body`;
+  the log line says ran / ok / failed / STOPPED instead of "n/N steps".
+- Unit tests: test_overlap.py (47 total). live_online 30/30.
+
 ## 0.6.0 - 2026-11-30
 Surfacing tools (69 tools): `curve_3d`, `cross_curve`, `surface_patch` (checks the loop closes), `extrude_surface`,
 `skin_surface`, `surfaces_to_solid` (intersect / stitch -> named design body), `cut_with_surface`, `list_surfaces`

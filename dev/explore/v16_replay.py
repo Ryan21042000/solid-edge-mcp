@@ -135,4 +135,8 @@ async def main(exp: str) -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1]))
+    server.worker.start()
+    try:
+        asyncio.run(main(sys.argv[1]))
+    finally:
+        server.worker.stop()

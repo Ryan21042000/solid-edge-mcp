@@ -54,7 +54,7 @@ async def add_panels(document: str, panels: list[dict], units: str = "mm", hide_
     panels: [{"name": "PLATE A", "x": 0, "y": 0, "z": 0, "width": 1, "depth": 24, "height": 36}, ...]
     Each is a new named body: a box from corner (x, y, z) extending +X width, +Y depth, +Z height.
     units: "mm" or "in" (for inch drawings pass inches directly; no conversion needed).
-    Returns per-panel check (exact volume + placement), bounding-box overlaps between ALL bodies, and the
+    Returns per-panel check (exact volume + placement), real (solid) overlaps between ALL bodies, and the
     overall envelope. Stops at the first failure and says which panels were built. Live dimensions are
     hidden afterwards unless hide_dimensions=false. Use sketch_* + extrude for shaped parts."""
     args = {"document": document, "panels": panels, "units": units, "hide_dimensions": hide_dimensions}
@@ -158,9 +158,11 @@ async def mirror_body(document: str, body: str, new_name: str, plane: str = "rig
 async def check_design(document: str | None = None, units: str = "mm", expected_size: list[float] | None = None,
                        pairs: list[list[str]] | None = None) -> dict:
     """Design check of a multi-body part (read-only, any part): overall envelope (optionally against
-    expected_size [W, D, H]), bounding-box overlaps between every pair of bodies, and per-axis gaps for
-    the named pairs, e.g. pairs=[["PLATE A", "PLATE B"], ["COVER", "FRAME"]]
-    (gap + = clearance, - = overlap, 0 = touching). Use it after building and after every edit."""
+    expected_size [W, D, H]), overlaps between every pair of bodies checked on the SOLIDS per separate piece
+    (bodies that only touch, mitered joints and multi-piece bodies are not reported; box_only_pairs counts
+    them), and per-axis bounding-box gaps for the named pairs, e.g. pairs=[["PLATE A", "PLATE B"],
+    ["COVER", "FRAME"]] (gap + = clearance, - = overlap, 0 = touching). Use it after building and after
+    every edit."""
     def job(app: Any) -> dict:
         doc = resolve_document(app, document)
         _require_type(doc, PART_TYPES, "check_design works on parts")

@@ -789,3 +789,13 @@ on a new scratch part (not run yet: the user parked seating on 2026-12-01, "seat
    (outside the body) -> E_FAIL in both directions.
 5. build_steps step summaries drop surface_id (only list_surfaces shows it). Also the build_steps log line counts
    attempted steps ("8/8" though step 8 failed).
+
+## G46. Real overlaps per piece: Body.Shells + Shell.IsPointInside ([LIVE], 2026-12-01)
+`explore/shell_overlap_spike.py`: Body.Shells has one Shell per disjoint piece (a 2-piece body = 2 shells);
+Shell.IsVoid, IsClosed, Volume, GetExactRange(lo, hi) (seeded arrays, meters), IsPointInside([x, y, z] m) -> bool
+(center of a box shell True, outside point False). check_design uses them: candidate pairs by piece boxes, then a
+6x6x6 grid of cell centres in the shared box, a point counts when inside both bodies (inside a solid shell, not
+inside a void shell). 25 bodies: 0.47 s. Sampling can miss an overlap thinner than 1/6 of the shared box inside
+non-box shapes (boxes: the shared box IS the overlap).
+Also: in-process scripts must call `server.worker.start()` (the live tests do) - without it the first tool call
+waits forever (v16_replay / spike hung 2026-12-01 for that reason).

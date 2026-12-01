@@ -22,7 +22,8 @@ STEP_KEYS = {"tool", "label", "optional"}
 SUMMARY_KEYS = ("new_body", "added_to_body", "cut_bodies", "changes", "volume_change_mm3", "volume_mm3", "status",
                 "check", "problems", "rounds", "round_errors", "edge_count", "mirror", "renamed", "body_removed",
                 "profile_id", "plane_id", "features_created", "built", "dry_run", "would_delete_features",
-                "deleted_features", "removed_mm3", "expected_removed_mm3", "volume_after_mm3", "expected_mm3")
+                "deleted_features", "removed_mm3", "expected_removed_mm3", "volume_after_mm3", "expected_mm3",
+                "surface_id", "curve_id", "design_body", "removed_side", "pending_body")
 
 
 def _result_payload(r: Any) -> Any:
@@ -327,5 +328,7 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
             out["check"] = {"error": str(e)[:400]}
     out["elapsed_s"] = round(time.perf_counter() - t0, 2)
     _log_call("build_steps", "batch", int(out["elapsed_s"] * 1000), not out["failed"])
-    log.info("build_steps %s: %d/%d steps, %s s", document, len(results), total, out["elapsed_s"])
+    log.info("build_steps %s: ran %d/%d steps, %d ok, failed %s%s, %s s", document, len(results), total,
+             sum(r["ok"] for r in results), out["failed"] or "none",
+             f", STOPPED at {stopped_at}" if stopped_at is not None else "", out["elapsed_s"])
     return out
