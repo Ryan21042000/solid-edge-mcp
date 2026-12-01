@@ -78,3 +78,13 @@ Suggested order: 3 + 1 (quick) -> 4 -> 2 -> 5 (with the surfacing tools). Re-mea
   (G37 method) - after the user's review of part A.
 - 2026-11-30 step 5 part B DONE (server 0.6.0, user "you can start"): 8 surfacing tools, live_surfacing 8/8.
   Next: a real shell build with them (design work in Design Engineer).
+- 2026-12-01 MODEL V16 shell (surfacing tools): 70 write calls / 8.2 min wall (V15: 311 / 17 min), 12 failed
+  calls (gotchas G45). Seating then parked by the user.
+- 2026-12-01 FAIR CASEGOODS MEASURE, PARTNO cabinet (11 bodies, 90 x 19 x 32, credenza-sized):
+  first message 12:47:29 -> body list 12:53:56 (6.5 min: reading 3 pages + 5 crops with 1-1.5 min thinking each,
+  then ~1.5 min composing) -> user "Go" 12:54:10 -> build_steps 20 steps 5.4 s, 0 failures -> checked + capture
+  12:55:13 -> done 12:56:28. Total ~9 min, SE time 0.2 min, 22 write calls. Old way (credenza): 159 calls / 71 min.
+  NOW THE BOTTLENECK IS READING THE DRAWING (~70% of the time; user: ">5 minutes only for reading is kinda long").
+  runtime_stats only counts from the first server call, so reading time is invisible there. Proposed: short body
+  list (no build planning before "go"), drawing text first + max 2-3 crops, a ~3 min target for the body list,
+  first-message-to-body-list time in the report.
