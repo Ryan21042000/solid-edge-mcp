@@ -17,7 +17,10 @@ namespace SeChatAddIn
 {
     internal sealed class ClaudeSession
     {
-        public static readonly ClaudeSession Shared = new ClaudeSession();
+        // Lazy: a plain static field here ran the constructor before Models / Efforts (declared below) were set, so
+        // reading the saved model / effort / theme threw ArgumentNullException and they were never restored.
+        private static readonly Lazy<ClaudeSession> _shared = new Lazy<ClaudeSession>(() => new ClaudeSession());
+        public static ClaudeSession Shared => _shared.Value;
 
         private ClaudeSession()
         {
@@ -76,7 +79,9 @@ namespace SeChatAddIn
         };
         private const string SystemNote =
             "You are running inside a docked chat panel in Solid Edge. The user sees only your text replies in a " +
-            "narrow panel: keep them short and plain. Tool calls are shown as one line each.";
+            "narrow panel: keep them short and plain. Tool calls are shown as one line each. The AskUserQuestion " +
+            "tool doesn't work in this panel: never stop to ask - choose a sensible default, go on, and say what you " +
+            "chose; if you truly can't go on, ask in plain text and end your reply.";
 
         public string WorkingDirectory = Environment.GetEnvironmentVariable("SE_CHAT_CWD") ?? @"C:\RYAN\Design Engineer";
         public string SessionId { get; private set; }
@@ -520,6 +525,7 @@ namespace SeChatAddIn
             args.Append("--include-partial-messages --permission-mode acceptEdits --permission-prompt-tool stdio ");
             args.Append("--allowedTools");
             foreach (var a in Allowed) args.Append(' ').Append(Quote(a));
+            args.Append(" --disallowedTools AskUserQuestion");   // no answer UI in the panel (2026-12-02: 66 s lost)
             args.Append(" --append-system-prompt ").Append(Quote(SystemNote));
             var ask = AskSettingsFile();
             if (ask != null) args.Append(" --settings ").Append(Quote(ask));
