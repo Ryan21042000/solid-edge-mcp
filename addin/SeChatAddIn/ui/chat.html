@@ -65,6 +65,13 @@ button { cursor: pointer; }
 .pop .empty, .pop .hd { padding: 8px; color: var(--muted); font-size: 12px; }
 .pop .hd { font-weight: 600; color: var(--fg); }
 .pop .sep { border-top: 1px solid var(--line); margin: 4px 0; }
+.pop .chd { display: flex; align-items: center; justify-content: space-between; }
+.pop .chd .link { background: none; border: 0; color: var(--link); font-size: 11.5px; cursor: pointer; padding: 0; }
+.pop .chit { position: relative; padding-right: 28px; }
+.pop .chit .x { position: absolute; top: 5px; right: 4px; width: 20px; height: 20px; border: 0; border-radius: 5px;
+                background: transparent; color: var(--faint); font-size: 15px; line-height: 1; cursor: pointer; display: none; }
+.pop .chit:hover .x, .pop .chit .x:focus { display: block; }
+.pop .chit .x:hover { background: var(--line2); color: var(--fg); }
 
 /* conversation */
 .body { flex: 1; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
@@ -418,11 +425,28 @@ function closePop() { pop.hidden = true; pop.dataset.kind = ""; }
 document.addEventListener("click", e => { if (!pop.hidden && !pop.contains(e.target)) closePop(); });
 function showChats(list) {
   pop.innerHTML = ""; pop.dataset.kind = "chats";
-  pop.appendChild(el("div", "hd", "Earlier chats"));
+  const hd = el("div", "hd chd", "<span>Earlier chats</span>");
+  if (list.length) {
+    const clr = el("button", "link", "Clear all");
+    clr.onclick = e => {
+      e.stopPropagation();
+      const w = el("div", "res warn", "Clear all " + list.length + " chats from this list?" +
+        '<div class="row"><button class="btn">Cancel</button><button class="btn pri">Clear all</button></div>');
+      const [no, yes] = w.querySelectorAll("button");
+      no.onclick = ev => { ev.stopPropagation(); w.remove(); };
+      yes.onclick = ev => { ev.stopPropagation(); post({ t: "clearchat", all: true }); };
+      hd.after(w);
+    };
+    hd.appendChild(clr);
+  }
+  pop.appendChild(hd);
   if (!list.length) pop.appendChild(el("div", "empty", "No earlier chats yet. Chats are listed after their first reply."));
   for (const c of list) {
-    const it = el("div", "it" + (c.current ? " cur" : ""));
+    const it = el("div", "it chit" + (c.current ? " cur" : ""));
     it.innerHTML = "<span>" + esc(c.title.length > 70 ? c.title.slice(0, 69) + "…" : c.title) + "</span><small>" + esc(c.when) + (c.current ? " · open now" : "") + "</small>";
+    const x = el("button", "x", "×"); x.title = "Clear this chat"; x.setAttribute("aria-label", "Clear this chat");
+    x.onclick = e => { e.stopPropagation(); post({ t: "clearchat", id: c.id }); };
+    it.appendChild(x);
     if (!c.current) it.onclick = () => { closePop(); post({ t: "open", id: c.id }); };
     pop.appendChild(it);
   }

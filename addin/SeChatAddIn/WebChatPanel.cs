@@ -128,6 +128,9 @@ namespace SeChatAddIn
                     case "send": S.Send(Str(m, "text"), _owner.ContextLine()); break;
                     case "stop": S.Stop(); break;
                     case "new": S.New(); break;
+                    case "clearchat":
+                        if (!S.ClearChats(m.TryGetValue("all", out var all) && all is bool allb && allb ? null : Str(m, "id"))) break;
+                        goto case "chats";
                     case "chats":
                         var list = new List<object>();
                         foreach (var ch in ClaudeSession.RecentChats())

@@ -283,12 +283,40 @@ namespace SeChatAddIn
                 _listedId = SessionId;
                 list.Sort((a, b) => b.When.CompareTo(a.When));
                 if (list.Count > 50) list.RemoveRange(50, list.Count - 50);
-                Directory.CreateDirectory(Path.GetDirectoryName(ChatsFile));
-                var lines = new List<string>();
-                foreach (var x in list) lines.Add($"{x.Id}\t{x.When:o}\t{x.Title.Replace('\t', ' ')}");
-                File.WriteAllLines(ChatsFile, lines, new UTF8Encoding(false));
+                WriteChats(list);
             }
             catch (Exception e) { Log.Error("RememberChat", e); }
+        }
+
+        private static void WriteChats(List<ChatInfo> list)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ChatsFile));
+            var lines = new List<string>();
+            foreach (var x in list) lines.Add($"{x.Id}\t{x.When:o}\t{x.Title.Replace('\t', ' ')}");
+            File.WriteAllLines(ChatsFile, lines, new UTF8Encoding(false));
+        }
+
+        /// Clear chat (user 2026-12-02): remove one chat (id) or all (id = null) from the Chats list.
+        /// Only the add-in's list is cleared; Claude Code's own transcript files are left alone.
+        /// Clearing the open chat starts a new one.
+        public bool ClearChats(string id)
+        {
+            if (Busy) { Emit("info", "Wait for the reply to finish, then clear chats."); return false; }
+            try
+            {
+                var list = ReadChats();
+                list.RemoveAll(x => id == null || x.Id == id);
+                WriteChats(list);
+            }
+            catch (Exception e) { Log.Error("ClearChats", e); return false; }
+            bool current = SessionId != null && (id == null || id == SessionId || id == _listedId);
+            if (current || id == null)
+            {
+                New();
+                Transcript[Transcript.Count - 1] = Tuple.Create("info", id == null ? "Chats cleared." : "Chat cleared.");
+                FireReset();
+            }
+            return true;
         }
 
         public void Shutdown() => Kill();
