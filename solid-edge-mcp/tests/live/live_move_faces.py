@@ -112,6 +112,19 @@ async def main() -> None:
     check("6 selection: the hole moved +100 X, panel volume same", hole_ok and n == 1,
           f"selected {n}, {o['faces']}, dV {o.get('volume_change_mm3')}, check {o['check']}")
 
+    await com(doc, lambda d: d.SelectSet.RemoveAll())
+    o = await call("move_faces", document=doc, body="A", at=[100, 0, 15], direction=[1, 0, 0], distance=100)
+    f2 = await com(doc, lambda d: next(
+        sorted(tuple(round(v * 1000, 1) for v in sum(map(list, f.GetRange([0.0] * 3, [0.0] * 3)), []))
+               for f in [m.Body.Faces(1).Item(i) for i in range(1, m.Body.Faces(1).Count + 1)]
+               if 0 < (f.GetRange([0.0] * 3, [0.0] * 3)[1][0] - f.GetRange([0.0] * 3, [0.0] * 3)[0][0]) * 1000 < 40)
+        for m in [d.Models.Item(i) for i in range(1, d.Models.Count + 1)] if m.BodyName == "A"))
+    check("6b at=[100,0,15] (on the hole's axis): hole moved +100 X without a selection, panel volume same",
+          o["check"] == "ok" and o["face_count"] >= 1 and abs(o.get("volume_change_mm3") or 0) < 1
+          and abs((f2[0][0] + f2[0][3]) / 2 - 200) < 0.1, f"{o['faces']}, hole x {f2[0][0]}..{f2[0][3]}, dV {o.get('volume_change_mm3')}")
+    e0 = await refused("move_faces", document=doc, body="A", side="top", at=[0, 0, 0], direction=[0, 0, 1], distance=5)
+    check("6c refused: side + at together", bool(e0), e0[:80])
+
     await com(doc, select_body("L"))
     o = await call("move_faces", document=doc, use_selection=True, angle=90, axis="z")
     check("7 selection: whole body L turned 90 (200 x 100 -> 100 x 200)",

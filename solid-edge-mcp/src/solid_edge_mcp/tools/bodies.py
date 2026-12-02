@@ -131,10 +131,13 @@ async def move_faces(document: str, body: str | None = None, side: str | None = 
                      distance: float | None = None, angle: float | None = None,
                      axis: str | None = None, axis_start: list[float] | None = None,
                      axis_end: list[float] | None = None, copy_name: str | None = None,
-                     connected: str = "extend_trim", units: str = "mm") -> dict:
+                     connected: str = "extend_trim", units: str = "mm",
+                     at: list[float] | None = None) -> dict:
     """The Steering Wheel: move or rotate faces or a whole body IN PLACE (synchronous), any direction / axis.
     WHAT: use_selection=true = the face(s) or body the user selected in Solid Edge ("this face", "this hole",
-      "this part"); or body + side ("+x" / "-z" / "top" / "front" ...: that flat side face) or body + whole_body=true.
+      "this part"); or body + side ("+x" / "-z" / "top" / "front" ...: that flat OUTER side face); or body + at
+      ([x, y, z]: the face at that point - a HOLE = any point on its axis inside the body, or a point on an inner /
+      angled / curved face; picks it without the user's selection); or body + whole_body=true.
     MOVE (arrow / plane): direction [dx, dy, dz] (any, normalised) + distance (> 0). One face = that face moves
       (resize / reshape); a hole's face = the hole moves; whole body = the body moves.
     ROTATE (ring): angle (deg) about axis_start -> axis_end (two [x, y, z] points; right-hand rule), or
@@ -146,10 +149,10 @@ async def move_faces(document: str, body: str | None = None, side: str | None = 
     args = {"document": document, "body": body, "side": side, "whole_body": whole_body,
             "use_selection": use_selection, "direction": direction, "distance": distance, "angle": angle,
             "axis": axis, "axis_start": axis_start, "axis_end": axis_end, "copy_name": copy_name,
-            "connected": connected, "units": units}
+            "connected": connected, "units": units, "at": at}
     return await _write(lambda app: steering.move_faces(_scratch_doc(app, document), body, side, whole_body,
                                                         use_selection, direction, distance, axis_start, axis_end,
-                                                        axis, angle, copy_name, connected, units),
+                                                        axis, angle, copy_name, connected, units, at),
                         "move_faces", args)
 
 

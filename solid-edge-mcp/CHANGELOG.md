@@ -2,6 +2,12 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.8.1 - 2026-12-02
+- `move_faces`: new `at=[x, y, z]` - picks the face at that point by itself (a hole = any point on its axis inside
+  the body; an inner / angled / curved face = a point on it), so a hole no longer needs the user's selection
+  (panel test 2026-12-02: side="hole" was refused). The smallest face whose box holds the point wins (a hole's two
+  half faces come as a pair). The side error now points to `at`. live_move_faces 12/12 offline.
+
 ## 0.8.0 - 2026-12-02
 73 tools.
 - New tool `allow_editing` (user decision 2026-12-02): in Teamcenter mode (ONLINE) the write tools may change a

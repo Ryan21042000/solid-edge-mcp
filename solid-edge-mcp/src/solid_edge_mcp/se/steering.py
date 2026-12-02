@@ -24,7 +24,9 @@ _SIDE_ALIASES = {"top": "+z", "bottom": "-z", "right": "+x", "left": "-x", "back
 def _side(spec: str) -> tuple[int, int]:
     s = _SIDE_ALIASES.get(spec.strip().lower(), spec.strip().lower())
     if len(s) != 2 or s[0] not in "+-" or s[1] not in AXES:
-        raise ValueError("side must be +x / -x / +y / -y / +z / -z or top / bottom / left / right / front / back.")
+        raise ValueError("side must be +x / -x / +y / -y / +z / -z or top / bottom / left / right / front / back. "
+                         "A hole, a curved / angled / inner face: pass at=[x, y, z] (a point on it; a hole: on its "
+                         "axis inside the body) instead of side.")
     return AXES.index(s[1]), 1 if s[0] == "+" else -1
 
 
@@ -60,6 +62,25 @@ def _from_selection(doc: Any) -> tuple[Any, list[Any], bool, str]:
     return owner, faces, False, f"selection ({len(faces)} face(s))"
 
 
+def _faces_near(m: Any, point_mm: list[float], tol_mm: float = 0.05) -> list[Any]:
+    """Faces of body m whose box contains `point_mm` (within tol); of those, the SMALLEST (by box diagonal; up to
+    1.5x the smallest, so a hole split into two half faces comes as a pair). A point on a hole's axis inside the body
+    picks the hole, not the big flat faces around it; a point on a flat face picks that face."""
+    cands = []
+    for fc in _faces(m):
+        r = safe(lambda fc=fc: fc.GetRange([0.0] * 3, [0.0] * 3))
+        if not r:
+            continue
+        lo, hi = [v * 1000 for v in r[0]], [v * 1000 for v in r[1]]
+        gap = math.sqrt(sum(max(lo[i] - point_mm[i], 0.0, point_mm[i] - hi[i]) ** 2 for i in range(3)))
+        if gap <= tol_mm:
+            cands.append((math.dist(lo, hi), fc))
+    if not cands:
+        return []
+    smallest = min(d for d, _ in cands)
+    return [fc for d, fc in cands if d <= 1.5 * smallest + tol_mm]
+
+
 def _face_print(m: Any) -> list[tuple]:
     """The body's faces as sorted ranges (mm, 0.01): shows a change that keeps box and volume (a moved hole)."""
     out = []
@@ -74,7 +95,7 @@ def move_faces(doc: Any, body: str | None = None, side: str | None = None, whole
                use_selection: bool = False, direction: list[float] | None = None, distance: float | None = None,
                axis_start: list[float] | None = None, axis_end: list[float] | None = None,
                axis: str | None = None, angle: float | None = None, copy_name: str | None = None,
-               connected: str = "extend_trim", units: str = "mm") -> dict:
+               connected: str = "extend_trim", units: str = "mm", at: list[float] | None = None) -> dict:
     part._require_sync(doc)
     f = _factor(units)
     mode = CONNECTED.get((connected or "").strip().lower())
@@ -87,17 +108,27 @@ def move_faces(doc: Any, body: str | None = None, side: str | None = None, whole
 
     # ---- which faces -------------------------------------------------------------------------------------
     if use_selection:
-        if body or side or whole_body:
-            raise ValueError("use_selection=true takes the faces from the selection; don't pass body / side.")
+        if body or side or whole_body or at:
+            raise ValueError("use_selection=true takes the faces from the selection; don't pass body / side / at.")
         m, faces, whole, how = _from_selection(doc)
     else:
         if not body:
-            raise ValueError("Pass body (+ side or whole_body=true), or use_selection=true.")
+            raise ValueError("Pass body (+ side, at or whole_body=true), or use_selection=true.")
         m = part._model_named(doc, body)
-        if whole_body == bool(side):
-            raise ValueError("Pass exactly one of side (one flat face) or whole_body=true.")
+        if sum([bool(whole_body), bool(side), at is not None]) != 1:
+            raise ValueError("Pass exactly one of side (one flat side face), at ([x, y, z]: the face at that "
+                             "point, e.g. a point on a hole's axis) or whole_body=true.")
         if whole_body:
             faces, whole, how = _faces(m), True, "whole body"
+        elif at is not None:
+            if len(at) != 3:
+                raise ValueError("at must be a point [x, y, z].")
+            p = [float(v) * f for v in at]
+            faces = _faces_near(m, p)
+            if not faces:
+                raise ValueError(f"No face of '{body}' at {list(at)} {units}. For a hole give a point on its axis "
+                                 "inside the body; for a flat face a point on it.")
+            whole, how = False, f"face(s) at {[float(v) for v in at]}"
         else:
             ax, sign = _side(side)
             mn, mx = part.body_range(m.Body)
