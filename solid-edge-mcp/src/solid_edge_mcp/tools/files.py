@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..se import document as se_doc
+from ..core import safety
 from ..core.safety import require_not_teamcenter_doc
 from ..se.session import resolve_document
 from ..app import WRITE, _scratch_doc, _write, mcp
@@ -46,6 +47,33 @@ async def export(document: str, format: str, file_name: str | None = None) -> di
         require_not_teamcenter_doc(app, doc)
         return se_doc.export(app, doc, format, file_name)
     return await _write(job, "export", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def allow_editing(document: str, confirm: str, allow: bool = True) -> dict:
+    """ONLINE (Teamcenter mode) only: let the write tools change a SAVED part - a Teamcenter file the user opened
+    and checked out. Call it ONLY after the user explicitly said yes in this conversation to editing that part;
+    never on your own. confirm must be "EDIT <document name>" (the name get_active_document / the refusal shows).
+    Changes stay in memory: saving, check-in / check-out and revising remain the user's job (the server never
+    does them). The permission lasts until the part is closed or the server restarts; allow=false withdraws it.
+    A part open read-only (not checked out) is refused: the user checks it out first."""
+    args = {"document": document, "confirm": confirm, "allow": allow}
+
+    def job(app: Any) -> dict:
+        doc = resolve_document(app, document)
+        name = str(doc.Name)
+        if not allow:
+            return {"document": name, "allowed": False, "withdrawn": safety.revoke_edit(doc)}
+        if confirm.strip().lower() != f"edit {name}".lower():
+            raise safety.WriteRefused(f"confirm must be exactly 'EDIT {name}', after the user agreed to editing it.")
+        problem = safety.edit_problem(app, doc)
+        if problem:
+            raise safety.WriteRefused(problem)
+        safety.grant_edit(doc)
+        return {"document": name, "path": doc.FullName or None, "allowed": True,
+                "note": "Edits stay in memory; the user saves / checks in. Pass this document to the write tools.",
+                "granted_documents": safety.granted_documents()}
+    return await _write(job, "allow_editing", args)
 
 
 @mcp.tool(annotations=WRITE)

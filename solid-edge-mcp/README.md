@@ -6,7 +6,8 @@ through COM. Local stdio MCP server, Python 3.11, `pywin32`, `mcp` 2.x (`MCPServ
 > **Status: under construction, not ready for other users.** See `CHANGELOG.md`.
 
 > Safety: the server only **attaches** to a running Solid Edge, never starts one, never calls Teamcenter/SEEC write
-> APIs, never changes Teamcenter files or your own documents, and logs every write. Rules: `core/safety.py`,
+> APIs, never saves, checks in or checks out, changes a Teamcenter file only after you allow it
+> (`allow_editing`, Teamcenter mode), and logs every write. Rules: `core/safety.py`,
 > `core/environment.py`.
 
 ## Layout
@@ -130,14 +131,15 @@ holds the rules). `get_session_info` reports which one is active, and every writ
 | Detected by | title bar shows "Teamcenter" | anything else |
 | Templates (`list_templates`) | Teamcenter-stored (Solid Edge's local copy, `SEEC\...\Admin\Solid Edge Templates`) | local, `C:\Solid Edge 2026\Template` |
 | `new_part` | part kept **unsaved** in memory, returns its name ("Part4") | saved at once in `C:\SE_MCP_Scratch`, returns the path |
-| Server may change | only unsaved parts it created itself (since its last start) | only files in `C:\SE_MCP_Scratch` |
+| Server may change | unsaved parts; a saved / Teamcenter part (checked out) only after you allow it (`allow_editing`) | only files in `C:\SE_MCP_Scratch` |
 | Save / close | **you** (you save into Teamcenter) | `save_scratch` / `close_scratch` |
 | `export`, `set_file_property` | refused | available |
 | Read tools | every open document, Teamcenter files included | same |
 
-In both environments Teamcenter files and your own documents are never changed, and every write is logged to
+Teamcenter files and your own documents are never changed without your permission (online: `allow_editing`;
+the server never saves them), and every write is logged to
 `%LOCALAPPDATA%\SolidEdgeMCP\logs\actions.log`. Online, once you save the part into Teamcenter it is a Teamcenter file and every write tool
-refuses it. If the server restarts (e.g. `/mcp` reconnect), it can't change parts it created before.
+refuses it until you allow editing it. If the server restarts (e.g. `/mcp` reconnect), it can't change parts it created before.
 Solid Edge's own Teamcenter "Offline mode" still shows Teamcenter in the title bar, so it counts as online.
 
 Parts are **synchronous and multi-body**, built the way you work: Add Body → name → geometry.

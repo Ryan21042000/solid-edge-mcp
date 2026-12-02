@@ -125,7 +125,15 @@ namespace SeChatAddIn
                 switch (t)
                 {
                     case "ready": _ready = true; SendInit(); CheckAuth(false); _ctxTimer.Start(); break;
-                    case "send": S.Send(Str(m, "text"), _owner.ContextLine()); break;
+                    case "send":
+                        List<Tuple<string, string>> imgs = null;
+                        if (m.TryGetValue("images", out var io) && io is object[] ia)
+                            foreach (var o in ia)
+                                if (o is Dictionary<string, object> d && Str(d, "media") is string mt &&
+                                    mt.StartsWith("image/") && Str(d, "data") is string b64 && b64.Length > 0)
+                                    (imgs = imgs ?? new List<Tuple<string, string>>()).Add(Tuple.Create(mt, b64));
+                        S.Send(Str(m, "text"), _owner.ContextLine(), imgs);
+                        break;
                     case "stop": S.Stop(); break;
                     case "new": S.New(); break;
                     case "clearchat":

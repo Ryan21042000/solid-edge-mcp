@@ -2,6 +2,16 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.8.0 - 2026-12-02
+73 tools.
+- New tool `allow_editing` (user decision 2026-12-02): in Teamcenter mode (ONLINE) the write tools may change a
+  SAVED part - a Teamcenter file the user opened and checked out - after the user says yes. The model asks first
+  and calls `allow_editing(document, confirm="EDIT <name>")`; the grant is per open document (COM identity), in
+  memory, "modify" only (save / close / file properties / export stay refused online), and ends when the part
+  closes, the server restarts or `allow=false`. Read-only (not checked out) parts are refused. The server still
+  never saves, checks in / out or revises. The chat panel (add-in 0.8.0) always shows Allow / Deny for it.
+- The refusal on a saved part online now says how to ask for permission.
+
 ## 0.7.1 - 2026-12-01
 - `extrude` cuts: when Solid Edge raises RPC_E_SERVERFAULT (0x80010105) but the named bodies DID lose material
   (gotchas G32, seen again in the chat panel on a plinth cut), the result is returned with a `note` instead of an

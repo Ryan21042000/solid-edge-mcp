@@ -56,6 +56,10 @@ SE MCP/
 3. Modeling tools run only on documents the server created, or that the user explicitly marked as scratch.
    **User decision 2026-12-01 (chat panel): also ANY part that has never been saved** (no file: a new part the user
    opened). Saved files and Teamcenter files stay off-limits (`safety.is_unsaved_part`).
+   **User decision 2026-12-02 (server 0.8.0): ONLINE, a saved / Teamcenter part (checked out, not read-only) may be
+   modified after the user's explicit yes** = `allow_editing(document, confirm="EDIT <name>")`: per open document,
+   in memory, "modify" only (`safety.has_edit_grant`). The server still never saves, checks in / out or revises;
+   the chat panel always shows Allow / Deny for allow_editing (an "ask" rule in panel_settings.json).
 4. Every tool that changes geometry or properties logs tool name, args, document path and timestamp to `<data>\logs\actions.log`.
 5. If unsure whether a call modifies data, treat it as a write and ask the user.
 
@@ -66,7 +70,7 @@ SE MCP/
   this server process; save / close / file properties / export refused ("saving documents is my responsibility").
 - **OFFLINE** = Teamcenter off. Local templates; new_part saves into the scratch folder; write tools change only
   scratch files; save / close / file properties / export available.
-- Both: never change Teamcenter files or the user's documents. Session info + every write result report
+- Both: never change Teamcenter files or the user's documents without permission (only allow_editing, online). Session info + every write result report
   `environment`; refusals name the environment that allows the action. Add a new write action = add it to POLICY.
 
 Hard bans found in Phase 0:
@@ -137,6 +141,10 @@ Hard bans found in Phase 0:
   **0.7.0 LOADED (reconnected 2026-12-01): 72 tools** = + move_faces (the Steering
   Wheel, se/steering.py, G48); live_move_faces 10/10 offline. Add-in 0.4.0 installed 2026-12-01 (docked EdgeBar +
   start-screen window).
+  **0.8.0 written 2026-12-02, NOT YET LOADED (needs /mcp reconnect / new panel chat): 73 tools** = + allow_editing
+  (edit saved / Teamcenter parts after the user's yes); unit 53 pass; not live-tested on a Teamcenter part yet.
+  Add-in 0.8.0 built (not installed while SE runs): header logo/name removed, images (attach / paste / drop, 5 max,
+  scaled to 1568 px), allow_editing Allow / Deny card.
   **0.6.3 written 2026-12-01, NOT YET LOADED (needs /mcp reconnect): 71 tools** = + get_selection, check_changes,
   changed_outside_server on writes (se/selection.py, se/watch.py); live_selection 9/9 online.
   0.6.2 (loaded + online regression 2026-12-01: live_online 27/27, units 3/3, subdivision 15/15, surfacing 8/8):

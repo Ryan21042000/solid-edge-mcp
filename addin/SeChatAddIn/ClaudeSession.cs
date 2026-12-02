@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -135,24 +136,37 @@ namespace SeChatAddIn
         }
 
         /// `text` is shown; `context` (unseen, e.g. the active document) is sent before it.
-        public void Send(string text, string context = null)
+        /// `images` = pictures pasted / dropped / attached in the panel: (media type, base64 data), sent as image blocks.
+        public void Send(string text, string context = null, IList<Tuple<string, string>> images = null)
         {
             if (Busy) { Emit("info", "Still working on the last message - wait or press Stop."); return; }
+            text = text ?? "";
+            int n = images?.Count ?? 0;
+            if (text.Trim().Length == 0 && n == 0) return;
             if (_proc == null || _proc.HasExited) Start();
             if (_proc == null) return;
-            Emit("you", text);
-            if (_title == null) _title = text.Replace('\r', ' ').Replace('\n', ' ');
+            var shown = n == 0 ? text : (text + (text.Length > 0 ? "\n" : "") + (n == 1 ? "[1 image]" : $"[{n} images]"));
+            Emit("you", shown);
+            if (_title == null) _title = shown.Replace('\r', ' ').Replace('\n', ' ');
+            if (text.Length == 0) text = "(see the image)";
             if (!string.IsNullOrEmpty(context)) text = context + "\n" + text;
             _reply.Clear();
             _turnStart = DateTime.Now;
             SetBusy(true);
+            var content = new List<object>();
+            if (images != null)
+                foreach (var im in images)
+                    content.Add(new Dictionary<string, object> { ["type"] = "image", ["source"] = new Dictionary<string, object>
+                        { ["type"] = "base64", ["media_type"] = im.Item1, ["data"] = im.Item2 } });
+            content.Add(new Dictionary<string, object> { ["type"] = "text", ["text"] = text });
+            if (n > 0) Log.Write($"send with {n} image(s), {images.Sum(i => i.Item2.Length) / 1024} KB base64");
             var msg = new Dictionary<string, object>
             {
                 ["type"] = "user",
                 ["message"] = new Dictionary<string, object>
                 {
                     ["role"] = "user",
-                    ["content"] = new object[] { new Dictionary<string, object> { ["type"] = "text", ["text"] = text } }
+                    ["content"] = content.ToArray()
                 }
             };
             try
@@ -478,6 +492,26 @@ namespace SeChatAddIn
             catch (Exception e) { Log.Error("WriteJson", e); }
         }
 
+        // Tools that always show Allow / Deny although "mcp__solid-edge" is allowed (an "ask" rule wins over allow;
+        // verified 2026-12-02: the call goes to the stdio permission prompt). allow_editing = edit a saved /
+        // Teamcenter part (server 0.8.0): the user's yes in the panel.
+        private static readonly string[] AskAlways = { "mcp__solid-edge__allow_editing" };
+
+        private static string AskSettingsFile()
+        {
+            try
+            {
+                var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                     "SolidEdgeMCP", "panel_settings.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(f));
+                var json = new JavaScriptSerializer().Serialize(new Dictionary<string, object>
+                    { ["permissions"] = new Dictionary<string, object> { ["ask"] = AskAlways } });
+                File.WriteAllText(f, json, new UTF8Encoding(false));
+                return f;
+            }
+            catch (Exception e) { Log.Error("AskSettingsFile", e); return null; }
+        }
+
         private void Start()
         {
             var exe = FindClaude();
@@ -487,6 +521,8 @@ namespace SeChatAddIn
             args.Append("--allowedTools");
             foreach (var a in Allowed) args.Append(' ').Append(Quote(a));
             args.Append(" --append-system-prompt ").Append(Quote(SystemNote));
+            var ask = AskSettingsFile();
+            if (ask != null) args.Append(" --settings ").Append(Quote(ask));
             if (ModelChoice != null) args.Append(" --model ").Append(ModelChoice);
             if (EffortChoice != null) args.Append(" --effort ").Append(EffortChoice);
             if (SessionId != null) args.Append(" --resume ").Append(SessionId);
@@ -590,8 +626,14 @@ namespace SeChatAddIn
                     {
                         lock (_asks) _asks[rid] = req;
                         var tool = Str(req, "display_name") ?? Str(req, "tool_name") ?? "a tool";
-                        Emit("info", $"Claude asks to use {tool}: {Str(req, "description")}");
-                        try { PermissionAsked?.Invoke(rid, Pretty(Str(req, "tool_name")), Str(req, "description") ?? ""); }
+                        var what = Str(req, "description") ?? "";
+                        if ((Str(req, "tool_name") ?? "").EndsWith("__allow_editing") &&
+                            req.TryGetValue("input", out var ain) && ain is Dictionary<string, object> ad)
+                            what = (ad.TryGetValue("allow", out var al) && al is bool ab && !ab)
+                                ? $"Stop editing {Str(ad, "document")}."
+                                : $"Edit the saved part {Str(ad, "document")}. Changes stay in memory: you save and check in.";
+                        Emit("info", $"Claude asks to use {tool}: {what}");
+                        try { PermissionAsked?.Invoke(rid, Pretty(Str(req, "tool_name")), what); }
                         catch (Exception ex) { Log.Error("PermissionAsked handler", ex); }
                     }
                     else WriteJson(new Dictionary<string, object> { ["type"] = "control_response", ["response"] =
