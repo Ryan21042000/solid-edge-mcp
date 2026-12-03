@@ -145,7 +145,7 @@ async def move_faces(document: str, body: str | None = None, side: str | None = 
     copy_name: copy the whole body to the moved / rotated place as a new body with this name (Ctrl-drag copy).
     connected: how neighbouring faces follow: "extend_trim" (default), "tip" or "lift".
     units: "mm" or "in". Returns before / after, check (ok / MISMATCH / NO CHANGE) and other_bodies_changed
-    (must be empty). Need to stop at another face? Compute the distance from the coordinates."""
+    (must be empty). Need to stop AT another face (extend up to it, angled too)? Use replace_face."""
     args = {"document": document, "body": body, "side": side, "whole_body": whole_body,
             "use_selection": use_selection, "direction": direction, "distance": distance, "angle": angle,
             "axis": axis, "axis_start": axis_start, "axis_end": axis_end, "copy_name": copy_name,
@@ -154,6 +154,26 @@ async def move_faces(document: str, body: str | None = None, side: str | None = 
                                                         use_selection, direction, distance, axis_start, axis_end,
                                                         axis, angle, copy_name, connected, units, at),
                         "move_faces", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def replace_face(document: str, body: str, side: str | None = None, at: list[float] | None = None,
+                       to_body: str | None = None, to_side: str | None = None, to_at: list[float] | None = None,
+                       to_plane: str | None = None, to_offset: float = 0.0, units: str = "mm") -> dict:
+    """Replace Face: EXTEND (or trim) a face of a body UP TO another face or a plane - no distance needed, and the
+    target may be ANGLED (the face takes the target's slope). E.g. a panel end up to another panel's inner face, a
+    block up to a tilted face, a top face up to the underside of another body.
+    FACE: body + side ("+x" / "top" ...: its flat outer side face) or body + at ([x, y, z]: a point on the face).
+    TARGET: to_body + to_side / to_at (a face of another body; its whole surface counts, so it may be smaller than
+      the face), or to_plane ("top" / "front" / "right" or a plane_id from add_plane) + to_offset.
+    Only the face's body changes; the target body stays, and no link remains (moving the target later does not
+    move the face). units: "mm" or "in". Returns before / after, volume_change_mm3, check (ok / NO CHANGE /
+    FAILED / MISMATCH) and other_bodies_changed (must be empty)."""
+    args = {"document": document, "body": body, "side": side, "at": at, "to_body": to_body, "to_side": to_side,
+            "to_at": to_at, "to_plane": to_plane, "to_offset": to_offset, "units": units}
+    return await _write(lambda app: steering.replace_face(_scratch_doc(app, document), body, side, at, to_body,
+                                                          to_side, to_at, to_plane, to_offset, units),
+                        "replace_face", args)
 
 
 @mcp.tool(annotations=WRITE)

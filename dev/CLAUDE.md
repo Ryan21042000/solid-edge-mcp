@@ -141,6 +141,8 @@ Hard bans found in Phase 0:
   **0.7.0 LOADED (reconnected 2026-12-01): 72 tools** = + move_faces (the Steering
   Wheel, se/steering.py, G48); live_move_faces 10/10 offline. Add-in 0.4.0 installed 2026-12-01 (docked EdgeBar +
   start-screen window).
+  **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
+  plane, G49); live_replace_face 12/12 online. NOT YET LOADED (needs /mcp reconnect / new panel chat).**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
   offline.** Panel steering test 2026-12-02 (0.8.0): 10/10 steps exact, the hole needed the user's selection.
   **0.8.0 written 2026-12-02, NOT YET LOADED (needs /mcp reconnect / new panel chat): 73 tools** = + allow_editing

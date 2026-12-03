@@ -832,3 +832,20 @@ rings in captures are display seams where overlapping rings meet, present in sou
   * ExtentKeyPtObj (move up to a vertex, distance 0, with or without StartKeyPtObj): the face went 1000 mm
     (= 1 m, looks like a default) instead of to the vertex. Don't use keypoint extents: compute the distance
     from coordinates (we always know them).
+
+## G49. Replace Face = Model.ReplaceFaces.Add(face, target) ([LIVE], 2026-12-03, online unsaved parts)
+`explore/replace_face_probe*.py`, `tests/live/live_replace_face.py` (12/12).
+- Add(face, target): both single dispatch; target = a face of ANY body (or the same) or a RefPlane. The target's
+  surface counts (a 50 mm post face extends a 300 deep panel fully); an angled target gives a slanted end
+  (volume exact); a plane behind the face trims.
+- **DEFERRED**: nothing changes until the next synchronous edit (or Save; G29). DoIdle / a new job: no. A
+  zero-distance SyncLinearMove of a face of ANOTHER body applies every pending replace at once. A zero move on the
+  same body applied some but not others (second replace on the opposite face of a body: silently nothing, the
+  next one COM error -2147467259 although it applied).
+- **The face's body must be ACTIVE** (user tip 2026-12-03, `Model.ActivateBody()`).
+- The FIRST replace in a new part is consumed with no change even with both of the above; doing it again works.
+- After it applies, Model.ReplaceFaces.Count = 0 (feature dissolved into synchronous geometry, ModelingModeType 2 at
+  creation): NO link to the target - moving the target later leaves the face. In probe 1 the faces seemed to
+  "follow" only because they were applied after the target had moved.
+- An impossible target (end face -> a perpendicular plane): COM error -2147220995 "Object is not connected", body
+  unchanged.

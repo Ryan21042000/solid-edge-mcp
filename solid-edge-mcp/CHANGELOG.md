@@ -2,6 +2,17 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.9.0 - 2026-12-03
+74 tools.
+- New `replace_face` (Solid Edge Replace Face): extend or trim a face of a body UP TO a face of another body (an
+  angled one too: the face takes its slope; a smaller one too: its surface counts) or a plane (`to_plane` +
+  `to_offset`) - no distance to compute. Face by side or `at`, target by `to_side` / `to_at`. The face's body is
+  activated for it (Replace Face works only on the active body) and the user's active body is given back. The
+  result is deferred in Solid Edge until the next synchronous edit: a zero-distance move of another body's face
+  applies it at once (nothing is saved); the first replace in a new part is consumed without effect, so it is
+  tried once more (`retried`). No link stays to the target. live_replace_face 12/12 online.
+- `move_faces` docstring / instructions point to `replace_face` for "up to another face".
+
 ## 0.8.1 - 2026-12-02
 - `move_faces`: new `at=[x, y, z]` - picks the face at that point by itself (a hole = any point on its axis inside
   the body; an inner / angled / curved face = a point on it), so a hole no longer needs the user's selection

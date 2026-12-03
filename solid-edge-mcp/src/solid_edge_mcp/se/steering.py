@@ -243,3 +243,133 @@ def move_faces(doc: Any, body: str | None = None, side: str | None = None, whole
     if out["check"] != "ok":
         out["note"] = "Check the result (capture_view) before going on; other bodies must not change."
     return out
+
+
+# ---- replace_face: extend / trim a face UP TO another face or a plane ---------------------------------------------
+# [LIVE 2026-12-03, gotchas G49, explore/replace_face_probe*.py] Model.ReplaceFaces.Add(face, target) takes one face
+# and a face of ANY body (or a RefPlane). The result is DEFERRED: nothing changes until the next synchronous edit
+# (or a save), so a zero-distance SyncLinearMove of another face of the same body follows at once. After that the
+# ReplaceFace feature is gone (Model.ReplaceFaces.Count = 0): no link stays to the target (it moved later, the face
+# stayed). The target's whole surface counts (an infinite plane for a flat face), so a smaller target works.
+# The face's body must be the ACTIVE body (user tip 2026-12-03): otherwise the feature is consumed with no change
+# (the first replace in a new part, a body that was not last edited) or the next one errors -2147467259.
+
+def _pick(m: Any, side: str | None, at: list[float] | None, f: float, units: str, who: str) -> list[Any]:
+    """Faces of model m by side (flat outer side face) or at (a point on the face)."""
+    if (side is None) == (at is None):
+        raise ValueError(f"{who}: pass exactly one of side or at.")
+    if at is not None:
+        if len(at) != 3:
+            raise ValueError(f"{who}: at must be a point [x, y, z].")
+        faces = _faces_near(m, [float(v) * f for v in at])
+        if not faces:
+            raise ValueError(f"{who}: no face of '{safe(lambda: m.BodyName)}' at {list(at)} {units}.")
+        return faces
+    ax, sign = _side(side)
+    mn, mx = part.body_range(m.Body)
+    faces = _faces_at(m, ax, (mx[ax] if sign > 0 else mn[ax]) * 1000)
+    if not faces:
+        raise ValueError(f"{who}: '{safe(lambda: m.BodyName)}' has no flat {side} face (angled / curved there): "
+                         "pass at=[x, y, z], a point on the face.")
+    return faces
+
+
+def replace_face(doc: Any, body: str, side: str | None = None, at: list[float] | None = None,
+                 to_body: str | None = None, to_side: str | None = None, to_at: list[float] | None = None,
+                 to_plane: str | None = None, to_offset: float = 0.0, units: str = "mm") -> dict:
+    part._require_sync(doc)
+    f = _factor(units)
+    m = part._model_named(doc, body)
+    faces = _pick(m, side, at, f, units, "face")
+    # ---- target -------------------------------------------------------------------------------------------
+    if (to_body is None) == (to_plane is None):
+        raise ValueError("Pass the target: to_body (+ to_side or to_at) OR to_plane (+ to_offset).")
+    if to_body is not None:
+        tm = part._model_named(doc, to_body)
+        tfs = _pick(tm, to_side, to_at, f, units, "target")
+        target = max(tfs, key=lambda fc: safe(lambda: fc.Area) or 0.0)
+        tname = safe(lambda: tm.BodyName)
+        if tname == safe(lambda: m.BodyName) and any(target is fc for fc in faces):
+            raise ValueError("The target is the face itself.")
+        to = {"body": tname, "face": to_side or f"at {[float(v) for v in to_at]}"}
+    else:
+        if to_side or to_at:
+            raise ValueError("to_side / to_at go with to_body, not with to_plane.")
+        target, label = part.resolve_plane(doc, to_plane, float(to_offset or 0.0) * f)
+        to = {"plane": label}
+    name = safe(lambda: m.BodyName)
+    before = _all_boxes(doc)
+    prints = {tuple(round(v * 1000, 2) for v in sum(map(list, fc.GetRange([0.0] * 3, [0.0] * 3)), [])) for fc in faces}
+    doc.SuspendLiveRules(True)   # user rule: design intent OFF
+    was_active = next((safe(lambda x=x: x.BodyName) for x in part._design_models(doc)
+                       if safe(lambda x=x: x.IsBodyActive, False)), None)
+    def attempt() -> None:
+        mm = part._model_named(doc, name)
+        fs = [fc for fc in _faces(mm) if tuple(round(v * 1000, 2) for v in sum(
+            map(list, fc.GetRange([0.0] * 3, [0.0] * 3)), [])) in prints]
+        with quiet_alerts(doc.Application):
+            mm.ActivateBody()   # Replace Face applies only on the ACTIVE body (user 2026-12-03)
+            for fc in fs:
+                mm.ReplaceFaces.Add(fc, target)
+            # deferred until the next synchronous edit: a zero move of a face of ANOTHER body applies it
+            tm_ = next((x for x in part._design_models(doc) if safe(lambda x=x: x.BodyName) != name), None)
+            if tm_ is not None:
+                other = _faces(tm_)[0]
+            else:
+                tm_ = part._model_named(doc, name)
+                other = next(fc for fc in _faces(tm_) if tuple(round(v * 1000, 2) for v in sum(
+                    map(list, fc.GetRange([0.0] * 3, [0.0] * 3)), [])) not in prints)
+            tm_.SyncLinearMove(1, [other], 0, SELECT_SET_PRECEDENCE, None, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, None, 0.0,
+                               False, False)
+
+    def unchanged() -> bool:
+        mn, mx, vol = _all_boxes(doc)[name]
+        b = before[name]
+        return (all(abs(x - y) <= TOL_MM for x, y in zip(b[0] + b[1], mn + mx)) and abs(b[2] - vol) <= 0.5
+                and _face_print(part._model_named(doc, name)) == faces_before)
+
+    faces_before = _face_print(m)
+    retried = False
+    try:
+        attempt()
+        if unchanged() and not _drop_pending(doc, name):
+            attempt()           # the FIRST replace in a new part is consumed with no change: once more works
+            retried = True
+    except Exception as e:  # noqa: BLE001
+        _drop_pending(doc, name)
+        if was_active and was_active != name:
+            safe(lambda: part._model_named(doc, was_active).ActivateBody())
+        raise RuntimeError(f"Solid Edge refused the replace face ({e!r:.140}). Check that the target faces the "
+                           "face and the body can reach it; or use move_faces with a distance.") from e
+    left = _drop_pending(doc, name)
+    if was_active and was_active != name:   # give the user back the body they had active
+        safe(lambda: part._model_named(doc, was_active).ActivateBody())
+    after = _all_boxes(doc)
+    changed = [n for n, (mn, mx, vol) in before.items() if n not in after or
+               any(abs(x - y) > TOL_MM for x, y in zip(mn + mx, after[n][0] + after[n][1])) or abs(vol - after[n][2]) > 0.5]
+    others = [n for n in changed if n != name]
+    out = {"document": doc.FullName, "body": name, "face": side or f"at {[float(v) for v in at]}",
+           "face_count": len(faces), "to": to, "units": units,
+           "before": _body_out(name, before[name], f),
+           "after": _body_out(name, after[name], f) if name in after else None,
+           "volume_change_mm3": round(after[name][2] - before[name][2], 2) if name in after else None,
+           "other_bodies_changed": others, "retried": retried}
+    if left:
+        out["check"] = "FAILED"
+        out["note"] = ("Solid Edge did not apply the replace face (removed it again). The target must face the "
+                       "face; or use move_faces with a distance.")
+    elif name not in changed:
+        out["check"] = "NO CHANGE"
+        out["note"] = "The face already lies on the target, or Solid Edge kept it: check with capture_view."
+    else:
+        out["check"] = "ok" if not others and name in after else "MISMATCH"
+    return out
+
+
+def _drop_pending(doc: Any, name: str) -> int:
+    """Delete ReplaceFace features still waiting on the body (not applied); returns how many."""
+    m = safe(lambda: part._model_named(doc, name))
+    n = safe(lambda: m.ReplaceFaces.Count) or 0
+    for i in range(n, 0, -1):
+        safe(lambda i=i: m.ReplaceFaces.Item(i).Delete())
+    return n
