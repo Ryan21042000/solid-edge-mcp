@@ -186,7 +186,7 @@ namespace SeChatAddIn
                 ["models"] = ClaudeSession.Models, ["efforts"] = ClaudeSession.Efforts,
                 ["model"] = S.ModelChoice, ["effort"] = S.EffortChoice, ["theme"] = S.Theme,
                 ["version"] = typeof(AddIn).Assembly.GetName().Version.ToString(3),
-                ["se"] = _owner.SolidEdgeVersion()
+                ["se"] = _owner.SolidEdgeVersion(), ["tc"] = _owner.TeamcenterOn()
             });
             PushContext(true);
         }
@@ -233,13 +233,14 @@ namespace SeChatAddIn
         {
             if (!_ready || (!Visible && !force)) return;
             var info = _owner.ContextInfo();
-            var key = info == null ? "-" : $"{info.Item1}|{info.Item2}|{info.Item3}|{S.Model}";
+            var tc = _owner.TeamcenterOn();
+            var key = (info == null ? "-" : $"{info.Item1}|{info.Item2}|{info.Item3}") + $"|{S.Model}|{tc}";
             if (!force && key == _lastCtx) return;
             _lastCtx = key;
             Post(new Dictionary<string, object>
             {
                 ["t"] = "ctx", ["doc"] = info?.Item1, ["unsaved"] = info?.Item2 ?? false, ["sel"] = info?.Item3 ?? 0,
-                ["actualModel"] = S.Model
+                ["actualModel"] = S.Model, ["tc"] = tc
             });
         }
 

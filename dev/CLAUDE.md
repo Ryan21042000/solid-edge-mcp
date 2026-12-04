@@ -149,7 +149,9 @@ Hard bans found in Phase 0:
   **0.9.1 2026-12-04: allow_editing once per Solid Edge session (all saved parts, all chats); get_session_info
   saved_part_editing; unit 56 pass; live check of the grant against the running SE (temp grant file) OK; not yet
   tried on a real checked-out part. NOT YET LOADED (needs /mcp reconnect / new panel chat). Add-in 0.8.2 built
-  (card = the one question), NOT installed (install with SE closed).**
+  (card = the one question; title "Solid Edge Helper Agent"; start screen = "dev by Ryan (version)" / model / Teamcenter
+  on-off), NOT installed (install with SE closed). Tool guide: `docs\SE MCP Tool Guide.xlsx`, regenerate with
+  `scripts	ool_guide.py` (system Python, openpyxl) after tool changes.**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claude</title>
+<title>Solid Edge Helper Agent</title>
 <style>
 /* Claude panel for Solid Edge (look 1, user 2026-12-01). Light + dark: "System" (no data-theme) follows Windows,
    data-theme="light" / "dark" is the user's choice from the account menu. */
@@ -230,7 +230,7 @@ textarea::placeholder { color: var(--faint); }
 const $ = id => document.getElementById(id);
 const post = m => window.chrome.webview.postMessage(m);
 const body = $("body"), text = $("text"), send = $("send"), pop = $("pop");
-let busy = false, group = null, stream = null, auth = { state: "unknown" }, ctxInfo = null, actualModel = null, seVer = "";
+let busy = false, group = null, stream = null, auth = { state: "unknown" }, ctxInfo = null, actualModel = null, seVer = "", addinVer = "", tcOn = null;
 const chips = new Map();
 
 // ---- markdown (small, safe: everything is escaped first) ----
@@ -308,14 +308,26 @@ function endStream(finalText) {
   if (finalText != null) stream.el.innerHTML = md(finalText);
   stream = null; return true;
 }
+// start screen (user 2026-12-04): only who / version, the model and Teamcenter on / off
 function welcome() {
   const w = el("div", "welcome");
-  w.innerHTML = "<div><b>Claude for Solid Edge</b>" + (seVer ? " · Solid Edge " + esc(seVer) : "") +
-    "</div><div>Claude works in the part that's open here and uses your design skills. Select a face or body and say “this”.</div>";
-  for (const ex of ["Add a 600 × 400 × 18 mm panel named TOP", "Tilt this face 10° about its bottom edge", "Check the design for overlaps"]) {
-    const b = el("div", "ex"); b.textContent = ex; b.onclick = () => { text.value = ex; grow(); text.focus(); }; w.appendChild(b);
+  w.innerHTML = "<div><b>dev by Ryan</b> (v" + esc(addinVer) + ")</div>" +
+    '<div>model: <span id="wModel"></span></div><div>Teamcenter: <span id="wTc"></span></div>';
+  body.appendChild(w); renderWelcome();
+}
+function prettyModel(id) {          // "claude-opus-5-5" -> "Claude Opus 5.5"
+  const parts = String(id).replace(/\[.*\]$/, "").replace(/^claude-/, "").replace(/-\d{8}$/, "").split("-");
+  const words = parts.filter(p => isNaN(p)).map(p => p.charAt(0).toUpperCase() + p.slice(1));
+  const nums = parts.filter(p => p !== "" && !isNaN(p));
+  return ["Claude", ...words].join(" ") + (nums.length ? " " + nums.join(".") : "");
+}
+function renderWelcome() {
+  const m = $("wModel"), t = $("wTc");
+  if (m) {
+    const pick = $("model").value;
+    m.textContent = actualModel ? prettyModel(actualModel) : pick ? prettyModel(pick) : "Claude (default)";
   }
-  body.appendChild(w);
+  if (t) t.textContent = tcOn == null ? "unknown" : tcOn ? "on" : "off";
 }
 function line(kind, t, live) {
   switch (kind) {
@@ -558,6 +570,7 @@ function renderCtx() {
     if (ctxInfo.sel > 0) { const s = el("span", "pill"); s.textContent = ctxInfo.sel + " selected"; c.appendChild(s); }
   }
   if (actualModel) { const m = el("span", "pill"); m.textContent = actualModel.replace(/^claude-/, ""); c.appendChild(m); }
+  renderWelcome();
 }
 
 // ---- permission cards ----
@@ -609,6 +622,7 @@ window.chrome.webview.addEventListener("message", ev => {
   switch (m.t) {
     case "init":
       body.innerHTML = ""; group = null; stream = null; chips.clear(); dots = null; seVer = m.se || "";
+      addinVer = m.version || ""; tcOn = m.tc == null ? null : m.tc;
       applyTheme(m.theme);
       fillSelect($("model"), "model", m.models, m.model); fillSelect($("effort"), "effort", m.efforts, m.effort);
       actualModel = m.actualModel;
@@ -618,9 +632,9 @@ window.chrome.webview.addEventListener("message", ev => {
     case "line": line(m.kind, m.text, true); keepDotsLast(); break;
     case "delta": delta(m.text); keepDotsLast(); break;
     case "busy": actualModel = m.actualModel || actualModel; setBusy(m.busy); renderCtx(); break;
-    case "choice": $("model").value = m.model || ""; $("effort").value = m.effort || ""; break;
+    case "choice": $("model").value = m.model || ""; $("effort").value = m.effort || ""; renderWelcome(); break;
     case "theme": applyTheme(m.value); break;
-    case "ctx": ctxInfo = m; actualModel = m.actualModel || actualModel; renderCtx(); break;
+    case "ctx": ctxInfo = m; actualModel = m.actualModel || actualModel; if ("tc" in m) tcOn = m.tc; renderCtx(); break;
     case "chats": showChats(m.list); break;
     case "skills": showSkills(m); break;
     case "ask": ask(m); break;

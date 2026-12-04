@@ -96,7 +96,7 @@ namespace SeChatAddIn
             {
                 if (theDocument == null || _edgeBar == null || _pages.Exists(p => ReferenceEquals(p.Document, theDocument))) return;
                 string res = typeof(AddIn).Assembly.Location;   // no icon resource yet (phase 3)
-                _edgeBar.AddPageEx2(theDocument, res, 0, 0, "Claude", "Claude", "Claude", 0,
+                _edgeBar.AddPageEx2(theDocument, res, 0, 0, PanelTitle, PanelTitle, PanelTitle, 0,
                                     Type.Missing, Type.Missing, Type.Missing, out int hWnd);
                 Log.Write($"AddPage '{DocName(theDocument)}': EdgeBar page hWnd={hWnd}");
                 if (hWnd == 0) return;
@@ -145,6 +145,19 @@ namespace SeChatAddIn
         }
 
         // ---- helpers used by the panel -----------------------------------------------------------------
+        internal const string PanelTitle = "Solid Edge Helper Agent";   // EdgeBar page caption (user 2026-12-04)
+
+        /// Teamcenter mode, as the server reads it: "Teamcenter" in the Solid Edge caption. Null = can't tell.
+        internal bool? TeamcenterOn()
+        {
+            try
+            {
+                string caption = ((dynamic)_app).Caption ?? "";
+                return caption.IndexOf("Teamcenter", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+            catch { return null; }
+        }
+
         internal string SolidEdgeVersion()
         {
             try { return ((dynamic)_app).Version; } catch { return "?"; }

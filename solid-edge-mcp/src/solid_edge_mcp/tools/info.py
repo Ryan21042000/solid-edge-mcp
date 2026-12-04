@@ -19,7 +19,9 @@ from ..app import READ_ONLY, _require_type, _run, mcp
 @mcp.tool(annotations=READ_ONLY)
 async def get_session_info() -> dict:
     """Solid Edge version and every open document: name, full path, type, read-only/dirty flags,
-    whether it is Teamcenter-managed (path under the SEEC cache), and which one is active."""
+    whether it is Teamcenter-managed (path under the SEEC cache), and which one is active. Also the
+    environment (online / offline) with its rules and, online, saved_part_editing (whether the user already
+    allowed editing saved parts in this Solid Edge session - allow_editing)."""
     return await _run(session_info, "get_session_info")
 
 
