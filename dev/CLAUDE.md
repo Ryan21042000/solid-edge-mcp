@@ -156,6 +156,10 @@ Hard bans found in Phase 0:
   Wheel drag per end, video 2026-12-04; one SyncLinearMove across bodies, G50). Trigger: a panel chat resized a
   76" headboard to 64" face by face (26 calls, 4 min, a piece blew up to 43" tall in between). live_stretch 10/10
   online, unit 67 pass. NOT YET LOADED (new panel chat / /mcp reconnect).**
+  **FULL REGRESSION 0.10.0, 2026-12-04 (code on disk, in-process): unit 67 pass; ONLINE 8 tests 96/96 (live_online
+  27, units 3, move_faces 12, replace_face 12, selection 9, stretch 10, subdivision 15, surfacing 8) + stdio smoke
+  (75 tools); OFFLINE 30 tests 300/302 - the only 2 fails are live_fit_view's "already fitted" checks, obsolete
+  since AUTO_FIT is off by user rule (test kept as is). The user switches Teamcenter on/off (no allowed API).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
