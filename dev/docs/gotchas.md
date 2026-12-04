@@ -863,3 +863,21 @@ then the other end.
   and outer faces follow; correct at the end but alarming to watch. Move all faces past the cut together.
 - profile_body turns a straight-sided outline into ONE spline side face (1937 points for a 4-corner miter
   outline): no separate end faces to pick. Use sketch_from_points (polygon) + extrude for flat faces.
+
+## G51. Part Copy = Models.AddCopiedPart(file) - Teamcenter files only from the SEEC cache ([LIVE], 2026-12-04, online)
+`explore/part_copy_probe.py`, `explore/part_copy_place.py`. The user's standard parts live in the Teamcenter
+library and go into a part with Home > Clipboard > Part Copy.
+- API: `doc.Models.AddCopiedPart(FileName, [XScale, YScale, ZScale, MirrorOrFlattenPlane, Flatten,
+  FamilyOfPartsMember, CoordinateSystem])` returns a NEW design body Model ("Design Body_1") holding a
+  `CopiedPart` feature ("Part Copy 2", igCopiedPartFeatureObject, IsUpToDate=True, linked). Also `AddCopiedPartEx`
+  (+ MergeIntoSingleBody, ConfigName, DeleteVoids), `AddCopiedPartWithMatchedCoordinateSystems`, and
+  `doc.Constructions.CopyConstructions.AddEx(...)` for a construction-body copy. `Model.CopiedParts` has no Add.
+- ONLINE, a file from the SEEC cache works (3164004.par, never opened in this SE session: 5.7 s, the body lands
+  at the source part's own coordinates, volume = source). A LOCAL non-Teamcenter file (scratch .par) is refused:
+  com_error -2147352567 / scode -2147467259 (E_FAIL), no message.
+- `CopiedPart.FileName` reads "" for the Teamcenter copy (the link is not readable that way).
+- The copied body is ordinary synchronous geometry for the server: rename_body, edit_body move, move_faces
+  whole_body move and a 90 deg turn about z all OK (check ok, volume unchanged, 0.8 s each).
+- The cache holds only files SE downloaded (opened / templates): 33 part files on 2026-12-04, no library. Finding or
+  downloading a library item needs `app.SolidEdgeTCE` (hard ban) - so the user opens the item from Teamcenter
+  (or it is already cached) and the server copies it by its cache path / open document name.
