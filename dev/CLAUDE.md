@@ -148,10 +148,14 @@ Hard bans found in Phase 0:
   start-screen window).
   **0.9.1 2026-12-04: allow_editing once per Solid Edge session (all saved parts, all chats); get_session_info
   saved_part_editing; unit 56 pass; live check of the grant against the running SE (temp grant file) OK; not yet
-  tried on a real checked-out part. NOT YET LOADED (needs /mcp reconnect / new panel chat). Add-in 0.8.2 built
-  (card = the one question; title "Solid Edge Helper Agent"; start screen = "dev by Ryan (version)" / model / Teamcenter
-  on-off), NOT installed (install with SE closed). Tool guide: `docs\SE MCP Tool Guide.xlsx`, regenerate with
-  `scripts	ool_guide.py` (system Python, openpyxl) after tool changes.**
+  tried on a real checked-out part. Loaded by the panel chats since the SE restart 2026-12-04 (first grant used
+  13:19, PARTNO). Add-in 0.8.2 INSTALLED 2026-12-04 (card = the one question; title "Solid Edge Helper Agent"; start
+  screen = "dev by Ryan (version)" / model / Teamcenter on-off). Tool guide: `docs\SE MCP Tool Guide.xlsx`,
+  regenerate with `scripts\tool_guide.py` (system Python, openpyxl) after tool changes.**
+  **0.10.0 2026-12-04: 75 tools = + stretch (whole-part resize in one call = the user's box-select + Steering
+  Wheel drag per end, video 2026-12-04; one SyncLinearMove across bodies, G50). Trigger: a panel chat resized a
+  76" headboard to 64" face by face (26 calls, 4 min, a piece blew up to 43" tall in between). live_stretch 10/10
+  online, unit 67 pass. NOT YET LOADED (new panel chat / /mcp reconnect).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12

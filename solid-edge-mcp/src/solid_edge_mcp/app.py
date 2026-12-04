@@ -92,6 +92,8 @@ come from the user or the client's skills, not from the server.
 - move_faces = the Steering Wheel: move a face / hole / body any direction, tilt or turn it about an axis,
   copy it (copy_name); on the user's selection (use_selection=true) or body + side / at. Never rebuild for that.
   Extend a face UP TO another body's face or a plane (angled too, no distance) = replace_face.
+  Make the WHOLE part longer / shorter ("make it 64 wide") = stretch: one call moves everything past a cut at
+  each end (all bodies together, like box-select + drag). Never resize a part body by body or face by face.
 - The user works in the same part between your steps. get_selection = what they selected ("this face", "that
   body") with body names; check_changes = what changed since your last write (bodies added / removed / resized /
   moved). A write result with `changed_outside_server` means the user edited the part: re-read sizes before

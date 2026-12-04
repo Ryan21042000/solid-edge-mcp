@@ -171,6 +171,7 @@ Parts are **synchronous and multi-body**, built the way you work: Add Body → n
 | `pattern_body` | repeat a whole body N times along an axis, each copy its own independent named design body |
 | `move_faces` | the Steering Wheel: move a face / hole / body in any direction, tilt or turn it about an axis, copy it (`copy_name`); on the user's selection or body + side / at; connected faces extend_trim / tip / lift |
 | `replace_face` | Replace Face: extend / trim a face up to another body's face (angled too) or a plane, no distance needed |
+| `stretch` | make the whole part longer / shorter along x / y / z in one call (box-select + drag each end): faces past the cut move together across all bodies, end pieces slide whole, bodies crossing it stretch; new size or change, keep center / an end, automatic or given cuts |
 | `set_length` | lengthen / shorten a body in place: new length + which end moves (end / start / symmetric); plates, rods, tubes |
 | `mirror_body` | mirror one body into a new named design body (Detach Faces, no persist, Toggle Design/Construction); plane right/front/top + position |
 | `show_dimensions` | show/hide the live 3D dimensions (hidden automatically after building panels) |
@@ -202,6 +203,7 @@ Drawings are made manually; the server doesn't create or update drawings.
 .\.venv\Scripts\python.exe tests\live\live_phase5.py          # synchronous multi-body cabinet, volume-checked
 .\.venv\Scripts\python.exe tests\live\live_move_faces.py      # move_faces (steering wheel) 12 checks
 .\.venv\Scripts\python.exe tests\live\live_replace_face.py    # replace_face 12 checks
+.\.venv\Scripts\python.exe tests\live\live_stretch.py         # stretch (whole-part resize) 10 checks
 .\.venv\Scripts\python.exe tests\live\live_design_tools.py    # add_panels / edit_body / check_design / show_dimensions
 ```
 

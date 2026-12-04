@@ -135,8 +135,10 @@ def move_faces(doc: Any, body: str | None = None, side: str | None = None, whole
             val = (mx[ax] if sign > 0 else mn[ax]) * 1000
             faces = _faces_at(m, ax, val)
             if not faces:
-                raise ValueError(f"Body has no flat {side} face (curved or angled there); select the face in "
-                                 "Solid Edge and use use_selection=true.")
+                raise ValueError(f"Body has no flat {side} face (curved or angled there, e.g. a miter): pass "
+                                 "at=[x, y, z] = a point on that end face (a miter: the middle of the slanted "
+                                 "face). Making the whole part longer / shorter: use stretch (one call for all "
+                                 "bodies).")
             whole, how = False, f"{('+' if sign > 0 else '-')}{AXES[ax]} side face(s)"
     name = safe(lambda: m.BodyName)
     if copy_name is not None and not whole:
@@ -373,3 +375,275 @@ def _drop_pending(doc: Any, name: str) -> int:
     for i in range(n, 0, -1):
         safe(lambda i=i: m.ReplaceFaces.Item(i).Delete())
     return n
+
+
+# ---- stretch: make the whole part longer / shorter along one axis -------------------------------------------------
+# The user's way (video 2026-12-04): in a side view box-select everything at ONE end (faces of all bodies), Steering
+# Wheel, drag the axis arrow and type the distance; then the other end. [LIVE 2026-12-04, explore/stretch_probe.py,
+# gotchas G50] ONE Model.SyncLinearMove takes faces of SEVERAL design bodies (called on any of their models): every
+# face entirely past the cut moves together, so a separate piece past it slides whole (one piece of a multi-piece
+# body too), a body crossing it gets longer / shorter, a mitered end keeps its angle. A 76" -> 64" panel with mitered
+# ends + a two-piece end body + a cleat: 2 calls, volumes exact. (Before: 26 face-by-face calls with a piece
+# blowing up to 43" tall in between.)
+
+_AXIS_WORDS = {"x": 0, "y": 1, "z": 2, "width": 0, "depth": 1, "height": 2}
+_KEEP = {"center": "center", "centre": "center", "middle": "center", "min": "min", "max": "max"}
+_KEEP_SIDES = {"left": (0, "min"), "right": (0, "max"), "front": (1, "min"), "back": (1, "max"),
+               "bottom": (2, "min"), "top": (2, "max")}
+
+
+def _open_spans(face_ends: list[tuple[float, float]], lo: float, hi: float) -> list[tuple[float, float]]:
+    """Open spans along the axis (mm): stretches between consecutive face ends, where no face starts or ends. Every
+    cut inside one span moves the same faces; a shrink must stay inside its span (or faces would pass each other)."""
+    vals = sorted(min(max(v, lo), hi) for a, b in face_ends for v in (a, b))
+    ev: list[float] = []
+    for v in [lo] + vals + [hi]:
+        if not ev or v - ev[-1] > TOL_MM:
+            ev.append(v)
+        else:
+            ev[-1] = max(ev[-1], v)
+    return [(a, b) for a, b in zip(ev, ev[1:]) if b - a > 2 * TOL_MM]
+
+
+def _spans_text(spans: list[tuple[float, float]], f: float, units: str, n: int = 6) -> str:
+    top = sorted(spans, key=lambda g: g[0] - g[1])[:n]
+    return ", ".join(f"{_r(a, f)}..{_r(b, f)} ({_r(b - a, f)} long)" for a, b in sorted(top)) + f" {units}"
+
+
+def _pick_cuts(spans: list[tuple[float, float]], lo: float, hi: float, m_lo: float, m_hi: float,
+               cut: list[float] | None, f: float = 1.0, units: str = "mm") -> tuple[float | None, float | None]:
+    """Where to cut for the low and the high end (mm; None = that end stays). m_lo / m_hi = signed move of each end
+    along the axis. Default per moving end: the LONGEST open span in that end's half of the part (ties: nearer the
+    middle), long enough for the shrink; the cut is its middle. Raises ValueError with the open spans when no cut
+    works."""
+    sh_hi, sh_lo = max(0.0, -m_hi), max(0.0, m_lo)          # how far each end moves inward (shrink)
+    mid = (lo + hi) / 2
+    where = f" Open spans (no face starts or ends there): {_spans_text(spans, f, units)}." if spans else ""
+
+    def span_of(c: float) -> tuple[float, float] | None:
+        return next((g for g in spans if g[0] + TOL_MM < c < g[1] - TOL_MM), None)
+
+    if cut is not None:
+        vals = [float(v) * f for v in cut]
+        if m_lo and m_hi:
+            if len(vals) not in (1, 2):
+                raise ValueError("cut: one value (one cut for both ends) or [low-end cut, high-end cut].")
+            c_lo, c_hi = vals[0], vals[-1]
+            if c_lo > c_hi + TOL_MM:
+                raise ValueError("cut: give [low-end cut, high-end cut] (the lower value first).")
+        else:
+            if len(vals) != 1:
+                raise ValueError("cut: one value (only one end moves).")
+            c_lo, c_hi = (None, vals[0]) if m_hi else (vals[0], None)
+        g_lo = span_of(c_lo) if c_lo is not None else None
+        g_hi = span_of(c_hi) if c_hi is not None else None
+        for c, g in ((c_lo, g_lo), (c_hi, g_hi)):
+            if c is not None and g is None:
+                raise ValueError(f"cut at {_r(c, f)} {units} lies on a face end (a face starts or ends there) or "
+                                 f"outside the part: put it inside an open span.{where}")
+    else:
+        def best(cands: list[tuple[float, float]]) -> tuple[float, float]:
+            return max(cands, key=lambda g: (round(g[1] - g[0], 2), -abs((g[0] + g[1]) / 2 - mid)))
+
+        g_lo = g_hi = None
+        if m_hi:
+            ok = [g for g in spans if g[1] - g[0] > sh_hi + 2 * TOL_MM]
+            if not ok:
+                raise ValueError(f"No open span is longer than the {_r(sh_hi, f)} {units} shrink at the high end: "
+                                 f"faces would pass each other.{where}")
+            g_hi = best([g for g in ok if g[1] > mid + TOL_MM] or ok)
+        if m_lo:
+            ok = [g for g in spans if g[1] - g[0] > sh_lo + 2 * TOL_MM]
+            if not ok:
+                raise ValueError(f"No open span is longer than the {_r(sh_lo, f)} {units} shrink at the low end: "
+                                 f"faces would pass each other.{where}")
+            g_lo = best([g for g in ok if g[0] < mid - TOL_MM] or ok)
+        if g_lo and g_hi and g_lo[0] > g_hi[0]:
+            raise ValueError(f"No cut places found for both ends; pass cut.{where}")
+        c_hi = (g_hi[0] + g_hi[1]) / 2 if g_hi else None
+        c_lo = (g_lo[0] + g_lo[1]) / 2 if g_lo else None
+        if g_lo and g_lo == g_hi:
+            c_lo = c_hi
+    # room for the shrink: the faces past each cut must not pass the faces on the other side of its span
+    if g_lo is not None and g_lo == g_hi:
+        if g_lo[1] - g_lo[0] <= sh_lo + sh_hi + 2 * TOL_MM:
+            raise ValueError(f"The open span {_r(g_lo[0], f)}..{_r(g_lo[1], f)} {units} is not longer than the "
+                             f"{_r(sh_lo + sh_hi, f)} {units} shrink: cut each end in its own span "
+                             f"(cut=[low, high]).{where}")
+    else:
+        for g, sh, end in ((g_lo, sh_lo, "low"), (g_hi, sh_hi, "high")):
+            if g is not None and g[1] - g[0] <= sh + 2 * TOL_MM:
+                raise ValueError(f"The {end}-end cut's open span {_r(g[0], f)}..{_r(g[1], f)} {units} is not longer "
+                                 f"than the {_r(sh, f)} {units} shrink there: faces would pass each other.{where}")
+    return c_lo, c_hi
+
+
+def _move_together(named: dict[str, Any], sel: list[tuple[str, Any]], ax: int, mv: float) -> str:
+    """One synchronous move of faces of several bodies (the user's box selection + drag). If Solid Edge refuses the
+    single move, body by body."""
+    d = [0.0, 0.0, 0.0]
+    d[ax] = 1.0 if mv > 0 else -1.0
+    owner = named[sel[0][0]]
+    app = owner.Application
+
+    def go(m: Any, faces: list[Any]) -> None:
+        with quiet_alerts(app):
+            m.SyncLinearMove(len(faces), faces, CONNECTED["extend_trim"], SELECT_SET_PRECEDENCE, None, 0.0, 0.0, 0.0,
+                             d[0], d[1], d[2], None, abs(mv) / 1000.0, False, False)
+
+    try:
+        go(owner, [fc for _, fc in sel])
+        return "one move"
+    except Exception as e:  # noqa: BLE001
+        first = e
+    groups: dict[str, list[Any]] = {}
+    for n, fc in sel:
+        groups.setdefault(n, []).append(fc)
+    done: list[str] = []
+    for n, faces in groups.items():
+        try:
+            go(named[n], faces)
+            done.append(n)
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError(f"Solid Edge refused the move ({first!r:.120}); body by body it moved {done} and "
+                               f"refused '{n}' ({e!r:.120}). Check the part (capture_view) before going on.") from e
+    return f"one move per body (the single move was refused: {first!r:.100})"
+
+
+def stretch(doc: Any, axis: str, new_size: float | None = None, change: float | None = None, keep: str = "center",
+            cut: float | list[float] | None = None, bodies: list[str] | None = None, units: str = "mm") -> dict:
+    part._require_sync(doc)
+    f = _factor(units)
+    ax = _AXIS_WORDS.get((axis or "").strip().lower())
+    if ax is None:
+        raise ValueError("axis must be x / y / z (or width / depth / height).")
+    k = (keep or "center").strip().lower()
+    if k in _KEEP_SIDES:
+        kax, k = _KEEP_SIDES[k]
+        if kax != ax:
+            raise ValueError(f"keep='{keep}' is a side on {AXES[kax]}; along {AXES[ax]} use 'min', 'max' or 'center'.")
+    elif k in _KEEP:
+        k = _KEEP[k]
+    else:
+        raise ValueError("keep must be 'center' (both ends move half), 'min' / 'max' (that end stays) or a side "
+                         "(left / right / front / back / bottom / top).")
+    if (new_size is None) == (change is None):
+        raise ValueError("Give exactly one of new_size (the overall size wanted along the axis) or change "
+                         "(+ longer / - shorter).")
+    if cut is not None and not isinstance(cut, (list, tuple)):
+        cut = [cut]
+
+    named = {safe(lambda m=m: m.BodyName): m for m in part._design_models(doc)}
+    if bodies:
+        chosen = list(dict.fromkeys(bodies))
+        missing = [b for b in chosen if b not in named]
+        if missing:
+            raise ValueError(f"No design body named {missing}. Bodies: {sorted(named)}.")
+        hidden: list[str] = []
+    else:
+        chosen = [n for n, m in named.items() if safe(lambda m=m: bool(m.Body.Visible), True)]
+        hidden = [n for n in named if n not in chosen]
+    if not chosen:
+        raise ValueError("No visible design body to stretch.")
+
+    before = _all_boxes(doc)
+    lo = min(before[n][0][ax] for n in chosen)
+    hi = max(before[n][1][ax] for n in chosen)
+    size = hi - lo
+    delta = float(new_size) * f - size if new_size is not None else float(change) * f
+    if abs(delta) < TOL_MM:
+        raise ValueError(f"Already {_r(size, f)} {units} along {AXES[ax]}: nothing to change.")
+    if size + delta <= TOL_MM:
+        raise ValueError(f"The part is {_r(size, f)} {units} along {AXES[ax]}; it can't get {_r(-delta, f)} shorter.")
+    m_hi, m_lo = {"center": (delta / 2, -delta / 2), "min": (delta, 0.0), "max": (0.0, -delta)}[k]
+
+    def face_ends() -> list[tuple[str, Any, float, float]]:
+        out = []
+        for n in chosen:
+            for fc in _faces(named[n]):
+                r = safe(lambda fc=fc: fc.GetRange([0.0] * 3, [0.0] * 3))
+                if r:
+                    out.append((n, fc, r[0][ax] * 1000, r[1][ax] * 1000))
+        return out
+
+    faces = face_ends()
+    spans = _open_spans([(a, b) for _, _, a, b in faces], lo, hi)
+    c_lo, c_hi = _pick_cuts(spans, lo, hi, m_lo, m_hi, cut, f, units)
+    # bodies with a face across a cut get longer / shorter; the others only move (whole pieces): same volume
+    crossing = {n for n, _, a, b in faces
+                if (m_hi and a < c_hi < b) or (m_lo and a < c_lo < b)}
+
+    doc.SuspendLiveRules(True)  # user rule: design intent OFF
+    ends: list[dict] = []
+    for end, mv, c in (("+", m_hi, c_hi), ("-", m_lo, c_lo)):
+        if not mv:
+            continue
+        if ends:                    # faces read again after the first end moved
+            faces = face_ends()
+        sel = [(n, fc) for n, fc, a, b in faces if (a > c + TOL_MM if end == "+" else b < c - TOL_MM)]
+        if not sel:
+            raise RuntimeError(f"No face lies past the cut at {_r(c, f)} {units}" +
+                               (f"; the {ends[0]['end']} end already moved." if ends else "."))
+        try:
+            how = _move_together(named, sel, ax, mv)
+        except RuntimeError as e:
+            if ends:
+                raise RuntimeError(f"{e} The {ends[0]['end']} end already moved {ends[0]['move']} {units}.") from e
+            raise
+        ends.append({"end": f"{end}{AXES[ax]}", "cut_at": _r(c, f), "move": _r(mv, f), "faces": len(sel),
+                     "bodies": sorted({n for n, _ in sel}), "how": how})
+
+    # ---- check: every body as expected (ends past a cut shifted, pieces past it moved whole), others unchanged --
+    after = _all_boxes(doc)
+
+    def shift(v: float) -> float:
+        if m_hi and v > c_hi + TOL_MM:
+            return m_hi
+        if m_lo and v < c_lo - TOL_MM:
+            return m_lo
+        return 0.0
+
+    rows, mismatches = [], []
+    for n in chosen:
+        mn, mx, vol = before[n]
+        if n not in after:
+            mismatches.append(f"{n}: gone")
+            continue
+        emn, emx = list(mn), list(mx)
+        s0, s1 = shift(mn[ax]), shift(mx[ax])
+        emn[ax] += s0
+        emx[ax] += s1
+        amn, amx, avol = after[n]
+        if s0 == s1:
+            label = "unchanged" if s0 == 0.0 else "moved"
+        elif n not in crossing:
+            label = "pieces moved"          # e.g. one piece past each cut: each slid whole
+        else:
+            label = "longer" if s1 - s0 > 0 else "shorter"
+        bad = [i for i in range(3) if abs(amn[i] - emn[i]) > 2 * TOL_MM or abs(amx[i] - emx[i]) > 2 * TOL_MM]
+        if bad or label in ("unchanged", "moved", "pieces moved") and abs(avol - vol) > max(0.5, 1e-6 * vol):
+            mismatches.append(f"{n}: expected {AXES[ax]} {_r(emn[ax], f)}..{_r(emx[ax], f)}, got "
+                              f"{_r(amn[ax], f)}..{_r(amx[ax], f)}" + (f" (also changed on {[AXES[i] for i in bad]})"
+                                                                     if any(i != ax for i in bad) else ""))
+        rows.append({"name": n, "result": label, "size_before": _r(mx[ax] - mn[ax], f),
+                     "size_after": _r(amx[ax] - amn[ax], f)})
+    others = []
+    for n, (mn, mx, vol) in before.items():
+        if n in chosen:
+            continue
+        if n not in after or any(abs(x - y) > TOL_MM for x, y in zip(mn + mx, after[n][0] + after[n][1])) or \
+                abs(vol - after[n][2]) > 0.5:
+            others.append(n)
+    new_lo = min(after[n][0][ax] for n in chosen if n in after)
+    new_hi = max(after[n][1][ax] for n in chosen if n in after)
+    out = {"document": doc.FullName, "units": units, "axis": AXES[ax], "keep": k,
+           "size_before": _r(size, f), "size_after": _r(new_hi - new_lo, f), "expected_size": _r(size + delta, f),
+           "range_after": [_r(new_lo, f), _r(new_hi, f)], "ends": ends, "bodies": rows,
+           "hidden_not_moved": hidden, "other_bodies_changed": others}
+    size_ok = abs((new_hi - new_lo) - (size + delta)) <= 2 * TOL_MM
+    out["check"] = "ok" if size_ok and not mismatches and not others else "MISMATCH"
+    if mismatches:
+        out["mismatches"] = mismatches
+    if out["check"] != "ok":
+        out["note"] = "Check the result (capture_view, check_design) before going on."
+    return out

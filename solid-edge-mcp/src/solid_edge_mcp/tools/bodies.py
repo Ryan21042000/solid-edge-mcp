@@ -177,6 +177,34 @@ async def replace_face(document: str, body: str, side: str | None = None, at: li
 
 
 @mcp.tool(annotations=WRITE)
+async def stretch(document: str, axis: str, new_size: float | None = None, change: float | None = None,
+                  keep: str = "center", cut: float | list[float] | None = None, bodies: list[str] | None = None,
+                  units: str = "mm") -> dict:
+    """Make the WHOLE part longer / shorter along one axis in ONE call - the Steering Wheel way: box-select
+    everything past a cut at one end of the part and drag it, then the other end. Every face lying entirely past
+    the cut moves (faces of ALL bodies together): a separate piece past it slides whole (one piece of a multi-piece
+    body too; slanted / mitered ends keep their shape), a body crossing it gets longer / shorter, bodies between
+    the cuts stay. Use it to resize a part ("make it 64 wide", "2 in taller"), never body by body or face by face.
+    axis: x / y / z (or width / depth / height). Exactly one of new_size (the overall size wanted along the
+    axis) or change (+ longer / - shorter).
+    keep: "center" (default: both ends move half), or the end that stays: "min" / "max" or a side (left / right /
+    front / back / bottom / top); the other end then moves the whole change.
+    cut: where the part is cut, model coordinate(s) along the axis. Default per moving end: the longest open span
+    (no face starts or ends there) in that end's half of the part - so details near the ends move whole and a
+    shrink never makes faces pass each other. With keep="center": one value = one cut for both ends, or [low-end
+    cut, high-end cut]. A cut must lie in an open span longer than the shrink there; the error lists the spans.
+    bodies: only these bodies (default: every visible body; hidden ones stay and are listed). units: "mm" / "in".
+    Returns size_before / size_after, per end the cut, the move and the bodies moved, per body moved / pieces
+    moved (separate pieces each slid whole) / longer / shorter / unchanged, check (ok / MISMATCH) and
+    other_bodies_changed (must be empty). Run check_design after."""
+    args = {"document": document, "axis": axis, "new_size": new_size, "change": change, "keep": keep, "cut": cut,
+            "bodies": bodies, "units": units}
+    return await _write(lambda app: steering.stretch(_scratch_doc(app, document), axis, new_size, change, keep, cut,
+                                                     bodies, units),
+                        "stretch", args)
+
+
+@mcp.tool(annotations=WRITE)
 async def pattern_body(document: str, body: str, axis: str, count: int, spacing: float,
                        names: list[str] | None = None, units: str = "mm") -> dict:
     """PATTERN a whole BODY of a scratch part: `count` bodies in total (the original + count-1 copies) along +axis

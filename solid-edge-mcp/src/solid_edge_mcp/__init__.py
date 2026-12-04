@@ -1,3 +1,3 @@
 """Solid Edge MCP server: drives a running Siemens Solid Edge 2026 session through COM."""
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"

@@ -45,7 +45,7 @@ AREAS = [
     ("files", "Files, variables & permission", "Save / close / export scratch files, file properties, variables, "
                                                "and the one-time permission to edit saved Teamcenter parts."),
     ("bodies", "Bodies: create, edit, check", "New parts and named design bodies, boxes, tubes, in-place edits "
-                                              "(Steering Wheel, Replace Face, lengths), mirror, pattern, rename, "
+                                              "(Steering Wheel, Replace Face, lengths, stretch), mirror, pattern, rename, "
                                               "delete, measuring and the design check."),
     ("sketches", "Sketches & solid features", "Reference planes, sketch profiles, and the solid features made "
                                               "from them: extrude, loft, revolve, sweep."),
@@ -333,6 +333,17 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "before / after, volume_change_mm3, check ok / NO CHANGE / FAILED / MISMATCH, other_bodies_changed",
         "\"Extend the shelf's right end up to the inside of the right side.\"",
         "replace_face(document=\"Part4\", body=\"SHELF\", side=\"+x\", to_body=\"SIDE R\", to_side=\"-x\")"),
+    "stretch": (
+        "Makes the WHOLE part longer or shorter along one axis in one call - your box-select + Steering Wheel drag "
+        "at each end. Everything entirely past a cut moves (all bodies together): end pieces slide whole, mitered "
+        "ends keep their angle, bodies crossing the cut get longer / shorter, bodies between the cuts stay. The "
+        "cuts go in the longest open stretch of each half (no face starts or ends there), or where you say.",
+        "Resizing a finished part: \"make it 64 wide\", \"2 in taller\", \"6 in deeper keeping the back\". Never "
+        "body by body.",
+        "size_before / size_after, per end the cut + move + bodies, per body moved / pieces moved / longer / "
+        "shorter / unchanged, check ok / MISMATCH, other_bodies_changed",
+        "\"Shorten it to 64 inches wide.\"",
+        "stretch(document=\"PARTNO.par\", axis=\"x\", new_size=64, units=\"in\")"),
     "mirror_body": (
         "Mirrors one body into a NEW named body (e.g. SIDE L -> SIDE R) across the right (X), front (Y) or top "
         "(Z) plane at a chosen position; cuts and notches come along; the source is untouched.",
@@ -705,6 +716,14 @@ P: dict[str, str] = {
     "extrude.distance": "Extrude depth (ignored with through_all).",
     "move_faces.at": "[x, y, z] point on the face to pick (a hole: any point on its axis inside the body).",
     "replace_face.at": "[x, y, z] point on the face to extend / trim.",
+    "stretch.axis": "x / y / z, or width / depth / height (= x / y / z).",
+    "stretch.new_size": "The overall size wanted along the axis (the bodies stretched, end to end).",
+    "stretch.change": "How much longer (+) or shorter (-) instead of new_size.",
+    "stretch.keep": "\"center\" (default: both ends move half) or the end that stays: \"min\" / \"max\" or a side "
+                    "(left / right / front / back / bottom / top); the other end moves the whole change.",
+    "stretch.cut": "Where to cut (model coordinate along the axis). Leave out = automatic. Center: one value for "
+                   "both ends or [low-end cut, high-end cut]. Must be in an open stretch longer than the shrink.",
+    "stretch.bodies": "Only these bodies (default: every visible body; hidden ones stay and are listed).",
     "mirror_body.at": "Where the mirror plane sits along its axis (default 0).",
     "subd_loop_cut.at": "Positions along the axis where loops are cut (model coordinates for x / y / z).",
     "add_chamfer.angle_deg": "Angle from the reference face (1-89 deg), used with setback.",
@@ -902,6 +921,8 @@ WORKFLOWS = [
      "rails); thin_wall to hollow", ""),
     ("Change an existing model", "get_selection (\"this\") -> move_faces / edit_body / set_length / replace_face -> "
      "check_changes -> check_design", "Edit in place instead of rebuilding; other bodies stay untouched."),
+    ("Resize a whole part", "measure_bodies -> stretch (axis, new_size or change, keep) -> check_design -> "
+     "measure_bodies", "One call per resize; end pieces slide whole. Never body by body."),
     ("Soft / upholstered pieces", "soft_block (cushions); profile_loft (padded profiles); subd_start -> "
      "subd_loop_cut -> subd_move -> subd_crease -> subd_finish (tub shells)", "All loops before lifting."),
     ("Free-form surfaces", "curve_3d / cross_curve -> surface_patch / extrude_surface / skin_surface -> "

@@ -849,3 +849,17 @@ rings in captures are display seams where overlapping rings meet, present in sou
   "follow" only because they were applied after the target had moved.
 - An impossible target (end face -> a perpendicular plane): COM error -2147220995 "Object is not connected", body
   unchanged.
+
+## G50. One SyncLinearMove moves faces of SEVERAL design bodies ([LIVE], 2026-12-04, online unsaved parts)
+`explore/stretch_probe.py`, `tests/live/live_stretch.py` (10/10). The user's whole-part resize (video 2026-12-04):
+box-select one end in a side view (15 faces of all bodies), Steering Wheel, drag the axis arrow, type the distance;
+then the other end.
+- `Model.SyncLinearMove(n, faces, ...)` accepts faces of OTHER design bodies too, called on ANY of their models
+  (FRONT's or CLEAT's: same result). One call per end: separate pieces whose faces all moved slide whole (volume
+  exact, one piece of a two-piece body too), a body with faces across the cut stretches (a 45 deg miter face past
+  the cut keeps its angle, the long faces trim), 0.7 s for 3 bodies.
+- Moving the faces of a piece ONE BY ONE instead (panel chat 2026-12-04, before stretch existed): a miter face moved
+  first makes the piece grow along the miter's other directions (2" -> 8" deep, 31" -> 43" tall) until its inner
+  and outer faces follow; correct at the end but alarming to watch. Move all faces past the cut together.
+- profile_body turns a straight-sided outline into ONE spline side face (1937 points for a 4-corner miter
+  outline): no separate end faces to pick. Use sketch_from_points (polygon) + extrude for flat faces.
