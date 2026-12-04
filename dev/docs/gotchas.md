@@ -881,3 +881,10 @@ library and go into a part with Home > Clipboard > Part Copy.
 - The cache holds only files SE downloaded (opened / templates): 33 part files on 2026-12-04, no library. Finding or
   downloading a library item needs `app.SolidEdgeTCE` (hard ban) - so the user opens the item from Teamcenter
   (or it is already cached) and the server copies it by its cache path / open document name.
+- `explore/part_copy_open_probe.py`: a source that is OPEN in Solid Edge works too (PARTNO.par, 1.1 s). A
+  25-body source arrives as ONE design body named after the source's first body ("STONE TOP", 2 shells), same
+  envelope and volume as the source = it lands at the source's own coordinates. SyncRotate of that body about an
+  axis through the origin = right-hand rule (+90 about +z: x' = -y, y' = x).
+- DECISION (user 2026-12-04): no part_copy tool and no Teamcenter library access. The user pulls standard parts into
+  the model with Solid Edge's Part Copy; the server only places the new body (move_faces whole_body / edit_body,
+  both verified on a Part Copy body above). The recipe lives in the user's casegoods skill.

@@ -184,7 +184,7 @@ Hard bans found in Phase 0:
 
 Cancelled / dropped (don't build or propose): tilted-box add_panel angle, per-body properties, batch export,
 tapped holes / threads, extrude thin-wall option, ordered/hybrid parts, BlueSurf 3+ sections, Extend surface
-(API limit), Thinwalls.Add with open faces (crashes SE). On hold: read-only Teamcenter queries.
+(API limit), Thinwalls.Add with open faces (crashes SE), a part_copy tool / Teamcenter library search (user 2026-12-04: the user pulls standard parts in with Part Copy, the server only places them; G51). On hold: read-only Teamcenter queries.
 
 ## mcp 2.x notes (installed 2.3.0)
 
