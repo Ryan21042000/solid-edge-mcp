@@ -46,8 +46,10 @@ SE MCP/
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
 - Version control: local git repo at `SE MCP\` (branch main, first commit 2026-11-30). Git = Portable Git at
   `C:\Users\tadoan\AppData\Local\Programs\Git\cmd\git.exe` (on the user PATH; older shells need the full path).
-  Commit after each finished step. No remote: never push to GitHub without the user's explicit OK (company code;
-  drawings never).
+  Commit after each finished step. Backup remote `origin` = PRIVATE GitHub repo
+  https://github.com/Ryan21042000/solid-edge-mcp (first push 2026-12-04, user's request). Push only when the user
+  asks (company code; drawings never; keep the repo private). Pushing from this tool's shell needs
+  `$env:GCM_INTERACTIVE='auto'` (the shell sets `never`); the GitHub login is cached in Git Credential Manager.
 
 ## Safety rules (non-negotiable, from the plan)
 
