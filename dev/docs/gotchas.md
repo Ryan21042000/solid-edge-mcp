@@ -888,3 +888,22 @@ library and go into a part with Home > Clipboard > Part Copy.
 - DECISION (user 2026-12-04): no part_copy tool and no Teamcenter library access. The user pulls standard parts into
   the model with Solid Edge's Part Copy; the server only places the new body (move_faces whole_body / edit_body,
   both verified on a Part Copy body above). The recipe lives in the user's casegoods skill.
+
+## G52. Drawing dimensions on views = sheet.Dimensions.AddDistanceBetweenObjects on DVLine2d.Reference ([LIVE], 2026-12-04, unsaved draft)
+`explore/draft_dims_probe.py` (read pass + add), `draft_dims_axis.py`, `draft_dims_place.py`. User: "I have an
+unsaved draft opened. give it some overall dimensions" (Draft9: front / top / right views of PARTNO at 1:7).
+- View edges: `DrawingView.DVLines2d` (also DVArcs2d, DVCircles2d, DVBSplineCurves2d, DVEllipses2d ...).
+  `DVLine2d.GetStartPoint()` / `GetEndPoint()` = VIEW coordinates; `DrawingView.ViewToSheet(x, y)` -> sheet metres.
+  Extremes over the line end points / ScaleFactor matched the model exactly (20.125 x 20 x 24 in). A view's extreme
+  may be an arc or spline (right view: a drawer pull), not a line: then use another view (the top view had a line).
+- `sheet.Dimensions.AddDistanceBetweenObjects(l1.Reference, x1, y1, 0, False, l2.Reference, x2, y2, 0, False)`
+  (x, y = pick points in sheet metres on each line; the line OBJECT itself fails, use `.Reference`). It measures
+  HORIZONTALLY by default - also between two horizontal lines (gave the x offset of the pick points: 1.06 in for a
+  24 in height). `Dimension.MeasurementAxisDirection = True` = vertical (24.0 in); MeasurementAxis and
+  MeasurementAxisEx (1/2/3) change nothing.
+- Placement: `Dimension.TrackDistance` (metres) moves the dimension line; key points with type 1
+  (`GetKeyPoint(i)` -> x, y, z, ?, type) are the dimension-line ends. Sign: -1 for all three here (more track = line
+  moves toward -y for a horizontal dimension picked at the top ends, toward -x for a vertical one picked at the left
+  ends); solve it with one test step. Default track is small (2 mm, inside the view) or odd (43 mm).
+- Value = model size (scale applied), metres. Text format comes from the draft's dimension style (fractions:
+  "20 1/8"). No Update / UpdateAll needed; the views stayed up to date.
