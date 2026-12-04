@@ -1,4 +1,4 @@
-# Register the Solid Edge chat add-in for THIS USER only (HKCU, no admin). Close Solid Edge first.
+﻿# Register the Solid Edge chat add-in for THIS USER only (HKCU, no admin). Close Solid Edge first.
 # Copies the built dll to C:\SE_AddIn (the dll path must have no spaces) and writes the COM + Solid Edge add-in keys
 # the way Solid Edge's own add-ins are registered (Implemented Category = Solid Edge AddIn, Environment Categories).
 # Undo: unregister.ps1
@@ -27,7 +27,7 @@ $root = "HKCU:\Software\Classes\CLSID\$clsid"
 New-Item -Force $root | Out-Null
 Set-ItemProperty $root "(default)" $progId
 Set-ItemProperty $root "AutoConnect" 1 -Type DWord
-Set-ItemProperty $root "409" "Claude Chat (SE MCP)"
+Set-ItemProperty $root "409" "Solid Edge Helper Agent"
 $inproc = "$root\InprocServer32"
 New-Item -Force $inproc | Out-Null
 Set-ItemProperty $inproc "(default)" "mscoree.dll"
@@ -39,7 +39,7 @@ Set-ItemProperty $inproc "CodeBase" ("file:///" + $dll.Replace("\", "/"))
 New-Item -Force "$root\ProgId" | Out-Null
 Set-ItemProperty "$root\ProgId" "(default)" $progId
 New-Item -Force "$root\Summary" | Out-Null
-Set-ItemProperty "$root\Summary" "409" "Claude chat panel for Solid Edge"
+Set-ItemProperty "$root\Summary" "409" "Solid Edge Helper Agent - Claude chat panel for Solid Edge"
 New-Item -Force "$root\Implemented Categories\{26B1D2D1-2B03-11D2-B589-080036E8B802}" | Out-Null   # Solid Edge AddIn
 New-Item -Force "$root\Implemented Categories\{62C8FE65-4EBB-45E7-B440-6E39B2CDBF29}" | Out-Null   # .NET category
 # environments, as Solid Edge's own 3D Print add-in lists them (part / assembly / draft / synchronous ...)
