@@ -22,7 +22,8 @@ POLICY: dict[str, dict[str, Any]] = {
         "templates": "Teamcenter-stored templates (Solid Edge's local copy in the SEEC cache)",
         "new_part": "created from a Teamcenter-stored template, kept UNSAVED in memory; returns its name (e.g. 'Part4')",
         "server_may_modify": "parts that have never been saved (new_part's or ones the user opened as new); a "
-                             "saved / Teamcenter part only after the user allows it (allow_editing)",
+                             "checked-out saved / Teamcenter part after the user's one yes per Solid Edge "
+                             "session (allow_editing)",
         "saving": "the user saves (into Teamcenter) and closes; the server never does",
         "allowed": {"new_part": True, "modify": True, "save": False, "close": False, "file_properties": False,
                     "export": False},

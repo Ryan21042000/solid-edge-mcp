@@ -10,8 +10,9 @@ ONLINE (Teamcenter on): new_part creates the part IN MEMORY from a Teamcenter-st
 ("saving documents is my responsibility", user). Write tools may modify such a part while it is still UNSAVED
 and was created by this server process. Saving, closing, file properties and export are refused online. Once
 the user saves it (into Teamcenter) it has a path under the SEEC cache and every write tool refuses it, unless
-the user allowed editing that part (allow_editing, user decision 2026-12-02): then "modify" only, in memory; the
-server still never saves, checks in / out or revises.
+the user allowed editing saved parts (allow_editing, user decision 2026-12-02; since 2026-12-04 ONE yes per
+Solid Edge session covers every checked-out part): then "modify" only, in memory; the server still never saves,
+checks in / out or revises.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from . import environment
-from .paths import LOG_DIR
+from .paths import DATA_DIR, LOG_DIR
 
 SE_VERSION_KEY = r"Software\Siemens\Solid Edge\Version 226"
 DEFAULT_SCRATCH = Path(os.environ.get("SE_MCP_SCRATCH", r"C:\SE_MCP_Scratch"))
@@ -138,23 +139,39 @@ def is_unsaved_part(doc: Any) -> bool:
         return False
 
 
-# ---- edit permission for saved / Teamcenter parts (user decision 2026-12-02) ---------------------------------
-# ONLINE, a SAVED part (a Teamcenter file the user opened and checked out) may be modified once the user has said
-# yes: allow_editing records the grant here, COM thread only, lower-case FullName -> the document object. Only
-# "modify" (geometry / bodies in memory). Saving, check-in / check-out and every other Teamcenter operation stay the
-# user's job; the grant ends when the document closes, the server restarts, or allow_editing(allow=False).
-_EDIT_GRANTS: dict[str, Any] = {}
+# ---- edit permission for saved / Teamcenter parts -------------------------------------------------------------
+# User decision 2026-12-02: ONLINE, a SAVED part (a Teamcenter file the user opened and checked out) may be modified
+# once the user has said yes (allow_editing). Widened 2026-12-04 ("only ask once for the current session"): ONE yes
+# covers every checked-out saved part until Solid Edge closes, in every chat (each chat runs its own server
+# process, so the grant lives in a file, tied to the Solid Edge process: id + start time). Only "modify" (geometry /
+# bodies in memory); saving, check-in / check-out and every other Teamcenter operation stay the user's job. The
+# grant ends when Solid Edge closes or with allow_editing(allow=False).
+EDIT_GRANT_FILE = DATA_DIR / "edit_grant.json"
+EDIT_CONFIRM = "EDIT SAVED PARTS"
+_SE_STARTS: dict[int, str] = {}
 
 
-def _grant_key(doc: Any) -> str:
-    return str(doc.FullName or doc.Name).lower()
+def solid_edge_session_id(app: Any) -> str:
+    """'<process id>@<process start time>' of the attached Solid Edge: one id per Solid Edge run."""
+    import win32api
+    import win32process
+    pid = int(app.ProcessID)
+    if pid not in _SE_STARTS:
+        handle = win32api.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        try:
+            _SE_STARTS[pid] = win32process.GetProcessTimes(handle)["CreationTime"].isoformat()
+        finally:
+            win32api.CloseHandle(handle)
+    return f"{pid}@{_SE_STARTS[pid]}"
 
 
-def edit_problem(app: Any, doc: Any) -> str | None:
-    """Why allow_editing can't grant `doc` (None = it can)."""
+def edit_problem(app: Any, doc: Any | None = None) -> str | None:
+    """Why the write tools can't edit saved `doc` under a grant (None = they can); doc None = the environment only."""
     if environment.current(app) != environment.ONLINE:
         return ("allow_editing is for Teamcenter mode (ONLINE). Offline, Save As into "
                 f"{DEFAULT_SCRATCH} to work on a copy.")
+    if doc is None:
+        return None
     try:
         if int(doc.Type) not in _UNSAVED_PART_TYPES:
             return f"'{doc.Name}' is not a part document; only parts can be edited."
@@ -171,35 +188,35 @@ def edit_problem(app: Any, doc: Any) -> str | None:
     return None
 
 
-def grant_edit(doc: Any) -> None:
-    _EDIT_GRANTS[_grant_key(doc)] = doc
+def grant_edit(app: Any, first_document: str | None = None) -> dict:
+    """Record the user's yes for this Solid Edge session (every server process / chat sees it)."""
+    grant = {"solid_edge_session": solid_edge_session_id(app), "granted_at": dt.datetime.now().isoformat(),
+             "first_document": first_document}
+    EDIT_GRANT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    EDIT_GRANT_FILE.write_text(json.dumps(grant), encoding="utf-8")
+    return grant
 
 
-def revoke_edit(doc: Any) -> bool:
-    return _EDIT_GRANTS.pop(_grant_key(doc), None) is not None
-
-
-def has_edit_grant(doc: Any) -> bool:
-    """True if the user allowed editing this (saved) part in this server process and it is still the same open
-    document (IUnknown identity)."""
+def revoke_edit() -> bool:
     try:
-        key = _grant_key(doc)
-    except Exception:  # noqa: BLE001
+        EDIT_GRANT_FILE.unlink()
+        return True
+    except FileNotFoundError:
         return False
-    stored = _EDIT_GRANTS.get(key)
-    if stored is None:
-        return False
+
+
+def edit_grant(app: Any) -> dict | None:
+    """The grant if the user allowed editing saved parts in THIS Solid Edge session (a grant from an earlier
+    Solid Edge run doesn't count)."""
     try:
-        same = stored._oleobj_ == doc._oleobj_
-    except Exception:  # noqa: BLE001  (closed / disconnected)
-        same = False
-    if not same:
-        _EDIT_GRANTS.pop(key, None)
-    return same
+        grant = json.loads(EDIT_GRANT_FILE.read_text(encoding="utf-8"))
+        return grant if grant.get("solid_edge_session") == solid_edge_session_id(app) else None
+    except Exception:  # noqa: BLE001  (no file, unreadable, no Solid Edge process)
+        return None
 
 
-def granted_documents() -> list[str]:
-    return sorted(_EDIT_GRANTS)
+def has_edit_grant(app: Any) -> bool:
+    return edit_grant(app) is not None
 
 
 def _offline_doc_problem(doc: Any) -> str | None:
@@ -220,7 +237,7 @@ def _offline_doc_problem(doc: Any) -> str | None:
 def server_may_modify(env: str, doc: Any) -> bool:
     """Whether the write tools may change `doc` in environment `env` (for reporting; guards use require_scratch)."""
     try:
-        if env == environment.ONLINE and has_edit_grant(doc):
+        if env == environment.ONLINE and has_edit_grant(doc.Application) and edit_problem(doc.Application, doc) is None:
             return True
         return is_tc_new_doc(doc) or is_unsaved_part(doc) or (env != environment.ONLINE
                                                                and _offline_doc_problem(doc) is None)
@@ -238,11 +255,15 @@ def require_scratch(app: Any, doc: Any, action: str = "modify", tool: str | None
     if env == environment.ONLINE:
         if is_tc_new_doc(doc) or is_unsaved_part(doc):
             return str(doc.Name)
-        if action == "modify" and has_edit_grant(doc):
+        if action == "modify" and has_edit_grant(app):
+            problem = edit_problem(app, doc)
+            if problem:
+                raise WriteRefused(problem)
             return doc.FullName or str(doc.Name)
         raise WriteRefused(f"{environment.POLICY[env]['label']}: '{doc.Name}' is a saved (Teamcenter) file. Ask the "
-                           "user whether you may edit it; only after they say yes, call allow_editing(document=..., "
-                           "confirm='EDIT <document name>'). Or open a new part (or call new_part) to work in.")
+                           "user ONCE whether you may edit saved parts in this Solid Edge session; only after they "
+                           f"say yes, call allow_editing(confirm='{EDIT_CONFIRM}', document=...). One yes covers "
+                           "every checked-out part until Solid Edge closes. Or open a new part (or call new_part).")
     if action == "modify" and is_unsaved_part(doc):
         return str(doc.Name)
     problem = _offline_doc_problem(doc)

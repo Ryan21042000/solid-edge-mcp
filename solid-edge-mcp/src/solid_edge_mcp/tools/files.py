@@ -50,29 +50,37 @@ async def export(document: str, format: str, file_name: str | None = None) -> di
 
 
 @mcp.tool(annotations=WRITE)
-async def allow_editing(document: str, confirm: str, allow: bool = True) -> dict:
-    """ONLINE (Teamcenter mode) only: let the write tools change a SAVED part - a Teamcenter file the user opened
-    and checked out. Call it ONLY after the user explicitly said yes in this conversation to editing that part;
-    never on your own. confirm must be "EDIT <document name>" (the name get_active_document / the refusal shows).
+async def allow_editing(confirm: str = "", document: str | None = None, allow: bool = True) -> dict:
+    """ONLINE (Teamcenter mode) only: let the write tools change SAVED parts - Teamcenter files the user opened
+    and checked out - for the rest of this Solid Edge session. ONE yes covers every checked-out part until Solid
+    Edge closes, in this chat and later ones: ask the user once ("May I edit saved parts in this Solid Edge
+    session? Changes stay in memory; you save / check in."), never per part or per edit, and don't ask again
+    while get_session_info shows saved_part_editing "allowed". Call it ONLY after the user explicitly said yes;
+    never on your own. confirm must be "EDIT SAVED PARTS". document (optional) = the part you want to edit first:
+    reported if it can't be edited yet (read-only = not checked out: the user checks it out first).
     Changes stay in memory: saving, check-in / check-out and revising remain the user's job (the server never
-    does them). The permission lasts until the part is closed or the server restarts; allow=false withdraws it.
-    A part open read-only (not checked out) is refused: the user checks it out first."""
-    args = {"document": document, "confirm": confirm, "allow": allow}
+    does them). allow=false withdraws the permission (no confirm needed)."""
+    args = {"confirm": confirm, "document": document, "allow": allow}
 
     def job(app: Any) -> dict:
-        doc = resolve_document(app, document)
-        name = str(doc.Name)
         if not allow:
-            return {"document": name, "allowed": False, "withdrawn": safety.revoke_edit(doc)}
-        if confirm.strip().lower() != f"edit {name}".lower():
-            raise safety.WriteRefused(f"confirm must be exactly 'EDIT {name}', after the user agreed to editing it.")
-        problem = safety.edit_problem(app, doc)
+            return {"allowed": False, "withdrawn": safety.revoke_edit()}
+        if confirm.strip().upper() != safety.EDIT_CONFIRM:
+            raise safety.WriteRefused(f"confirm must be exactly '{safety.EDIT_CONFIRM}', after the user agreed to "
+                                      "editing saved parts in this Solid Edge session.")
+        problem = safety.edit_problem(app)
         if problem:
             raise safety.WriteRefused(problem)
-        safety.grant_edit(doc)
-        return {"document": name, "path": doc.FullName or None, "allowed": True,
-                "note": "Edits stay in memory; the user saves / checks in. Pass this document to the write tools.",
-                "granted_documents": safety.granted_documents()}
+        doc = resolve_document(app, document) if document else None
+        name = str(doc.Name) if doc is not None else None
+        grant = safety.grant_edit(app, name)
+        out = {"allowed": True, "scope": "every checked-out saved part until Solid Edge closes (all chats)",
+               "granted_at": grant["granted_at"],
+               "note": "Edits stay in memory; the user saves / checks in. Pass the document to the write tools."}
+        if doc is not None:
+            out["document"] = name
+            out["document_problem"] = safety.edit_problem(app, doc)
+        return out
     return await _write(job, "allow_editing", args)
 
 

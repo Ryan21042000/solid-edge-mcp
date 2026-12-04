@@ -81,7 +81,10 @@ namespace SeChatAddIn
             "You are running inside a docked chat panel in Solid Edge. The user sees only your text replies in a " +
             "narrow panel: keep them short and plain. Tool calls are shown as one line each. The AskUserQuestion " +
             "tool doesn't work in this panel: never stop to ask - choose a sensible default, go on, and say what you " +
-            "chose; if you truly can't go on, ask in plain text and end your reply.";
+            "chose; if you truly can't go on, ask in plain text and end your reply. Editing a SAVED (Teamcenter) " +
+            "part: the panel shows the user an Allow / Deny card for allow_editing, and that card IS the one " +
+            "question - don't ask in text first; call allow_editing(confirm=\"EDIT SAVED PARTS\", document=...) " +
+            "and go on if allowed. One yes lasts until Solid Edge closes (all chats).";
 
         public string WorkingDirectory = Environment.GetEnvironmentVariable("SE_CHAT_CWD") ?? @"C:\RYAN\Design Engineer";
         public string SessionId { get; private set; }
@@ -499,7 +502,8 @@ namespace SeChatAddIn
 
         // Tools that always show Allow / Deny although "mcp__solid-edge" is allowed (an "ask" rule wins over allow;
         // verified 2026-12-02: the call goes to the stdio permission prompt). allow_editing = edit a saved /
-        // Teamcenter part (server 0.8.0): the user's yes in the panel.
+        // Teamcenter part (server 0.8.0): the user's yes in the panel; since server 0.9.1 one yes per Solid Edge
+        // session (all saved parts, all chats), so the card shows once until Solid Edge closes.
         private static readonly string[] AskAlways = { "mcp__solid-edge__allow_editing" };
 
         private static string AskSettingsFile()
@@ -636,8 +640,10 @@ namespace SeChatAddIn
                         if ((Str(req, "tool_name") ?? "").EndsWith("__allow_editing") &&
                             req.TryGetValue("input", out var ain) && ain is Dictionary<string, object> ad)
                             what = (ad.TryGetValue("allow", out var al) && al is bool ab && !ab)
-                                ? $"Stop editing {Str(ad, "document")}."
-                                : $"Edit the saved part {Str(ad, "document")}. Changes stay in memory: you save and check in.";
+                                ? "Stop editing saved parts."
+                                : "Edit saved (checked-out) parts until Solid Edge closes" +
+                                  (Str(ad, "document") is string d0 && d0.Length > 0 ? $", starting with {d0}" : "") +
+                                  ". Changes stay in memory: you save and check in. Asked once per Solid Edge session.";
                         Emit("info", $"Claude asks to use {tool}: {what}");
                         try { PermissionAsked?.Invoke(rid, Pretty(Str(req, "tool_name")), what); }
                         catch (Exception ex) { Log.Error("PermissionAsked handler", ex); }

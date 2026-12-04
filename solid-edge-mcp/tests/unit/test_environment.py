@@ -47,46 +47,73 @@ def test_refusal_names_the_way_out():
     assert "OFFLINE" in msg and "'export'" in msg
 
 
-# ---- allow_editing (user decision 2026-12-02): saved / Teamcenter parts, online, after the user's yes ----
+# ---- allow_editing: saved / Teamcenter parts, online, after the user's yes (2026-12-02); since 2026-12-04 ONE yes
+# per Solid Edge session (a grant file tied to the Solid Edge process) covers every checked-out part, all chats ----
 import pytest  # noqa: E402
 
 from solid_edge_mcp.core import safety  # noqa: E402
 
-
-class _Ole:
-    pass
-
-
-class _Doc:
-    def __init__(self, full=r"C:\Users\x\AppData\Roaming\Siemens\Solid Edge\SEEC\a\123.par", read_only=False):
-        self.FullName, self.Path = full, full.rsplit("\\", 1)[0]
-        self.Name, self.Type, self.ReadOnly = full.rsplit("\\", 1)[1], 1, read_only
-        self._oleobj_ = _Ole()
-
-
 TC = _App("Solid Edge 2026 - Teamcenter")
 
 
-def test_saved_part_refused_online_until_granted():
+class _Doc:
+    def __init__(self, full=r"C:\Users\x\AppData\Roaming\Siemens\Solid Edge\SEEC\a\123.par", read_only=False,
+                 dtype=1):
+        self.FullName, self.Path = full, full.rsplit("\\", 1)[0]
+        self.Name, self.Type, self.ReadOnly = full.rsplit("\\", 1)[1], dtype, read_only
+        self.Application = TC
+
+
+@pytest.fixture
+def se_session(tmp_path, monkeypatch):
+    """A fake Solid Edge run: grant file in tmp, session id switchable (= Solid Edge restarted)."""
+    run = {"id": "100@2026-12-04T08:00:00"}
+    monkeypatch.setattr(safety, "EDIT_GRANT_FILE", tmp_path / "edit_grant.json")
+    monkeypatch.setattr(safety, "solid_edge_session_id", lambda app: run["id"])
+    return run
+
+
+def test_saved_part_refused_online_until_granted(se_session):
     doc = _Doc()
     with pytest.raises(safety.WriteRefused, match="allow_editing"):
         safety.require_scratch(TC, doc)
     assert safety.edit_problem(TC, doc) is None
-    safety.grant_edit(doc)
-    try:
-        assert safety.require_scratch(TC, doc) == doc.FullName
-        for action in ("save", "close", "file_properties", "export"):   # the grant is "modify" only
-            with pytest.raises(safety.WriteRefused):
-                safety.require_scratch(TC, doc, action)
-        other = _Doc()                                       # same path, another document object -> no grant
+    safety.grant_edit(TC, doc.Name)
+    assert safety.require_scratch(TC, doc) == doc.FullName
+    other = _Doc(r"C:\Users\x\AppData\Roaming\Siemens\Solid Edge\SEEC\b\456.par")   # one yes covers every part
+    assert safety.require_scratch(TC, other) == other.FullName
+    assert safety.server_may_modify(env.ONLINE, other)
+    for action in ("save", "close", "file_properties", "export"):   # the grant is "modify" only
         with pytest.raises(safety.WriteRefused):
-            safety.require_scratch(TC, other)
-    finally:
-        safety.revoke_edit(doc)
+            safety.require_scratch(TC, doc, action)
+    assert safety.revoke_edit()
     with pytest.raises(safety.WriteRefused):
         safety.require_scratch(TC, doc)
 
 
+def test_grant_ends_when_solid_edge_restarts(se_session):
+    safety.grant_edit(TC)
+    assert safety.has_edit_grant(TC)
+    se_session["id"] = "200@2026-12-04T13:00:00"       # another Solid Edge run
+    assert not safety.has_edit_grant(TC)
+    with pytest.raises(safety.WriteRefused, match="allow_editing"):
+        safety.require_scratch(TC, _Doc())
+
+
+def test_grant_still_refuses_read_only_and_non_parts(se_session):
+    safety.grant_edit(TC)
+    with pytest.raises(safety.WriteRefused, match="checks it out"):
+        safety.require_scratch(TC, _Doc(read_only=True))
+    with pytest.raises(safety.WriteRefused, match="not a part"):
+        safety.require_scratch(TC, _Doc(r"C:\x\SEEC\a\1.asm", dtype=3))
+    assert not safety.server_may_modify(env.ONLINE, _Doc(read_only=True))
+
+
 def test_grant_refused_offline_and_read_only():
     assert "ONLINE" in safety.edit_problem(_App("Solid Edge 2026"), _Doc())
+    assert "ONLINE" in safety.edit_problem(_App("Solid Edge 2026"))
     assert "checks it out" in safety.edit_problem(TC, _Doc(read_only=True))
+
+
+def test_no_grant_file_means_no_grant(se_session):
+    assert safety.edit_grant(TC) is None and not safety.revoke_edit()

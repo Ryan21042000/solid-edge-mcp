@@ -131,7 +131,7 @@ holds the rules). `get_session_info` reports which one is active, and every writ
 | Detected by | title bar shows "Teamcenter" | anything else |
 | Templates (`list_templates`) | Teamcenter-stored (Solid Edge's local copy, `SEEC\...\Admin\Solid Edge Templates`) | local, `C:\Solid Edge 2026\Template` |
 | `new_part` | part kept **unsaved** in memory, returns its name ("Part4") | saved at once in `C:\SE_MCP_Scratch`, returns the path |
-| Server may change | unsaved parts; a saved / Teamcenter part (checked out) only after you allow it (`allow_editing`) | only files in `C:\SE_MCP_Scratch` |
+| Server may change | unsaved parts; saved / Teamcenter parts (checked out) after you allow it once per Solid Edge session (`allow_editing`) | only files in `C:\SE_MCP_Scratch` |
 | Save / close | **you** (you save into Teamcenter) | `save_scratch` / `close_scratch` |
 | `export`, `set_file_property` | refused | available |
 | Read tools | every open document, Teamcenter files included | same |

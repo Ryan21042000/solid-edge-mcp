@@ -68,10 +68,12 @@ come from the user or the client's skills, not from the server.
     user opened themselves (e.g. the one open while they chat with you) - use that one instead of a new_part.
     Saving and closing are the USER's job (they save into Teamcenter): never offer to save or close.
     save_scratch, close_scratch, set_file_property and export are refused online. Once the user saves the
-    part it is a Teamcenter file and the write tools refuse it - UNLESS the user allows editing it: ask them
-    first ("May I edit <name>? Changes stay in memory; you save / check in."), and only after a clear yes call
-    allow_editing(document, confirm="EDIT <name>"). The part must be checked out (not read-only). Never call
-    allow_editing without that yes, and never save, check in or check out.
+    part it is a Teamcenter file and the write tools refuse it - UNLESS the user allows editing saved parts:
+    ask them ONCE ("May I edit saved parts in this Solid Edge session? Changes stay in memory; you save /
+    check in."), and only after a clear yes call allow_editing(confirm="EDIT SAVED PARTS", document=<part>).
+    One yes covers every checked-out part until Solid Edge closes, in later chats too: get_session_info shows
+    saved_part_editing; while it says "allowed", don't ask again. A part must be checked out (not read-only).
+    Never call allow_editing without that yes, and never save, check in or check out.
   * OFFLINE = Teamcenter off: new_part uses a local template and saves the part at once in the scratch folder
     (C:\\SE_MCP_Scratch by default); it returns the full path. The write tools change scratch files and parts
     that have never been saved (a new part the user opened).

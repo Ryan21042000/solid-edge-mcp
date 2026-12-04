@@ -2,6 +2,18 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.9.1 - 2026-12-04
+- `allow_editing` asks ONCE per Solid Edge session (user 2026-12-04: "only ask once for the current session"):
+  one yes covers every checked-out saved / Teamcenter part until Solid Edge closes, in every chat (each chat runs
+  its own server process). The grant lives in `<data>\edit_grant.json`, tied to the Solid Edge process (id + start
+  time), so a new Solid Edge run asks again. New call: `allow_editing(confirm="EDIT SAVED PARTS", document=...)`
+  (document optional, only checked and reported); `allow=false` withdraws it. Each write still refuses read-only
+  (not checked out) parts and non-part documents; still "modify" only, never save / check in / check out.
+- `get_session_info` (online) reports `saved_part_editing` ("allowed until Solid Edge closes" / "not allowed yet"),
+  so a new chat knows not to ask again.
+- Add-in 0.8.2 (built, install when Solid Edge is closed): the Allow / Deny card is the one question (no extra
+  question in the chat) and its text says "until Solid Edge closes".
+
 ## 0.9.0 - 2026-12-03
 74 tools.
 - New `replace_face` (Solid Edge Replace Face): extend or trim a face of a body UP TO a face of another body (an

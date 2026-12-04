@@ -6,7 +6,8 @@ import os
 from typing import Any
 
 from ..core import environment
-from ..core.safety import DEFAULT_SCRATCH, is_tc_new_doc, is_under, server_may_modify, teamcenter_hints
+from ..core.safety import (DEFAULT_SCRATCH, edit_grant, is_tc_new_doc, is_under, server_may_modify,
+                           teamcenter_hints)
 from ..core.util import enum_name, items, safe
 
 DOC_TYPES = {
@@ -83,14 +84,19 @@ def session_info(app: Any) -> dict:
         d["active"] = bool(active_full) and d["full_path"] == active_full
         out.append(d)
     env = environment.from_caption(caption)
-    return {
+    info = {
         "version": app.Version,
         "caption": caption,
         "environment": env,
         "environment_rules": environment.describe(env),
-        "document_count": len(out),
-        "documents": out,
     }
+    if env == environment.ONLINE:   # one yes per Solid Edge session (allow_editing)
+        grant = edit_grant(app)
+        info["saved_part_editing"] = (f"allowed until Solid Edge closes (since {grant['granted_at'][:16]})" if grant
+                                      else "not allowed yet: ask the user once, then allow_editing")
+    info["document_count"] = len(out)
+    info["documents"] = out
+    return info
 
 
 def document_details(app: Any, doc: Any) -> dict:

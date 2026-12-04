@@ -59,9 +59,12 @@ SE MCP/
    **User decision 2026-12-01 (chat panel): also ANY part that has never been saved** (no file: a new part the user
    opened). Saved files and Teamcenter files stay off-limits (`safety.is_unsaved_part`).
    **User decision 2026-12-02 (server 0.8.0): ONLINE, a saved / Teamcenter part (checked out, not read-only) may be
-   modified after the user's explicit yes** = `allow_editing(document, confirm="EDIT <name>")`: per open document,
-   in memory, "modify" only (`safety.has_edit_grant`). The server still never saves, checks in / out or revises;
-   the chat panel always shows Allow / Deny for allow_editing (an "ask" rule in panel_settings.json).
+   modified after the user's explicit yes** = `allow_editing(confirm="EDIT SAVED PARTS", document=...)`. **Since
+   2026-12-04 (0.9.1, user: "only ask once for the current session") ONE yes per Solid Edge session** covers every
+   checked-out saved part in every chat until Solid Edge closes (grant file `<data>\edit_grant.json` tied to the SE
+   process id + start time; `safety.edit_grant`); each write still refuses read-only / non-part docs. In memory,
+   "modify" only. The server still never saves, checks in / out or revises; the chat panel shows Allow / Deny for
+   allow_editing (an "ask" rule in panel_settings.json) and, from add-in 0.8.2, that card is the only question.
 4. Every tool that changes geometry or properties logs tool name, args, document path and timestamp to `<data>\logs\actions.log`.
 5. If unsure whether a call modifies data, treat it as a write and ask the user.
 
@@ -143,8 +146,12 @@ Hard bans found in Phase 0:
   **0.7.0 LOADED (reconnected 2026-12-01): 72 tools** = + move_faces (the Steering
   Wheel, se/steering.py, G48); live_move_faces 10/10 offline. Add-in 0.4.0 installed 2026-12-01 (docked EdgeBar +
   start-screen window).
+  **0.9.1 2026-12-04: allow_editing once per Solid Edge session (all saved parts, all chats); get_session_info
+  saved_part_editing; unit 56 pass; live check of the grant against the running SE (temp grant file) OK; not yet
+  tried on a real checked-out part. NOT YET LOADED (needs /mcp reconnect / new panel chat). Add-in 0.8.2 built
+  (card = the one question), NOT installed (install with SE closed).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
-  plane, G49); live_replace_face 12/12 online. NOT YET LOADED (needs /mcp reconnect / new panel chat).**
+  plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
   offline.** Panel steering test 2026-12-02 (0.8.0): 10/10 steps exact, the hole needed the user's selection.
   **0.8.0 written 2026-12-02, NOT YET LOADED (needs /mcp reconnect / new panel chat): 73 tools** = + allow_editing
