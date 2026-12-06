@@ -145,41 +145,82 @@ text(s, 0.6, 5.95, 12.1, 0.5, [[("The idea: ", {"bold": True, "color": AMBER}),
      ("hand the repetitive modeling to Claude; the designer keeps the decisions, the checking and the save.", {})]],
      size=16)
 
-# 3. How it works --------------------------------------------------------------------------
+# 3. What is an MCP server -------------------------------------------------------------------
 s = new_slide(notes=(
-    "About 1 min. This is a local connector between Claude and our own Solid Edge. I type in a chat panel inside "
-    "Solid Edge. Claude decides which tools to call; the server on this laptop runs them in the open Solid Edge "
-    "session, with the same commands we click: Add Body, Steering Wheel, Replace Face, holes, mirror, pattern. "
-    "It attaches to the running Solid Edge; it never starts it."))
-title(s, "How it works: a local link to our Solid Edge")
+    "About 1.5 min. MCP = Model Context Protocol, an open standard (published by Anthropic, now used by many AI "
+    "apps) for giving an AI assistant tools. An MCP server is a small program that lists its tools with a "
+    "description of each: add a body, move this face, check overlaps. Claude reads that list, picks the tool that "
+    "fits my request, fills in the values, and the server runs it and answers with the result.\n"
+    "Why: on its own Claude can only write text; it can't click in Solid Edge. The server gives it hands, but only "
+    "the tools I wrote, each with its safety checks: nothing else is reachable. And because it's a standard, the "
+    "same server works from the Claude app, Claude Code and the chat panel inside Solid Edge."))
+title(s, "What is an MCP server, and why use one")
+box(s, 0.6, 1.75, 5.6, 4.75, DARK)
+text(s, 1.0, 2.1, 4.8, 0.4, "MCP = MODEL CONTEXT PROTOCOL", size=13, bold=True, color=AMBER)
+text(s, 1.0, 2.55, 4.8, 1.3, "A standard way to give an AI assistant tools it can use", size=26, bold=True,
+     font=HEAD, color=WHITE)
+text(s, 1.0, 3.95, 4.8, 1.6,
+     "An MCP server is a small program that lists its tools: \u201Cadd a body\u201D, \u201Cmove this face\u201D, "
+     "\u201Ccheck overlaps\u201D. Claude reads the list, picks the tool that fits the request, and the server "
+     "runs it.", size=15, color=ICE)
+text(s, 1.0, 5.6, 4.8, 0.5, "Like a USB port for AI: one plug, any tool behind it.", size=15,
+     italic=True, color=WHITE)
+text(s, 6.7, 1.75, 6.0, 0.5, "Why an MCP server", size=22, bold=True, font=HEAD)
+whys = [
+    ("Claude can\u2019t click", "On its own Claude only writes text. The server gives it hands: real Solid Edge "
+                                "commands."),
+    ("We decide what it can do", "Only the 75 tools we wrote, each with its safety checks. Nothing else is "
+                                 "reachable."),
+    ("An open standard", "Works from the Claude app, Claude Code and the chat panel in Solid Edge; one server for "
+                         "all of them."),
+]
+for i, (head, body) in enumerate(whys):
+    y = 2.5 + i * 1.35
+    badge(s, 6.7, y, str(i + 1), d=0.55, size=16)
+    text(s, 7.5, y, 5.2, 0.45, head, size=18, bold=True, font=HEAD)
+    text(s, 7.5, y + 0.45, 5.2, 0.8, body, size=15, color=MUTED)
+
+# 4. How it connects -------------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 1.5 min. Follow the arrows. I type in the chat panel inside Solid Edge; the request goes to Claude. "
+    "Claude answers with a tool call, which comes back over MCP to the server running on this laptop. The server "
+    "checks the safety rules, logs the change, and drives Solid Edge through its own automation API (COM), the "
+    "same interface add-ins and macros use, with the same commands we click: Add Body, Steering Wheel, Replace "
+    "Face. The result (body names, sizes, checks, a screenshot) goes back to Claude, which tells me what it did.\n"
+    "It attaches to the Solid Edge that is already open; it never starts it. Data: the chat and those tool results "
+    "go to Claude through my login; the model files stay on this laptop and in Teamcenter."))
+title(s, "How it connects to Solid Edge")
 steps = [
     ("You", "Type in the chat panel inside Solid Edge, in words or with the drawing image"),
-    ("Claude", "Reads the request, plans the bodies, picks the tools"),
-    ("SE MCP server", "Runs on this laptop: 75 fixed tools, safety rules, action log"),
-    ("Solid Edge", "The open session: the same commands we click, built live"),
+    ("Claude", "Reads the request, plans the bodies, picks a tool and its values"),
+    ("MCP server", "On this laptop: checks the safety rules, runs the tool, logs it"),
+    ("Solid Edge", "The open session, driven through its own automation API"),
 ]
-w, gap, y = 2.75, 0.4, 2.2
+links = ["chat", "MCP", "COM API"]
+w, gap, y = 2.45, 0.767, 2.0
 for i, (head, body) in enumerate(steps):
     x = 0.6 + i * (w + gap)
     fill = AMBER if i == 2 else TINT
-    box(s, x, y, w, 2.6, fill)
+    box(s, x, y, w, 2.8, fill)
     text(s, x + 0.3, y + 0.3, w - 0.6, 0.6, head, size=22, bold=True, font=HEAD,
          color=WHITE if i == 2 else DARK)
-    text(s, x + 0.3, y + 1.0, w - 0.6, 1.5, body, size=15, color=WHITE if i == 2 else MUTED)
+    text(s, x + 0.3, y + 1.0, w - 0.6, 1.7, body, size=15, color=WHITE if i == 2 else MUTED)
     if i < 3:
-        a = s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(x + w + 0.07), Inches(y + 1.12),
-                               Inches(0.26), Inches(0.36))
+        text(s, x + w, y + 0.85, gap, 0.3, links[i], size=12, bold=True, color=SLATE, align=PP_ALIGN.CENTER)
+        a = s.shapes.add_shape(MSO_SHAPE.LEFT_RIGHT_ARROW, Inches(x + w + 0.12), Inches(y + 1.22),
+                               Inches(gap - 0.24), Inches(0.36))
         a.fill.solid()
         a.fill.fore_color.rgb = SLATE
         a.line.fill.background()
-facts = ["Everything runs on this laptop", "Attaches to the open Solid Edge; never starts it",
-         "No “run any code” tool: only its own fixed tools"]
+facts = ["Attaches to the Solid Edge already open; never starts it",
+         "Uses Solid Edge\u2019s own automation API, like add-ins do",
+         "Sends back plain results: body names, sizes, checks, a screenshot"]
 for i, f in enumerate(facts):
     x = 0.6 + i * 4.13
-    badge(s, x, 5.55, "✓", d=0.45, fill=SLATE, size=14)
-    text(s, x + 0.6, 5.55, 3.4, 0.6, f, size=15, anchor=MSO_ANCHOR.MIDDLE)
+    badge(s, x, 5.55, "\u2713", d=0.45, fill=SLATE, size=14)
+    text(s, x + 0.6, 5.45, 3.4, 0.65, f, size=15, anchor=MSO_ANCHOR.MIDDLE)
 
-# 4. Tools ---------------------------------------------------------------------------------
+# 5. Tools ---------------------------------------------------------------------------------
 s = new_slide(notes=(
     "About 1 min, don't read every tool. Point out these are the commands we already know: Add Body, Steering "
     "Wheel, Replace Face, mirror, pattern, holes. Check and read tools never change anything. Surfacing and "
@@ -202,7 +243,7 @@ for i, (head, body) in enumerate(groups):
     text(s, x + 1.1, y + 0.35, 2.5, 0.55, head, size=20, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
     text(s, x + 0.35, y + 1.05, 3.2, 1.2, body, size=14, color=MUTED)
 
-# 5. Live demo 1 ---------------------------------------------------------------------------
+# 6. Live demo 1 ---------------------------------------------------------------------------
 s = new_slide(dark=True, notes=(
     "About 7 min, live. Safe opener first (read only): open an existing part and ask 'What's in this part? List "
     "the bodies with their sizes in inches.' Read tools never change anything.\n"
@@ -222,7 +263,7 @@ text(s, 0.9, 5.7, 11.5, 0.9,
      "Bodies appear live and named like the BOM  ·  exact sizes  ·  "
      "a design check and screenshot at the end", size=18, color=WHITE)
 
-# 6. Results -------------------------------------------------------------------------------
+# 7. Results -------------------------------------------------------------------------------
 s = new_slide(notes=(
     "About 2 min. Real runs from my logs. PARTNO table: 7 bodies, 1.5 minutes from first message to checked "
     "model. PARTNO credenza: 21 bodies, 3.4 minutes. Stretch: a headboard resized from 76 to 64 inches took "
@@ -245,7 +286,7 @@ text(s, 0.6, 6.1, 12.1, 0.8,
      "Measured from the server’s action logs, December 2026. Solid Edge itself takes seconds; most of the "
      "time is Claude reading the drawing.", size=13, color=MUTED, italic=True)
 
-# 7. Live demo 2 ---------------------------------------------------------------------------
+# 8. Live demo 2 ---------------------------------------------------------------------------
 s = new_slide(dark=True, notes=(
     "About 4 min, live. Pick two or three:\n"
     "- 'Make the whole piece 64 inches wide.' (stretch: end pieces slide, panels get longer, one call, about 2 s)\n"
@@ -266,7 +307,7 @@ for i, (p, c) in enumerate(edits):
 text(s, 0.9, 5.9, 11.5, 0.6, [[("Then: ", {"bold": True, "color": AMBER}),
      ("“Check it for overlaps.”", {"italic": True})]], size=18, color=WHITE)
 
-# 8. Safety --------------------------------------------------------------------------------
+# 9. Safety --------------------------------------------------------------------------------
 s = new_slide(notes=(
     "About 3 min: the part people ask about. It never saves, checks in, checks out or revises: saving into "
     "Teamcenter stays with us. It works only on new unsaved parts; a saved, checked-out part needs my explicit "
@@ -290,7 +331,7 @@ for i, (head, body) in enumerate(rules):
     text(s, x + 1.3, y + 0.4, 4.3, 0.6, head, size=22, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
     text(s, x + 1.3, y + 1.1, 4.3, 1.1, body, size=15, color=MUTED)
 
-# 9. Status --------------------------------------------------------------------------------
+# 10. Status --------------------------------------------------------------------------------
 s = new_slide(notes=(
     "About 2 min, be honest. Under construction, used by me only: no installer, tied to my laptop. Latest full "
     "test run passed: unit 67, online 96 of 96, offline 300 of 302 (the 2 are an obsolete auto-zoom check). "
@@ -314,7 +355,7 @@ tb = text(s, 7.2, 2.8, 5.1, 3.4, [[("–  " + g, {})] for g in gaps], size=16, c
 text(s, 0.6, 6.6, 12.1, 0.5, [[("Status: ", {"bold": True, "color": AMBER}),
      ("under construction; no installer yet, runs on my laptop with my Claude login.", {})]], size=15)
 
-# 10. Ask ----------------------------------------------------------------------------------
+# 11. Ask ----------------------------------------------------------------------------------
 s = new_slide(dark=True, notes=(
     "About 1 min, then questions. Make the ask concrete: time to keep developing it on real jobs, two or three "
     "designers to try it on routine casegoods and tell me what breaks, and a check against the company AI / data "
