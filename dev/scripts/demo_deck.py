@@ -220,29 +220,39 @@ for i, f in enumerate(facts):
     badge(s, x, 5.55, "\u2713", d=0.45, fill=SLATE, size=14)
     text(s, x + 0.6, 5.45, 3.4, 0.65, f, size=15, anchor=MSO_ANCHOR.MIDDLE)
 
-# 5. Tools ---------------------------------------------------------------------------------
+# 5. What it can do today ------------------------------------------------------------------
 s = new_slide(notes=(
-    "About 1 min, don't read every tool. Point out these are the commands we already know: Add Body, Steering "
-    "Wheel, Replace Face, mirror, pattern, holes. Check and read tools never change anything. Surfacing and "
-    "subdivision exist but seating is parked, so I won't show them today."))
-title(s, "75 tools on the Solid Edge commands we use")
+    "About 1.5 min, don't read every tool. Version 0.10.0, 75 tools. Everything tagged Available is tested and has "
+    "been used on real casegoods pieces: building multi-body parts, editing in place with the commands we know "
+    "(Steering Wheel, Replace Face, stretch), mirror and pattern, design checks, reading any open part, and views "
+    "and screenshots. It works with Teamcenter on and off. Shape (surfacing and subdivision) is experimental: it "
+    "passes its tests but failed on a real sofa, so seating is parked and I won't show it today."))
+title(s, "What version 0.10.0 can do today")
 groups = [
-    ("Build", "Add Body, panels in one call, sketch + extrude, revolve, loft, sweep, holes, rounds, chamfers"),
-    ("Edit", "Steering Wheel (move / tilt / copy faces), Replace Face, stretch the whole piece, edit a body in "
-             "place"),
-    ("Repeat", "Mirror and pattern bodies or features; reference planes"),
-    ("Check", "Overall envelope, overlaps between bodies, gaps between pairs, measurements, mass"),
-    ("Read", "Bodies, features, variables, file properties, the current selection: never changes anything"),
-    ("Shape", "Surfacing and subdivision for curved parts (experimental, not in today’s demo)"),
+    ("Build", "Multi-body parts: Add Body, panels in one call, sketch + extrude, revolve, loft, sweep, holes, "
+              "rounds, chamfers, thin wall", True),
+    ("Edit", "In place, like a designer: Steering Wheel (move / tilt / copy faces), Replace Face, stretch the whole "
+             "piece, resize a body", True),
+    ("Repeat", "Mirror and pattern bodies or features; reference planes; a whole piece as one batch of steps",
+     True),
+    ("Check", "Overall envelope, real overlaps between bodies, gaps between pairs, measurements, mass", True),
+    ("Inspect", "Bodies, features, variables, properties, the selection; screenshots, rotate, show "
+                    "dimensions. Never changes anything", True),
+    ("Shape", "Surfacing and subdivision for curved and upholstered parts. Passes its tests; not yet reliable "
+              "on real seating", False),
 ]
-for i, (head, body) in enumerate(groups):
+for i, (head, body, ok) in enumerate(groups):
     col, row = i % 3, i // 3
-    x, y = 0.6 + col * 4.13, 1.75 + row * 2.6
+    x, y = 0.6 + col * 4.13, 1.6 + row * 2.55
     box(s, x, y, 3.83, 2.3, TINT)
-    badge(s, x + 0.35, y + 0.35, head[0], d=0.55, fill=SLATE if head == "Shape" else AMBER, size=16)
-    text(s, x + 1.1, y + 0.35, 2.5, 0.55, head, size=20, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
+    badge(s, x + 0.35, y + 0.35, head[0], d=0.55, fill=AMBER if ok else SLATE, size=16)
+    text(s, x + 1.1, y + 0.35, 1.5, 0.55, head, size=20, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
+    chip = box(s, x + 2.33, y + 0.47, 1.2, 0.32, WHITE if ok else SLATE, radius=0.5)
+    text(s, x + 2.33, y + 0.47, 1.2, 0.32, "Available" if ok else "Experimental", size=11, bold=True,
+         color=AMBER if ok else WHITE, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
     text(s, x + 0.35, y + 1.05, 3.2, 1.2, body, size=14, color=MUTED)
-
+text(s, 0.6, 6.85, 12.1, 0.35, "75 tools  ·  works with Teamcenter on and off  ·  synchronous parts",
+     size=12, color=MUTED, italic=True)
 # 6. Live demo 1 ---------------------------------------------------------------------------
 s = new_slide(dark=True, notes=(
     "About 7 min, live. Safe opener first (read only): open an existing part and ask 'What's in this part? List "
@@ -331,29 +341,54 @@ for i, (head, body) in enumerate(rules):
     text(s, x + 1.3, y + 0.4, 4.3, 0.6, head, size=22, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
     text(s, x + 1.3, y + 1.1, 4.3, 1.1, body, size=15, color=MUTED)
 
-# 10. Status --------------------------------------------------------------------------------
+# 10. Limits ---------------------------------------------------------------------------------
 s = new_slide(notes=(
-    "About 2 min, be honest. Under construction, used by me only: no installer, tied to my laptop. Latest full "
-    "test run passed: unit 67, online 96 of 96, offline 300 of 302 (the 2 are an obsolete auto-zoom check). "
-    "Left out on purpose: drawings and dimensions, assemblies, the Teamcenter library (I bring standard parts in "
-    "with Part Copy and Claude places them), seating and upholstery (parked, too complex for now)."))
-title(s, "Status: works for me, not ready for others")
-box(s, 0.6, 1.75, 5.9, 4.6, TINT)
-text(s, 1.0, 2.05, 5.1, 0.5, "Tested", size=22, bold=True, font=HEAD)
-tests = [("67", "unit tests pass"), ("96 / 96", "live tests, Teamcenter on"),
-         ("300 / 302", "live tests offline (2 = obsolete zoom check)")]
-for i, (num, lab) in enumerate(tests):
-    y = 2.8 + i * 1.1
-    text(s, 1.0, y, 2.4, 0.8, num, size=32, bold=True, font=HEAD, color=AMBER, anchor=MSO_ANCHOR.MIDDLE)
-    text(s, 3.55, y, 2.75, 0.8, lab, size=15, color=MUTED, anchor=MSO_ANCHOR.MIDDLE)
-box(s, 6.8, 1.75, 5.9, 4.6, DARK)
-text(s, 7.2, 2.05, 5.1, 0.5, "Not covered, on purpose", size=22, bold=True, font=HEAD, color=WHITE)
-gaps = ["Drawings and dimensions", "Assemblies",
-        "Teamcenter library: I bring parts in with Part Copy, Claude places them",
-        "Seating and upholstery: parked for now"]
-tb = text(s, 7.2, 2.8, 5.1, 3.4, [[("–  " + g, {})] for g in gaps], size=16, color=ICE, space_after=10)
-text(s, 0.6, 6.6, 12.1, 0.5, [[("Status: ", {"bold": True, "color": AMBER}),
-     ("under construction; no installer yet, runs on my laptop with my Claude login.", {})]], size=15)
+    "About 2 min, be honest. Under construction: surfacing and subdivision for seating (tests pass, a real sofa "
+    "failed, so seating is parked); editing saved Teamcenter parts after my Allow (built and tested, first real use "
+    "on 4 December); stretch (new in 0.10.0, tested, not yet on a real job); and packaging: no installer, it runs "
+    "on my laptop with my Claude login.\n"
+    "Not covered, on purpose: assemblies (it only lists the parts in one), drawings and dimensions (it only reads "
+    "drawing info), saving / check-in / check-out and the Teamcenter library (I bring standard parts in with Part "
+    "Copy, Claude places them), ordered or hybrid parts, threads and tapped holes.\n"
+    "Known limits: reading the drawing is now the slow part, about 70% of a build. Deleting loft or subdivision "
+    "bodies is unreliable (verified on extruded bodies only). A Solid Edge session open for a long time can break "
+    "lofts: restart Solid Edge. And it builds what it reads, so the designer still checks before saving.\n"
+    "Latest full test run, 4 December: 67 unit tests, 96 of 96 live online, 300 of 302 live offline (the 2 are an "
+    "obsolete auto-zoom check)."))
+title(s, "Limits: under construction and not covered")
+cols = [
+    ("Under construction", AMBER, WHITE, [
+        ("Seating shapes", "Surfacing + subdivision pass tests; a real sofa failed, so seating is parked"),
+        ("Editing saved parts", "Teamcenter parts after my Allow: tested, first real use 4 Dec"),
+        ("Stretch", "New in 0.10.0: tested, not yet on a real job"),
+        ("Packaging", "No installer: my laptop, my Claude login"),
+    ]),
+    ("Not covered, on purpose", SLATE, WHITE, [
+        ("Assemblies", "Lists the parts in one; doesn’t build or mate"),
+        ("Drawings + dimensions", "Reads drawing info only"),
+        ("Saving, Teamcenter", "No save, check-in / out or library search; Part Copy stays manual"),
+        ("Other part types", "Synchronous only: no ordered parts, no threads"),
+    ]),
+    ("Known limits", DARK, WHITE, [
+        ("Reading the drawing", "The slow part now: about 70% of a build"),
+        ("Deleting curved bodies", "Reliable on extruded bodies; loft and subdivision bodies not"),
+        ("Long sessions", "Solid Edge open for days can break lofts: restart it"),
+        ("It builds what it reads", "The designer still checks before saving"),
+    ]),
+]
+for i, (head, fill, hcolor, items) in enumerate(cols):
+    x = 0.6 + i * 4.13
+    box(s, x, 1.6, 3.83, 4.85, TINT)
+    hdr = box(s, x, 1.6, 3.83, 0.6, fill, radius=0.25)
+    text(s, x + 0.3, 1.6, 3.3, 0.6, head, size=18, bold=True, font=HEAD, color=hcolor if fill != TINT else DARK,
+         anchor=MSO_ANCHOR.MIDDLE)
+    for j, (lab, det) in enumerate(items):
+        y = 2.4 + j * 1.0
+        text(s, x + 0.3, y, 3.3, 0.3, lab, size=15, bold=True)
+        text(s, x + 0.3, y + 0.32, 3.3, 0.6, det, size=13, color=MUTED)
+text(s, 0.6, 6.7, 12.1, 0.4, [[("Tested 4 Dec 2026: ", {"bold": True, "color": AMBER}),
+     ("67 unit tests  ·  96 / 96 live with Teamcenter on  ·  300 / 302 live offline "
+      "(2 = obsolete zoom check)", {})]], size=14)
 
 # 11. Ask ----------------------------------------------------------------------------------
 s = new_slide(dark=True, notes=(
