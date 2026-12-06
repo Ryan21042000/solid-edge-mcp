@@ -318,7 +318,72 @@ for i, (p, c) in enumerate(edits):
 text(s, 0.9, 5.9, 11.5, 0.6, [[("Then: ", {"bold": True, "color": AMBER}),
      ("“Check it for overlaps.”", {"italic": True})]], size=18, color=WHITE)
 
-# 9. Safety --------------------------------------------------------------------------------
+# 9. Working with it ----------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 1.5 min. How to get good results. Give the full spec: overall size, units, thicknesses and reveals, or "
+    "attach the drawing. Use the body names from the BOM so the model matches the paperwork. On a bigger piece, "
+    "ask for the body list first and OK it before anything is built: fixing a list is cheaper than fixing a model. "
+    "To change something, describe the change; don't ask for a rebuild. Always finish with a check: overall size, "
+    "overlaps and a screenshot. And don't click in Solid Edge while it works; saving stays with you."))
+title(s, "How to get good results")
+tips = [
+    ("Give the full spec", "Overall size, units, thicknesses, reveals, or attach the drawing"),
+    ("Use the BOM names", "Named bodies keep the model in step with the paperwork"),
+    ("List first, then build", "On bigger pieces, OK the body list before any geometry"),
+    ("Edit, don\u2019t rebuild", "\u201CMove the shelf down 2 in\u201D, \u201Cmake it 64 wide\u201D"),
+    ("Always end with a check", "Overall size, overlaps between bodies, a screenshot"),
+    ("Hands off while it works", "Don\u2019t click in Solid Edge mid-build; you save at the end"),
+]
+for i, (head, body) in enumerate(tips):
+    col, row = i % 2, i // 2
+    x, y = 0.6 + col * 6.2, 1.8 + row * 1.6
+    box(s, x, y, 5.9, 1.35, TINT)
+    badge(s, x + 0.35, y + 0.37, str(i + 1), d=0.6)
+    text(s, x + 1.2, y + 0.22, 4.5, 0.45, head, size=20, bold=True, font=HEAD)
+    text(s, x + 1.2, y + 0.72, 4.5, 0.5, body, size=15, color=MUTED)
+
+# 10. Teach it ----------------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 2 min. Three layers. The server is the same for everyone: 75 fixed tools and the safety rules; a chat "
+    "can't change it. On top of it sit YOUR rules: a short file in your own workspace with standing rules that apply "
+    "to every design, like the default part template. And skills: a folder of instructions, reference sheets and "
+    "small scripts for one kind of work, for example casegoods: standard construction, thicknesses, reveals, the "
+    "order to build in. Claude loads the skill by itself when the task matches.\n"
+    "Teaching it: say the rule in plain words, 'from now on, always...'. Claude writes it into your rules or the "
+    "skill, and every later chat follows it. Example from this week: 'center the first body on the origin' became a "
+    "rule for every design, so later edits stay symmetric. Because the rules live in each designer's own workspace, "
+    "everyone can tune it to their own way of working without touching the server."))
+title(s, "Teach it your way: rules and skills")
+layers = [
+    ("Skills", "Per kind of work, e.g. casegoods: standard construction, thicknesses, build order. Loaded "
+               "automatically when the task matches", AMBER, WHITE, WHITE),
+    ("Your rules", "Standing rules for every design, in your own workspace: default template, origin, "
+                   "naming", SLATE, WHITE, WHITE),
+    ("The server", "75 fixed tools + safety rules. The same for everyone; a chat can\u2019t change it",
+     DARK, WHITE, ICE),
+]
+for i, (head, body, fill, hc, bc) in enumerate(layers):
+    y = 1.75 + i * 1.55
+    box(s, 0.6, y, 5.9, 1.35, fill)
+    text(s, 0.95, y + 0.2, 5.2, 0.4, head, size=19, bold=True, font=HEAD, color=hc)
+    text(s, 0.95, y + 0.62, 5.2, 0.7, body, size=13, color=bc)
+text(s, 6.9, 1.75, 5.8, 0.5, "How you teach it", size=22, bold=True, font=HEAD)
+steps = [
+    ("Say it once", "\u201CFrom now on, always \u2026\u201D, in plain words"),
+    ("It\u2019s written down", "Claude adds it to your rules or the skill"),
+    ("Every chat follows it", "Next build, next week, same rule"),
+]
+for i, (head, body) in enumerate(steps):
+    y = 2.45 + i * 0.95
+    badge(s, 6.9, y, str(i + 1), d=0.55, size=16)
+    text(s, 7.7, y - 0.03, 5.0, 0.4, head, size=17, bold=True, font=HEAD)
+    text(s, 7.7, y + 0.37, 5.0, 0.4, body, size=14, color=MUTED)
+box(s, 6.9, 5.35, 5.8, 0.95, TINT)
+text(s, 7.2, 5.35, 5.3, 0.95, [[("This week: ", {"bold": True, "color": AMBER}),
+     ("\u201CCenter the first body on the origin\u201D became a rule for every design.", {"italic": True})]],
+     size=15, anchor=MSO_ANCHOR.MIDDLE)
+
+# 11. Safety --------------------------------------------------------------------------------
 s = new_slide(notes=(
     "About 3 min: the part people ask about. It never saves, checks in, checks out or revises: saving into "
     "Teamcenter stays with us. It works only on new unsaved parts; a saved, checked-out part needs my explicit "
@@ -342,7 +407,7 @@ for i, (head, body) in enumerate(rules):
     text(s, x + 1.3, y + 0.4, 4.3, 0.6, head, size=22, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
     text(s, x + 1.3, y + 1.1, 4.3, 1.1, body, size=15, color=MUTED)
 
-# 10. Limits ---------------------------------------------------------------------------------
+# 12. Limits ---------------------------------------------------------------------------------
 s = new_slide(notes=(
     "About 2 min, be honest. Under construction: surfacing and subdivision for seating (tests pass, a real sofa "
     "failed, so seating is parked); editing saved Teamcenter parts after my Allow (built and tested, first real use "
@@ -391,7 +456,7 @@ text(s, 0.6, 6.7, 12.1, 0.4, [[("Tested 4 Dec 2026: ", {"bold": True, "color": A
      ("67 unit tests  ·  96 / 96 live with Teamcenter on  ·  300 / 302 live offline "
       "(2 = obsolete zoom check)", {})]], size=14)
 
-# 11. Ask ----------------------------------------------------------------------------------
+# 13. Ask ----------------------------------------------------------------------------------
 s = new_slide(dark=True, notes=(
     "About 1 min, then questions. Make the ask concrete: time to keep developing it on real jobs, two or three "
     "designers to try it on routine casegoods and tell me what breaks, and a check against the company AI / data "
