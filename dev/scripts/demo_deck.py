@@ -257,7 +257,7 @@ text(s, 0.6, 6.85, 12.1, 0.35, "75 tools  ·  works with Teamcenter on and off  
 s = new_slide(dark=True, notes=(
     "About 7 min, live. Safe opener first (read only): open an existing part and ask 'What's in this part? List "
     "the bodies with their sizes in inches.' Read tools never change anything.\n"
-    "Then the main moment: new part (CompanyPart), attach the drawing image, 'Build this table from the drawing.' "
+    "Then the main moment: new part (company part template), attach the drawing image, 'Build this table from the drawing.' "
     "While it builds: bodies appear live, named like our BOM. At the end it runs check_design (overall size, "
     "overlaps, gaps) and takes a screenshot.\n"
     "If slow: talk through what it's doing (reading the drawing, planning the bodies). Don't click in Solid Edge "

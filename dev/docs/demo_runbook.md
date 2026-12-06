@@ -1,4 +1,4 @@
-# Demo runbook: Solid Edge MCP server (Solid Edge Helper Agent)
+# Demo runbook: Solid Edge MCP server (chat panel)
 
 About 20 minutes plus questions. This sheet is for the presenter; nothing here is shown to the audience.
 
@@ -10,9 +10,9 @@ part in front of us, checks it, and resizes or edits it on request. It never sav
 - [ ] Dry run the whole script once, start to finish, on the demo laptop.
 - [ ] Solid Edge open, **Teamcenter ON** (the real working mode), logged in. Nothing else open but what the demo needs.
 - [ ] Close all old test parts (Part1, Part2, ...) without saving.
-- [ ] Open a **NEW** Solid Edge Helper Agent chat (a new chat loads server 0.10.0 with `stretch`). Ask it "what Solid Edge
+- [ ] Open a **NEW** chat in the Solid Edge chat panel (a new chat loads server 0.10.0 with `stretch`). Ask it "what Solid Edge
       session is open?" once, so the first answer during the demo is not the slow start.
-- [ ] Have ready: the drawing PDF / screenshot of a SIMPLE piece (7-body table PARTNO built in 1.5 min on
+- [ ] Have ready: the drawing PDF / screenshot of a SIMPLE piece (a 7-body test piece built in 1.5 min on
       2026-12-01), and one saved, checked-out part for the "edit a saved part" step (optional).
 - [ ] Backup: screen-record the dry run. If the live run stalls, play the recording and keep talking.
 - [ ] Turn off notifications / Teams pop-ups. Increase the panel font if the room screen is small.
@@ -31,12 +31,12 @@ Open an existing part. Type:
 Point out: it reads the real model; read tools never change anything.
 
 ### 3. Build from a drawing (5 min) - the main moment
-New part (CompanyPart), attach the drawing image. Type:
+New part (company part template), attach the drawing image. Type:
 > "Build this table from the drawing." (or the piece's spec in words: overall W x D x H, top thickness, legs, apron)
 
 While it builds: the bodies appear live, named like our BOM. At the end it runs `check_design` (overall size,
-overlaps, gaps) and takes a screenshot. Mention the record: PARTNO table, 7 bodies, 1.5 minutes start to finish;
-a 21-body credenza (PARTNO) took 3.4 minutes.
+overlaps, gaps) and takes a screenshot. Mention typical results from many test cases: a simple 7-body piece in 1.5 minutes start to finish;
+a larger piece of about 20 bodies in 3.4 minutes. Never name the test pieces (company policy).
 
 ### 4. Change it like a designer (4 min)
 Pick two or three:
