@@ -1,0 +1,341 @@
+"""Build the demo deck: dev/docs/SE MCP Demo.pptx (presenter notes from dev/docs/demo_runbook.md).
+
+Run with any Python that has python-pptx:  python dev/scripts/demo_deck.py
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.util import Inches, Pt
+
+OUT = Path(__file__).resolve().parents[1] / "docs" / "SE MCP Demo.pptx"
+
+DARK = RGBColor(0x1E, 0x2B, 0x33)      # charcoal slate (dominant)
+AMBER = RGBColor(0xD9, 0x82, 0x2B)     # walnut / amber accent
+SLATE = RGBColor(0x5E, 0x7A, 0x87)
+TINT = RGBColor(0xEE, 0xF2, 0xF4)      # card background on white
+TINT_DARK = RGBColor(0x2C, 0x3D, 0x47)  # card background on dark
+WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+MUTED = RGBColor(0x5F, 0x6B, 0x72)
+ICE = RGBColor(0xC9, 0xD6, 0xDC)
+HEAD = "Cambria"
+BODY = "Calibri"
+
+prs = Presentation()
+prs.slide_width = Inches(13.333)
+prs.slide_height = Inches(7.5)
+BLANK = prs.slide_layouts[6]
+
+
+def new_slide(dark: bool = False, notes: str = ""):
+    s = prs.slides.add_slide(BLANK)
+    bg = s.background.fill
+    bg.solid()
+    bg.fore_color.rgb = DARK if dark else WHITE
+    if notes:
+        s.notes_slide.notes_text_frame.text = notes
+    return s
+
+
+def text(slide, x, y, w, h, runs, size=16, color=DARK, font=BODY, bold=False,
+         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, italic=False, space_after=0):
+    """runs: str, or list of paragraphs; a paragraph is str or list of (text, {opts})."""
+    tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    tf.vertical_anchor = anchor
+    paras = [runs] if isinstance(runs, str) else runs
+    for i, para in enumerate(paras):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.alignment = align
+        p.space_after = Pt(space_after)
+        parts = [(para, {})] if isinstance(para, str) else para
+        for t, o in parts:
+            r = p.add_run()
+            r.text = t
+            f = r.font
+            f.name = o.get("font", font)
+            f.size = Pt(o.get("size", size))
+            f.bold = o.get("bold", bold)
+            f.italic = o.get("italic", italic)
+            f.color.rgb = o.get("color", color)
+    return tb
+
+
+def box(slide, x, y, w, h, fill, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.08):
+    sh = slide.shapes.add_shape(shape, Inches(x), Inches(y), Inches(w), Inches(h))
+    sh.fill.solid()
+    sh.fill.fore_color.rgb = fill
+    sh.line.fill.background()
+    sh.shadow.inherit = False
+    if shape == MSO_SHAPE.ROUNDED_RECTANGLE:
+        sh.adjustments[0] = radius
+    return sh
+
+
+def badge(slide, x, y, label, d=0.6, fill=AMBER, color=WHITE, size=18):
+    c = box(slide, x, y, d, d, fill, shape=MSO_SHAPE.OVAL)
+    tf = c.text_frame
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    r = p.add_run()
+    r.text = label
+    r.font.name = HEAD
+    r.font.bold = True
+    r.font.size = Pt(size)
+    r.font.color.rgb = color
+    return c
+
+
+def title(slide, t, dark=False):
+    text(slide, 0.6, 0.45, 12.1, 0.9, t, size=36, font=HEAD, bold=True,
+         color=WHITE if dark else DARK, anchor=MSO_ANCHOR.MIDDLE)
+
+
+def prompt_bubble(slide, x, y, w, h, prompt, caption):
+    box(slide, x, y, w, h, TINT_DARK, radius=0.12)
+    text(slide, x + 0.35, y + 0.25, w - 0.7, h - 0.95, [[("“" + prompt + "”",
+         {"italic": True})]], size=20, color=WHITE, font=HEAD)
+    text(slide, x + 0.35, y + h - 0.6, w - 0.7, 0.4, caption, size=13, color=ICE)
+
+
+# 1. Title ---------------------------------------------------------------------------------
+s = new_slide(dark=True, notes=(
+    "Open with the one-line message: I describe the piece in plain words or hand Claude the drawing; Claude builds "
+    "the multi-body Solid Edge part in front of us, checks it, and resizes or edits it on request. It never saves "
+    "or touches Teamcenter on its own."))
+badge(s, 0.9, 1.55, "SE", d=0.9, size=22)
+text(s, 0.9, 2.75, 11.5, 1.6, "Claude in Solid Edge", size=54, font=HEAD, bold=True, color=WHITE)
+text(s, 0.9, 3.85, 11.0, 1.0,
+     "Describe the piece or hand over the drawing. Claude builds the multi-body part live, checks it, "
+     "and edits it on request.", size=20, color=ICE)
+text(s, 0.9, 5.7, 8.0, 0.4, "Ryan  ·  Design Engineering  ·  December 2026", size=14, color=ICE)
+pill = box(s, 10.2, 5.62, 2.3, 0.5, AMBER, radius=0.5)
+text(s, 10.2, 5.62, 2.3, 0.5, "Work in progress", size=13, bold=True, color=WHITE,
+     align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+
+# 2. Why -----------------------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 2 min. You all know this: routine casegoods are repetitive. Panels, offsets, reveals, and when a new "
+    "size comes in we edit face by face. The checks are the same every time. That repetitive part is what I "
+    "wanted to hand off, while the design decisions stay with us."))
+title(s, "Casegoods modeling is full of repetitive steps")
+pains = [
+    ("1", "Panels one by one", "Add Body, sketch, extrude, offset, reveal; the same steps for every panel, "
+                               "every piece."),
+    ("2", "New size, start editing", "A 76\" headboard to 64\" means moving faces end by end and fixing what "
+                                     "drifts in between."),
+    ("3", "Same checks again", "Overall size, overlaps between bodies, gaps and reveals, measured by hand "
+                                   "each time."),
+]
+for i, (n, head, body) in enumerate(pains):
+    x = 0.6 + i * 4.13
+    box(s, x, 1.85, 3.83, 3.6, TINT)
+    badge(s, x + 0.4, 2.25, n)
+    text(s, x + 0.4, 3.15, 3.1, 0.6, head, size=22, bold=True, font=HEAD)
+    text(s, x + 0.4, 3.85, 3.1, 2.2, body, size=16, color=MUTED)
+text(s, 0.6, 5.95, 12.1, 0.5, [[("The idea: ", {"bold": True, "color": AMBER}),
+     ("hand the repetitive modeling to Claude; the designer keeps the decisions, the checking and the save.", {})]],
+     size=16)
+
+# 3. How it works --------------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 1 min. This is a local connector between Claude and our own Solid Edge. I type in a chat panel inside "
+    "Solid Edge. Claude decides which tools to call; the server on this laptop runs them in the open Solid Edge "
+    "session, with the same commands we click: Add Body, Steering Wheel, Replace Face, holes, mirror, pattern. "
+    "It attaches to the running Solid Edge; it never starts it."))
+title(s, "How it works: a local link to our Solid Edge")
+steps = [
+    ("You", "Type in the chat panel inside Solid Edge, in words or with the drawing image"),
+    ("Claude", "Reads the request, plans the bodies, picks the tools"),
+    ("SE MCP server", "Runs on this laptop: 75 fixed tools, safety rules, action log"),
+    ("Solid Edge", "The open session: the same commands we click, built live"),
+]
+w, gap, y = 2.75, 0.4, 2.2
+for i, (head, body) in enumerate(steps):
+    x = 0.6 + i * (w + gap)
+    fill = AMBER if i == 2 else TINT
+    box(s, x, y, w, 2.6, fill)
+    text(s, x + 0.3, y + 0.3, w - 0.6, 0.6, head, size=22, bold=True, font=HEAD,
+         color=WHITE if i == 2 else DARK)
+    text(s, x + 0.3, y + 1.0, w - 0.6, 1.5, body, size=15, color=WHITE if i == 2 else MUTED)
+    if i < 3:
+        a = s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(x + w + 0.07), Inches(y + 1.12),
+                               Inches(0.26), Inches(0.36))
+        a.fill.solid()
+        a.fill.fore_color.rgb = SLATE
+        a.line.fill.background()
+facts = ["Everything runs on this laptop", "Attaches to the open Solid Edge; never starts it",
+         "No “run any code” tool: only its own fixed tools"]
+for i, f in enumerate(facts):
+    x = 0.6 + i * 4.13
+    badge(s, x, 5.55, "✓", d=0.45, fill=SLATE, size=14)
+    text(s, x + 0.6, 5.55, 3.4, 0.6, f, size=15, anchor=MSO_ANCHOR.MIDDLE)
+
+# 4. Tools ---------------------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 1 min, don't read every tool. Point out these are the commands we already know: Add Body, Steering "
+    "Wheel, Replace Face, mirror, pattern, holes. Check and read tools never change anything. Surfacing and "
+    "subdivision exist but seating is parked, so I won't show them today."))
+title(s, "75 tools on the Solid Edge commands we use")
+groups = [
+    ("Build", "Add Body, panels in one call, sketch + extrude, revolve, loft, sweep, holes, rounds, chamfers"),
+    ("Edit", "Steering Wheel (move / tilt / copy faces), Replace Face, stretch the whole piece, edit a body in "
+             "place"),
+    ("Repeat", "Mirror and pattern bodies or features; reference planes"),
+    ("Check", "Overall envelope, overlaps between bodies, gaps between pairs, measurements, mass"),
+    ("Read", "Bodies, features, variables, file properties, the current selection: never changes anything"),
+    ("Shape", "Surfacing and subdivision for curved parts (experimental, not in today’s demo)"),
+]
+for i, (head, body) in enumerate(groups):
+    col, row = i % 3, i // 3
+    x, y = 0.6 + col * 4.13, 1.75 + row * 2.6
+    box(s, x, y, 3.83, 2.3, TINT)
+    badge(s, x + 0.35, y + 0.35, head[0], d=0.55, fill=SLATE if head == "Shape" else AMBER, size=16)
+    text(s, x + 1.1, y + 0.35, 2.5, 0.55, head, size=20, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
+    text(s, x + 0.35, y + 1.05, 3.2, 1.2, body, size=14, color=MUTED)
+
+# 5. Live demo 1 ---------------------------------------------------------------------------
+s = new_slide(dark=True, notes=(
+    "About 7 min, live. Safe opener first (read only): open an existing part and ask 'What's in this part? List "
+    "the bodies with their sizes in inches.' Read tools never change anything.\n"
+    "Then the main moment: new part (CompanyPart), attach the drawing image, 'Build this table from the drawing.' "
+    "While it builds: bodies appear live, named like our BOM. At the end it runs check_design (overall size, "
+    "overlaps, gaps) and takes a screenshot.\n"
+    "If slow: talk through what it's doing (reading the drawing, planning the bodies). Don't click in Solid Edge "
+    "while it works. Hard stall: switch to the recording."))
+text(s, 0.9, 0.9, 6, 0.4, "LIVE DEMO 1", size=14, bold=True, color=AMBER)
+text(s, 0.9, 1.35, 11.5, 1.0, "Build a piece from its drawing", size=40, font=HEAD, bold=True, color=WHITE)
+prompt_bubble(s, 0.9, 2.85, 5.6, 1.9, "What’s in this part? List the bodies with their sizes in inches.",
+              "Warm-up: read only, changes nothing")
+prompt_bubble(s, 6.85, 2.85, 5.6, 1.9, "Build this table from the drawing.",
+              "New part + the drawing image attached")
+text(s, 0.9, 5.25, 11.5, 0.4, "Watch for", size=14, bold=True, color=AMBER)
+text(s, 0.9, 5.7, 11.5, 0.9,
+     "Bodies appear live and named like the BOM  ·  exact sizes  ·  "
+     "a design check and screenshot at the end", size=18, color=WHITE)
+
+# 6. Results -------------------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 2 min. Real runs from my logs. PARTNO table: 7 bodies, 1.5 minutes from first message to checked "
+    "model. PARTNO credenza: 21 bodies, 3.4 minutes. Stretch: a headboard resized from 76 to 64 inches took "
+    "26 face-by-face calls and 4 minutes (and a piece blew up in between); the stretch tool does it in one call. "
+    "Honest caveat: most of the time now is Claude reading the drawing, not Solid Edge."))
+title(s, "Real pieces, built and checked in minutes")
+stats = [
+    ("1.5", "min", "7-body table", "PARTNO, first message to checked model"),
+    ("3.4", "min", "21-body credenza", "PARTNO, built from the drawing"),
+    ("1", "call", "Whole-piece resize", "Headboard 76\" → 64\": was 26 calls and 4 min face by face"),
+]
+for i, (num, unit, head, body) in enumerate(stats):
+    x = 0.6 + i * 4.13
+    box(s, x, 1.85, 3.83, 3.9, TINT)
+    text(s, x + 0.4, 2.15, 3.1, 1.4, [[(num, {"size": 72, "bold": True, "font": HEAD, "color": AMBER}),
+                                       ("  " + unit, {"size": 24, "color": MUTED})]], anchor=MSO_ANCHOR.BOTTOM)
+    text(s, x + 0.4, 3.8, 3.1, 0.5, head, size=20, bold=True, font=HEAD)
+    text(s, x + 0.4, 4.35, 3.1, 1.2, body, size=15, color=MUTED)
+text(s, 0.6, 6.1, 12.1, 0.8,
+     "Measured from the server’s action logs, December 2026. Solid Edge itself takes seconds; most of the "
+     "time is Claude reading the drawing.", size=13, color=MUTED, italic=True)
+
+# 7. Live demo 2 ---------------------------------------------------------------------------
+s = new_slide(dark=True, notes=(
+    "About 4 min, live. Pick two or three:\n"
+    "- 'Make the whole piece 64 inches wide.' (stretch: end pieces slide, panels get longer, one call, about 2 s)\n"
+    "- 'Move the shelf down 2 inches.' / 'Make the top overhang 1 inch on the front.' (move_faces)\n"
+    "- 'Extend the back panel up to the underside of the top.' (replace_face)\n"
+    "- 'Check it for overlaps.' (check_design)\n"
+    "Wrong result? Say 'this is why I check and save myself' and ask it to fix it in words: that shows the edit "
+    "loop."))
+text(s, 0.9, 0.9, 6, 0.4, "LIVE DEMO 2", size=14, bold=True, color=AMBER)
+text(s, 0.9, 1.35, 11.5, 1.0, "Change it like a designer would", size=40, font=HEAD, bold=True, color=WHITE)
+edits = [
+    ("Make the whole piece 64 inches wide.", "Stretch: ends slide, panels grow"),
+    ("Move the shelf down 2 inches.", "Steering Wheel on the shelf faces"),
+    ("Extend the back panel up to the underside of the top.", "Replace Face, no distance needed"),
+]
+for i, (p, c) in enumerate(edits):
+    prompt_bubble(s, 0.9 + i * 3.95, 2.85, 3.65, 2.6, p, c)
+text(s, 0.9, 5.9, 11.5, 0.6, [[("Then: ", {"bold": True, "color": AMBER}),
+     ("“Check it for overlaps.”", {"italic": True})]], size=18, color=WHITE)
+
+# 8. Safety --------------------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 3 min: the part people ask about. It never saves, checks in, checks out or revises: saving into "
+    "Teamcenter stays with us. It works only on new unsaved parts; a saved, checked-out part needs my explicit "
+    "Allow once per Solid Edge session, and read-only parts are always refused. Every change is logged with tool, "
+    "values, part and time. Optional: ask it to edit a saved part without allowing it and show the refusal."))
+title(s, "Safety: it never saves, and Teamcenter stays with us")
+rules = [
+    ("Never saves", "No save, check-in, check-out or revise. Saving into Teamcenter is always the designer’s "
+                    "step."),
+    ("New parts only", "Works on new unsaved parts. A saved part needs my explicit Allow, once per Solid Edge "
+                       "session; read-only parts are always refused."),
+    ("Every change logged", "Tool, values, part and time go into a local action log for every write."),
+    ("Fixed tools only", "No “run any code” tool, never starts Solid Edge, never touches Teamcenter "
+                         "commands."),
+]
+for i, (head, body) in enumerate(rules):
+    col, row = i % 2, i // 2
+    x, y = 0.6 + col * 6.2, 1.75 + row * 2.55
+    box(s, x, y, 5.9, 2.25, TINT)
+    badge(s, x + 0.4, y + 0.4, str(i + 1), d=0.6)
+    text(s, x + 1.3, y + 0.4, 4.3, 0.6, head, size=22, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
+    text(s, x + 1.3, y + 1.1, 4.3, 1.1, body, size=15, color=MUTED)
+
+# 9. Status --------------------------------------------------------------------------------
+s = new_slide(notes=(
+    "About 2 min, be honest. Under construction, used by me only: no installer, tied to my laptop. Latest full "
+    "test run passed: unit 67, online 96 of 96, offline 300 of 302 (the 2 are an obsolete auto-zoom check). "
+    "Left out on purpose: drawings and dimensions, assemblies, the Teamcenter library (I bring standard parts in "
+    "with Part Copy and Claude places them), seating and upholstery (parked, too complex for now)."))
+title(s, "Status: works for me, not ready for others")
+box(s, 0.6, 1.75, 5.9, 4.6, TINT)
+text(s, 1.0, 2.05, 5.1, 0.5, "Tested", size=22, bold=True, font=HEAD)
+tests = [("67", "unit tests pass"), ("96 / 96", "live tests, Teamcenter on"),
+         ("300 / 302", "live tests offline (2 = obsolete zoom check)")]
+for i, (num, lab) in enumerate(tests):
+    y = 2.8 + i * 1.1
+    text(s, 1.0, y, 2.4, 0.8, num, size=32, bold=True, font=HEAD, color=AMBER, anchor=MSO_ANCHOR.MIDDLE)
+    text(s, 3.55, y, 2.75, 0.8, lab, size=15, color=MUTED, anchor=MSO_ANCHOR.MIDDLE)
+box(s, 6.8, 1.75, 5.9, 4.6, DARK)
+text(s, 7.2, 2.05, 5.1, 0.5, "Not covered, on purpose", size=22, bold=True, font=HEAD, color=WHITE)
+gaps = ["Drawings and dimensions", "Assemblies",
+        "Teamcenter library: I bring parts in with Part Copy, Claude places them",
+        "Seating and upholstery: parked for now"]
+tb = text(s, 7.2, 2.8, 5.1, 3.4, [[("–  " + g, {})] for g in gaps], size=16, color=ICE, space_after=10)
+text(s, 0.6, 6.6, 12.1, 0.5, [[("Status: ", {"bold": True, "color": AMBER}),
+     ("under construction; no installer yet, runs on my laptop with my Claude login.", {})]], size=15)
+
+# 10. Ask ----------------------------------------------------------------------------------
+s = new_slide(dark=True, notes=(
+    "About 1 min, then questions. Make the ask concrete: time to keep developing it on real jobs, two or three "
+    "designers to try it on routine casegoods and tell me what breaks, and a check against the company AI / data "
+    "policy (which Claude plan applies) before anyone else uses it. Adjust these to what you actually want."))
+text(s, 0.9, 0.9, 6, 0.4, "NEXT STEP", size=14, bold=True, color=AMBER)
+text(s, 0.9, 1.35, 11.5, 1.0, "I’d like approval to keep going", size=40, font=HEAD, bold=True, color=WHITE)
+asks = [
+    ("Time", "Keep developing it on real casegoods jobs, alongside my normal work"),
+    ("Pilot", "Two or three designers try it on routine pieces and tell me what breaks"),
+    ("Policy check", "Confirm the company AI / data rules and which Claude plan applies, before anyone else "
+                     "uses it"),
+]
+for i, (head, body) in enumerate(asks):
+    x = 0.9 + i * 3.95
+    box(s, x, 2.85, 3.65, 3.0, TINT_DARK)
+    badge(s, x + 0.35, 3.2, str(i + 1))
+    text(s, x + 0.35, 4.0, 3.0, 0.5, head, size=22, bold=True, font=HEAD, color=WHITE)
+    text(s, x + 0.35, 4.6, 3.0, 1.2, body, size=15, color=ICE)
+text(s, 0.9, 6.35, 11.5, 0.5, "Questions?  Give me a piece and I’ll ask Claude to build it.", size=20,
+     font=HEAD, italic=True, color=WHITE)
+
+OUT.parent.mkdir(parents=True, exist_ok=True)
+prs.save(OUT)
+print(OUT)
