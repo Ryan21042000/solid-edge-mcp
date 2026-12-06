@@ -9,8 +9,8 @@ colleague / the company. The server itself stays "under construction" (never cal
   unit 67 pass; ONLINE 8 tests 96/96 + stdio smoke (75 tools); OFFLINE 30 tests 300/302 (2 obsolete
   live_fit_view checks, AUTO_FIT off by user rule).
 - Demo runbook written and committed: `dev/docs/demo_runbook.md` (commit ea4fad5).
-- Git: branch main, working tree clean before this file. 6 local commits NOT pushed (844d1ef, 7a42ec7, 7eecfef,
-  997ef3b, 64c1172, ea4fad5); origin/main = 6fd6dbc. Push only when the user asks.
+- Git: branch main, everything up to 5ad7006 pushed to the private GitHub remote on 2026-12-06 (user's request).
+  Push only when the user asks.
 - Teamcenter was left OFF after the offline test run; no scratch documents open.
 - `stretch` is not yet loaded in any panel chat (needs a NEW Solid Edge Helper Agent chat) and has not been used on a
   real job yet.
@@ -41,4 +41,4 @@ colleague / the company. The server itself stays "under construction" (never cal
 1. User: switch Teamcenter back ON, open a NEW Solid Edge Helper Agent chat (loads `stretch`), do a full dry run of the
    runbook and screen-record it as a backup; check the company AI/data policy (which Claude plan applies).
 2. Optional (on request): tighten the script for the audience/length; make a few slides for "why / safety /
-   status"; push the 6 local commits.
+   status".
