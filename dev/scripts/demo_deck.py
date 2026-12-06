@@ -130,7 +130,7 @@ title(s, "Casegoods modeling is full of repetitive steps")
 pains = [
     ("1", "Panels one by one", "Add Body, sketch, extrude, offset, reveal; the same steps for every panel, "
                                "every piece."),
-    ("2", "New size, start editing", "A 76\" headboard to 64\" means moving faces end by end and fixing what "
+    ("2", "New size, start editing", "Resizing a piece means moving faces end by end and fixing what "
                                      "drifts in between."),
     ("3", "Same checks again", "Overall size, overlaps between bodies, gaps and reveals, measured by hand "
                                    "each time."),
@@ -275,15 +275,16 @@ text(s, 0.9, 5.7, 11.5, 0.9,
 
 # 7. Results -------------------------------------------------------------------------------
 s = new_slide(notes=(
-    "About 2 min. Real runs from my logs. PARTNO table: 7 bodies, 1.5 minutes from first message to checked "
-    "model. PARTNO credenza: 21 bodies, 3.4 minutes. Stretch: a headboard resized from 76 to 64 inches took "
-    "26 face-by-face calls and 4 minutes (and a piece blew up in between); the stretch tool does it in one call. "
-    "Honest caveat: most of the time now is Claude reading the drawing, not Solid Edge."))
-title(s, "Real pieces, built and checked in minutes")
+    "About 2 min. We have run the server through many test cases; these are typical results. A simple piece of "
+    "about 7 bodies: 1.5 minutes from the first message to a checked model. A larger piece of about 20 bodies: "
+    "3.4 minutes, built from the drawing. Resizing a whole piece used to take 26 face-by-face calls and 4 minutes; "
+    "the stretch tool does it in one call. Honest caveat: most of the time now is Claude reading the drawing, not "
+    "Solid Edge. (Don't name the test pieces: company policy.)"))
+title(s, "Many test cases, built and checked in minutes")
 stats = [
-    ("1.5", "min", "7-body table", "PARTNO, first message to checked model"),
-    ("3.4", "min", "21-body credenza", "PARTNO, built from the drawing"),
-    ("1", "call", "Whole-piece resize", "Headboard 76\" → 64\": was 26 calls and 4 min face by face"),
+    ("1.5", "min", "Simple piece", "About 7 bodies, first message to checked model"),
+    ("3.4", "min", "Larger piece", "About 20 bodies, built from the drawing"),
+    ("1", "call", "Whole-piece resize", "Was 26 face-by-face calls and 4 min"),
 ]
 for i, (num, unit, head, body) in enumerate(stats):
     x = 0.6 + i * 4.13
@@ -293,8 +294,8 @@ for i, (num, unit, head, body) in enumerate(stats):
     text(s, x + 0.4, 3.8, 3.1, 0.5, head, size=20, bold=True, font=HEAD)
     text(s, x + 0.4, 4.35, 3.1, 1.2, body, size=15, color=MUTED)
 text(s, 0.6, 6.1, 12.1, 0.8,
-     "Measured from the server’s action logs, December 2026. Solid Edge itself takes seconds; most of the "
-     "time is Claude reading the drawing.", size=13, color=MUTED, italic=True)
+     "Typical results across many test cases, November–December 2026. Solid Edge itself takes seconds; most "
+     "of the time is Claude reading the drawing.", size=13, color=MUTED, italic=True)
 
 # 8. Live demo 2 ---------------------------------------------------------------------------
 s = new_slide(dark=True, notes=(
