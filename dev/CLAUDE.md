@@ -47,8 +47,10 @@ SE MCP/
 - Version control: local git repo at `SE MCP\` (branch main, first commit 2026-11-30). Git = Portable Git at
   `C:\Users\tadoan\AppData\Local\Programs\Git\cmd\git.exe` (on the user PATH; older shells need the full path).
   Commit after each finished step. Backup remote `origin` = PRIVATE GitHub repo
-  https://github.com/Ryan21042000/solid-edge-mcp (first push 2026-12-04, user's request). Push only when the user
-  asks (company code; drawings never; keep the repo private). Pushing from this tool's shell needs
+  https://github.com/Ryan21042000/solid-edge-mcp (first push 2026-12-04, user's request). **Auto-push
+  (user 2026-12-06): `.git\hooks\post-commit` pushes every commit on main to origin** (not versioned; a failed push
+  keeps the commit, push later). So never commit company data: drawings, part numbers, template / company names
+  (company policy, 2026-12-06); keep the repo private. Pushing from this tool's shell needs
   `$env:GCM_INTERACTIVE='auto'` (the shell sets `never`); the GitHub login is cached in Git Credential Manager.
 
 ## Safety rules (non-negotiable, from the plan)
