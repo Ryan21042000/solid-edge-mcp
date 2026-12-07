@@ -166,8 +166,8 @@ Hard bans found in Phase 0:
   since AUTO_FIT is off by user rule (test kept as is). The user switches Teamcenter on/off (no allowed API).**
   **0.11.0 2026-12-07: 76 tools = + union (combine bodies into one, Model.Unions.Add option 2, G53); live_union 13/13
   online; unit 67 pass; 0.10.1 = the user's request is the permission (allow_editing without a question). Add-in
-  0.9.0 (skill tick boxes, no allow_editing card) BUILT, NOT INSTALLED (close SE, addin\register.ps1). Server NOT YET
-  LOADED (new panel chat / /mcp reconnect).**
+  0.9.0 (skill tick boxes, no allow_editing card) INSTALLED 2026-12-07; server 0.11.0 LOADED (/mcp reconnect
+  2026-12-07).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
