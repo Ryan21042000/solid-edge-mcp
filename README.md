@@ -1,0 +1,254 @@
+# Claude in Solid Edge: MCP server + chat panel
+
+Lets Claude (Anthropic's AI assistant) read, build and edit parts in a **running Siemens Solid Edge 2026** session.
+A designer describes a piece in words or attaches a drawing; Claude builds the multi-body synchronous part live,
+checks it (overall size, overlaps between bodies), and edits it on request (Steering Wheel moves, Replace Face,
+stretch, mirror, pattern, union ...). It never saves and never writes to Teamcenter.
+
+Two parts:
+
+- **`solid-edge-mcp/`**: the MCP server (Python). 76 tools that drive Solid Edge through its COM automation API.
+  Works with any MCP client: Claude Code, the Claude desktop app, or the chat panel below.
+- **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
+  The panel runs Claude Code in the background with the designer's own Claude login.
+
+> **Status: under construction.** Version 0.11.0, used day to day by one designer since November 2026. Not
+> packaged (no installer), not reviewed by IT yet. See [Status and known limits](#status-and-known-limits).
+
+---
+
+## Contents of this repo
+
+| Path | What it is |
+|---|---|
+| `setup.ps1` | One-command setup on a new PC (server, Claude registration, optional chat panel) |
+| `solid-edge-mcp/` | The server: `src/solid_edge_mcp/`, unit + live tests, its own [README](solid-edge-mcp/README.md) (tool reference) and [CHANGELOG](solid-edge-mcp/CHANGELOG.md) |
+| `addin/` | The chat panel add-in: `SeChatAddIn/` (C# + `ui/chat.html`), `register.ps1` / `unregister.ps1` |
+| `dev/` | Development material, not needed to run anything: docs, API spikes, scripts (details below) |
+| `SOLID EDGE MCP PLAN.md` | The original plan and phases |
+| `CLAUDE.md`, `dev/CLAUDE.md` | Working notes and rules for Claude Code when developing in this repo (written for the original laptop; adjust paths) |
+
+## Requirements
+
+| Needed for | What |
+|---|---|
+| Everything | Windows 10 / 11, **Solid Edge 2026** (tested on build 226.00.07.004; other versions untested) |
+| The server | **Python 3.11+** (python.org per-user install is fine). Packages: `mcp>=2.3`, `pywin32>=306` (installed by `setup.ps1`) |
+| Using it | A **Claude account** per user, and one client: **Claude Code** (CLI or VS Code extension) or the Claude desktop app |
+| The chat panel | A **.NET SDK** (any current one, to build; the add-in targets .NET Framework 4.8), the WebView2 runtime (part of Windows 11 / Edge), Claude Code installed and signed in |
+
+No admin rights are needed: everything installs per user.
+
+## Quick start
+
+```powershell
+git clone <this repo> "C:\Tools\solid-edge-mcp"
+cd "C:\Tools\solid-edge-mcp"
+
+# server only (registered for this repo folder):
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+
+# or: server + chat panel, working in your design folder (close Solid Edge first):
+powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Workspace "D:\Design Work" -AddIn
+```
+
+`setup.ps1` does the following, and is safe to run again:
+1. Finds Python 3.11+.
+2. Creates `solid-edge-mcp\.venv` and installs the server. Behind an SSL-inspecting proxy it bootstraps pip once
+   with the Windows certificate store; it never disables SSL checks.
+3. Runs the unit tests.
+4. Writes or merges `.mcp.json` (the Claude Code registration) in the repo and in `-Workspace`.
+5. With `-AddIn`, builds the panel and registers it for the current user.
+
+Then:
+1. **Start Solid Edge 2026.** The server attaches to the running session; it never starts Solid Edge.
+2. **Claude Code:** open the workspace folder and approve the `solid-edge` server when asked (or run `/mcp`).
+   Try: *"What Solid Edge session is open?"*
+3. **Claude desktop app** (instead of Claude Code): add the same entry to
+   `%APPDATA%\Claude\claude_desktop_config.json`, then quit the app from the tray and start it again:
+   ```json
+   { "mcpServers": { "solid-edge": {
+       "command": "C:\\Tools\\solid-edge-mcp\\solid-edge-mcp\\.venv\\Scripts\\python.exe",
+       "args": ["-m", "solid_edge_mcp"] } } }
+   ```
+4. **Chat panel:** start Solid Edge. The panel docks on the side (Add-In Manager lists it). Sign in once with
+   the Claude login, then ask *"What Solid Edge session is open?"*
+
+After changing server code, reconnect: `/mcp` in Claude Code, or a **new chat** in the panel.
+
+## How it works
+
+```
+ Designer ──> Claude (chat panel / Claude Code / desktop app)
+                 │  tool call over MCP (stdio)
+                 v
+          solid-edge-mcp  (Python, this PC)  ── safety rules, action log
+                 │  COM automation API (like any add-in or macro)
+                 v
+          Solid Edge 2026  (the session already open)
+```
+
+- **One COM thread** (`core/com_worker.py`): a single STA thread owns every COM object. Tools submit
+  `fn(app)` jobs that return plain Python data; COM objects never leave that thread. Read jobs are retried while
+  Solid Edge is busy; write jobs never are (an OLE message filter resends calls Solid Edge rejected as busy).
+- **Attach only**: `GetActiveObject("SolidEdge.Application")`. It never launches Solid Edge, which could start a
+  second instance and a Teamcenter login.
+- **Units**: tool arguments and results are mm / degrees / kg (or inches where a tool takes `units`).
+  `core/units.py` is the only place that converts to Solid Edge's meters and radians.
+- **Synchronous, multi-body parts only.** The tools mirror the designer's own commands: Add Body, Steering Wheel,
+  Replace Face, Mirror with Detach, Union.
+
+Code map (`solid-edge-mcp/src/solid_edge_mcp/`):
+
+| Folder | Contents |
+|---|---|
+| `server.py`, `app.py` | Entry point (`python -m solid_edge_mcp`); the MCP app, server instructions, `_run` (reads) / `_write` (writes: logged, change detection) |
+| `tools/` | The MCP tools by area: `info`, `bodies`, `sketches`, `builders`, `holes`, `finishing`, `surfacing`, `subdivision`, `view`, `files`, `batch` |
+| `se/` | Solid Edge operations (run on the COM thread): `part`, `design`, `steering`, `shapes`, `surfacing`, `subdivision`, `document`, `session`, ... |
+| `core/` | `com_worker`, `safety` (what may be changed), `environment` (online / offline policy), `units`, `paths`, `message_filter`, `util` |
+
+## Safety model
+
+The server modifies only what it is allowed to, and refuses everything else with a clear message:
+
+- **Never saves, checks in, checks out or revises** anything in Teamcenter, and never saves over an existing file.
+- **What it may change:**
+  - parts that have never been saved: ones it created, or a new part the user opened;
+  - offline, files in the scratch folder;
+  - online, a saved part that is **checked out**, and only for a change the user asked for (`allow_editing`, which
+    lasts for one Solid Edge session).
+
+  Read-only (not checked out) parts are always refused.
+- **Two environments**, detected from the Solid Edge title bar and defined only in `core/environment.py`:
+  - **ONLINE** (Teamcenter on): new parts stay unsaved in memory, and saving is the user's job.
+  - **OFFLINE**: new parts are saved in the scratch folder, and save / close / export are allowed there.
+- **Every write is logged**: tool, arguments, document and time go to `%LOCALAPPDATA%\SolidEdgeMCP\logs\actions.log`.
+- **Fixed tools only**: there is no "run any code" tool.
+- **Banned API calls.** Never used: Teamcenter / SEEC write APIs, `RunMacro`, `StartCommand`, `Application.Quit`,
+  `Documents.Close()` (it closes every document), and `PartDocument.Recompute()`, which wipes synchronous
+  geometry. See `dev/docs/gotchas.md`.
+- **Data**: the chat and the tool results (body names, sizes, screenshots) go to Anthropic under the user's Claude
+  account. Model files stay on the PC and in Teamcenter. Which Claude plan and data terms apply is a company
+  policy decision, still open.
+
+## Configuration
+
+| Setting | Default | Change with |
+|---|---|---|
+| Scratch folder (offline part files, exports) | `C:\SE_MCP_Scratch` | env `SE_MCP_SCRATCH` |
+| Data folder (logs, settings) | `%LOCALAPPDATA%\SolidEdgeMCP` | env `SE_MCP_DATA` |
+| Saved hole presets | `<data>\hole_settings.json` | env `SE_MCP_HOLE_SETTINGS` |
+| Panel's design workspace | `Documents\Solid Edge Claude` | `register.ps1 -Workspace <folder>` (saved in `<data>\panel_workspace.txt`), env `SE_CHAT_CWD` |
+| Python the panel lets skills run | `%LOCALAPPDATA%\Programs\Python\Python311\python.exe` | env `SE_CHAT_PYTHON` |
+
+Files in the data folder:
+
+| File | Contents |
+|---|---|
+| `logs\server.log` | Server log |
+| `logs\actions.log` | Every write |
+| `logs\calls.log` | Every call, with timing |
+| `edit_grant.json` | The current session's saved-part permission |
+| `chat_settings.txt`, `chats.txt` | Panel settings and chat list |
+| `panel_settings.json` | Permission rules for the panel's Claude |
+
+The add-in's own log is `C:\SE_AddIn\addin.log`.
+
+## The chat panel add-in
+
+- **Install:** `setup.ps1 -AddIn`, or `addin\register.ps1 -Workspace <folder>` after a `dotnet build -c Release`.
+  It copies the DLL to `C:\SE_AddIn` (the path must have no spaces) and registers it per user (HKCU).
+  **Solid Edge must be closed**, because the DLL is locked while Solid Edge runs. Remove it with
+  `addin\unregister.ps1`.
+- **How it works:** it finds `claude.exe` (standalone Claude Code, or the VS Code extension's copy) and runs it
+  headless with stream-json in the design workspace. That workspace's `.mcp.json` starts this server, and its
+  `CLAUDE.md` and `.claude\skills` hold the user's rules and skills.
+- **Features:**
+  - sign-in page;
+  - streaming replies with a line per tool call;
+  - model and effort choice;
+  - saved chats;
+  - images (attach, paste or drop);
+  - light and dark theme;
+  - a Skills list: import from a folder or `.zip`, and tick each skill on or off (off = moved to
+    `.claude\skills-off`).
+
+## Rules and skills (teaching it)
+
+The server is **deliberately generic**: tools and how to use them, with no trade rules, standards or company
+specifics. A unit test guards this: `test_instructions_and_tool_descriptions_are_generic`. Domain knowledge belongs
+in each user's **design workspace**:
+
+| | What | Where |
+|---|---|---|
+| **Rule** | A short "always / never" line; read at the start of every chat | The workspace's `CLAUDE.md` |
+| **Skill** | A recipe for one kind of job (process, standards, small scripts); loaded when the job matches or by `/name` | `.claude\skills\<name>\SKILL.md` (+ files) |
+| **Server safety** | In the code, always on | `core/safety.py`, `core/environment.py` |
+
+No skills are included in this repo. The original designer's skills contain company standards and stay in their
+own workspace.
+
+## Development
+
+- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 67 tests; run them after
+  every change.
+- **Live tests** (Solid Edge running): `.venv\Scripts\python.exe tests\live\live_<area>.py`. Each one creates its
+  own new part.
+  - Online, that part stays unsaved: close it without saving afterwards. Offline, it goes to the scratch folder
+    and is closed at the end.
+  - They use the company part template: if yours differs, change the `.par` path in the test.
+  - Last full run (4 Dec 2026): 96/96 online and 300/302 offline. The 2 failures are an obsolete auto-zoom check.
+- **Adding a tool:**
+  1. Write the Solid Edge code in `se/<module>.py`. It runs on the COM thread and returns plain data.
+  2. Prove any new API on a scratch part first with a spike in `dev/explore/`.
+  3. Expose it in `tools/<area>.py` with `@mcp.tool(annotations=WRITE)`, wrapped in
+     `_write(lambda app: ...(_scratch_doc(app, document), ...))`. A new kind of write action goes into
+     `core/environment.py` POLICY.
+  4. Update the tool count in `tests/unit/test_server.py`, add `tests/live/live_<tool>.py`, the README tool table,
+     the CHANGELOG, a `dev/docs/gotchas.md` entry for API findings, and regenerate the tool guide
+     (`dev/scripts/tool_guide.py`).
+- **Docs worth reading first:**
+
+  | File | Contents |
+  |---|---|
+  | [`dev/docs/gotchas.md`](dev/docs/gotchas.md) | **The Solid Edge API findings** (G1-G53): what works, what crashes, exact call signatures. The most valuable file here |
+  | [`dev/docs/object_model.md`](dev/docs/object_model.md) | The Solid Edge object model as used here |
+  | [`dev/docs/SE MCP Tool Guide.xlsx`](dev/docs/) | Every tool in plain language, with examples |
+  | [`dev/docs/history.md`](dev/docs/history.md) | Decisions and their reasons, phase by phase |
+  | [`dev/docs/optimization_plan.md`](dev/docs/optimization_plan.md) | Measured build times and what made them fast |
+  | `dev/docs/SE MCP Demo.pptx`, `demo_speech.md`, `demo_runbook.md` | The demonstration deck, script and checklist |
+  | `dev/explore/` | ~200 API spike scripts behind the gotchas (run on scratch parts only) |
+  | `dev/scripts/` | Helpers: runtime statistics, tool guide, demo deck generator, scratch clean-up |
+
+## Status and known limits
+
+- **Stable and used on real work:** building casegoods-style multi-body parts, in-place edits, mirror / pattern,
+  design checks, and reading any open part.
+- **Experimental:** surfacing and subdivision for curved and upholstered parts. They pass their tests but are not
+  reliable on real seating.
+- **Not covered:**
+  - assemblies (read only);
+  - drawings and dimensions (read only);
+  - saving and Teamcenter operations;
+  - ordered / hybrid parts;
+  - threads.
+- **Known limits:**
+  - Deleting loft and subdivision bodies is unreliable.
+  - A Solid Edge session that has been open for a long time can break lofts: restart Solid Edge.
+  - Reading a drawing is the slow part of a build.
+- **Not done yet for wider use:**
+  - an installer;
+  - a review of the company AI / data policy;
+  - per-user Claude accounts;
+  - an IT security review.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| pip SSL / certificate errors | Run `setup.ps1`; it bootstraps pip with the Windows certificates. Never use `--trusted-host` |
+| `solid-edge` server not connected | Approve it in Claude Code (`/mcp`); check the `.mcp.json` path; see `<data>\logs\server.log` |
+| "Solid Edge is not running" | Start Solid Edge first; the server only attaches |
+| "Refused by safety rule ..." | Working as designed: the message says which document or environment allows the action |
+| New or changed tools not visible | Reconnect (`/mcp`) or start a new panel chat |
+| Panel missing in Solid Edge | Close Solid Edge, run `addin\register.ps1` again, and check the Add-In Manager and `C:\SE_AddIn\addin.log` |

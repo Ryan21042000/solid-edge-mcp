@@ -1,7 +1,7 @@
 """Tool guide workbook: every Solid Edge MCP tool explained (Excel).
 
 Run with the SYSTEM Python (it has openpyxl; the server venv does not):
-    C:\\Users\\tadoan\\AppData\\Local\\Programs\\Python\\Python311\\python.exe -I dev\\scripts\\tool_guide.py [out.xlsx]
+    %LOCALAPPDATA%\\Programs\\Python\\Python311\\python.exe -I dev\\scripts\\tool_guide.py [out.xlsx]
 It asks the server venv for the live tool list (names, parameters, types, defaults, full descriptions), adds the
 plain-language texts below, and writes dev\\docs\\SE MCP Tool Guide.xlsx. Re-run after adding / changing tools: a tool
 without a text below is still listed (marked "no plain text yet").

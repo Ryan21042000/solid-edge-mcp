@@ -32,6 +32,11 @@ SE MCP/
   log MOVED to `C:\RYAN\Design Engineer` (`.claude\skills\`, `.claude\commands\`, CLAUDE.md section "Solid Edge
   design work", `.knowledge\solid_edge_design_log.md`). Design / modeling sessions run THERE; this workspace is for
   server development (code, tests, API spikes). Never add domain skills here again.
+- **Shareable setup (2026-12-07, for IT):** root `README.md` (front door) + `setup.ps1` (venv, pip bootstrap via the
+  Windows certs, unit tests, writes / merges `.mcp.json`, `-Workspace`, `-AddIn`; tested on a fresh copy).
+  `.mcp.json` is GENERATED now (untracked, gitignored). Add-in 0.9.1: no personal paths - workspace from env
+  SE_CHAT_CWD > `<data>\panel_workspace.txt` (register.ps1 -Workspace; ours = Design Engineer) > Documents\Solid
+  Edge Claude; skills' Python from env SE_CHAT_PYTHON or %LOCALAPPDATA%. 0.9.1 BUILT, NOT INSTALLED (0.9.0 works).
 - Registration: project `.mcp.json` in BOTH workspaces (SE MCP for live tests, Design Engineer for design work);
   the user approves each once (writing enabledMcpjsonServers myself was blocked). User-scope registration was
   tried and removed. CLI = the VS Code extension's `resources\native-binary\claude.exe` (not on PATH).

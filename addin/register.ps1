@@ -1,9 +1,30 @@
 ﻿# Register the Solid Edge chat add-in for THIS USER only (HKCU, no admin). Close Solid Edge first.
 # Copies the built dll to C:\SE_AddIn (the dll path must have no spaces) and writes the COM + Solid Edge add-in keys
 # the way Solid Edge's own add-ins are registered (Implemented Category = Solid Edge AddIn, Environment Categories).
+# -Workspace <folder>: the design workspace the panel's Claude runs in (its .mcp.json starts the solid-edge server,
+# its CLAUDE.md + .claude\skills are the user's rules and skills). Saved in %LOCALAPPDATA%\SolidEdgeMCP\
+# panel_workspace.txt; omit it to keep the saved one (default when none: Documents\Solid Edge Claude).
 # Undo: unregister.ps1
-param([string]$Config = "Release")
+param([string]$Config = "Release", [string]$Workspace = "")
 $ErrorActionPreference = "Stop"
+$dataDir = Join-Path $env:LOCALAPPDATA "SolidEdgeMCP"
+$wsFile = Join-Path $dataDir "panel_workspace.txt"
+if ($Workspace) {
+    if (-not (Test-Path $Workspace -PathType Container)) { throw "Workspace folder not found: $Workspace" }
+    $Workspace = (Resolve-Path $Workspace).Path
+    New-Item -ItemType Directory -Force $dataDir | Out-Null
+    [IO.File]::WriteAllText($wsFile, $Workspace, (New-Object Text.UTF8Encoding($false)))
+    "Panel workspace: $Workspace"
+} elseif (Test-Path $wsFile) {
+    $Workspace = (Get-Content $wsFile -Raw).Trim()
+    "Panel workspace (saved): $Workspace"
+} else {
+    $Workspace = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Solid Edge Claude"
+    "Panel workspace (default, pass -Workspace to choose): $Workspace"
+}
+if (-not (Test-Path (Join-Path $Workspace ".mcp.json"))) {
+    Write-Warning "No .mcp.json in $Workspace : the panel's Claude won't find the solid-edge server. Run setup.ps1 -Workspace `"$Workspace`" first."
+}
 $clsid = "{6D2C9E41-8B3A-4F7E-9C15-2A7B5E0D4C93}"
 $progId = "SeChatAddIn.AddIn"
 $dest = "C:\SE_AddIn"

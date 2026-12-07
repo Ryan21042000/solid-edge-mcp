@@ -2,8 +2,8 @@
 //   claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages ...
 // Long-lived on purpose: the MCP servers it starts (solid-edge) stay alive between messages, so parts created
 // online in one message can still be changed in the next (the server only changes parts its own process made).
-// Verified 2026-12-01: headless claude in C:\RYAN\Design Engineer -> auth via the user's login (apiKeySource none),
-// solid-edge MCP connected, get_session_info answered in 7 s.
+// Verified 2026-12-01: headless claude in the design workspace -> auth via the user's login (apiKeySource none),
+// solid-edge MCP connected (from the workspace's .mcp.json), get_session_info answered in 7 s.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -70,12 +70,18 @@ namespace SeChatAddIn
             return true;
         }
 
+        // The Python the user's skills run their scripts with (per-user python.org install; env SE_CHAT_PYTHON
+        // overrides). Declared BEFORE Allowed: static fields initialise in text order.
+        private static readonly string PythonExe = Environment.GetEnvironmentVariable("SE_CHAT_PYTHON") ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                         @"Programs\Python\Python311\python.exe");
+
         // what may run without asking (no prompts in this mode; approve buttons = phase 3)
         private static readonly string[] Allowed =
         {
             "mcp__solid-edge", "Read", "Glob", "Grep", "Skill", "ToolSearch", "TodoWrite",
-            "Bash(C:/Users/tadoan/AppData/Local/Programs/Python/Python311/python.exe:*)",
-            "PowerShell(& \"C:\\Users\\tadoan\\AppData\\Local\\Programs\\Python\\Python311\\python.exe\":*)",
+            "Bash(" + PythonExe.Replace('\\', '/') + ":*)",
+            "PowerShell(& \"" + PythonExe + "\":*)",
         };
         private const string SystemNote =
             "You are running inside a docked chat panel in Solid Edge. The user sees only your text replies in a " +
@@ -86,7 +92,30 @@ namespace SeChatAddIn
             "they asked you to change: call allow_editing(confirm=\"EDIT SAVED PARTS\", document=...) without " +
             "asking, then make the change. It lasts until Solid Edge closes (all chats).";
 
-        public string WorkingDirectory = Environment.GetEnvironmentVariable("SE_CHAT_CWD") ?? @"C:\RYAN\Design Engineer";
+        // The design workspace the panel's Claude runs in: its .mcp.json starts the solid-edge server, its CLAUDE.md
+        // holds the user's rules and .claude\skills the skills. Env SE_CHAT_CWD > panel_workspace.txt (written by
+        // register.ps1 -Workspace) > Documents\Solid Edge Claude (created if missing).
+        public string WorkingDirectory = ResolveWorkspace();
+
+        private static string ResolveWorkspace()
+        {
+            var env = Environment.GetEnvironmentVariable("SE_CHAT_CWD");
+            if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
+            try
+            {
+                var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                     "SolidEdgeMCP", "panel_workspace.txt");
+                if (File.Exists(f))
+                {
+                    var p = File.ReadAllText(f).Trim();
+                    if (p.Length > 0 && Directory.Exists(p)) return p;
+                }
+            }
+            catch (Exception e) { Log.Error("read panel_workspace.txt", e); }
+            var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Solid Edge Claude");
+            try { Directory.CreateDirectory(d); } catch { }
+            return d;
+        }
         public string SessionId { get; private set; }
         // Model / effort chosen in the panel (null = Claude Code's default); passed as --model / --effort, saved.
         public static readonly string[] Models = { "opus", "sonnet", "haiku", "fable" };
