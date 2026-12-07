@@ -170,6 +170,7 @@ namespace SeChatAddIn
                         Process.Start(new ProcessStartInfo("explorer.exe", "\"" + SkillStore.Folder + "\"") { UseShellExecute = true });
                         break;
                     case "skillimport": ImportSkill(Str(m, "kind"), Str(m, "source"), m.TryGetValue("overwrite", out var ow) && ow is bool owb && owb); break;
+                    case "skilltoggle": ToggleSkill(Str(m, "id"), m.TryGetValue("on", out var on) && on is bool onb && onb); break;
                 }
             }
             catch (Exception ex) { Log.Error("OnWebMessage", ex); }
@@ -195,7 +196,7 @@ namespace SeChatAddIn
         {
             var list = new List<object>();
             foreach (var sk in SkillStore.List())
-                list.Add(new Dictionary<string, object> { ["name"] = sk.Name, ["desc"] = sk.Description });
+                list.Add(new Dictionary<string, object> { ["name"] = sk.Name, ["desc"] = sk.Description, ["id"] = sk.Id, ["on"] = sk.Enabled });
             var msg = new Dictionary<string, object> { ["t"] = "skills", ["folder"] = SkillStore.Folder, ["list"] = list };
             if (result != null) msg["result"] = result;
             Post(msg);
@@ -223,6 +224,18 @@ namespace SeChatAddIn
             SendSkills(new Dictionary<string, object>
             {
                 ["source"] = source, ["imported"] = r.Imported, ["conflicts"] = r.Conflicts, ["problems"] = r.Problems
+            });
+        }
+
+        /// Tick = use the skill, no tick = don't (SkillStore.SetEnabled). Not while a reply runs: Claude may be
+        /// reading that skill's files.
+        private void ToggleSkill(string id, bool on)
+        {
+            string problem = S.Busy ? "Wait for the reply to finish, then switch skills on / off." : SkillStore.SetEnabled(id, on);
+            if (problem == null) S.ReloadSkills($"Skill {id} {(on ? "on" : "off")}.");
+            SendSkills(problem == null ? null : new Dictionary<string, object>
+            {
+                ["imported"] = new List<string>(), ["conflicts"] = new List<string>(), ["problems"] = new List<string> { problem }
             });
         }
 

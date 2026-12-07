@@ -13,7 +13,11 @@ namespace SeChatAddIn
 {
     internal static class SkillStore
     {
-        public sealed class Skill { public string Name, Description, Folder; }
+        // Enabled = in .claude\skills (Claude Code loads it). Off = moved to .claude\skills-off, which Claude Code
+        // never reads (user 2026-12-07: tick = used, no tick = not used). A deny rule was tested first: denied skills
+        // stay listed to Claude, so moving the folder is the only reliable switch. Off applies to every Claude Code
+        // chat in that workspace (the panel and VS Code alike).
+        public sealed class Skill { public string Name, Description, Folder, Id; public bool Enabled; }
 
         public sealed class ImportResult
         {
@@ -23,15 +27,25 @@ namespace SeChatAddIn
         }
 
         public static string Folder => Path.Combine(ClaudeSession.Shared.WorkingDirectory, ".claude", "skills");
+        public static string OffFolder => Path.Combine(ClaudeSession.Shared.WorkingDirectory, ".claude", "skills-off");
         private static string BackupFolder => Path.Combine(ClaudeSession.Shared.WorkingDirectory, ".claude", "skills-backup");
         private static readonly HashSet<string> Skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { ".git", "__pycache__", ".venv", "node_modules", "evals-workspace" };
 
+        /// Every skill, on and off, sorted by name.
         public static List<Skill> List()
         {
             var list = new List<Skill>();
-            if (!Directory.Exists(Folder)) return list;
-            foreach (var dir in Directory.GetDirectories(Folder))
+            Collect(Folder, true, list);
+            Collect(OffFolder, false, list);
+            list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+            return list;
+        }
+
+        private static void Collect(string root, bool enabled, List<Skill> list)
+        {
+            if (!Directory.Exists(root)) return;
+            foreach (var dir in Directory.GetDirectories(root))
             {
                 var md = Path.Combine(dir, "SKILL.md");
                 if (!File.Exists(md)) continue;
@@ -40,11 +54,34 @@ namespace SeChatAddIn
                 {
                     Name = fm.TryGetValue("name", out var n) ? n : Path.GetFileName(dir),
                     Description = fm.TryGetValue("description", out var d) ? d : "",
-                    Folder = dir
+                    Folder = dir, Id = Path.GetFileName(dir), Enabled = enabled
                 });
             }
-            list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-            return list;
+        }
+
+        /// Tick / untick: move the skill folder (id = its folder name) between skills and skills-off.
+        /// Returns null on success, else the reason (shown to the user).
+        public static string SetEnabled(string id, bool enabled)
+        {
+            if (string.IsNullOrEmpty(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id == "." || id == "..")
+                return "Unknown skill.";
+            var from = Path.Combine(enabled ? OffFolder : Folder, id);
+            var to = Path.Combine(enabled ? Folder : OffFolder, id);
+            if (Directory.Exists(to) && !Directory.Exists(from)) return null;            // already there
+            if (!Directory.Exists(from)) return $"Skill '{id}' not found.";
+            if (Directory.Exists(to)) return $"Skill '{id}' is in both skills and skills-off: remove one copy first.";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                Directory.Move(from, to);
+                Log.Write($"skill {id}: {(enabled ? "on" : "off")} ({from} -> {to})");
+                return null;
+            }
+            catch (Exception e)
+            {
+                Log.Error("SetEnabled " + id, e);
+                return $"Could not switch '{id}' {(enabled ? "on" : "off")}: {e.Message} (a file in it may be open).";
+            }
         }
 
         /// SKILL.md frontmatter (between the first two '---' lines): key: value, continuation lines appended.
@@ -122,13 +159,22 @@ namespace SeChatAddIn
                     if (string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetFullPath(target).TrimEnd('\\'),
                                       StringComparison.OrdinalIgnoreCase))
                     { r.Problems.Add($"{name}: that is the installed copy itself"); continue; }
-                    if (Directory.Exists(target))
+                    var offCopy = Path.Combine(OffFolder, name);                       // installed but switched off
+                    if (string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetFullPath(offCopy).TrimEnd('\\'),
+                                      StringComparison.OrdinalIgnoreCase))
+                    { r.Problems.Add($"{name}: that is the installed copy itself (switched off: tick it instead)"); continue; }
+                    var existing = new[] { target, offCopy }.Where(Directory.Exists).ToList();
+                    if (existing.Count > 0)
                     {
                         if (!overwrite) { r.Conflicts.Add(name); continue; }
                         Directory.CreateDirectory(BackupFolder);
-                        var backup = Path.Combine(BackupFolder, $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}");
-                        Directory.Move(target, backup);
-                        Log.Write($"skill {name}: old copy backed up to {backup}");
+                        foreach (var old in existing)                                  // the new copy is installed ON
+                        {
+                            var backup = Path.Combine(BackupFolder, $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}");
+                            if (Directory.Exists(backup)) backup += "-off";
+                            Directory.Move(old, backup);
+                            Log.Write($"skill {name}: old copy backed up to {backup}");
+                        }
                     }
                     CopyDir(dir, target);
                     r.Imported.Add(name);

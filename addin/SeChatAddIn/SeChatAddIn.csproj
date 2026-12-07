@@ -8,7 +8,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>SeChatAddIn</AssemblyName>
     <RootNamespace>SeChatAddIn</RootNamespace>
-    <Version>0.8.2</Version>
+    <Version>0.9.0</Version>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <ComVisible>false</ComVisible>
   </PropertyGroup>

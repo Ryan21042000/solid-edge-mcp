@@ -347,7 +347,7 @@ namespace SeChatAddIn
         public void ReloadSkills(string what)
         {
             if (!Busy) Kill();
-            Emit("info", what + (Busy ? " It loads after this reply." : " Claude uses it from your next message."));
+            Emit("info", what + (Busy ? " Takes effect after this reply." : " Takes effect from your next message."));
         }
 
         private string ToolLine(Dictionary<string, object> b)
