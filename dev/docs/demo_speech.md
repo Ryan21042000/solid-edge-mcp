@@ -160,8 +160,6 @@ If you use it, here's what makes the difference.
 
 Give it the full spec: overall size, units, thicknesses, reveals, or just attach the drawing.
 Use the BOM names, so the model matches the paperwork.
-On a bigger piece, ask for the body list first and OK it before anything gets built. Fixing a list is cheaper
-than fixing a model.
 To change something, describe the change. Don't ask for a rebuild.
 Always finish with a check.
 And hands off while it works. Don't click in Solid Edge in the middle of a build. You save at the end.

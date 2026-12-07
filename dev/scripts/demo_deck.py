@@ -365,26 +365,23 @@ text(s, 0.9, 5.9, 11.5, 0.6, [[("Then: ", {"bold": True, "color": AMBER}),
 # 9. Working with it ----------------------------------------------------------------------
 s = new_slide(notes=(
     "About 1.5 min. How to get good results. Give the full spec: overall size, units, thicknesses and reveals, or "
-    "attach the drawing. Use the body names from the BOM so the model matches the paperwork. On a bigger piece, "
-    "ask for the body list first and OK it before anything is built: fixing a list is cheaper than fixing a model. "
-    "To change something, describe the change; don't ask for a rebuild. Always finish with a check: overall size, "
-    "overlaps and a screenshot. And don't click in Solid Edge while it works; saving stays with you."))
+    "attach the drawing. Use the body names from the BOM so the model matches the paperwork. To change something, "
+    "describe the change; don't ask for a rebuild. Always finish with a check: overall size, overlaps and a "
+    "screenshot. And don't click in Solid Edge while it works; saving stays with you."))
 title(s, "How to get good results")
 tips = [
     ("Give the full spec", "Overall size, units, thicknesses, reveals, or attach the drawing"),
     ("Use the BOM names", "Named bodies keep the model in step with the paperwork"),
-    ("List first, then build", "On bigger pieces, OK the body list before any geometry"),
     ("Edit, don\u2019t rebuild", "\u201CMove the shelf down 2 in\u201D, \u201Cmake it 64 wide\u201D"),
     ("Always end with a check", "Overall size, overlaps between bodies, a screenshot"),
     ("Hands off while it works", "Don\u2019t click in Solid Edge mid-build; you save at the end"),
 ]
 for i, (head, body) in enumerate(tips):
-    col, row = i % 2, i // 2
-    x, y = 0.6 + col * 6.2, 1.8 + row * 1.6
-    box(s, x, y, 5.9, 1.35, TINT)
-    badge(s, x + 0.35, y + 0.37, str(i + 1), d=0.6)
-    text(s, x + 1.2, y + 0.22, 4.5, 0.45, head, size=20, bold=True, font=HEAD)
-    text(s, x + 1.2, y + 0.72, 4.5, 0.5, body, size=15, color=MUTED)
+    y = 1.75 + i * 1.0
+    box(s, 0.6, y, 12.1, 0.85, TINT)
+    badge(s, 0.9, y + 0.15, str(i + 1), d=0.55, size=16)
+    text(s, 1.75, y, 4.2, 0.85, head, size=20, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
+    text(s, 6.0, y, 6.4, 0.85, body, size=16, color=MUTED, anchor=MSO_ANCHOR.MIDDLE)
 
 # 10. Teach it ----------------------------------------------------------------------------
 s = new_slide(notes=(
