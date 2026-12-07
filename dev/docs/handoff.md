@@ -6,9 +6,8 @@ Agent") for the user's design work in `C:\RYAN\Design Engineer`. The project sho
 (README + setup.ps1). The server is still "under construction": never call it done or ready. The demo is paused.
 
 ## 2. Current state
-- **Server 0.11.0, LOADED** (/mcp reconnect 2026-12-07): 76 tools, newest = `union` (G53). Unit tests 67 pass;
-  live_union 13/13 online. The last FULL regression was at 0.10.0 (2026-12-04); 0.11.0 has only the union tests
-  and the permission wording change (0.10.1).
+- **Server 0.11.0, LOADED** (/mcp reconnect 2026-12-07): 76 tools, newest = `union` (G53). FULL regression passed
+  2026-12-07 (see Next step 2).
 - **Add-in 0.9.2, INSTALLED 2026-12-07** in `C:\SE_AddIn` (register.ps1, Solid Edge closed). Panel workspace =
   `C:\RYAN\Design Engineer` (saved in `%LOCALAPPDATA%\SolidEdgeMCP\panel_workspace.txt`). New in 0.9.x:
   - 0.9.0: skill tick boxes (off = folder moved to `.claude\skills-off`), no allow_editing card.
@@ -74,7 +73,8 @@ Agent") for the user's design work in `C:\RYAN\Design Engineer`. The project sho
    allow_editing itself, one stretch + check_design, ~43 s, no Allow cards. Not tried in Solid Edge yet: a big PDF
    (> 30 pages, the path-only route). `C:\SE_AddIn\addin.log` has lines like
    `pdf <name>: <KB>, pages <n>, inline|path only, saved <path>`.
-2. Before sharing with IT: run a full regression on 0.11.0 (ONLINE + OFFLINE, as on 2026-12-04), and run
-   `setup.ps1 -AddIn` once on a machine or account without the panel installed.
+2. DONE 2026-12-07: full regression on 0.11.0 = unit 67; ONLINE 9 tests 109/109 + stdio smoke (76 tools);
+   OFFLINE 31 tests 313/315 (only the 2 obsolete live_fit_view checks). Teamcenter left OFF, scratch docs closed.
+   Still before sharing with IT: run `setup.ps1 -AddIn` once on a machine or account without the panel installed.
 3. Still open (dev/CLAUDE.md): runtime optimization (re-measure a real build); seating parked; the company's AI /
    data-policy question (which Claude plan) is open.

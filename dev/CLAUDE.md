@@ -179,6 +179,9 @@ Hard bans found in Phase 0:
   online; unit 67 pass; 0.10.1 = the user's request is the permission (allow_editing without a question). Add-in
   0.9.0 (skill tick boxes, no allow_editing card) INSTALLED 2026-12-07; server 0.11.0 LOADED (/mcp reconnect
   2026-12-07).**
+  **FULL REGRESSION 0.11.0, 2026-12-07 (in-process): unit 67 pass; ONLINE 9 tests 109/109 (live_online 27, units 3,
+  move_faces 12, replace_face 12, selection 9, stretch 10, subdivision 15, surfacing 8, union 13) + stdio smoke (76
+  tools); OFFLINE 31 tests 313/315 - only the 2 obsolete live_fit_view "already fitted" checks fail (AUTO_FIT off).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
