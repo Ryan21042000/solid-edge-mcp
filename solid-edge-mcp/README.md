@@ -173,6 +173,7 @@ Parts are **synchronous and multi-body**, built the way you work: Add Body → n
 | `replace_face` | Replace Face: extend / trim a face up to another body's face (angled too) or a plane, no distance needed |
 | `stretch` | make the whole part longer / shorter along x / y / z in one call (box-select + drag each end): faces past the cut move together across all bodies, end pieces slide whole, bodies crossing it stretch; new size or change, keep center / an end, automatic or given cuts |
 | `set_length` | lengthen / shorten a body in place: new length + which end moves (end / start / symmetric); plates, rods, tubes |
+| `union` | combine 2+ design bodies into one (Union, single-body option): the first keeps its name or gets new_name; overlaps count once; apart bodies become pieces |
 | `mirror_body` | mirror one body into a new named design body (Detach Faces, no persist, Toggle Design/Construction); plane right/front/top + position |
 | `show_dimensions` | show/hide the live 3D dimensions (hidden automatically after building panels) |
 | `sketch_rectangle` / `sketch_from_points` / `sketch_circle` | closed profile on top/front/right (optionally offset); rectangles can have corner radii |

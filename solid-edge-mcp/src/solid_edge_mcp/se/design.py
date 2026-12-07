@@ -1276,6 +1276,79 @@ def mirror_body(doc: Any, body: str, new_name: str, plane: str = "right", at: fl
             "other_bodies_changed": changed, "construction_bodies_left": left_over}
 
 
+# ---- union ------------------------------------------------------------------------
+# Verified 2026-12-07 (explore/union_spike.py, online unsaved part): Model.Unions.Add(1, [target.Body], n,
+# [tool.Body...], TargetDesignBodyOption, 0) on the TARGET's model. Option 2 (igCreateSingleDesignBodyOnNonManifold)
+# = one design body in every case: overlapping (volume counted once), touching (shared face), apart (one body,
+# separate pieces) and several tools in one call. The target keeps its name; tool bodies leave the design bodies;
+# no construction body is left. (G36 2026-11-28: option 1 left the target unreadable.)
+UNION_SINGLE_BODY = 2
+
+
+def _piece_count(m: Any) -> int | None:
+    shells = safe(lambda: m.Body.Shells)
+    if shells is None:
+        return None
+    n = safe(lambda: shells.Count, 0)
+    return sum(1 for i in range(1, n + 1) if not safe(lambda: shells.Item(i).IsVoid, False))
+
+
+def union(doc: Any, bodies: list[str], new_name: str | None = None, units: str = "mm") -> dict:
+    """Combine design bodies into ONE (Solid Edge Union). The first body is the target: the others are merged into
+    it and disappear; it keeps its name unless new_name is given. Overlaps count once; bodies that don't touch
+    become separate pieces of the one body."""
+    part._require_sync(doc)
+    f = _factor(units)
+    names = [str(n).strip() for n in (bodies or []) if str(n).strip()]
+    if len(names) < 2:
+        raise ValueError("Give at least 2 bodies: bodies=[\"KEEP THIS NAME\", \"MERGE 1\", ...] (the first one stays).")
+    if len({n.lower() for n in names}) != len(names):
+        raise ValueError(f"A body is listed twice: {names}")
+    if doc.FullName in part._PENDING_BODY:
+        raise ValueError(f"Body '{part._PENDING_BODY[doc.FullName]}' was added but has no geometry yet; "
+                         "create it first.")
+    models = [part._model_named(doc, n) for n in names]      # raises with the body list when a name is unknown
+    real = [safe(lambda: m.BodyName) for m in models]
+    target, tools = models[0], models[1:]
+    new_name = (new_name or "").strip() or None
+    if new_name and new_name.lower() not in {n.lower() for n in real}:
+        if new_name.lower() in {(n or "").lower() for n in part._bodies_snapshot(doc)}:
+            raise ValueError(f"A body named '{new_name}' already exists.")
+    before = _all_boxes(doc)
+    n_cons = len(_construction_bodies(doc))
+    with quiet_alerts(doc.Application):
+        target.Unions.Add(1, [target.Body], len(tools), [m.Body for m in tools], UNION_SINGLE_BODY, 0)
+    after = _all_boxes(doc)
+    if new_name and new_name != real[0]:
+        part._model_named(doc, real[0]).BodyName = new_name
+        after = {(new_name if k == real[0] else k): v for k, v in after.items()}
+    result = new_name or real[0]
+    if result not in after:
+        raise RuntimeError(f"Union ran but body '{real[0]}' is gone; bodies now: {sorted(after)}.")
+    still = [n for n in real[1:] if n in after]
+    exp_min = [min(before[n][0][i] for n in real) for i in range(3)]
+    exp_max = [max(before[n][1][i] for n in real) for i in range(3)]
+    mn, mx, vol = after[result]
+    vols = [before[n][2] for n in real]
+    total = sum(vols)
+    box_ok = all(abs(a - b) < TOL_MM for a, b in zip(mn + mx, exp_min + exp_max))
+    vol_ok = max(vols) - 0.5 <= vol <= total + 0.5          # a union is never smaller than its biggest part
+    others = [n for n in before if n not in real]
+    changed = [n for n in others if n not in after or any(
+        abs(a - b) > TOL_MM for a, b in zip(before[n][0] + before[n][1], after[n][0] + after[n][1]))
+        or abs(before[n][2] - after[n][2]) > 0.01]
+    left_over = len(_construction_bodies(doc)) - n_cons
+    ok = box_ok and vol_ok and not still and not changed and left_over == 0
+    return {"document": doc.FullName, "body": result, "merged": real[1:], "units": units,
+            "result_box": _body_out(result, after[result], f),
+            "pieces": _piece_count(part._model_named(doc, result)),
+            "volume_before_mm3": {n: round(v, 2) for n, v in zip(real, vols)},
+            "volume_after_mm3": round(vol, 2), "overlap_removed_mm3": round(total - vol, 2),
+            "check": "ok" if ok else "MISMATCH",
+            "bodies_not_merged": still, "other_bodies_changed": changed, "construction_bodies_left": left_over,
+            "remaining_bodies": sorted(after)}
+
+
 # ---- hollow profiles -----------------------------------------------------------
 # Generic: wall thickness is whatever the caller passes (standard walls per trade live in the client's skills).
 HOLLOW_KINDS = ("tube", "boards")

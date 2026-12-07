@@ -218,13 +218,13 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "show_sketches(document=\"Part4\", visible=false)"),
     # Files, variables & permission
     "allow_editing": (
-        "Teamcenter mode only. After your ONE yes, the modeling tools may change SAVED parts you have checked out "
+        "Teamcenter mode only. Once you ask for a change to a SAVED part you have checked out, the modeling tools may change it "
         "- every such part, in every chat, until Solid Edge closes. Changes stay in memory; you save and check "
         "in. allow=false withdraws the permission.",
-        "When Claude should edit an existing Teamcenter part. Asked once per Solid Edge session; in the chat "
-        "panel the Allow / Deny card is the question. A part not checked out (read-only) is still refused.",
+        "When Claude should edit an existing Teamcenter part. Your request is the permission: Claude calls it "
+        "itself, no question. A part not checked out (read-only) is still refused.",
         "allowed, scope, granted_at; document_problem if the named part can't be edited yet",
-        "\"Edit PARTNO: lengthen the top by 2 in.\" (Claude asks once, you click Allow)",
+        "\"Edit PARTNO: lengthen the top by 2 in.\" (Claude calls allow_editing, then edits)",
         "allow_editing(confirm=\"EDIT SAVED PARTS\", document=\"PARTNO.par\")"),
     "set_variable": (
         "Sets a variable or dimension to a value (mm / deg) or a formula, or creates a new variable; returns "
@@ -351,6 +351,14 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "new box vs expected, check, other_bodies_changed, construction_bodies_left (must be 0)",
         "\"Mirror LEG FL to make LEG FR.\"",
         "mirror_body(document=\"Part4\", body=\"LEG FL\", new_name=\"LEG FR\", plane=\"right\", at=0)"),
+    "union": (
+        "Combines 2 or more bodies into ONE body (Solid Edge Union). The first body stays (keeps its name or gets "
+        "new_name); the others merge into it. Overlaps count once; bodies that don't touch become separate pieces.",
+        "A top + edge band + cleats that should be one part; a weldment that is one piece.",
+        "result box, pieces, volume before / after, overlap_removed_mm3, check, bodies_not_merged and "
+        "other_bodies_changed (both must be empty)",
+        "\"Union the TOP, EDGE BAND and CLEATS into one body called TOP.\"",
+        "union(document=\"Part4\", bodies=[\"TOP\", \"EDGE BAND\", \"CLEATS\"])"),
     "pattern_body": (
         "Copies a whole body along +x, +y or +z at a spacing (count = total incl. the original); every copy is "
         "its own named body with all its holes and cuts.",
@@ -756,6 +764,8 @@ P: dict[str, str] = {
     "pattern_body.count": "Total number of bodies incl. the original.",
     "pattern_features.count": "Circular pattern: total instances.",
     "mirror_body.new_name": "Name of the new mirrored body.",
+    "union.bodies": "2 or more body names; the FIRST one stays and the others merge into it.",
+    "union.new_name": "Optional new name for the combined body (default: the first body's name).",
     "rename_body.new_name": "New name.",
     "measure_bodies.bodies": "Limit the measurement to these body names.",
     "show_bodies.bodies": "Bodies to show / hide (leave out = all).",
@@ -868,7 +878,7 @@ P: dict[str, str] = {
     "property_set": "Property set: Custom (default), SummaryInformation, ProjectInformation ...",
     "format": "step, x_t, stl, iges (parts / assemblies); pdf, dxf, dwg (drawings).",
     "file_name": "Name of the exported file (default: from the document).",
-    "confirm": "Must be exactly \"EDIT SAVED PARTS\" (only after the user's yes).",
+    "confirm": "Must be exactly \"EDIT SAVED PARTS\" (for a change the user asked for).",
     "allow": "true = allow; false = withdraw the permission.",
     "save": "true = save before closing; false (default) = discard changes.",
     "filter_text": "Only presets whose name contains this text.",
@@ -929,8 +939,8 @@ WORKFLOWS = [
      "surfaces_to_solid or cut_with_surface", "Curves that meet must share exact end points."),
     ("Whole model fast", "build_steps (one call, all steps checked first, progress on the status bar; "
      "only=[...] rebuilds named bodies)", "The way the design skills build models."),
-    ("Edit a Teamcenter part", "open + check out the part -> Claude asks once -> allow_editing -> edit tools -> "
-     "you save / check in", "One yes per Solid Edge session (all parts, all chats)."),
+    ("Edit a Teamcenter part", "open + check out the part -> ask for the change -> allow_editing -> edit tools -> "
+     "you save / check in", "Your request is the yes; it lasts until Solid Edge closes (all parts, all chats)."),
     ("Finish (offline scratch)", "show_sketches(false) -> save_scratch and / or export -> close_scratch", ""),
     ("Drawings, assemblies, properties (read)", "get_draft_info, list_occurrences, get_file_properties, "
      "get_mass_properties, list_variables", "Read only: safe on Teamcenter files."),
@@ -943,7 +953,7 @@ MODES = [
     ("new_part", "Part stays UNSAVED in memory; returns its name (Part4)", "Saved at once in C:\\SE_MCP_Scratch; "
      "returns the path"),
     ("Parts the tools may change", "Never-saved parts (new_part's or one you opened as new) + checked-out saved / "
-     "Teamcenter parts after your one yes (allow_editing)", "Files in C:\\SE_MCP_Scratch + never-saved parts"),
+     "Teamcenter parts you ask to change (allow_editing)", "Files in C:\\SE_MCP_Scratch + never-saved parts"),
     ("Saved / Teamcenter parts", "Only after allow_editing (once per Solid Edge session); read-only (not checked "
      "out) parts always refused", "Never (Save As into the scratch folder to work on a copy)"),
     ("Save / close", "You (into Teamcenter); the server never saves", "save_scratch / close_scratch on scratch files"),
@@ -955,8 +965,8 @@ NEVER = [
     "Never starts Solid Edge - it only attaches to the one you have running.",
     "Never checks in, checks out, revises, saves to or deletes from Teamcenter.",
     "Never saves over an existing file; writes go to C:\\SE_MCP_Scratch only.",
-    "Never changes a saved / Teamcenter part without your permission (allow_editing, online, once per Solid Edge "
-    "session).",
+    "Never changes a saved / Teamcenter part you did not ask it to change (allow_editing, online, once "
+    "per Solid Edge session).",
     "Never recomputes a part (it can wipe synchronous geometry) and never updates drawing views or mass properties.",
     "Logs every change (tool, arguments, document, time) in %LOCALAPPDATA%\\SolidEdgeMCP\\logs\\actions.log.",
     "No 'run any code' tool: Claude can only use the tools listed here.",

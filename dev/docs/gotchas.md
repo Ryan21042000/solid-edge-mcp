@@ -907,3 +907,14 @@ unsaved draft opened. give it some overall dimensions" (Draft9: front / top / ri
   ends); solve it with one test step. Default track is small (2 mm, inside the view) or odd (43 mm).
 - Value = model size (scale applied), metres. Text format comes from the draft's dimension style (fractions:
   "20 1/8"). No Update / UpdateAll needed; the views stayed up to date.
+
+## G53. Union = Model.Unions.Add on the TARGET's model, option 2 ([LIVE], 2026-12-07, online unsaved parts)
+
+- `target.Unions.Add(1, [target.Body], n, [tool.Body, ...], 2, 0)`: TargetDesignBodyOption 2
+  (igCreateSingleDesignBodyOnNonManifoldOption) = ONE design body in every case tried: overlapping (volume counted
+  once, exact), touching (shared face), apart (one body, 2 shells), 3 bodies in one call, a hollow tube + cap. The
+  target keeps its BodyName; tool bodies leave the design bodies (their empty Models stay, skipped as no geometry);
+  no construction body; the returned feature has no readable Name. Option 0 = multiple design bodies on
+  non-manifold, 1 = fail on non-manifold (G36: left the target unreadable). Later writes on the result work.
+- Spike: dev/explore/union_spike.py (remember `worker.start()` in in-process scripts: without it every call hangs
+  silently - lost 10 min on 2026-12-07). Tool: `union` (se/design.py), live_union 13/13.

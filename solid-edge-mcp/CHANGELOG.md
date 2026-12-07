@@ -2,6 +2,14 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.11.0 - 2026-12-07
+76 tools.
+- New `union`: combine 2 or more design bodies into ONE (Model.Unions.Add on the first body's model, option 2 =
+  single design body; gotchas G53). The first body keeps its name (or new_name); the others leave the design bodies.
+  Overlaps count once, touching bodies fuse, apart bodies become separate pieces. Checks: result box = box around
+  all, volume between the biggest part and the sum, merged bodies gone, other bodies unchanged, no construction
+  body left. live_union 13/13 online.
+
 ## 0.10.1 - 2026-12-07
 75 tools.
 - The user's request IS the permission (user 2026-12-07: "when I ask the server to do something, that means I

@@ -234,6 +234,20 @@ async def mirror_body(document: str, body: str, new_name: str, plane: str = "rig
                                                        units), "mirror_body", args)
 
 
+@mcp.tool(annotations=WRITE)
+async def union(document: str, bodies: list[str], new_name: str | None = None, units: str = "mm") -> dict:
+    """UNION: combine design bodies into ONE body (Solid Edge Union), e.g. a top + its edge band + cleats that
+    should be one part. bodies: 2 or more names; the FIRST one stays (keeps its name, or gets new_name) and the
+    others are merged into it and disappear as bodies. Overlapping material counts once; bodies that only touch
+    fuse at the shared face; bodies that don't touch become separate pieces of the one body. Can't be split
+    again by the server (rebuild or undo in Solid Edge). units: "mm" or "in" (for the returned box).
+    Returns the result box (= the box around all of them), pieces, volume before / after, overlap_removed_mm3,
+    check (ok / MISMATCH), bodies_not_merged and other_bodies_changed (both must be empty)."""
+    args = {"document": document, "bodies": bodies, "new_name": new_name, "units": units}
+    return await _write(lambda app: design.union(_scratch_doc(app, document), bodies, new_name, units),
+                        "union", args)
+
+
 @mcp.tool(annotations=READ_ONLY)
 async def check_design(document: str | None = None, units: str = "mm", expected_size: list[float] | None = None,
                        pairs: list[list[str]] | None = None) -> dict:

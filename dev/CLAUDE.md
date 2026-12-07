@@ -1,4 +1,4 @@
-﻿# Solid Edge MCP Server
+# Solid Edge MCP Server
 
 Local stdio MCP server (Python, FastMCP) that drives Siemens Solid Edge 2026 through COM for the Claude desktop app.
 Full plan and phases: `../SOLID EDGE MCP PLAN.md`. API study: `docs/object_model.md`, `docs/gotchas.md`, `docs/tool_plan.md`
@@ -66,7 +66,7 @@ SE MCP/
    checked-out saved part in every chat until Solid Edge closes (grant file `<data>\edit_grant.json` tied to the SE
    process id + start time; `safety.edit_grant`); each write still refuses read-only / non-part docs. In memory,
    "modify" only. The server still never saves, checks in / out or revises.
-   **User decision 2026-12-07 (server 0.10.1, add-in 0.9.0): "when I ask the server to do something, that means I
+   **User decision 2026-12-07 (server 0.10.1 / 0.11.0, add-in 0.9.0): "when I ask the server to do something, that means I
    allow it" - the user's request to change a saved part IS the yes**: Claude calls allow_editing itself (no
    question, no panel card); never on its own initiative. Design Engineer allows all `mcp__solid-edge` tools.
 4. Every tool that changes geometry or properties logs tool name, args, document path and timestamp to `<data>\logs\actions.log`.
@@ -164,6 +164,10 @@ Hard bans found in Phase 0:
   27, units 3, move_faces 12, replace_face 12, selection 9, stretch 10, subdivision 15, surfacing 8) + stdio smoke
   (75 tools); OFFLINE 30 tests 300/302 - the only 2 fails are live_fit_view's "already fitted" checks, obsolete
   since AUTO_FIT is off by user rule (test kept as is). The user switches Teamcenter on/off (no allowed API).**
+  **0.11.0 2026-12-07: 76 tools = + union (combine bodies into one, Model.Unions.Add option 2, G53); live_union 13/13
+  online; unit 67 pass; 0.10.1 = the user's request is the permission (allow_editing without a question). Add-in
+  0.9.0 (skill tick boxes, no allow_editing card) BUILT, NOT INSTALLED (close SE, addin\register.ps1). Server NOT YET
+  LOADED (new panel chat / /mcp reconnect).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
