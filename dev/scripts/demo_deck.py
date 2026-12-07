@@ -22,8 +22,11 @@ TINT_DARK = RGBColor(0x2C, 0x3D, 0x47)  # card background on dark
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 MUTED = RGBColor(0x5F, 0x6B, 0x72)
 ICE = RGBColor(0xC9, 0xD6, 0xDC)
+VERSION = "0.11.0"   # server version shown on the slides
+TOOLS = 76           # tool count shown on the slides
 HEAD = "Cambria"
 BODY = "Calibri"
+MONO = "Consolas"
 
 prs = Presentation()
 prs.slide_width = Inches(13.333)
@@ -169,7 +172,7 @@ text(s, 6.7, 1.75, 6.0, 0.5, "Why an MCP server", size=22, bold=True, font=HEAD)
 whys = [
     ("Claude can\u2019t click", "On its own Claude only writes text. The server gives it hands: real Solid Edge "
                                 "commands."),
-    ("We decide what it can do", "Only the 75 tools we wrote, each with its safety checks. Nothing else is "
+    ("We decide what it can do", f"Only the {TOOLS} tools we wrote, each with its safety checks. Nothing else is "
                                  "reachable."),
     ("An open standard", "Works from the Claude app, Claude Code and the chat panel in Solid Edge; one server for "
                          "all of them."),
@@ -220,17 +223,58 @@ for i, f in enumerate(facts):
     badge(s, x, 5.55, "\u2713", d=0.45, fill=SLATE, size=14)
     text(s, x + 0.6, 5.45, 3.4, 0.65, f, size=15, anchor=MSO_ANCHOR.MIDDLE)
 
+# Setup: connect the server to Solid Edge (after 4) -----------------------------------------------
+s = new_slide(notes=(
+    "About 1.5 min. What it takes to set it up on a laptop, once. One: install the server, a small Python program, "
+    "in its own folder. Two: register it with Claude: a short file called .mcp.json in the design workspace folder "
+    "names the server and how to start it. Claude Code asks once to approve it, and /mcp then shows it connected. "
+    "The Claude desktop app takes the same entry in its own config file. Three: add the chat panel to Solid Edge: "
+    "close Solid Edge, run the add-in's register script (per user, no admin rights), start Solid Edge again and the "
+    "panel is docked on the side. Four: sign in once with your Claude login in the panel and ask 'What Solid Edge "
+    "session is open?'. If it lists the open documents and says online or offline, it's connected.\n"
+    "The panel starts Claude in the design workspace, so it loads the server and your rules and skills from there. "
+    "No installer yet: today these are manual steps on my laptop."))
+title(s, "Setting it up: connect the server to Solid Edge")
+setup = [
+    ("Install the server", "Python 3.11 and the server folder: pip install -e .  (once per laptop)"),
+    ("Register it with Claude", "A .mcp.json file in your design workspace names the server. Approve it once; "
+                                "/mcp shows it connected"),
+    ("Add the panel to Solid Edge", "Close Solid Edge, run addin\\register.ps1 (per user, no admin rights), "
+                                    "start Solid Edge again"),
+    ("Sign in and check", "Sign in with your Claude login in the panel, then ask “What Solid Edge session "
+                          "is open?”"),
+]
+for i, (head, body) in enumerate(setup):
+    y = 1.75 + i * 1.18
+    badge(s, 0.6, y, str(i + 1), d=0.55, size=16)
+    text(s, 1.4, y - 0.03, 4.9, 0.4, head, size=18, bold=True, font=HEAD)
+    text(s, 1.4, y + 0.4, 4.9, 0.7, body, size=14, color=MUTED)
+box(s, 6.75, 1.75, 5.95, 3.05, DARK)
+text(s, 7.1, 2.0, 5.3, 0.35, ".mcp.json  ·  in the design workspace folder", size=13, bold=True, color=AMBER)
+code = ['{', '  "mcpServers": {', '    "solid-edge": {', '      "type": "stdio",',
+        '      "command": "<server>\\\\.venv\\\\Scripts\\\\python.exe",',
+        '      "args": ["-m", "solid_edge_mcp"]', '    }', '  }', '}']
+text(s, 7.1, 2.5, 5.4, 2.7, code, size=12, font=MONO, color=WHITE)
+text(s, 6.75, 5.0, 5.95, 0.9, [
+    [("<server>", {"bold": True, "font": MONO, "size": 12}), (" = the folder the server is installed in.", {})],
+    [("Claude desktop app: ", {"bold": True}), ("the same entry in claude_desktop_config.json, then restart it.", {})]],
+    size=13, color=MUTED, space_after=4)
+text(s, 0.6, 6.6, 12.1, 0.5, [[("The panel ", {"bold": True, "color": AMBER}),
+     ("starts Claude in the design workspace, so it loads the server and your rules and skills from there.", {})]],
+     size=15)
+
 # 5. What it can do today ------------------------------------------------------------------
 s = new_slide(notes=(
-    "About 1.5 min, don't read every tool. Version 0.10.0, 75 tools. Everything tagged Available is tested and has "
-    "been used on real casegoods pieces: building multi-body parts, editing in place with the commands we know "
-    "(Steering Wheel, Replace Face, stretch), mirror and pattern, design checks, reading any open part, and views "
-    "and screenshots. It works with Teamcenter on and off. Shape (surfacing and subdivision) is experimental: it "
-    "passes its tests but failed on a real sofa, so seating is parked and I won't show it today."))
-title(s, "What version 0.10.0 can do today")
+    f"About 1.5 min, don't read every tool. Version {VERSION}, {TOOLS} tools. Everything tagged Available is tested "
+    "and has been used on real casegoods pieces: building multi-body parts, editing in place with the commands we "
+    "know (Steering Wheel, Replace Face, stretch), mirror and pattern, design checks, reading any open part, and "
+    "views and screenshots. New this week: union, which combines bodies into one, like Solid Edge's Union command. "
+    "It works with Teamcenter on and off. Shape (surfacing and subdivision) is experimental: it passes its tests "
+    "but failed on a real sofa, so seating is parked and I won't show it today."))
+title(s, f"What version {VERSION} can do today")
 groups = [
     ("Build", "Multi-body parts: Add Body, panels in one call, sketch + extrude, revolve, loft, sweep, holes, "
-              "rounds, chamfers, thin wall", True),
+              "rounds, chamfers; union bodies into one", True),
     ("Edit", "In place, like a designer: Steering Wheel (move / tilt / copy faces), Replace Face, stretch the whole "
              "piece, resize a body", True),
     ("Repeat", "Mirror and pattern bodies or features; reference planes; a whole piece as one batch of steps",
@@ -251,7 +295,7 @@ for i, (head, body, ok) in enumerate(groups):
     text(s, x + 2.33, y + 0.47, 1.2, 0.32, "Available" if ok else "Experimental", size=11, bold=True,
          color=AMBER if ok else WHITE, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
     text(s, x + 0.35, y + 1.05, 3.2, 1.2, body, size=14, color=MUTED)
-text(s, 0.6, 6.85, 12.1, 0.35, "75 tools  ·  works with Teamcenter on and off  ·  synchronous parts",
+text(s, 0.6, 6.85, 12.1, 0.35, f"{TOOLS} tools  ·  works with Teamcenter on and off  ·  synchronous parts",
      size=12, color=MUTED, italic=True)
 # 6. Live demo 1 ---------------------------------------------------------------------------
 s = new_slide(dark=True, notes=(
@@ -344,11 +388,12 @@ for i, (head, body) in enumerate(tips):
 
 # 10. Teach it ----------------------------------------------------------------------------
 s = new_slide(notes=(
-    "About 2 min. Three layers. The server is the same for everyone: 75 fixed tools and the safety rules; a chat "
-    "can't change it. On top of it sit YOUR rules: a short file in your own workspace with standing rules that apply "
-    "to every design, like the default part template. And skills: a folder of instructions, reference sheets and "
-    "small scripts for one kind of work, for example casegoods: standard construction, thicknesses, reveals, the "
-    "order to build in. Claude loads the skill by itself when the task matches.\n"
+    f"About 2 min. Three layers. The server is the same for everyone: {TOOLS} fixed tools and the safety rules; a "
+    "chat can't change it. On top of it sit YOUR rules: a short file in your own workspace with standing rules that "
+    "apply to every design, like the default part template. And skills: a folder of instructions, reference sheets "
+    "and small scripts for one kind of work, for example casegoods: standard construction, thicknesses, reveals, the "
+    "order to build in. Claude loads the skill by itself when the task matches, and the panel's Skills list has a "
+    "tick box per skill: unticked skills aren't used.\n"
     "Teaching it: say the rule in plain words, 'from now on, always...'. Claude writes it into your rules or the "
     "skill, and every later chat follows it. Example from this week: 'center the first body on the origin' became a "
     "rule for every design, so later edits stay symmetric. Because the rules live in each designer's own workspace, "
@@ -356,10 +401,10 @@ s = new_slide(notes=(
 title(s, "Teach it your way: rules and skills")
 layers = [
     ("Skills", "Per kind of work, e.g. casegoods: standard construction, thicknesses, build order. Loaded "
-               "automatically when the task matches", AMBER, WHITE, WHITE),
+               "when the task matches; tick on / off in the panel", AMBER, WHITE, WHITE),
     ("Your rules", "Standing rules for every design, in your own workspace: default template, origin, "
                    "naming", SLATE, WHITE, WHITE),
-    ("The server", "75 fixed tools + safety rules. The same for everyone; a chat can\u2019t change it",
+    ("The server", f"{TOOLS} fixed tools + safety rules. The same for everyone; a chat can\u2019t change it",
      DARK, WHITE, ICE),
 ]
 for i, (head, body, fill, hc, bc) in enumerate(layers):
@@ -383,18 +428,70 @@ text(s, 7.2, 5.35, 5.3, 0.95, [[("This week: ", {"bold": True, "color": AMBER}),
      ("\u201CCenter the first body on the origin\u201D became a rule for every design.", {"italic": True})]],
      size=15, anchor=MSO_ANCHOR.MIDDLE)
 
+# Rules and skills we have today (after 10) ------------------------------------------------------
+s = new_slide(notes=(
+    "About 2 min. What's actually in place today. Quick definitions first. A rule is a short 'always do / never "
+    "do' line in my workspace file; Claude reads it at the start of every chat. A skill is a step-by-step recipe "
+    "for one kind of job, with its standards and small scripts; Claude loads it only when the job matches, or when "
+    "I type its name. And under both sit the server's safety rules, in the code, which nothing can switch off.\n"
+    "Skills today: casegoods and seating for 3D modeling (seating is still learning), redline for reviewing a shop "
+    "drawing redline task, spec for a new product or spinoff from a designer's spec sheet, one for our project "
+    "tracking app, and a measure command. Each one can be ticked on or off in the panel's Skills list.\n"
+    "Rules today: for shop drawings, 'read it' means read and wait; design decisions always come as two or three "
+    "options; measurements are zero tolerance and sizes always W x D x H; notes use the standard wording and it "
+    "never invents part numbers. For modeling: the default part template, the first body centred on the origin "
+    "with left / right pairs mirrored, and my request is the permission, so it doesn't stop to ask 'shall I?'. "
+    "And the project folders are read-only."))
+title(s, "The rules and skills we have today")
+text(s, 0.6, 1.45, 6.3, 0.45, [[("Skills", {"bold": True, "font": HEAD, "size": 22}),
+     ("   loaded when the job matches  ·  tick on / off in the panel", {"size": 13, "color": MUTED})]])
+skills = [
+    ("casegoods", "3D modeling: cabinets, dressers, nightstands, desks, tables", "by itself"),
+    ("seating", "3D modeling: chairs, sofas, benches, ottomans (still learning)", "by itself"),
+    ("redline", "Shop drawing redline review: comments, 2–3 options, drawing checklist", "/redline"),
+    ("spec", "New product or spinoff from a designer’s spec sheet", "/spec"),
+    ("project app", "Tasks, status, notes and the model log in our tracking app", "on request"),
+    ("measure", "A command: overall size of the open part", "/measure"),
+]
+for i, (name, what, start) in enumerate(skills):
+    y = 2.05 + i * 0.75
+    box(s, 0.6, y, 6.3, 0.65, TINT)
+    text(s, 0.85, y, 1.5, 0.65, name, size=15, bold=True, font=HEAD, anchor=MSO_ANCHOR.MIDDLE)
+    text(s, 2.35, y, 3.25, 0.65, what, size=12.5, color=MUTED, anchor=MSO_ANCHOR.MIDDLE)
+    box(s, 5.7, y + 0.17, 1.0, 0.31, WHITE, radius=0.5)
+    text(s, 5.7, y + 0.17, 1.0, 0.31, start, size=10.5, bold=True, color=AMBER, align=PP_ALIGN.CENTER,
+         anchor=MSO_ANCHOR.MIDDLE)
+text(s, 7.3, 1.45, 5.4, 0.45, [[("Rules", {"bold": True, "font": HEAD, "size": 22}),
+     ("   always on, in your workspace file", {"size": 13, "color": MUTED})]])
+box(s, 7.3, 2.05, 5.4, 4.4, TINT)
+rule_groups = [
+    ("Shop drawings", ["“Read it” = read, reply in one line, wait", "Design decisions as 2–3 options",
+                       "Zero tolerance; sizes always W x D x H", "Standard note wording; never invent part numbers"]),
+    ("3D modeling", ["Default part template, never asked", "First body centred on the origin; pairs mirrored",
+                     "Your request is the permission: no “shall I?”"]),
+    ("Safety", ["Project folders and app databases are read-only"]),
+]
+paras = []
+for head, items in rule_groups:
+    paras.append([(head, {"bold": True, "color": AMBER, "size": 16, "font": HEAD})])
+    paras += [[("•  " + it, {})] for it in items]
+text(s, 7.6, 2.3, 4.9, 4.1, paras, size=14, space_after=6)
+text(s, 0.6, 6.7, 12.1, 0.4, [[("Server safety rules ", {"bold": True, "color": AMBER}),
+     ("sit under both: in the code, always on, can’t be switched off (next slide).", {})]], size=14)
+
 # 11. Safety --------------------------------------------------------------------------------
 s = new_slide(notes=(
     "About 3 min: the part people ask about. It never saves, checks in, checks out or revises: saving into "
-    "Teamcenter stays with us. It works only on new unsaved parts; a saved, checked-out part needs my explicit "
-    "Allow once per Solid Edge session, and read-only parts are always refused. Every change is logged with tool, "
-    "values, part and time. Optional: ask it to edit a saved part without allowing it and show the refusal."))
+    "Teamcenter stays with us. It works on new unsaved parts; a saved, checked-out part only when I ask it to "
+    "change that part. My request is the permission, so there's no extra question or click. A part that isn't "
+    "checked out (read-only) is always refused. Every change is logged with tool, values, part and time. Optional: "
+    "ask it to change a part that isn't checked out and show the refusal."))
 title(s, "Safety: it never saves, and Teamcenter stays with us")
 rules = [
     ("Never saves", "No save, check-in, check-out or revise. Saving into Teamcenter is always the designer’s "
                     "step."),
-    ("New parts only", "Works on new unsaved parts. A saved part needs my explicit Allow, once per Solid Edge "
-                       "session; read-only parts are always refused."),
+    ("Only what I ask", "New unsaved parts; a saved, checked-out part only when I ask for a change to it. "
+                        "Read-only parts are always refused."),
     ("Every change logged", "Tool, values, part and time go into a local action log for every write."),
     ("Fixed tools only", "No “run any code” tool, never starts Solid Edge, never touches Teamcenter "
                          "commands."),
@@ -410,9 +507,9 @@ for i, (head, body) in enumerate(rules):
 # 12. Limits ---------------------------------------------------------------------------------
 s = new_slide(notes=(
     "About 2 min, be honest. Under construction: surfacing and subdivision for seating (tests pass, a real sofa "
-    "failed, so seating is parked); editing saved Teamcenter parts after my Allow (built and tested, first real use "
-    "on 4 December); stretch (new in 0.10.0, tested, not yet on a real job); and packaging: no installer, it runs "
-    "on my laptop with my Claude login.\n"
+    "failed, so seating is parked); editing saved Teamcenter parts I ask it to change (built and tested, first real "
+    "use on 4 December); stretch and union (new in 0.10 and 0.11, tested - union 13 of 13 live checks on 7 "
+    "December - not yet on a real job); and packaging: no installer, it runs on my laptop with my Claude login.\n"
     "Not covered, on purpose: assemblies (it only lists the parts in one), drawings and dimensions (it only reads "
     "drawing info), saving / check-in / check-out and the Teamcenter library (I bring standard parts in with Part "
     "Copy, Claude places them), ordered or hybrid parts, threads and tapped holes.\n"
@@ -425,8 +522,8 @@ title(s, "Limits: under construction and not covered")
 cols = [
     ("Under construction", AMBER, WHITE, [
         ("Seating shapes", "Surfacing + subdivision pass tests; a real sofa failed, so seating is parked"),
-        ("Editing saved parts", "Teamcenter parts after my Allow: tested, first real use 4 Dec"),
-        ("Stretch", "New in 0.10.0: tested, not yet on a real job"),
+        ("Editing saved parts", "Teamcenter parts I ask to change: tested, first real use 4 Dec"),
+        ("Stretch + union", "New, tested; not yet on a real job"),
         ("Packaging", "No installer: my laptop, my Claude login"),
     ]),
     ("Not covered, on purpose", SLATE, WHITE, [
