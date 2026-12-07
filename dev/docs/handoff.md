@@ -14,8 +14,8 @@ Agent") for the user's design work in `C:\RYAN\Design Engineer`. The project sho
   - 0.9.0: skill tick boxes (off = folder moved to `.claude\skills-off`), no allow_editing card.
   - 0.9.1: no personal paths (workspace from env SE_CHAT_CWD > panel_workspace.txt > Documents\Solid Edge Claude).
   - 0.9.2: PDF attachments + every Bash / PowerShell command allowed without an Allow card.
-  **None of 0.9.2 has been tried inside Solid Edge yet.** Tested outside it: a console harness that drives
-  ClaudeSession by reflection (real claude.exe) and a WebView2 page test of chat.html.
+  Tested outside Solid Edge with a console harness that drives ClaudeSession by reflection (real claude.exe) and
+  a WebView2 page test of chat.html; then **verified in Solid Edge on 2026-12-07** (small PDF inline, no cards).
 - **Request = permission** (user 2026-12-07): Claude calls allow_editing itself for a change the user asked for;
   never on its own initiative. Memory `request-is-permission.md`; dev/CLAUDE.md safety rule 3.
 - `C:\RYAN\Design Engineer\.claude\settings.local.json` allows `mcp__design-helper`, `mcp__solid-edge`, `Bash`,
@@ -70,9 +70,10 @@ Agent") for the user's design work in `C:\RYAN\Design Engineer`. The project sho
   (UTF-8 without BOM).
 
 ## 6. Next step
-1. User: start Solid Edge, open a NEW panel chat and try: a small PDF (a drawing) and a big one (> 30 pages), the
-   skill tick boxes, and a skill that runs scripts (no Allow cards expected). If something is off:
-   `C:\SE_AddIn\addin.log` has lines like `pdf <name>: <KB>, pages <n>, inline|path only, saved <path>`.
+1. DONE 2026-12-07 (user: "new update worked great"): a 2-page drawing PDF went inline, Claude called
+   allow_editing itself, one stretch + check_design, ~43 s, no Allow cards. Not tried in Solid Edge yet: a big PDF
+   (> 30 pages, the path-only route). `C:\SE_AddIn\addin.log` has lines like
+   `pdf <name>: <KB>, pages <n>, inline|path only, saved <path>`.
 2. Before sharing with IT: run a full regression on 0.11.0 (ONLINE + OFFLINE, as on 2026-12-04), and run
    `setup.ps1 -AddIn` once on a machine or account without the panel installed.
 3. Still open (dev/CLAUDE.md): runtime optimization (re-measure a real build); seating parked; the company's AI /

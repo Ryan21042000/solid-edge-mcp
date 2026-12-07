@@ -40,7 +40,9 @@ SE MCP/
   in `<data>\attachments` 14 days, `--add-dir`; inline document block if <= 5 MB / 30 pages and the chat's inline
   total <= 12 MB / 60 pages, else path only + a hint naming a Python with pypdfium2 / pypdf: Read's pages option
   needs pdftoppm, missing here) and ALL Bash / PowerShell allowed in the panel (user: "approve once for all"; also
-  in DE settings.local.json). Tested with a console harness (scratch `pdftest`) + WebView2 page test.
+  in DE settings.local.json). Tested with a console harness (scratch `pdftest`) + WebView2 page test. **VERIFIED in
+  Solid Edge 2026-12-07 (user: "worked great")**: a 2-page drawing PDF went inline, Claude called allow_editing
+  itself, one stretch + check_design, reply in ~43 s, no Allow cards (the 0.9.0 session before had 6 Bash cards).
 - Registration: project `.mcp.json` in BOTH workspaces (SE MCP for live tests, Design Engineer for design work);
   the user approves each once (writing enabledMcpjsonServers myself was blocked). User-scope registration was
   tried and removed. CLI = the VS Code extension's `resources\native-binary\claude.exe` (not on PATH).
