@@ -132,7 +132,12 @@ namespace SeChatAddIn
                                 if (o is Dictionary<string, object> d && Str(d, "media") is string mt &&
                                     mt.StartsWith("image/") && Str(d, "data") is string b64 && b64.Length > 0)
                                     (imgs = imgs ?? new List<Tuple<string, string>>()).Add(Tuple.Create(mt, b64));
-                        S.Send(Str(m, "text"), _owner.ContextLine(), imgs);
+                        List<Tuple<string, string>> pdfs = null;     // (file name, base64)
+                        if (m.TryGetValue("pdfs", out var po) && po is object[] pa)
+                            foreach (var o in pa)
+                                if (o is Dictionary<string, object> d && Str(d, "data") is string b64 && b64.Length > 0)
+                                    (pdfs = pdfs ?? new List<Tuple<string, string>>()).Add(Tuple.Create(Str(d, "name") ?? "attachment.pdf", b64));
+                        S.Send(Str(m, "text"), _owner.ContextLine(), imgs, pdfs);
                         break;
                     case "stop": S.Stop(); break;
                     case "new": S.New(); break;

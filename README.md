@@ -139,7 +139,6 @@ The server modifies only what it is allowed to, and refuses everything else with
 | Data folder (logs, settings) | `%LOCALAPPDATA%\SolidEdgeMCP` | env `SE_MCP_DATA` |
 | Saved hole presets | `<data>\hole_settings.json` | env `SE_MCP_HOLE_SETTINGS` |
 | Panel's design workspace | `Documents\Solid Edge Claude` | `register.ps1 -Workspace <folder>` (saved in `<data>\panel_workspace.txt`), env `SE_CHAT_CWD` |
-| Python the panel lets skills run | `%LOCALAPPDATA%\Programs\Python\Python311\python.exe` | env `SE_CHAT_PYTHON` |
 
 Files in the data folder:
 
@@ -151,6 +150,7 @@ Files in the data folder:
 | `edit_grant.json` | The current session's saved-part permission |
 | `chat_settings.txt`, `chats.txt` | Panel settings and chat list |
 | `panel_settings.json` | Permission rules for the panel's Claude |
+| `attachments\` | PDFs attached in the panel (kept 14 days) |
 
 The add-in's own log is `C:\SE_AddIn\addin.log`.
 
@@ -163,12 +163,18 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
 - **How it works:** it finds `claude.exe` (standalone Claude Code, or the VS Code extension's copy) and runs it
   headless with stream-json in the design workspace. That workspace's `.mcp.json` starts this server, and its
   `CLAUDE.md` and `.claude\skills` hold the user's rules and skills.
+- **Permissions:** the panel's Claude runs the solid-edge tools, file reads and searches, skills, and **all Bash /
+  PowerShell commands** without asking (the skills' scripts render drawings and read dimensions; one Allow card per
+  command was too many). File edits are accepted too (`acceptEdits`). Anything else shows an Allow / Deny card.
 - **Features:**
   - sign-in page;
   - streaming replies with a line per tool call;
   - model and effort choice;
   - saved chats;
   - images (attach, paste or drop);
+  - PDFs (attach, paste or drop, up to 3 per message): small ones (up to 5 MB / 30 pages) go into the message,
+    bigger ones are saved under `<data>\attachments` and Claude reads them from there (with a Python that has
+    pypdfium2 / pypdf, found automatically, or the Read tool when poppler is installed);
   - light and dark theme;
   - a Skills list: import from a folder or `.zip`, and tick each skill on or off (off = moved to
     `.claude\skills-off`).

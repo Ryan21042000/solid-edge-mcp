@@ -70,18 +70,12 @@ namespace SeChatAddIn
             return true;
         }
 
-        // The Python the user's skills run their scripts with (per-user python.org install; env SE_CHAT_PYTHON
-        // overrides). Declared BEFORE Allowed: static fields initialise in text order.
-        private static readonly string PythonExe = Environment.GetEnvironmentVariable("SE_CHAT_PYTHON") ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                         @"Programs\Python\Python311\python.exe");
-
-        // what may run without asking (no prompts in this mode; approve buttons = phase 3)
+        // What may run without asking. Bash / PowerShell: ALL commands (user 2026-12-07: "I got asked a lot for the
+        // bash command. I want to approve once for all") - the skills' scripts render drawings, read dimensions etc.;
+        // only one exact python path was allowed before, so every other command showed an Allow card.
         private static readonly string[] Allowed =
         {
-            "mcp__solid-edge", "Read", "Glob", "Grep", "Skill", "ToolSearch", "TodoWrite",
-            "Bash(" + PythonExe.Replace('\\', '/') + ":*)",
-            "PowerShell(& \"" + PythonExe + "\":*)",
+            "mcp__solid-edge", "Read", "Glob", "Grep", "Skill", "ToolSearch", "TodoWrite", "Bash", "PowerShell",
         };
         private const string SystemNote =
             "You are running inside a docked chat panel in Solid Edge. The user sees only your text replies in a " +
@@ -172,21 +166,43 @@ namespace SeChatAddIn
             return null;
         }
 
+        // Inline PDF limits (see Attachments.cs): inline PDFs are re-sent with every later message of the chat, and one
+        // request takes at most ~32 MB / ~100 PDF pages. Past these the PDF goes by its saved path only.
+        private const long PdfInlineMaxBytes = 5L * 1024 * 1024;      // one PDF
+        private const int PdfInlineMaxPages = 30;                       // one PDF
+        private const int PdfUnknownPagesMaxBytes = 2 * 1024 * 1024;    // page count unknown: only small files inline
+        private const long ChatInlineMaxBytes = 12L * 1024 * 1024;      // all inline PDFs of one chat
+        private const int ChatInlineMaxPages = 60;                      // all inline PDFs of one chat
+        private long _chatPdfBytes;                                     // inline so far in this chat (reset: New / Open)
+        private int _chatPdfPages;
+
         /// `text` is shown; `context` (unseen, e.g. the active document) is sent before it.
         /// `images` = pictures pasted / dropped / attached in the panel: (media type, base64 data), sent as image blocks.
-        public void Send(string text, string context = null, IList<Tuple<string, string>> images = null)
+        /// `pdfs` = attached PDFs: (file name, base64 data); saved under Attachments.Folder, small ones also sent inline.
+        public void Send(string text, string context = null, IList<Tuple<string, string>> images = null,
+                         IList<Tuple<string, string>> pdfs = null)
         {
             if (Busy) { Emit("info", "Still working on the last message - wait or press Stop."); return; }
             text = text ?? "";
+            var docs = new List<PdfFile>();
+            if (pdfs != null)
+                foreach (var p in pdfs)
+                {
+                    try { docs.Add(Attachments.SavePdf(p.Item1, p.Item2)); }
+                    catch (InvalidDataException e) { Emit("error", e.Message); }
+                    catch (Exception e) { Log.Error("save pdf", e); Emit("error", $"{p.Item1}: could not save it ({e.Message})."); }
+                }
             int n = images?.Count ?? 0;
-            if (text.Trim().Length == 0 && n == 0) return;
+            if (text.Trim().Length == 0 && n == 0 && docs.Count == 0) return;
             if (_proc == null || _proc.HasExited) Start();
             if (_proc == null) return;
-            var shown = n == 0 ? text : (text + (text.Length > 0 ? "\n" : "") + (n == 1 ? "[1 image]" : $"[{n} images]"));
+            var tags = new List<string>();
+            if (n > 0) tags.Add(n == 1 ? "[1 image]" : $"[{n} images]");
+            foreach (var d in docs) tags.Add($"[PDF: {d.Name}]");
+            var shown = tags.Count == 0 ? text : (text + (text.Length > 0 ? "\n" : "") + string.Join(" ", tags));
             Emit("you", shown);
             if (_title == null) _title = shown.Replace('\r', ' ').Replace('\n', ' ');
-            if (text.Length == 0) text = "(see the image)";
-            if (!string.IsNullOrEmpty(context)) text = context + "\n" + text;
+            if (text.Length == 0) text = docs.Count > 0 ? "(see the attached PDF)" : "(see the image)";
             _reply.Clear();
             _turnStart = DateTime.Now;
             SetBusy(true);
@@ -195,6 +211,32 @@ namespace SeChatAddIn
                 foreach (var im in images)
                     content.Add(new Dictionary<string, object> { ["type"] = "image", ["source"] = new Dictionary<string, object>
                         { ["type"] = "base64", ["media_type"] = im.Item1, ["data"] = im.Item2 } });
+            var notes = new List<string>();
+            foreach (var d in docs)
+            {
+                var pages = d.Pages > 0 ? $"{d.Pages} page{(d.Pages == 1 ? "" : "s")}, " : "";
+                var size = d.Bytes >= 1024 * 1024 ? $"{d.Bytes / (1024.0 * 1024):0.0} MB" : $"{Math.Max(1, d.Bytes / 1024)} KB";
+                bool inline = d.Bytes <= PdfInlineMaxBytes
+                              && (d.Pages > 0 ? d.Pages <= PdfInlineMaxPages : d.Bytes <= PdfUnknownPagesMaxBytes)
+                              && _chatPdfBytes + d.Bytes <= ChatInlineMaxBytes
+                              && _chatPdfPages + Math.Max(d.Pages, 10) <= ChatInlineMaxPages;
+                if (inline)
+                {
+                    content.Add(new Dictionary<string, object> { ["type"] = "document", ["title"] = d.Name,
+                        ["source"] = new Dictionary<string, object>
+                            { ["type"] = "base64", ["media_type"] = "application/pdf", ["data"] = d.Base64 } });
+                    _chatPdfBytes += d.Bytes;
+                    _chatPdfPages += Math.Max(d.Pages, 10);
+                    notes.Add($"Attached PDF \"{d.Name}\" ({pages}{size}), included above; a copy is saved at {d.Path}");
+                }
+                else
+                    notes.Add($"Attached PDF \"{d.Name}\" ({pages}{size}) is too large to include in the message; a " +
+                              $"copy is saved at {d.Path}. " + Attachments.ReadHint());
+                Log.Write($"pdf {d.Name}: {d.Bytes / 1024} KB, pages {d.Pages}, {(inline ? "inline" : "path only")}, saved {d.Path}");
+            }
+            // Order: unseen context line, then the PDF notes, then the user's text (LoadHistory relies on it).
+            if (notes.Count > 0) text = string.Join("\n", notes) + "\n" + text;
+            if (!string.IsNullOrEmpty(context)) text = context + "\n" + text;
             content.Add(new Dictionary<string, object> { ["type"] = "text", ["text"] = text });
             if (n > 0) Log.Write($"send with {n} image(s), {images.Sum(i => i.Item2.Length) / 1024} KB base64");
             var msg = new Dictionary<string, object>
@@ -226,6 +268,7 @@ namespace SeChatAddIn
         {
             Kill();
             SessionId = null; _title = null; _listedId = null;
+            _chatPdfBytes = 0; _chatPdfPages = 0;
             Transcript.Clear();
             SetBusy(false);
             Transcript.Add(Tuple.Create("info", "New chat. Earlier chats: Chats button."));
@@ -237,6 +280,7 @@ namespace SeChatAddIn
         {
             Kill();
             SessionId = chat.Id; _title = chat.Title; _listedId = chat.Id;
+            _chatPdfBytes = 0; _chatPdfPages = 0;          // LoadHistory adds the chat's earlier inline PDFs
             Transcript.Clear();
             SetBusy(false);
             try { LoadHistory(chat.Id); } catch (Exception e) { Log.Error("LoadHistory", e); }
@@ -275,13 +319,36 @@ namespace SeChatAddIn
                     string text = c as string;
                     if (text == null && c is object[] arr)
                         foreach (var o in arr)
-                            if (o is Dictionary<string, object> bd && Str(bd, "type") == "text") text = Str(bd, "text");
+                            if (o is Dictionary<string, object> bd)
+                            {
+                                if (Str(bd, "type") == "text") text = Str(bd, "text");
+                                else if (Str(bd, "type") == "document" &&          // inline PDF: counts toward the limits
+                                         bd.TryGetValue("source", out var so) && so is Dictionary<string, object> sd &&
+                                         Str(sd, "data") is string pdf64)
+                                {
+                                    long bytes = pdf64.Length * 3L / 4;
+                                    int pages = 0;
+                                    try { pages = Attachments.CountPages(Convert.FromBase64String(pdf64)); } catch { }
+                                    _chatPdfBytes += bytes;
+                                    _chatPdfPages += Math.Max(pages, 10);
+                                }
+                            }
                     if (string.IsNullOrEmpty(text)) continue;                 // tool results
                     if (text.StartsWith("[Solid Edge:"))                       // our unseen context line
                     {
                         int nl = text.IndexOf('\n');
                         text = nl >= 0 ? text.Substring(nl + 1) : "";
                     }
+                    // the PDF notes Send() put before the user's text -> the short tags the panel showed
+                    var pdfTags = new List<string>();
+                    while (text.StartsWith("Attached PDF \""))
+                    {
+                        int q = text.IndexOf('"', 14), nl = text.IndexOf('\n');
+                        pdfTags.Add(q > 14 ? $"[PDF: {text.Substring(14, q - 14)}]" : "[PDF]");
+                        text = nl >= 0 ? text.Substring(nl + 1) : "";
+                    }
+                    if (pdfTags.Count > 0)
+                        text = (text == "(see the attached PDF)" ? "" : text + "\n") + string.Join(" ", pdfTags);
                     if (text.StartsWith("<")) continue;                        // harness notes
                     if (text.Trim().Length > 0) Transcript.Add(Tuple.Create("you", text));
                 }
@@ -564,6 +631,12 @@ namespace SeChatAddIn
             args.Append(" --append-system-prompt ").Append(Quote(SystemNote));
             var ask = AskSettingsFile();
             if (ask != null) args.Append(" --settings ").Append(Quote(ask));
+            try   // attached PDFs are saved there: Claude may Read them without an Allow card
+            {
+                Directory.CreateDirectory(Attachments.Folder);
+                args.Append(" --add-dir ").Append(Quote(Attachments.Folder));
+            }
+            catch (Exception e) { Log.Error("attachments folder", e); }
             if (ModelChoice != null) args.Append(" --model ").Append(ModelChoice);
             if (EffortChoice != null) args.Append(" --effort ").Append(EffortChoice);
             if (SessionId != null) args.Append(" --resume ").Append(SessionId);

@@ -36,7 +36,11 @@ SE MCP/
   Windows certs, unit tests, writes / merges `.mcp.json`, `-Workspace`, `-AddIn`; tested on a fresh copy).
   `.mcp.json` is GENERATED now (untracked, gitignored). Add-in 0.9.1: no personal paths - workspace from env
   SE_CHAT_CWD > `<data>\panel_workspace.txt` (register.ps1 -Workspace; ours = Design Engineer) > Documents\Solid
-  Edge Claude; skills' Python from env SE_CHAT_PYTHON or %LOCALAPPDATA%. 0.9.1 BUILT, NOT INSTALLED (0.9.0 works).
+  Edge Claude. **Add-in 0.9.2 INSTALLED 2026-12-07:** PDF attachments (picker / paste / drop, 3 per message; saved
+  in `<data>\attachments` 14 days, `--add-dir`; inline document block if <= 5 MB / 30 pages and the chat's inline
+  total <= 12 MB / 60 pages, else path only + a hint naming a Python with pypdfium2 / pypdf: Read's pages option
+  needs pdftoppm, missing here) and ALL Bash / PowerShell allowed in the panel (user: "approve once for all"; also
+  in DE settings.local.json). Tested with a console harness (scratch `pdftest`) + WebView2 page test.
 - Registration: project `.mcp.json` in BOTH workspaces (SE MCP for live tests, Design Engineer for design work);
   the user approves each once (writing enabledMcpjsonServers myself was blocked). User-scope registration was
   tried and removed. CLI = the VS Code extension's `resources\native-binary\claude.exe` (not on PATH).
