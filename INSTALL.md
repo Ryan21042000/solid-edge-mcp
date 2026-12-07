@@ -1,7 +1,7 @@
 # Installing the Solid Edge MCP server on a new PC
 
 This guide takes a Windows PC from nothing to a working setup: Claude reading and building parts in the running
-Solid Edge 2026 session. It covers the server (required), connecting Claude to it, and the optional chat panel
+Solid Edge 2025 or 2026 session. It covers the server (required), connecting Claude to it, and the optional chat panel
 inside Solid Edge. Each step ends with a **Check** so you know it worked before going on.
 
 - **Time:** about 20 minutes, plus downloads.
@@ -102,7 +102,7 @@ Options: `-Workspace <folder>`, `-AddIn`, `-SkipTests` (skip the unit tests).
 What it does, in order:
 
 1. **Prerequisites:** finds Python 3.11+ (the `py` launcher, then `python` on PATH, then the per-user Python
-   3.11 folder) and checks that Solid Edge 2026 is known for this user (a warning only).
+   3.11 folder) and checks that Solid Edge 2025 or later is known for this user (a warning only).
 2. **Server:** creates `solid-edge-mcp\.venv` and installs the server with its packages (`mcp`, `pywin32`,
    `pytest`). If pip can't reach the package index because of an SSL-inspecting proxy, it exports the Windows
    root certificates once and upgrades pip with them; newer pip then uses the Windows certificate store itself.
@@ -176,7 +176,7 @@ Then quit the app from the system tray (closing the window is not enough) and st
 
 ## Step 5. First test with Solid Edge
 
-1. **Start Solid Edge 2026 yourself**, the normal way, and log in to Teamcenter if you use it. The server only
+1. **Start Solid Edge yourself**, the normal way, and log in to Teamcenter if you use it. The server only
    attaches to a running Solid Edge; it never starts one. Start Solid Edge and Claude at the same privilege level:
    if one runs *as administrator* and the other doesn't, they can't see each other.
 2. In Claude, ask: **"What Solid Edge session is open?"**
