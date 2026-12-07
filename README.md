@@ -1,6 +1,6 @@
 # Claude in Solid Edge: MCP server + chat panel
 
-Lets Claude (Anthropic's AI assistant) read, build and edit parts in a **running Siemens Solid Edge 2026** session.
+Lets Claude (Anthropic's AI assistant) read, build and edit parts in a **running Siemens Solid Edge 2025 or 2026** session.
 A designer describes a piece in words or attaches a drawing; Claude builds the multi-body synchronous part live,
 checks it (overall size, overlaps between bodies), and edits it on request (Steering Wheel moves, Replace Face,
 stretch, mirror, pattern, union ...). It never saves and never writes to Teamcenter.
@@ -65,7 +65,7 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Workspace "D:\Design Work"
 5. With `-AddIn`, builds the panel and registers it for the current user.
 
 Then:
-1. **Start Solid Edge 2026.** The server attaches to the running session; it never starts Solid Edge.
+1. **Start Solid Edge.** The server attaches to the running session; it never starts Solid Edge.
 2. **Claude Code:** open the workspace folder and approve the `solid-edge` server when asked (or run `/mcp`).
    Try: *"What Solid Edge session is open?"*
 3. **Claude desktop app** (instead of Claude Code): add the same entry to
@@ -89,7 +89,7 @@ After changing server code, reconnect: `/mcp` in Claude Code, or a **new chat** 
           solid-edge-mcp  (Python, this PC)  ── safety rules, action log
                  │  COM automation API (like any add-in or macro)
                  v
-          Solid Edge 2026  (the session already open)
+          Solid Edge 2025 / 2026  (the session already open)
 ```
 
 - **One COM thread** (`core/com_worker.py`): a single STA thread owns every COM object. Tools submit

@@ -1,6 +1,6 @@
 # Solid Edge MCP Server
 
-Lets Claude (desktop app or Claude Code) read and carefully edit a **running** Siemens Solid Edge 2026 session
+Lets Claude (desktop app or Claude Code) read and carefully edit a **running** Siemens Solid Edge 2025 or 2026 session
 through COM. Local stdio MCP server, Python 3.11, `pywin32`, `mcp` 2.x (`MCPServer`). Windows only.
 
 > **Status: under construction, not ready for other users.** See `CHANGELOG.md`.
@@ -129,7 +129,7 @@ holds the rules). `get_session_info` reports which one is active, and every writ
 | | **Online** (Teamcenter on) | **Offline** (Teamcenter off) |
 |---|---|---|
 | Detected by | title bar shows "Teamcenter" | anything else |
-| Templates (`list_templates`) | Teamcenter-stored (Solid Edge's local copy, `SEEC\...\Admin\Solid Edge Templates`) | local, `C:\Solid Edge 2026\Template` |
+| Templates (`list_templates`) | Teamcenter-stored (Solid Edge's local copy, `SEEC\...\Admin\Solid Edge Templates`) | local, the Solid Edge `Template` folder (e.g. `C:\Solid Edge 2026\Template`) |
 | `new_part` | part kept **unsaved** in memory, returns its name ("Part4") | saved at once in `C:\SE_MCP_Scratch`, returns the path |
 | Server may change | unsaved parts; saved / Teamcenter parts (checked out) after you allow it once per Solid Edge session (`allow_editing`) | only files in `C:\SE_MCP_Scratch` |
 | Save / close | **you** (you save into Teamcenter) | `save_scratch` / `close_scratch` |
