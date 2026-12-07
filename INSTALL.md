@@ -5,15 +5,11 @@ Solid Edge 2025 or 2026 session. It covers the server (required), connecting Cla
 inside Solid Edge. Each step ends with a **Check** so you know it worked before going on.
 
 - **Time:** about 20 minutes, plus downloads.
-- **Admin rights:** not needed for this project, which installs per user. Only the prerequisites may need them
-  (the .NET SDK installer, and Git or Python if you choose all-users installs).
-- **The short version**, if the prerequisites are already there:
-  ```powershell
-  git clone <repo URL> C:\Tools\solid-edge-mcp
-  cd C:\Tools\solid-edge-mcp
-  powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Workspace "D:\Design Work" -AddIn
-  ```
-  The rest of this guide explains each part and what to do when something stops.
+- **Admin rights:** not needed. Everything installs for the current Windows user, Python included. Only the
+  optional chat panel needs the .NET SDK, whose installer needs admin rights (IT).
+- **The short version:** get the project folder (step 1), then **double-click `Install.cmd`** in it. It asks for
+  your design workspace (a folder picker opens) and whether to install the chat panel, installs Python if it is
+  missing, and does the rest. The rest of this guide explains each part and what to do when something stops.
 
 ---
 
@@ -22,11 +18,12 @@ inside Solid Edge. Each step ends with a **Check** so you know it worked before 
 | What | Where | Made by |
 |---|---|---|
 | The project (code, scripts, docs) | The folder you clone into, e.g. `C:\Tools\solid-edge-mcp` | You (step 1) |
-| The server's own Python environment | `<project>\solid-edge-mcp\.venv` | `setup.ps1` |
-| Claude's registration of the server | `.mcp.json` in the project folder and in your design workspace | `setup.ps1` |
+| Python 3.11, only if no Python 3.11+ is found | `%LOCALAPPDATA%\Programs\Python\Python311` (per user) | `Install.cmd` |
+| The server's own Python environment | `<project>\solid-edge-mcp\.venv` | `Install.cmd` |
+| Claude's registration of the server | `.mcp.json` in the project folder and in your design workspace | `Install.cmd` |
 | Logs, settings, panel chats, attached PDFs | `%LOCALAPPDATA%\SolidEdgeMCP` | The server and the panel, at first use |
 | Offline part files and exports | `C:\SE_MCP_Scratch` | The server, at first use |
-| The chat panel add-in (optional) | `C:\SE_AddIn` + per-user registry keys (`HKCU`) | `setup.ps1 -AddIn` |
+| The chat panel add-in (optional) | `C:\SE_AddIn` + per-user registry keys (`HKCU`) | `Install.cmd` (answer **y** to the panel question) |
 
 Nothing is written to Teamcenter, to Solid Edge's program folder, or to `HKLM`.
 
@@ -40,14 +37,14 @@ Check each item. "How to check" commands go in a **new** PowerShell window (Star
 |---|---|---|---|---|
 | 1 | Windows 10 or 11, 64-bit | Everything | - | - |
 | 2 | **Solid Edge 2025 or 2026**, licensed, started at least once by this user | Everything | `Get-ChildItem "HKCU:\Software\Siemens\Solid Edge"` lists `Version 225` (2025) or `Version 226` (2026) | Your Solid Edge installation |
-| 3 | **Python 3.11 or newer** (3.11 is the tested version) | The server | `py -3 --version` or `python --version` | python.org > Downloads > Windows. In the installer tick **Add python.exe to PATH**. To install without admin rights, untick *Use admin privileges when installing py.exe* |
+| 3 | **Python 3.11 or newer** (3.11 is the tested version) | The server | Nothing to do | **Installed by `Install.cmd`** when missing: the official python.org 3.11.9 installer, for this user only, silent, signature checked. Offline PC: put `python-3.11.9-amd64.exe` (from python.org) in the project's `installer\` folder first |
 | 4 | **Git for Windows** | Getting the code; Claude Code uses its Bash | `git --version` | git-scm.com. Or download the repo as a ZIP instead (step 1) |
 | 5 | **Access to the repository** | Getting the code | You can open the repo page on GitHub | Ask the repo owner to add your GitHub account (the repo is private) |
 | 6 | **A Claude account** for each person who will use it | Using it | You can sign in at claude.ai | The company's Claude plan (see *Data* at the end) |
 | 7 | **Claude Code**: the VS Code extension and / or the standalone CLI | Using it; the chat panel needs one of them | VS Code: the Claude icon in the side bar. CLI: `claude --version` | VS Code > Extensions > search "Claude Code" (publisher Anthropic). CLI: `irm https://claude.ai/install.ps1 \| iex` in PowerShell, which installs `claude.exe` in `%USERPROFILE%\.local\bin` |
 | 8 | **.NET SDK** (any current version, e.g. 8 or 10) | Only the chat panel (step 6) | `dotnet --list-sdks` shows a line | dotnet.microsoft.com > Download > SDK. The installer needs admin rights, so IT may have to install it |
 | 9 | **WebView2 runtime** | Only the chat panel | Already part of Windows 11 and of Microsoft Edge | developer.microsoft.com/microsoft-edge/webview2 (Evergreen) |
-| 10 | Internet access to **pypi.org** and **files.pythonhosted.org** | Setup (installs Python packages) | Step 3 tells you | A corporate SSL-inspecting proxy is fine: the setup uses the Windows certificate store |
+| 10 | Internet access to **pypi.org**, **files.pythonhosted.org** and (if Python is missing) **python.org** | Setup (installs Python and its packages) | Step 3 tells you | A corporate SSL-inspecting proxy is fine: the setup uses the Windows certificate store |
 
 > The Claude desktop app can be used instead of Claude Code (step 4C), but the chat panel always needs Claude Code.
 
@@ -67,42 +64,45 @@ The first clone of a private repo opens a GitHub sign-in window (Git Credential 
 **Without Git:** on the GitHub repo page, **Code > Download ZIP**, then unzip it to `C:\Tools\solid-edge-mcp`. In
 Explorer, right-click the ZIP > Properties > tick **Unblock** first, or Windows may block the scripts.
 
-**Check:** the folder contains `setup.ps1`, `INSTALL.md`, `README.md`, `solid-edge-mcp\` and `addin\`.
+**Check:** the folder contains `Install.cmd`, `INSTALL.md`, `README.md`, `installer\`, `solid-edge-mcp\` and
+`addin\`.
 
 ---
 
-## Step 2. Choose a design workspace (recommended)
+## Step 2. Decide on a design workspace
 
 The **design workspace** is the folder you work in with Claude: your rules (`CLAUDE.md`) and skills
 (`.claude\skills\`) live there, and the chat panel's Claude runs in it. Keep it separate from the project folder,
-for example `D:\Design Work` or `Documents\Solid Edge Claude`.
+for example `D:\Design Work` or `Documents\Solid Edge Claude` (the default).
 
+- You pick it in step 3, in a folder picker window (it has a **Make New Folder** button).
 - It can be an existing folder; the setup only adds a `.mcp.json` file to it (and keeps any other servers in it).
-- It is created if it doesn't exist.
-- If you skip it, the server is registered only in the project folder, and the panel uses
-  `Documents\Solid Edge Claude`.
 
 ---
 
-## Step 3. Run the setup script
+## Step 3. Run Install.cmd
 
-In PowerShell, in the project folder:
+In the project folder, **double-click `Install.cmd`**. A console window opens and:
 
-```powershell
-# server + registration in your workspace:
-powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Workspace "D:\Design Work"
+1. A **folder picker** opens: choose your design workspace and click OK. Cancel uses the default,
+   `Documents\Solid Edge Claude`.
+2. It asks **"Install the chat panel? [y/N]"**: type `y` and Enter for the chat panel inside Solid Edge (close
+   Solid Edge first and have the .NET SDK installed), or just Enter to skip it. You can add it later (step 6).
+3. It installs and prints each stage, then **Setup finished.** Press any key to close the window.
 
-# the same plus the chat panel (close Solid Edge first; you can also do this later, step 6):
-powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Workspace "D:\Design Work" -AddIn
-```
+If Windows shows *Windows protected your PC* (SmartScreen, for a ZIP download), click **More info > Run anyway**,
+or unblock the ZIP first (step 1).
 
-`-ExecutionPolicy Bypass` applies to this one command only; it doesn't change the PC's policy.
-Options: `-Workspace <folder>`, `-AddIn`, `-SkipTests` (skip the unit tests).
+No questions (IT, scripted installs): give the answers as options, for example
+`Install.cmd -Workspace "D:\Design Work" -AddIn`. Other option: `-SkipTests` (skip the unit tests).
 
 What it does, in order:
 
 1. **Prerequisites:** finds Python 3.11+ (the `py` launcher, then `python` on PATH, then the per-user Python
-   3.11 folder) and checks that Solid Edge 2025 or later is known for this user (a warning only).
+   3.11 folder). If there is none, installs Python 3.11.9 for this user, silently: the official python.org
+   installer (`installer\python-3.11.9-amd64.exe` if it is there, else downloaded), run only if its Python
+   Software Foundation signature is valid. Checks that Solid Edge 2025 or later is known for this user (a
+   warning only).
 2. **Server:** creates `solid-edge-mcp\.venv` and installs the server with its packages (`mcp`, `pywin32`,
    `pytest`). If pip can't reach the package index because of an SSL-inspecting proxy, it exports the Windows
    root certificates once and upgrades pip with them; newer pip then uses the Windows certificate store itself.
@@ -110,25 +110,30 @@ What it does, in order:
 3. **Unit tests:** about 70 tests that don't need Solid Edge (a second or two).
 4. **Registration:** writes or merges the `solid-edge` entry into `.mcp.json` in the project folder and the
    workspace. Other servers in those files are kept.
-5. **With `-AddIn`:** builds the chat panel and registers it for this user (details in step 6).
+5. **Chat panel (if you answered y):** builds the chat panel and registers it for this user (details in step 6).
 
 Expected output (shortened):
 ```
+Design workspace = the folder you work in with Claude (your rules and skills go there).
+  Choose it in the window that opens (Cancel = C:\Users\<you>\Documents\Solid Edge Claude).
+  Workspace: D:\Design Work
+Chat panel inside Solid Edge (optional; needs the .NET SDK and Solid Edge closed).
+  Install the chat panel? [y/N]: n
 == Checking prerequisites
   Python: C:\Users\<you>\AppData\Local\Programs\Python\Python311\python.exe
   Solid Edge: found 2026 (the server uses 2026; set SE_MCP_SE_VERSION to pick another)
 == Installing the server into solid-edge-mcp\.venv
-  solid-edge-mcp 0.11.0 installed
+  solid-edge-mcp 0.11.1 installed
 == Unit tests (no Solid Edge needed)
-  ...  67 passed
+  ...  71 passed
 == Registering the server with Claude Code (.mcp.json)
   C:\Tools\solid-edge-mcp\.mcp.json
   D:\Design Work\.mcp.json
 == Done. Next:
 ```
 
-If it stops, it prints `SETUP STOPPED:` and the reason. Fix that and run it again: the script is **safe to run
-again** (it reuses the environment and only updates the `solid-edge` entry). See [Troubleshooting](#troubleshooting).
+If it stops, it prints `SETUP STOPPED:` and the reason. Fix that and double-click `Install.cmd` again: it is **safe
+to run again** (it reuses the environment and only updates the `solid-edge` entry). See [Troubleshooting](#troubleshooting).
 
 **Check:** `D:\Design Work\.mcp.json` contains a `solid-edge` entry whose `command` is
 `<project>\solid-edge-mcp\.venv\Scripts\python.exe`, and that file exists.
@@ -206,10 +211,7 @@ your own Claude login. It needs Claude Code (step 0, item 7) and the .NET SDK (i
 
 1. **Close Solid Edge.** Its process is `Edge.exe` (not Microsoft Edge): check Task Manager if unsure. While it
    runs, the add-in file is locked.
-2. In the project folder:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Workspace "D:\Design Work" -AddIn
-   ```
+2. Double-click `Install.cmd`, pick the same workspace, and answer `y` to the chat panel question.
    Or, if the server is already set up: `dotnet build addin\SeChatAddIn\SeChatAddIn.csproj -c Release`, then
    `powershell -ExecutionPolicy Bypass -File .\addin\register.ps1 -Workspace "D:\Design Work"`.
 3. What `register.ps1` does: copies the add-in and its WebView2 files to `C:\SE_AddIn` (a path without spaces,
@@ -264,9 +266,8 @@ panel's Skills list).
 ## Updating to a new version
 
 1. Get the new code: `git pull` in the project folder (or download and unzip the new ZIP over it).
-2. Run the setup again with the same options: `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Workspace
-   "D:\Design Work"`. Add `-AddIn` (with Solid Edge closed) if the panel changed; `CHANGELOG.md` and the commit
-   messages say what changed.
+2. Double-click `Install.cmd` again and pick the same workspace. Answer `y` to the panel question (with Solid
+   Edge closed) if the panel changed; `CHANGELOG.md` and the commit messages say what changed.
 3. Restart the server: `/mcp` > reconnect in Claude Code, restart the desktop app, or start a **new chat** in the
    panel. Do it between jobs rather than in the middle of a build.
 
@@ -289,8 +290,10 @@ Your design workspace, its rules and skills, and Claude Code itself are not touc
 
 | Symptom | Cause and fix |
 |---|---|
-| *running scripts is disabled on this system* | Start the script with `powershell -ExecutionPolicy Bypass -File .\setup.ps1`. For a ZIP download, also unblock the ZIP before unzipping (step 1) |
-| `SETUP STOPPED: Python 3.11 or newer not found` | Install Python with **Add python.exe to PATH** ticked, then open a **new** PowerShell window and run again |
+| *running scripts is disabled on this system* | Use `Install.cmd` (it bypasses the policy for this run only), not `installer\setup.ps1` directly. For a ZIP download, also unblock the ZIP before unzipping (step 1) |
+| *Windows protected your PC* when starting `Install.cmd` | **More info > Run anyway**, or unblock the ZIP before unzipping (step 1) |
+| `Could not download Python` | No internet access to python.org: download `python-3.11.9-amd64.exe` from python.org on another PC, put it in the project's `installer\` folder, and run `Install.cmd` again |
+| `Python was installed but can't be found` | Close the window and double-click `Install.cmd` again |
 | `pip upgrade failed even with the Windows certificates` | The network blocks the package index. Ask IT to allow `pypi.org` and `files.pythonhosted.org`. Never use `--trusted-host` or switch SSL checks off |
 | `Unit tests failed` | Run `solid-edge-mcp\.venv\Scripts\python.exe -m pytest` in `solid-edge-mcp\` and send the output to the maintainer |
 | `Could not update ...\.mcp.json` | That file isn't valid JSON: fix it, or rename it and run the setup again |
@@ -303,7 +306,7 @@ Your design workspace, its rules and skills, and Claude Code itself are not touc
 | Panel not in Solid Edge | Open a part (the panel is an EdgeBar page). Check the Solid Edge Add-In Manager lists it and it is ticked. Close Solid Edge and run `addin\register.ps1` again. Look at `C:\SE_AddIn\addin.log` |
 | Panel says `claude.exe not found` | Install Claude Code: the CLI (`%USERPROFILE%\.local\bin\claude.exe`) or the VS Code extension |
 | Panel stays on the sign-in page | Finish the sign-in in the browser; or sign in once with `claude` in a terminal |
-| Panel's Claude doesn't know the Solid Edge tools | The workspace in `%LOCALAPPDATA%\SolidEdgeMCP\panel_workspace.txt` has no `.mcp.json`: run `setup.ps1 -Workspace <that folder>` |
+| Panel's Claude doesn't know the Solid Edge tools | The workspace in `%LOCALAPPDATA%\SolidEdgeMCP\panel_workspace.txt` has no `.mcp.json`: run `Install.cmd` again and pick that folder |
 
 Logs, in the order worth checking: `%LOCALAPPDATA%\SolidEdgeMCP\logs\server.log` (server), `...\calls.log` (every
 tool call with its time), `...\actions.log` (every change), `C:\SE_AddIn\addin.log` (panel).

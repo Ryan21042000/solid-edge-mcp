@@ -23,7 +23,7 @@ if ($Workspace) {
     "Panel workspace (default, pass -Workspace to choose): $Workspace"
 }
 if (-not (Test-Path (Join-Path $Workspace ".mcp.json"))) {
-    Write-Warning "No .mcp.json in $Workspace : the panel's Claude won't find the solid-edge server. Run setup.ps1 -Workspace `"$Workspace`" first."
+    Write-Warning "No .mcp.json in $Workspace : the panel's Claude won't find the solid-edge server. Run Install.cmd and pick this folder first."
 }
 $clsid = "{6D2C9E41-8B3A-4F7E-9C15-2A7B5E0D4C93}"
 $progId = "SeChatAddIn.AddIn"

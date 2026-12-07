@@ -22,7 +22,8 @@ Two parts:
 | Path | What it is |
 |---|---|
 | `INSTALL.md` | **Step-by-step install guide for a new PC** (prerequisites, checks, updating, uninstalling, troubleshooting) |
-| `setup.ps1` | One-command setup on a new PC (server, Claude registration, optional chat panel) |
+| `Install.cmd` | **The installer: double-click it** (Python if missing, server, Claude registration, optional chat panel) |
+| `installer/` | What `Install.cmd` runs: `setup.ps1` |
 | `solid-edge-mcp/` | The server: `src/solid_edge_mcp/`, unit + live tests, its own [README](solid-edge-mcp/README.md) (tool reference) and [CHANGELOG](solid-edge-mcp/CHANGELOG.md) |
 | `addin/` | The chat panel add-in: `SeChatAddIn/` (C# + `ui/chat.html`), `register.ps1` / `unregister.ps1` |
 | `dev/` | Development material, not needed to run anything: docs, API spikes, scripts (details below) |
@@ -34,7 +35,7 @@ Two parts:
 | Needed for | What |
 |---|---|
 | Everything | Windows 10 / 11, **Solid Edge 2025 or 2026** (found automatically; tested on 2026 build 226.00.07.004, 2025 not yet) |
-| The server | **Python 3.11+** (python.org per-user install is fine). Packages: `mcp>=2.3`, `pywin32>=306` (installed by `setup.ps1`) |
+| The server | **Python 3.11+**: installed by `Install.cmd` for the current user if missing. Packages: `mcp>=2.3`, `pywin32>=306` (installed by `Install.cmd`) |
 | Using it | A **Claude account** per user, and one client: **Claude Code** (CLI or VS Code extension) or the Claude desktop app |
 | The chat panel | A **.NET SDK** (any current one, to build; the add-in targets .NET Framework 4.8), the WebView2 runtime (part of Windows 11 / Edge), Claude Code installed and signed in |
 
@@ -45,24 +46,20 @@ No admin rights are needed for this project: everything installs per user. Some 
 
 Full step-by-step guide with a check after each step: **[INSTALL.md](INSTALL.md)**.
 
-```powershell
-git clone <this repo> "C:\Tools\solid-edge-mcp"
-cd "C:\Tools\solid-edge-mcp"
+1. Get the project folder (`git clone <this repo> "C:\Tools\solid-edge-mcp"`, or download and unzip it).
+2. **Double-click `Install.cmd`** in it. Pick your design workspace in the folder picker, answer whether to install
+   the chat panel (close Solid Edge first if yes), and wait for **Setup finished**.
 
-# server only (registered for this repo folder):
-powershell -ExecutionPolicy Bypass -File .\setup.ps1
+No questions (IT, scripted installs): `Install.cmd -Workspace "D:\Design Work" -AddIn`.
 
-# or: server + chat panel, working in your design folder (close Solid Edge first):
-powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Workspace "D:\Design Work" -AddIn
-```
-
-`setup.ps1` does the following, and is safe to run again:
-1. Finds Python 3.11+.
+`Install.cmd` does the following, and is safe to run again (that is also how you update):
+1. Finds Python 3.11+; if missing, installs Python 3.11.9 for this user, silently (official python.org installer,
+   signature checked).
 2. Creates `solid-edge-mcp\.venv` and installs the server. Behind an SSL-inspecting proxy it bootstraps pip once
    with the Windows certificate store; it never disables SSL checks.
 3. Runs the unit tests.
-4. Writes or merges `.mcp.json` (the Claude Code registration) in the repo and in `-Workspace`.
-5. With `-AddIn`, builds the panel and registers it for the current user.
+4. Writes or merges `.mcp.json` (the Claude Code registration) in the repo and in the workspace.
+5. If you chose the chat panel, builds it and registers it for the current user.
 
 Then:
 1. **Start Solid Edge.** The server attaches to the running session; it never starts Solid Edge.
@@ -160,7 +157,7 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
 
 ## The chat panel add-in
 
-- **Install:** `setup.ps1 -AddIn`, or `addin\register.ps1 -Workspace <folder>` after a `dotnet build -c Release`.
+- **Install:** `Install.cmd` (answer y to the panel question), or `addin\register.ps1 -Workspace <folder>` after a `dotnet build -c Release`.
   It copies the DLL to `C:\SE_AddIn` (the path must have no spaces) and registers it per user (HKCU).
   **Solid Edge must be closed**, because the DLL is locked while Solid Edge runs. Remove it with
   `addin\unregister.ps1`.
@@ -257,7 +254,7 @@ own workspace.
 
 | Symptom | Fix |
 |---|---|
-| pip SSL / certificate errors | Run `setup.ps1`; it bootstraps pip with the Windows certificates. Never use `--trusted-host` |
+| pip SSL / certificate errors | Run `Install.cmd`; it bootstraps pip with the Windows certificates. Never use `--trusted-host` |
 | `solid-edge` server not connected | Approve it in Claude Code (`/mcp`); check the `.mcp.json` path; see `<data>\logs\server.log` |
 | "Solid Edge is not running" | Start Solid Edge first; the server only attaches |
 | "Refused by safety rule ..." | Working as designed: the message says which document or environment allows the action |

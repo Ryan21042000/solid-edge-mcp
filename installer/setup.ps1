@@ -1,9 +1,12 @@
 <#
 .SYNOPSIS
   One-time setup of the Solid Edge MCP server on this PC, and optionally the chat panel inside Solid Edge.
+  Users don't run this file directly: they double-click Install.cmd in the project folder, which runs it with -Ask.
 
 .DESCRIPTION
-  1. Finds Python 3.11+ and checks for Solid Edge 2025 or later (warning only).
+  0. -Ask: asks for the design workspace and whether to install the chat panel.
+  1. Finds Python 3.11+; if missing, installs Python 3.11 for this user silently (python.org installer, signature
+     checked). Checks for Solid Edge 2025 or later (warning only).
   2. Creates solid-edge-mcp\.venv and installs the server (editable) with pytest. Behind an SSL-inspecting proxy,
      pip is bootstrapped once with the Windows certificate store (SSL checks are never disabled).
   3. Runs the unit tests (they don't need Solid Edge).
@@ -17,18 +20,20 @@
   and the chat panel's Claude runs in it. Created if missing.
 
 .EXAMPLE
-  .\setup.ps1                                   # server only, registered for this repo
+  Install.cmd                                     # double-click: asks the questions
 .EXAMPLE
-  .\setup.ps1 -Workspace "D:\Design Work" -AddIn  # server + chat panel working in D:\Design Work
+  Install.cmd -Workspace "D:\Design Work" -AddIn  # no questions (IT / scripted installs)
 #>
 param(
     [string]$Workspace = "",
     [switch]$AddIn,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$Ask   # Install.cmd double-clicked: ask for the workspace and the chat panel
 )
 # Native tools (python, pip, dotnet) write progress to stderr; failures are caught through $LASTEXITCODE instead.
 $ErrorActionPreference = "Continue"
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot -Parent   # this script lives in <project>\installer
+$PythonVersion = "3.11.9"   # the last 3.11 release with a Windows installer; 3.11 is the tested version
 $server = Join-Path $root "solid-edge-mcp"
 $venvPy = Join-Path $server ".venv\Scripts\python.exe"
 
@@ -50,6 +55,50 @@ function Find-Python {
         if ($LASTEXITCODE -eq 0 -and $out.Count -ge 2 -and $out[1] -eq "True") { return $out[0] }
     }
     return $null
+}
+
+function Select-Workspace([string]$default) {
+    # Folder picker window, on top of the console; starts at the default folder (or its parent if it doesn't exist
+    # yet). Returns the chosen folder, or $null on Cancel.
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = "Choose your design workspace: the folder you work in with Claude. " +
+                       "Make New Folder creates one. Cancel = $default"
+    $dlg.ShowNewFolderButton = $true
+    $start = $default
+    while ($start -and -not (Test-Path $start)) { $start = Split-Path $start -Parent }
+    if ($start) { $dlg.SelectedPath = $start }
+    $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }
+    try {
+        if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { return $dlg.SelectedPath }
+        return $null
+    } finally { $owner.Dispose(); $dlg.Dispose() }
+}
+
+function Install-Python {
+    # Official python.org installer, for THIS USER only (no admin rights), silent. Uses installer\python-<ver>-amd64.exe
+    # when it is there (offline PCs), else downloads it. Runs it only if it carries a valid Python Software Foundation
+    # signature.
+    $name = "python-$PythonVersion-amd64.exe"
+    $exe = Join-Path $PSScriptRoot $name
+    if (-not (Test-Path $exe)) {
+        $exe = Join-Path $env:TEMP $name
+        $url = "https://www.python.org/ftp/python/$PythonVersion/$name"
+        Write-Host "  Downloading $url ..."
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        [Net.WebRequest]::DefaultWebProxy.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials
+        $ProgressPreference = "SilentlyContinue"   # the progress bar makes Windows PowerShell 5.1 downloads very slow
+        try { Invoke-WebRequest $url -OutFile $exe -UseBasicParsing }
+        catch { Stop-Setup "Could not download Python ($_). Download $name from python.org into $PSScriptRoot and run again." }
+    }
+    $sig = Get-AuthenticodeSignature $exe
+    if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "Python Software Foundation") {
+        Stop-Setup "$exe is not a validly signed Python installer (signature: $($sig.Status)). Delete it and run again."
+    }
+    Write-Host "  Installing Python $PythonVersion for this user (about a minute)..."
+    $p = Start-Process $exe -Wait -PassThru -ArgumentList "/quiet", "InstallAllUsers=0", "PrependPath=1",
+        "Include_launcher=1", "InstallLauncherAllUsers=0", "Include_test=0", "Include_doc=0"
+    if ($p.ExitCode -ne 0) { Stop-Setup "The Python installer failed (exit code $($p.ExitCode))." }
 }
 
 function Export-WindowsCerts([string]$pem) {
@@ -82,10 +131,36 @@ f.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
     Write-Host "  $file"
 }
 
+# ---- 0. questions (double-click) -------------------------------------------------------------------------------
+if ($Ask) {
+    Write-Host "Solid Edge MCP server - setup" -ForegroundColor Cyan
+    Write-Host "Installs everything for this Windows user only (no admin rights). Safe to run again to update."
+    Write-Host ""
+    $default = if ($Workspace) { $Workspace } else { Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Solid Edge Claude" }
+    Write-Host "Design workspace = the folder you work in with Claude (your rules and skills go there)."
+    if ([Console]::IsInputRedirected) {   # scripted run: typed answer
+        $answer = Read-Host "  Folder [Enter = $default]"
+        $Workspace = if ($answer.Trim()) { $answer.Trim().Trim('"') } else { $default }
+    } else {
+        Write-Host "  Choose it in the window that opens (Cancel = $default)."
+        $picked = Select-Workspace $default
+        $Workspace = if ($picked) { $picked } else { $default }
+    }
+    Write-Host "  Workspace: $Workspace"
+    Write-Host ""
+    Write-Host "Chat panel inside Solid Edge (optional; needs the .NET SDK and Solid Edge closed)."
+    $AddIn = (Read-Host "  Install the chat panel? [y/N]").Trim() -match '^(y|yes)$'
+}
+
 # ---- 1. prerequisites ------------------------------------------------------------------------------------------
 Write-Step "Checking prerequisites"
 $py = Find-Python
-if (-not $py) { Stop-Setup "Python 3.11 or newer not found. Install it from python.org (per-user install), then run again." }
+if (-not $py) {
+    Write-Host "  Python 3.11 or newer not found."
+    Install-Python
+    $py = Find-Python
+    if (-not $py) { Stop-Setup "Python was installed but can't be found. Close this window and run Install.cmd again." }
+}
 Write-Host "  Python: $py"
 $seVersions = @(Get-ChildItem "HKLM:\SOFTWARE\Siemens\Solid Edge", "HKCU:\Software\Siemens\Solid Edge" -ErrorAction SilentlyContinue |
     Where-Object { $_.PSChildName -match '^Version (\d{3})$' } | ForEach-Object { 1800 + [int]$Matches[1] } | Sort-Object -Unique -Descending)
