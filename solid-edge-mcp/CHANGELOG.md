@@ -2,6 +2,15 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.10.1 - 2026-12-07
+75 tools.
+- The user's request IS the permission (user 2026-12-07: "when I ask the server to do something, that means I
+  allow it"): the instructions and allow_editing tell Claude to call allow_editing itself when the user asks to
+  change a saved part - no question first; never on its own initiative. Safety checks unchanged (checked out, not
+  read-only, never saves / checks in / out).
+- Add-in 0.9.0: no Allow / Deny card for allow_editing; system note: never ask "shall I?" before doing what was
+  asked; Skills list with tick boxes (on / off).
+
 ## 0.10.0 - 2026-12-04
 75 tools.
 - New `stretch`: make the WHOLE part longer / shorter along one axis in one call - the user's way (video

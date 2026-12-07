@@ -52,11 +52,10 @@ async def export(document: str, format: str, file_name: str | None = None) -> di
 @mcp.tool(annotations=WRITE)
 async def allow_editing(confirm: str = "", document: str | None = None, allow: bool = True) -> dict:
     """ONLINE (Teamcenter mode) only: let the write tools change SAVED parts - Teamcenter files the user opened
-    and checked out - for the rest of this Solid Edge session. ONE yes covers every checked-out part until Solid
-    Edge closes, in this chat and later ones: ask the user once ("May I edit saved parts in this Solid Edge
-    session? Changes stay in memory; you save / check in."), never per part or per edit, and don't ask again
-    while get_session_info shows saved_part_editing "allowed". Call it ONLY after the user explicitly said yes;
-    never on your own. confirm must be "EDIT SAVED PARTS". document (optional) = the part you want to edit first:
+    and checked out - for the rest of this Solid Edge session (every checked-out part, this chat and later ones;
+    get_session_info shows saved_part_editing). The user's request to change a saved part IS their permission:
+    call this without asking first, then make the change. Never call it on your own initiative (only for a
+    change the user asked for). confirm must be "EDIT SAVED PARTS". document (optional) = the part you want to edit first:
     reported if it can't be edited yet (read-only = not checked out: the user checks it out first).
     Changes stay in memory: saving, check-in / check-out and revising remain the user's job (the server never
     does them). allow=false withdraws the permission (no confirm needed)."""
@@ -66,8 +65,8 @@ async def allow_editing(confirm: str = "", document: str | None = None, allow: b
         if not allow:
             return {"allowed": False, "withdrawn": safety.revoke_edit()}
         if confirm.strip().upper() != safety.EDIT_CONFIRM:
-            raise safety.WriteRefused(f"confirm must be exactly '{safety.EDIT_CONFIRM}', after the user agreed to "
-                                      "editing saved parts in this Solid Edge session.")
+            raise safety.WriteRefused(f"confirm must be exactly '{safety.EDIT_CONFIRM}' (for a change the user "
+                                      "asked for on a saved part).")
         problem = safety.edit_problem(app)
         if problem:
             raise safety.WriteRefused(problem)

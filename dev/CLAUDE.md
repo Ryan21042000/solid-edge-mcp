@@ -65,8 +65,10 @@ SE MCP/
    2026-12-04 (0.9.1, user: "only ask once for the current session") ONE yes per Solid Edge session** covers every
    checked-out saved part in every chat until Solid Edge closes (grant file `<data>\edit_grant.json` tied to the SE
    process id + start time; `safety.edit_grant`); each write still refuses read-only / non-part docs. In memory,
-   "modify" only. The server still never saves, checks in / out or revises; the chat panel shows Allow / Deny for
-   allow_editing (an "ask" rule in panel_settings.json) and, from add-in 0.8.2, that card is the only question.
+   "modify" only. The server still never saves, checks in / out or revises.
+   **User decision 2026-12-07 (server 0.10.1, add-in 0.9.0): "when I ask the server to do something, that means I
+   allow it" - the user's request to change a saved part IS the yes**: Claude calls allow_editing itself (no
+   question, no panel card); never on its own initiative. Design Engineer allows all `mcp__solid-edge` tools.
 4. Every tool that changes geometry or properties logs tool name, args, document path and timestamp to `<data>\logs\actions.log`.
 5. If unsure whether a call modifies data, treat it as a write and ask the user.
 

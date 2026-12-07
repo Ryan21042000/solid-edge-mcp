@@ -81,10 +81,10 @@ namespace SeChatAddIn
             "You are running inside a docked chat panel in Solid Edge. The user sees only your text replies in a " +
             "narrow panel: keep them short and plain. Tool calls are shown as one line each. The AskUserQuestion " +
             "tool doesn't work in this panel: never stop to ask - choose a sensible default, go on, and say what you " +
-            "chose; if you truly can't go on, ask in plain text and end your reply. Editing a SAVED (Teamcenter) " +
-            "part: the panel shows the user an Allow / Deny card for allow_editing, and that card IS the one " +
-            "question - don't ask in text first; call allow_editing(confirm=\"EDIT SAVED PARTS\", document=...) " +
-            "and go on if allowed. One yes lasts until Solid Edge closes (all chats).";
+            "chose; if you truly can't go on, ask in plain text and end your reply. The user's request IS their " +
+            "permission: never ask \"shall I?\" before doing what they asked. Editing a SAVED (Teamcenter) part " +
+            "they asked you to change: call allow_editing(confirm=\"EDIT SAVED PARTS\", document=...) without " +
+            "asking, then make the change. It lasts until Solid Edge closes (all chats).";
 
         public string WorkingDirectory = Environment.GetEnvironmentVariable("SE_CHAT_CWD") ?? @"C:\RYAN\Design Engineer";
         public string SessionId { get; private set; }
@@ -504,7 +504,9 @@ namespace SeChatAddIn
         // verified 2026-12-02: the call goes to the stdio permission prompt). allow_editing = edit a saved /
         // Teamcenter part (server 0.8.0): the user's yes in the panel; since server 0.9.1 one yes per Solid Edge
         // session (all saved parts, all chats), so the card shows once until Solid Edge closes.
-        private static readonly string[] AskAlways = { "mcp__solid-edge__allow_editing" };
+        // 0.9.0 (user 2026-12-07: "when I ask the server to do something, that means I allow it"): no card any more;
+        // the user's request to change a saved part is the yes. The mechanism stays for future ask rules.
+        private static readonly string[] AskAlways = { };
 
         private static string AskSettingsFile()
         {
