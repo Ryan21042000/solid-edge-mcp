@@ -18,10 +18,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from ..core import se_install
 from ..core.paths import DATA_DIR
 
 OWN_FILE = Path(os.environ.get("SE_MCP_HOLE_SETTINGS", DATA_DIR / "hole_settings.json"))
-SE_CUSTOM_XML = Path(r"C:\Solid Edge 2026\Preferences\Custom.XML")
+SE_CUSTOM_XML = se_install.current().preferences_dir / "Custom.XML"
 TYPES = ("simple", "counterbore", "countersink")
 _SE_TYPES = {"simple": "simple", "counterbore": "counterbore", "countersink": "countersink"}
 

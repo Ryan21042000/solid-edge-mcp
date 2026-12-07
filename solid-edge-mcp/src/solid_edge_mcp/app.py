@@ -52,7 +52,7 @@ def _elapsed(t0: float) -> tuple[int, float]:
     return int(dt_s * 1000), round(dt_s, 2)
 
 INSTRUCTIONS = """\
-Tools for reading and modeling in a live Siemens Solid Edge 2026 session (the user's own, possibly
+Tools for reading and modeling in a live Siemens Solid Edge session (2025 or later) (the user's own, possibly
 Teamcenter-managed files). The server is generic: domain rules (what to model, standard sizes, conventions)
 come from the user or the client's skills, not from the server.
 - Lengths are millimeters unless a tool takes `units` ("mm" / "in"); angles degrees, mass kg, volume mm3,
@@ -62,7 +62,7 @@ come from the user or the client's skills, not from the server.
 - Read tools never change anything. Mass properties are the values stored in the file; not recomputed.
 - TWO WORKING ENVIRONMENTS. get_session_info reports `environment` ("online" / "offline") and its rules;
   every write result carries `environment` too. Read tools work the same in both, on every open document.
-  * ONLINE = Teamcenter on (caption "Solid Edge 2026 - Teamcenter"): new_part uses a TEAMCENTER-STORED
+  * ONLINE = Teamcenter on (caption e.g. "Solid Edge 2026 - Teamcenter"): new_part uses a TEAMCENTER-STORED
     template (list_templates shows them) and keeps the part UNSAVED in memory; it returns the part's name
     (e.g. "Part4"). The write tools change only parts that have NEVER been saved: new_part's, or a new part the
     user opened themselves (e.g. the one open while they chat with you) - use that one instead of a new_part.

@@ -12,7 +12,7 @@ Two parts:
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: under construction.** Version 0.11.0, used day to day by one designer since November 2026. Not
+> **Status: under construction.** Version 0.11.1, used day to day by one designer since November 2026. Not
 > packaged (no installer), not reviewed by IT yet. See [Status and known limits](#status-and-known-limits).
 
 ---
@@ -33,7 +33,7 @@ Two parts:
 
 | Needed for | What |
 |---|---|
-| Everything | Windows 10 / 11, **Solid Edge 2026** (tested on build 226.00.07.004; other versions untested) |
+| Everything | Windows 10 / 11, **Solid Edge 2025 or 2026** (found automatically; tested on 2026 build 226.00.07.004, 2025 not yet) |
 | The server | **Python 3.11+** (python.org per-user install is fine). Packages: `mcp>=2.3`, `pywin32>=306` (installed by `setup.ps1`) |
 | Using it | A **Claude account** per user, and one client: **Claude Code** (CLI or VS Code extension) or the Claude desktop app |
 | The chat panel | A **.NET SDK** (any current one, to build; the add-in targets .NET Framework 4.8), the WebView2 runtime (part of Windows 11 / Edge), Claude Code installed and signed in |

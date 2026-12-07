@@ -26,10 +26,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import environment
+from . import environment, se_install
 from .paths import DATA_DIR, LOG_DIR
 
-SE_VERSION_KEY = r"Software\Siemens\Solid Edge\Version 226"
+SE_VERSION_KEY = se_install.current().version_key  # e.g. ...\Version 226 (2026) or ...\Version 225 (2025)
 DEFAULT_SCRATCH = Path(os.environ.get("SE_MCP_SCRATCH", r"C:\SE_MCP_Scratch"))
 ACTION_LOG = LOG_DIR / "actions.log"  # per-user data folder (paths.py)
 
@@ -44,13 +44,18 @@ def _norm(p: str | os.PathLike) -> str:
 
 @lru_cache(maxsize=1)
 def seec_cache_path() -> str | None:
-    """The SEEC (Teamcenter) local cache folder, from HKCU ...\\General\\'SEEC cache'."""
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, SE_VERSION_KEY + r"\General") as k:
-            value, _ = winreg.QueryValueEx(k, "SEEC cache")
-            return str(value) if value else None
-    except OSError:
-        return None
+    """The SEEC (Teamcenter) local cache folder, from HKCU ...\\General\\'SEEC cache' of the Solid Edge version in
+    use; if that version has none, any other installed version's (safer to know a cache than to miss one)."""
+    keys = [SE_VERSION_KEY] + [rf"{se_install.SE_ROOT_KEY}\Version {v}" for v in se_install._installed_versions()]
+    for key in keys:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key + r"\General") as k:
+                value, _ = winreg.QueryValueEx(k, "SEEC cache")
+                if value:
+                    return str(value)
+        except OSError:
+            continue
+    return None
 
 
 def is_under(path: str, folder: str) -> bool:

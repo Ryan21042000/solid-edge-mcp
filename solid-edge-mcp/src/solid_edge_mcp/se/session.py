@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from ..core import environment
+from ..core import environment, se_install
 from ..core.safety import (DEFAULT_SCRATCH, edit_grant, is_tc_new_doc, is_under, server_may_modify,
                            teamcenter_hints)
 from ..core.util import enum_name, items, safe
@@ -89,7 +89,13 @@ def session_info(app: Any) -> dict:
         "caption": caption,
         "environment": env,
         "environment_rules": environment.describe(env),
+        "install": se_install.describe(),
     }
+    running = str(info["version"] or "").split(".")[0]
+    if running.isdigit() and int(running) != se_install.current().version:
+        info["install_warning"] = (f"Solid Edge {running} is running, but the server uses the installation of "
+                                   f"version {se_install.current().version}. Set SE_MCP_SE_VERSION={running} "
+                                   f"and reconnect the server.")
     if env == environment.ONLINE:   # one yes per Solid Edge session (allow_editing)
         grant = edit_grant(app)
         info["saved_part_editing"] = (f"allowed until Solid Edge closes (since {grant['granted_at'][:16]})" if grant

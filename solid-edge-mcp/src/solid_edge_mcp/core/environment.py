@@ -30,7 +30,7 @@ POLICY: dict[str, dict[str, Any]] = {
     },
     OFFLINE: {
         "label": "OFFLINE (Teamcenter off)",
-        "templates": "local templates (C:\\Solid Edge 2026\\Template)",
+        "templates": "local templates (the Solid Edge Template folder)",
         "new_part": "created from a local template and saved at once in the scratch folder (C:\\SE_MCP_Scratch)",
         "server_may_modify": "files in the scratch folder (C:\\SE_MCP_Scratch) and parts that have never been saved",
         "saving": "save_scratch / close_scratch on scratch files",

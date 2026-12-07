@@ -8,7 +8,9 @@ from typing import Any, Callable
 import pythoncom
 import pywintypes
 
-SE_PROGRAM = r"C:\Solid Edge 2026\Program"
+from .se_install import current as _se_install
+
+SE_PROGRAM = str(_se_install().program_dir)  # C:\Solid Edge 2026\Program here; any installed version
 
 
 def safe(getter: Callable[[], Any], default: Any = None) -> Any:

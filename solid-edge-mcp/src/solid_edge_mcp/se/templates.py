@@ -11,10 +11,11 @@ import os
 import winreg
 from pathlib import Path
 
+from ..core import se_install
 from ..core.safety import SE_VERSION_KEY, is_under, seec_cache_path
 
 KINDS = {".par": "part", ".asm": "assembly", ".dft": "draft", ".psm": "sheetmetal"}
-LOCAL_FALLBACK = Path(r"C:\Solid Edge 2026\Template")
+LOCAL_FALLBACK = se_install.current().install_dir / "Template"
 TC_FOLDER_NAME = "Solid Edge Templates"
 
 

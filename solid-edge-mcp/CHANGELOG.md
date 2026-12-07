@@ -2,6 +2,15 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.11.1 - 2026-12-07
+- Works with Solid Edge 2025 as well as 2026 (the test device has 2025). New `core/se_install.py` finds the
+  install from HKLM `SOFTWARE\Siemens\Solid Edge\Version NNN\CurrentVersion` (InstallPath / InstallDir /
+  PreferencesPath): the newest installed version with a Program folder; env `SE_MCP_SE_VERSION` ("2025" or "225")
+  picks one. Replaces the hardcoded `Version 226` key (SEEC cache lookup, templates) and `C:\Solid Edge 2026\...`
+  paths (type libraries, Custom.XML hole settings, template fallback). The SEEC cache lookup falls back to any
+  installed version's key. `get_session_info` reports `install`, plus `install_warning` when the running Solid
+  Edge is another version. setup.ps1 / addin\unregister.ps1 handle any version. Unit tests 71 pass.
+
 ## 0.11.0 - 2026-12-07
 76 tools.
 - New `union`: combine 2 or more design bodies into ONE (Model.Unions.Add on the first body's model, option 2 =

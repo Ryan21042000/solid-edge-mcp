@@ -39,7 +39,7 @@ Check each item. "How to check" commands go in a **new** PowerShell window (Star
 | # | Item | Needed for | How to check | How to get it |
 |---|---|---|---|---|
 | 1 | Windows 10 or 11, 64-bit | Everything | - | - |
-| 2 | **Solid Edge 2026**, licensed, started at least once by this user | Everything | `Test-Path "HKCU:\Software\Siemens\Solid Edge\Version 226"` prints `True` | Your Solid Edge installation |
+| 2 | **Solid Edge 2025 or 2026**, licensed, started at least once by this user | Everything | `Get-ChildItem "HKCU:\Software\Siemens\Solid Edge"` lists `Version 225` (2025) or `Version 226` (2026) | Your Solid Edge installation |
 | 3 | **Python 3.11 or newer** (3.11 is the tested version) | The server | `py -3 --version` or `python --version` | python.org > Downloads > Windows. In the installer tick **Add python.exe to PATH**. To install without admin rights, untick *Use admin privileges when installing py.exe* |
 | 4 | **Git for Windows** | Getting the code; Claude Code uses its Bash | `git --version` | git-scm.com. Or download the repo as a ZIP instead (step 1) |
 | 5 | **Access to the repository** | Getting the code | You can open the repo page on GitHub | Ask the repo owner to add your GitHub account (the repo is private) |
@@ -116,7 +116,7 @@ Expected output (shortened):
 ```
 == Checking prerequisites
   Python: C:\Users\<you>\AppData\Local\Programs\Python\Python311\python.exe
-  Solid Edge 2026: found
+  Solid Edge: found 2026 (the server uses 2026; set SE_MCP_SE_VERSION to pick another)
 == Installing the server into solid-edge-mcp\.venv
   solid-edge-mcp 0.11.0 installed
 == Unit tests (no Solid Edge needed)

@@ -3,7 +3,7 @@
   One-time setup of the Solid Edge MCP server on this PC, and optionally the chat panel inside Solid Edge.
 
 .DESCRIPTION
-  1. Finds Python 3.11+ and checks for Solid Edge 2026 (warning only).
+  1. Finds Python 3.11+ and checks for Solid Edge 2025 or later (warning only).
   2. Creates solid-edge-mcp\.venv and installs the server (editable) with pytest. Behind an SSL-inspecting proxy,
      pip is bootstrapped once with the Windows certificate store (SSL checks are never disabled).
   3. Runs the unit tests (they don't need Solid Edge).
@@ -87,8 +87,10 @@ Write-Step "Checking prerequisites"
 $py = Find-Python
 if (-not $py) { Stop-Setup "Python 3.11 or newer not found. Install it from python.org (per-user install), then run again." }
 Write-Host "  Python: $py"
-if (Test-Path "HKCU:\Software\Siemens\Solid Edge\Version 226") { Write-Host "  Solid Edge 2026: found" }
-else { Write-Warning "Solid Edge 2026 not found for this user. The server only attaches to a running Solid Edge 2026." }
+$seVersions = @(Get-ChildItem "HKLM:\SOFTWARE\Siemens\Solid Edge", "HKCU:\Software\Siemens\Solid Edge" -ErrorAction SilentlyContinue |
+    Where-Object { $_.PSChildName -match '^Version (\d{3})$' } | ForEach-Object { 1800 + [int]$Matches[1] } | Sort-Object -Unique -Descending)
+if ($seVersions) { Write-Host "  Solid Edge: found $($seVersions -join ', ') (the server uses $($seVersions[0]); set SE_MCP_SE_VERSION to pick another)" }
+else { Write-Warning "Solid Edge not found for this user. The server only attaches to a running Solid Edge (2025 or later)." }
 
 # ---- 2. server venv --------------------------------------------------------------------------------------------
 Write-Step "Installing the server into solid-edge-mcp\.venv"
@@ -152,7 +154,7 @@ if ($AddIn) {
 
 # ---- done ------------------------------------------------------------------------------------------------------
 Write-Step "Done. Next:"
-Write-Host "  - Start Solid Edge 2026 (the server attaches to the running session; it never starts Solid Edge)."
+Write-Host "  - Start Solid Edge (the server attaches to the running session; it never starts Solid Edge)."
 Write-Host "  - Claude Code: open $(if ($Workspace) { $Workspace } else { $root }) and approve the 'solid-edge' server when asked (or run /mcp)."
 Write-Host "  - Claude desktop app: add the same 'solid-edge' entry to %APPDATA%\Claude\claude_desktop_config.json, then quit and restart it."
 if ($AddIn) { Write-Host "  - Chat panel: start Solid Edge, sign in with your Claude login in the panel, ask 'What Solid Edge session is open?'." }
