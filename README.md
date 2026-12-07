@@ -21,6 +21,7 @@ Two parts:
 
 | Path | What it is |
 |---|---|
+| `INSTALL.md` | **Step-by-step install guide for a new PC** (prerequisites, checks, updating, uninstalling, troubleshooting) |
 | `setup.ps1` | One-command setup on a new PC (server, Claude registration, optional chat panel) |
 | `solid-edge-mcp/` | The server: `src/solid_edge_mcp/`, unit + live tests, its own [README](solid-edge-mcp/README.md) (tool reference) and [CHANGELOG](solid-edge-mcp/CHANGELOG.md) |
 | `addin/` | The chat panel add-in: `SeChatAddIn/` (C# + `ui/chat.html`), `register.ps1` / `unregister.ps1` |
@@ -37,9 +38,12 @@ Two parts:
 | Using it | A **Claude account** per user, and one client: **Claude Code** (CLI or VS Code extension) or the Claude desktop app |
 | The chat panel | A **.NET SDK** (any current one, to build; the add-in targets .NET Framework 4.8), the WebView2 runtime (part of Windows 11 / Edge), Claude Code installed and signed in |
 
-No admin rights are needed: everything installs per user.
+No admin rights are needed for this project: everything installs per user. Some prerequisites may need them
+(the .NET SDK installer). Step-by-step: [INSTALL.md](INSTALL.md).
 
 ## Quick start
+
+Full step-by-step guide with a check after each step: **[INSTALL.md](INSTALL.md)**.
 
 ```powershell
 git clone <this repo> "C:\Tools\solid-edge-mcp"
@@ -203,7 +207,8 @@ own workspace.
   - Online, that part stays unsaved: close it without saving afterwards. Offline, it goes to the scratch folder
     and is closed at the end.
   - They use the company part template: if yours differs, change the `.par` path in the test.
-  - Last full run (4 Dec 2026): 96/96 online and 300/302 offline. The 2 failures are an obsolete auto-zoom check.
+  - Last full run (7 Dec 2026, 0.11.0): 109/109 online and 313/315 offline. The 2 failures are an obsolete
+    auto-zoom check.
 - **Adding a tool:**
   1. Write the Solid Edge code in `se/<module>.py`. It runs on the COM thread and returns plain data.
   2. Prove any new API on a scratch part first with a spike in `dev/explore/`.
