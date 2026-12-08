@@ -38,6 +38,11 @@ $root = Split-Path $PSScriptRoot -Parent   # this script lives in <project>\inst
 $PythonVersion = "3.11.9"   # the last 3.11 release with a Windows installer; 3.11 is the tested version
 $server = Join-Path $root "solid-edge-mcp"
 $venvPy = Join-Path $server ".venv\Scripts\python.exe"
+# The .exe installer ships a PRIVATE Python with the server and its packages already in it (<app>\python): then
+# there is nothing to find, download or build, only a self-check. A project copy (Install.cmd) uses a venv.
+$bundledPy = Join-Path $root "python\python.exe"
+$bundled = Test-Path $bundledPy
+if ($bundled) { $venvPy = $bundledPy }
 
 function Write-Step([string]$msg) { Write-Host ""; Write-Host "== $msg" -ForegroundColor Cyan }
 function Stop-Setup([string]$msg) {
@@ -129,7 +134,7 @@ function Set-McpJson([string]$folder) {
 import json, pathlib, sys
 f, exe = pathlib.Path(sys.argv[1]), sys.argv[2]
 cfg = json.loads(f.read_text(encoding="utf-8-sig")) if f.exists() else {}
-cfg.setdefault("mcpServers", {})["solid-edge"] = {"type": "stdio", "command": exe, "args": ["-m", "solid_edge_mcp"]}
+cfg.setdefault("mcpServers", {})["solid-edge"] = {"type": "stdio", "command": exe, "args": ["-s", "-m", "solid_edge_mcp"]}
 f.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 '@ | Set-Content -Encoding ascii $merge
     & $venvPy $merge $file $venvPy
@@ -160,19 +165,33 @@ if ($Ask) {
 
 # ---- 1. prerequisites ------------------------------------------------------------------------------------------
 Write-Step "Checking prerequisites"
-$py = Find-Python
-if (-not $py) {
-    Write-Host "  Python 3.11 or newer not found."
-    Install-Python
+if ($bundled) {
+    Write-Host "  Python: private copy, $bundledPy"
+} else {
     $py = Find-Python
-    if (-not $py) { Stop-Setup "Python was installed but can't be found. Close this window and run Install.cmd again." }
+    if (-not $py) {
+        Write-Host "  Python 3.11 or newer not found."
+        Install-Python
+        $py = Find-Python
+        if (-not $py) { Stop-Setup "Python was installed but can't be found. Close this window and run Install.cmd again." }
+    }
+    Write-Host "  Python: $py"
 }
-Write-Host "  Python: $py"
 $seVersions = @(Get-ChildItem "HKLM:\SOFTWARE\Siemens\Solid Edge", "HKCU:\Software\Siemens\Solid Edge" -ErrorAction SilentlyContinue |
     Where-Object { $_.PSChildName -match '^Version (\d{3})$' } | ForEach-Object { 1800 + [int]$Matches[1] } | Sort-Object -Unique -Descending)
 if ($seVersions) { Write-Host "  Solid Edge: found $($seVersions -join ', ') (the server uses $($seVersions[0]); set SE_MCP_SE_VERSION to pick another)" }
 else { Write-Warning "Solid Edge not found for this user. The server only attaches to a running Solid Edge (2025 or later)." }
 
+if ($bundled) {
+    # ---- 2+3. self-check of the private Python (no downloads, no tests shipped) -------------------------------
+    Write-Step "Checking the server"
+    $check = "import asyncio, win32com.client, solid_edge_mcp; from solid_edge_mcp.server import mcp; " +
+             "print(solid_edge_mcp.__version__, len(asyncio.run(mcp.list_tools())))"
+    $out = & $venvPy -s -c $check
+    if ($LASTEXITCODE -ne 0) { Stop-Setup "The server doesn't start (see the error above)." }
+    $ver, $count = "$out".Split(" ")
+    Write-Host "  solid-edge-mcp $ver ready, $count tools"
+} else {
 # ---- 2. server venv --------------------------------------------------------------------------------------------
 Write-Step "Installing the server into solid-edge-mcp\.venv"
 if (-not (Test-Path $venvPy)) {
@@ -204,6 +223,7 @@ if (-not $SkipTests) {
     Pop-Location
     if ($rc -ne 0) { Stop-Setup "Unit tests failed." }
 }
+}   # end of the project-copy (venv) branch
 
 # ---- 4. register with Claude Code ------------------------------------------------------------------------------
 Write-Step "Registering the server with Claude Code (.mcp.json)"

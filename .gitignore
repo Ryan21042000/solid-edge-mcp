@@ -22,4 +22,4 @@ solid-edge-mcp/logs/
 .mcp.json
 
 # a Python installer dropped next to setup.ps1 for offline PCs (25 MB, not versioned)
-installer/python-*.exe
+installer/python-*

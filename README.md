@@ -47,7 +47,8 @@ No admin rights are needed for this project: everything installs per user. Some 
 Full step-by-step guide with a check after each step: **[INSTALL.md](INSTALL.md)**.
 
 **On a user's PC:** run `SolidEdgeMCP-Setup-<version>.exe` (built from this repo, see Development). It installs
-per user, with Python and the prebuilt chat panel included, and lists itself in Settings > Apps.
+per user in about 15 seconds, with its own private Python (no separate Python, no downloads, works offline) and
+the prebuilt chat panel, and lists itself in Settings > Apps.
 
 **From a copy of this repo:**
 
@@ -205,9 +206,13 @@ own workspace.
 - **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 71 tests; run them after
   every change.
 - **Building the installer:** `powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1` (needs Inno Setup
-  6 or 7 and the .NET SDK). It downloads the Python 3.11.9 installer once (signature checked), builds the chat
-  panel, runs the unit tests and writes `dist\SolidEdgeMCP-Setup-<version>.exe` (about 27 MB; `dist\` is not in
-  git). The version comes from `solid-edge-mcp\pyproject.toml`.
+  6 or 7, the .NET SDK and the project venv). It runs the unit tests, then builds the private Python in
+  `build\bundle\python`: the python.org 3.11.9 embeddable zip (downloaded once into `installer\`, `python.exe` /
+  `python311.dll` signatures checked), its `python311._pth` set to load `Lib\site-packages`, and the server + `mcp`
+  + `pywin32` installed there by the venv's pip (`--target`, same 3.11 ABI). It then self-checks the server with
+  that Python alone, builds the chat panel and writes `dist\SolidEdgeMCP-Setup-<version>.exe` (about 21 MB;
+  `build\` and `dist\` are not in git). The version comes from `solid-edge-mcp\pyproject.toml`. The installed
+  server runs as `python.exe -s -m solid_edge_mcp` (`-s`: ignore the user's own per-user Python packages).
 - **Live tests** (Solid Edge running): `.venv\Scripts\python.exe tests\live\live_<area>.py`. Each one creates its
   own new part.
   - Online, that part stays unsaved: close it without saving afterwards. Offline, it goes to the scratch folder

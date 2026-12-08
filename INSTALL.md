@@ -14,9 +14,10 @@ inside Solid Edge. Each step ends with a **Check** so you know it worked before 
 
 ## The installer: SolidEdgeMCP-Setup.exe
 
-One file, about 27 MB. It contains the server, the Python 3.11 installer and the prebuilt chat panel, so the PC
-needs no Python, no .NET SDK and no copy of the project. You still need Solid Edge, a Claude account and Claude
-Code (step 0, items 2, 6 and 7).
+One file, about 21 MB. It contains the server with its **own private Python** (nothing to install separately,
+nothing downloaded, works offline) and the prebuilt chat panel. The PC needs no Python, no .NET SDK, no internet
+access and no copy of the project. You still need Solid Edge, a Claude account and Claude Code (step 0, items 2,
+6 and 7).
 
 1. Double-click `SolidEdgeMCP-Setup-<version>.exe`. The file isn't signed with a company certificate yet, so
    Windows may show *Windows protected your PC*: click **More info > Run anyway**.
@@ -24,16 +25,19 @@ Code (step 0, items 2, 6 and 7).
 3. **Design workspace:** the folder you work in with Claude (step 2 explains it). Click **Browse** to pick it,
    or keep the default, `Documents\Solid Edge Claude`.
 4. **Chat panel:** tick it to get Claude inside Solid Edge (close Solid Edge first; setup checks).
-5. **Install.** After the files are copied, setup installs Python 3.11 if it is missing, the server's packages
-   and runs its self-test, in a minimized console window: 1 to 3 minutes. The last page says what to do next.
+5. **Install.** It copies the files, checks that the server starts and registers it in the workspace: about 15
+   seconds. The last page says what to do next.
 
 **Check:** **Settings > Apps** lists *Solid Edge MCP*, and the workspace has a `.mcp.json` file. Then go on with
 step 4 (connect Claude) and step 5 (first test).
 
 - **Updating:** run the new version's `.exe`. It remembers the workspace.
 - **Uninstalling:** **Settings > Apps > Solid Edge MCP > Uninstall** (close Solid Edge first). It removes the
-  program folder and, if it installed it, the chat panel. It keeps your workspace (delete its `.mcp.json` by hand),
-  Python and `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings).
+  program folder (its private Python included) and, if it installed it, the chat panel. It keeps your workspace
+  (delete its `.mcp.json` by hand) and `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings).
+- **The private Python** is in `%LOCALAPPDATA%\Programs\Solid Edge MCP\python`. It is the official python.org
+  3.11.9 build for embedding in apps. It doesn't appear in Settings > Apps, isn't on the PATH, and ignores any
+  other Python on the PC (and that Python's packages).
 - **Silent / IT install:** `SolidEdgeMCP-Setup-<version>.exe /VERYSILENT /WORKSPACE="D:\Design Work"`, plus
   `/TASKS="chatpanel"` for the chat panel.
 - **If setup stops**, a message gives the reason and the full log is
@@ -46,7 +50,8 @@ step 4 (connect Claude) and step 5 (first test).
 
 | What | Where | Made by |
 |---|---|---|
-| The project (code, scripts, docs) | The folder you clone into, e.g. `C:\Tools\solid-edge-mcp` | You (step 1) |
+| **With the `.exe`:** the server and its private Python | `%LOCALAPPDATA%\Programs\Solid Edge MCP` | The `.exe` |
+| **With `Install.cmd`:** the project (code, scripts, docs) | The folder you clone into, e.g. `C:\Tools\solid-edge-mcp` | You (step 1) |
 | Python 3.11, only if no Python 3.11+ is found | `%LOCALAPPDATA%\Programs\Python\Python311` (per user) | `Install.cmd` |
 | The server's own Python environment | `<project>\solid-edge-mcp\.venv` | `Install.cmd` |
 | Claude's registration of the server | `.mcp.json` in the project folder and in your design workspace | `Install.cmd` |
@@ -66,14 +71,14 @@ Check each item. "How to check" commands go in a **new** PowerShell window (Star
 |---|---|---|---|---|
 | 1 | Windows 10 or 11, 64-bit | Everything | - | - |
 | 2 | **Solid Edge 2025 or 2026**, licensed, started at least once by this user | Everything | `Get-ChildItem "HKCU:\Software\Siemens\Solid Edge"` lists `Version 225` (2025) or `Version 226` (2026) | Your Solid Edge installation |
-| 3 | **Python 3.11 or newer** (3.11 is the tested version) | The server | Nothing to do | **Installed by `Install.cmd`** when missing: the official python.org 3.11.9 installer, for this user only, silent, signature checked. Offline PC: put `python-3.11.9-amd64.exe` (from python.org) in the project's `installer\` folder first |
+| 3 | **Python 3.11 or newer** (3.11 is the tested version) | Only `Install.cmd` (the `.exe` has its own) | Nothing to do | **Installed by `Install.cmd`** when missing: the official python.org 3.11.9 installer, for this user only, silent, signature checked. Offline PC: put `python-3.11.9-amd64.exe` (from python.org) in the project's `installer\` folder first |
 | 4 | **Git for Windows** | Getting the code; Claude Code uses its Bash | `git --version` | git-scm.com. Or download the repo as a ZIP instead (step 1) |
 | 5 | **Access to the repository** | Getting the code | You can open the repo page on GitHub | Ask the repo owner to add your GitHub account (the repo is private) |
 | 6 | **A Claude account** for each person who will use it | Using it | You can sign in at claude.ai | The company's Claude plan (see *Data* at the end) |
 | 7 | **Claude Code**: the VS Code extension and / or the standalone CLI | Using it; the chat panel needs one of them | VS Code: the Claude icon in the side bar. CLI: `claude --version` | VS Code > Extensions > search "Claude Code" (publisher Anthropic). CLI: `irm https://claude.ai/install.ps1 \| iex` in PowerShell, which installs `claude.exe` in `%USERPROFILE%\.local\bin` |
 | 8 | **.NET SDK** (any current version, e.g. 8 or 10) | Only the chat panel with `Install.cmd` (the `.exe` ships it prebuilt) | `dotnet --list-sdks` shows a line | dotnet.microsoft.com > Download > SDK. The installer needs admin rights, so IT may have to install it |
 | 9 | **WebView2 runtime** | Only the chat panel | Already part of Windows 11 and of Microsoft Edge | developer.microsoft.com/microsoft-edge/webview2 (Evergreen) |
-| 10 | Internet access to **pypi.org**, **files.pythonhosted.org** and (if Python is missing) **python.org** | Setup (installs Python and its packages) | Step 3 tells you | A corporate SSL-inspecting proxy is fine: the setup uses the Windows certificate store |
+| 10 | Internet access to **pypi.org**, **files.pythonhosted.org** and (if Python is missing) **python.org** | Only `Install.cmd` (installs Python and its packages; the `.exe` needs none) | Step 3 tells you | A corporate SSL-inspecting proxy is fine: the setup uses the Windows certificate store |
 
 > The Claude desktop app can be used instead of Claude Code (step 4C), but the chat panel always needs Claude Code.
 

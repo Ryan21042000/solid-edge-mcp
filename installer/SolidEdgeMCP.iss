@@ -1,18 +1,19 @@
 ; Solid Edge MCP server - Windows installer (Inno Setup). Build it with installer\build_exe.ps1, which passes the
 ; version and makes sure the bundled Python installer and the prebuilt chat panel are there.
 ;
-; Installs for the CURRENT USER only (no admin rights) into %LOCALAPPDATA%\Programs\Solid Edge MCP, then runs the
-; same installer\setup.ps1 as Install.cmd: Python 3.11 if missing (bundled installer), the server's venv, unit
-; tests, .mcp.json in the chosen design workspace, and optionally the chat panel (prebuilt, no .NET SDK needed).
-; Uninstall (Settings > Apps) removes the chat panel registration and the program folder; the workspace, Python
-; and %LOCALAPPDATA%\SolidEdgeMCP (logs, settings) are kept. The chat panel is unregistered only if this
-; installer installed it.
+; Installs for the CURRENT USER only (no admin rights) into %LOCALAPPDATA%\Programs\Solid Edge MCP. It carries a
+; PRIVATE Python (python\: the python.org embeddable build with the server, mcp and pywin32 already installed), so
+; the PC needs no Python and nothing is downloaded. Then installer\setup.ps1 (the same script as Install.cmd)
+; self-checks the server, writes .mcp.json in the chosen design workspace and optionally registers the chat panel
+; (prebuilt, no .NET SDK needed).
+; Uninstall (Settings > Apps) removes the program folder, its Python included; the workspace and
+; %LOCALAPPDATA%\SolidEdgeMCP (logs, settings) are kept. The chat panel is unregistered only if this installer
+; installed it.
 ; Silent / IT install: SolidEdgeMCP-Setup-<ver>.exe /VERYSILENT /WORKSPACE="D:\Design Work" [/TASKS="chatpanel"]
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#define PythonInstaller "python-3.11.9-amd64.exe"
 
 [Setup]
 AppId={{941CE416-1214-4B16-B9A9-F8460E6CE44B}
@@ -31,21 +32,22 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=Solid Edge MCP {#AppVersion}
-CloseApplications=no
+; an update replaces python\: a Claude chat still running the old server holds its files, Setup offers to close it
+CloseApplications=yes
 
 [Tasks]
 Name: "chatpanel"; Description: "Install the chat panel inside Solid Edge (close Solid Edge first)"; Flags: unchecked
 
+[InstallDelete]
+; an update gets a clean private Python (no files left from the old version's packages)
+Type: filesandordirs; Name: "{app}\python"
+
 [Files]
-; the server (unit tests run at install time; live tests are not shipped)
-Source: "..\solid-edge-mcp\pyproject.toml"; DestDir: "{app}\solid-edge-mcp"; Flags: ignoreversion
-Source: "..\solid-edge-mcp\README.md"; DestDir: "{app}\solid-edge-mcp"; Flags: ignoreversion
-Source: "..\solid-edge-mcp\CHANGELOG.md"; DestDir: "{app}\solid-edge-mcp"; Flags: ignoreversion
-Source: "..\solid-edge-mcp\src\*"; DestDir: "{app}\solid-edge-mcp\src"; Excludes: "__pycache__,*.pyc,*.egg-info"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\solid-edge-mcp\tests\unit\*"; DestDir: "{app}\solid-edge-mcp\tests\unit"; Excludes: "__pycache__,*.pyc"; Flags: ignoreversion recursesubdirs createallsubdirs
-; setup logic + the Python installer it uses when Python 3.11+ is missing
+; the private Python with the server inside (made by build_exe.ps1 in build\bundle\python)
+Source: "..\build\bundle\python\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
+; setup logic (self-check, .mcp.json, chat panel)
 Source: "setup.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
-Source: "{#PythonInstaller}"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "..\solid-edge-mcp\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 ; chat panel, prebuilt (setup.ps1 registers it only when the task is ticked)
 Source: "..\addin\register.ps1"; DestDir: "{app}\addin"; Flags: ignoreversion
 Source: "..\addin\unregister.ps1"; DestDir: "{app}\addin"; Flags: ignoreversion
@@ -126,8 +128,7 @@ begin
   Result := MemoDirInfo + NewLine + NewLine +
             'Design workspace:' + NewLine + Space + WorkspacePage.Values[0] + NewLine + NewLine;
   if MemoTasksInfo <> '' then Result := Result + MemoTasksInfo + NewLine + NewLine;
-  Result := Result + 'Then setup installs Python 3.11 if it is missing, the server''s Python packages ' +
-            'and runs its self-test (1 to 3 minutes, in a console window).';
+  Result := Result + 'Everything is included (the server has its own private Python): nothing is downloaded.';
 end;
 
 function LastStopReason(const LogFile: String): String;
@@ -152,7 +153,7 @@ begin
   Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\setup.ps1') + '"' +
             ' -Workspace "' + WorkspacePage.Values[0] + '" -LogFile "' + LogFile + '"';
   if WizardIsTaskSelected('chatpanel') then Params := Params + ' -AddIn';
-  WizardForm.StatusLabel.Caption := 'Setting up the server: Python, packages and self-test (1 to 3 minutes)...';
+  WizardForm.StatusLabel.Caption := 'Checking the server and registering it with Claude...';
   WizardForm.ProgressGauge.Style := npbstMarquee;
   try
     if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params, ExpandConstant('{app}'),

@@ -1,12 +1,16 @@
-# Build dist\SolidEdgeMCP-Setup-<version>.exe (developer PC only; needs Inno Setup 6 or 7 and the .NET SDK).
-#   powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1
-# 1. Version from solid-edge-mcp\pyproject.toml.
-# 2. The Python installer it bundles (installer\python-3.11.9-amd64.exe; downloaded once, signature checked).
+# Build dist\SolidEdgeMCP-Setup-<version>.exe (developer PC only; needs Inno Setup 6 or 7, the .NET SDK and the
+# project venv).   powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1
+# 1. Version from solid-edge-mcp\pyproject.toml; unit tests.
+# 2. A PRIVATE Python for the exe: the python.org 3.11.9 embeddable build (python.exe / python311.dll signature
+#    checked) in build\bundle\python, with the server + mcp + pywin32 installed into its Lib\site-packages. The
+#    installed PC then needs no Python and downloads nothing.
 # 3. Builds the chat panel (Release) so the exe ships it prebuilt.
-# 4. Runs the unit tests, then compiles installer\SolidEdgeMCP.iss with Inno Setup's ISCC.
+# 4. Compiles installer\SolidEdgeMCP.iss with Inno Setup's ISCC.
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $root = Split-Path $here -Parent
+$devPy = Join-Path $root "solid-edge-mcp\.venv\Scripts\python.exe"
+$PyVersion = "3.11.9"
 
 function Find-Iscc {
     $keys = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*",
@@ -19,35 +23,59 @@ function Find-Iscc {
     throw "Inno Setup not found: install it from https://jrsoftware.org/isdl.php"
 }
 
-# 1. version
+# 1. version + unit tests
 $version = (Select-String (Join-Path $root "solid-edge-mcp\pyproject.toml") -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 Write-Host "== Solid Edge MCP $version"
+Write-Host "== Unit tests"
+Push-Location (Join-Path $root "solid-edge-mcp")
+try { & $devPy -m pytest -q; if ($LASTEXITCODE -ne 0) { throw "Unit tests failed." } } finally { Pop-Location }
 
-# 2. bundled Python installer
-$pyName = "python-3.11.9-amd64.exe"
-$pyExe = Join-Path $here $pyName
-if (-not (Test-Path $pyExe)) {
-    Write-Host "== Downloading $pyName"
+# 2. private Python
+Write-Host "== Private Python $PyVersion + server"
+$zip = Join-Path $here "python-$PyVersion-embed-amd64.zip"   # cached next to this script (not in git)
+if (-not (Test-Path $zip)) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = "SilentlyContinue"
-    Invoke-WebRequest "https://www.python.org/ftp/python/3.11.9/$pyName" -OutFile $pyExe -UseBasicParsing
+    Invoke-WebRequest "https://www.python.org/ftp/python/$PyVersion/python-$PyVersion-embed-amd64.zip" -OutFile $zip -UseBasicParsing
 }
-$sig = Get-AuthenticodeSignature $pyExe
-if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "Python Software Foundation") {
-    throw "$pyExe is not a validly signed Python installer ($($sig.Status)): delete it and run again."
+$bundle = Join-Path $root "build\bundle"
+$py = Join-Path $bundle "python"
+if (Test-Path $bundle) { Remove-Item $bundle -Recurse -Force }
+Expand-Archive $zip $py
+foreach ($f in "python.exe", "python311.dll") {
+    $sig = Get-AuthenticodeSignature (Join-Path $py $f)
+    if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "Python Software Foundation") {
+        throw "$f in $zip is not validly signed ($($sig.Status)): delete the zip and run again."
+    }
 }
+# The embeddable build ignores PYTHONPATH and site-packages unless its ._pth file lists them. "import site"
+# processes the .pth files there (pywin32 adds its folders and DLLs that way).
+$pth = "python311.zip`r`n.`r`nLib\site-packages`r`n`r`n# site.main(): runs the .pth files in Lib\site-packages (pywin32 needs them)`r`nimport site`r`n"
+[IO.File]::WriteAllText((Join-Path $py "python311._pth"), $pth)
+# Same Python minor version (3.11) as the project venv, so its pip installs matching packages (cp311, win_amd64)
+& $devPy -m pip install --quiet --target (Join-Path $py "Lib\site-packages") (Join-Path $root "solid-edge-mcp")
+if ($LASTEXITCODE -ne 0) { throw "Installing the server into the private Python failed." }
+# pywin32 parts the server never uses: the help file, the Pythonwin IDE, demos and tests
+$site = Join-Path $py "Lib\site-packages"
+foreach ($p in "PyWin32.chm", "pythonwin", "win32\Demos", "win32\test", "win32com\demos", "win32com\test") {
+    $full = Join-Path $site $p
+    if (Test-Path $full) { Remove-Item $full -Recurse -Force }
+}
+Get-ChildItem (Join-Path $site "win32comext") -Directory -Recurse | Where-Object { $_.Name -in "demos", "test" } |
+    Remove-Item -Recurse -Force
+# Self-check with the private Python alone: imports, COM, all tools registered
+$check = "import asyncio, win32com.client, solid_edge_mcp; from solid_edge_mcp.server import mcp; " +
+         "print(solid_edge_mcp.__version__, len(asyncio.run(mcp.list_tools())))"
+$out = & (Join-Path $py "python.exe") -s -c $check
+if ($LASTEXITCODE -ne 0) { throw "The private Python can't start the server (see above)." }
+Write-Host ("  {0}: {1:N1} MB" -f "$out tools", ((Get-ChildItem $py -Recurse -File | Measure-Object Length -Sum).Sum / 1MB))
 
 # 3. chat panel, prebuilt
 Write-Host "== Building the chat panel"
 & dotnet build (Join-Path $root "addin\SeChatAddIn\SeChatAddIn.csproj") -c Release -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Building the chat panel failed." }
 
-# 4. unit tests, then the installer
-Write-Host "== Unit tests"
-$venvPy = Join-Path $root "solid-edge-mcp\.venv\Scripts\python.exe"
-Push-Location (Join-Path $root "solid-edge-mcp")
-try { & $venvPy -m pytest -q; if ($LASTEXITCODE -ne 0) { throw "Unit tests failed." } } finally { Pop-Location }
-
+# 4. the installer
 Write-Host "== Compiling the installer"
 & (Find-Iscc) /Q "/DAppVersion=$version" (Join-Path $here "SolidEdgeMCP.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed (see above)." }
