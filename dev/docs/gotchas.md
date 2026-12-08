@@ -932,3 +932,21 @@ the pending body (G19).
 - Features now read `Protrusion N` (ExtrudedProtrusion) instead of a box feature.
 - Subdivision `SubdivisionFeatures.AddBox` (subd_start / soft_block) is a different command (subdivision cage) and
   stays.
+
+## G55. Drawing tools: new draft online, views, shading, free area ([LIVE], 2026-12-08, ONLINE, PARTNO)
+`explore/draft_views_spike.py`; tools `new_drawing` / `add_drawing_views` (se/draft.py, se/draft_layout.py);
+`tests/live/live_drawing.py` 8/8.
+- ONLINE `Documents.Add("SolidEdge.DraftDocument", <Teamcenter-stored .dft>)` = unsaved "DraftN"; `ModelLinks.Add`
+  on the SEEC-cache part path works (part only read). A link needs a FILE: an unsaved part can't be drawn.
+- `DrawingView.Shading` (bool) = True shades a view with visible edges (`ShadingShowVisibleEdges` True by default).
+  Hidden edges were already off in the template's views (ModelMembers ShowHiddenEdges False).
+- `Sheet.SectionType` of working sheets reads 0 here (use enum_name "WorkingSection", not a hard number).
+- Title block = the BACKGROUND sheet's TextBoxes (`sheet.Background.TextBoxes`; one sits off-sheet at x < 0:
+  filter to the sheet). Background Lines2d include the border frame, so they're useless for the free area.
+- Tables are in `DraftDocument.Tables`, but `Table` has no Range / Sheet. On a sheet, `sheet.DrawingObjects`
+  items that are table pages fail every attribute through the default wrapper; `win32com.client.CastTo(o,
+  "TablePage")` works: `GetOrigin()` (m), `Width`, `Height`; the anchor corner = `tp.Parent.AnchorPoint`
+  (0 = top-left, 1 = top-right seen). Company-style MAIN VIEWS: tables at x 6-79 / 99-199 near the top.
+- Folded views (`AddByFold`) follow the front's scale; `SetOrigin` moves by box centre (G18). A tall thin part
+  (762 x 35 x 1676) fits best with the dimetric in its own column right of the right view (1:11 vs 1:18).
+- Not yet live-tested: add_drawing_views on a SAVED checked-out Teamcenter drawing (grant path), offline scratch.

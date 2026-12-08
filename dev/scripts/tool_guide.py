@@ -42,6 +42,8 @@ AREAS = [
                                "assemblies and drawings. Never change anything; work on Teamcenter files too."),
     ("view", "View & display", "Pictures of the model, turning the view, showing / hiding bodies, sketches and "
                                "3D dimensions. No geometry changes."),
+    ("drawings", "Drawings", "A drawing for a saved part (template, part linked) and its standard views - top, "
+                             "front, right and a shaded dimetric - scaled to fit the page."),
     ("files", "Files, variables & permission", "Save / close / export scratch files, file properties, variables, "
                                                "and the one-time permission to edit saved Teamcenter parts."),
     ("bodies", "Bodies: create, edit, check", "New parts and named design bodies, boxes, tubes, in-place edits "
@@ -76,7 +78,7 @@ OFFLINE = "Offline only - scratch files"
 KIND = {
     "show_bodies": VIEW, "show_dimensions": VIEW, "show_sketches": VIEW, "rotate_view": VIEW,
     "allow_editing": FILE, "close_scratch": FILE, "export": FILE, "save_scratch": FILE, "set_file_property": FILE,
-    "save_hole_setting": SETTINGS, "new_part": PART,
+    "save_hole_setting": SETTINGS, "new_part": PART, "new_drawing": FILE, "add_drawing_views": FILE,
 }
 WHERE = {
     "rotate_view": "Both - any open part / assembly (camera only)",
@@ -85,6 +87,8 @@ WHERE = {
     "export": "Offline only - any document that is not a Teamcenter file",
     "new_part": "Both - online: kept unsaved in memory; offline: saved at once in the scratch folder",
     "save_hole_setting": "Both - writes the server's own hole_settings.json (Solid Edge untouched)",
+    "new_drawing": "Both - online: kept unsaved in memory; offline: saved at once in the scratch folder",
+    "add_drawing_views": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "list_hole_settings": "Both", "list_surfaces": "Both - curves / surfaces made in this server session",
 }
 
@@ -174,6 +178,22 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "sheets[] with views[], model links (Teamcenter flagged), out_of_date_views",
         "\"Which views on this drawing are out of date?\"",
         "get_draft_info()"),
+    "new_drawing": (
+        "Creates a drawing for a SAVED part from a drawing template and links the part - unless the part already "
+        "has one (an open drawing that links it, or a .dft with its name beside it): then it names that one.",
+        "Starting the drawing of a part (your default template is CompanyDraft). Online the drawing stays unsaved: "
+        "you save it into Teamcenter. Save a new part first (a drawing links to a file).",
+        "document (drawing name / path), template, part, sheets; or existing_drawing",
+        "\"Make a drawing for this part.\"",
+        "new_drawing(template=\"CompanyDraft.dft\")"),
+    "add_drawing_views": (
+        "Places top, front and right views (third angle) and a shaded dimetric of the linked part on a drawing "
+        "sheet, scaled to fit the free area beside the title block and clear of tables.",
+        "Right after new_drawing, or on a drawing whose sheet is still empty. It refuses if views are already in "
+        "the way. Dimensions, sections and notes stay your hand work.",
+        "sheet, scale (e.g. 1:7.4), each view's box on the sheet, outside_area",
+        "\"Add the standard views.\"",
+        "add_drawing_views(draft=\"Draft3\")"),
     "list_templates": (
         "Lists Solid Edge template files for the current mode: the Teamcenter-stored templates when online, the "
         "local template folder when offline; filter by part / assembly / draft / sheet metal.",
@@ -880,6 +900,12 @@ P: dict[str, str] = {
     "file_name": "Name of the exported file (default: from the document).",
     "confirm": "Must be exactly \"EDIT SAVED PARTS\" (for a change the user asked for).",
     "allow": "true = allow; false = withdraw the permission.",
+    "draft": "The drawing: its name (e.g. \"Draft3\") or full path.",
+    "views": "Which views: top, front, right, dimetric (default all four; top / right need front).",
+    "scale": "Override the fit-to-page scale: \"1:8\" or 0.125.",
+    "model": "Which linked part, when the drawing links several (file name).",
+    "area_mm": "Override the free area: [x0, y0, x1, y1] in sheet mm.",
+    "sheet": "Sheet name (default: the active sheet).",
     "save": "true = save before closing; false (default) = discard changes.",
     "filter_text": "Only presets whose name contains this text.",
     "note": "Free note stored with the preset.",
@@ -942,6 +968,7 @@ WORKFLOWS = [
     ("Edit a Teamcenter part", "open + check out the part -> ask for the change -> allow_editing -> edit tools -> "
      "you save / check in", "Your request is the yes; it lasts until Solid Edge closes (all parts, all chats)."),
     ("Finish (offline scratch)", "show_sketches(false) -> save_scratch and / or export -> close_scratch", ""),
+    ("Start a drawing", "new_drawing(template) -> add_drawing_views(draft)", "Then dimension it by hand."),
     ("Drawings, assemblies, properties (read)", "get_draft_info, list_occurrences, get_file_properties, "
      "get_mass_properties, list_variables", "Read only: safe on Teamcenter files."),
 ]

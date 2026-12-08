@@ -91,3 +91,13 @@ def test_table_page_box_by_anchor():
     assert L.table_page_box((425, 246), 70, 7, 1) == (355, 239, 425, 246)   # top-right anchor
     x0, y0, x1, y1 = L.table_page_box((100, 100), 10, 10, 7)                # unknown: covers every corner
     assert (x0, y0, x1, y1) == (90, 90, 110, 110)
+
+
+def test_tall_panel_puts_dimetric_in_a_column_and_fills_the_page():   # PARTNO live 2026-12-08: was 1:18
+    area = (10.0, 10.0, 345.5, 224.0)
+    size = (762.0, 34.9, 1676.4)
+    p = L.plan_views(size, area, ["top", "front", "right", "dimetric"])
+    assert p["scale"] >= 1 / 12
+    boxes = L.view_boxes(size, p)
+    assert boxes["dimetric"][0] > boxes["right"][2]            # beside the right view, not above it
+    assert all(_inside(b, area) for b in boxes.values()) and not L.overlaps(list(boxes.values()))

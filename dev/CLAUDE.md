@@ -80,6 +80,9 @@ SE MCP/
    **User decision 2026-12-07 (server 0.10.1 / 0.11.0, add-in 0.9.0): "when I ask the server to do something, that means I
    allow it" - the user's request to change a saved part IS the yes**: Claude calls allow_editing itself (no
    question, no panel card); never on its own initiative. Design Engineer allows all `mcp__solid-edge` tools.
+   **User decision 2026-12-08 (server 0.13.0, "I grant you the permission to execute on TC saved files"): DRAWINGS
+   follow the same rules** - never-saved drafts are writable; saved checked-out Teamcenter drawings under the same
+   allow_editing grant (add_drawing_views). Never saved / checked in / revised.
 4. Every tool that changes geometry or properties logs tool name, args, document path and timestamp to `<data>\logs\actions.log`.
 5. If unsure whether a call modifies data, treat it as a write and ask the user.
 
@@ -195,6 +198,12 @@ Hard bans found in Phase 0:
   runs them with `%LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I`; copied into this PC's install
   too). LATER (user 2026-12-08, "when we work on it"): seating skill still names the system Python and needs
   shapely - add shapely to the bundle then.**
+  **0.13.0 2026-12-08 (drawing tools; spec `docs/specs/2026-12-08-drawing-tools-design.md`, plan
+  `docs/plans/2026-12-08-drawing-tools.md`): 78 tools = + new_drawing (draft for a saved part that has none, part
+  linked) + add_drawing_views (top / front / right + shaded dimetric, scaled to FIT THE PAGE - user: no standard
+  scales; free area beside the title block and clear of tables, G55). Default template CompanyDraft = the user's
+  workspace rule (DE), not the server. live_drawing 8/8 ONLINE; unit 108; stdio 78. NOT YET: grant path on a
+  saved TC drawing, offline run; NOT YET LOADED (/mcp reconnect / new panel chat).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
@@ -223,8 +232,8 @@ Hard bans found in Phase 0:
 
 Cancelled / dropped (don't build or propose): tilted-box add_panel angle, per-body properties, batch export,
 tapped holes / threads, extrude thin-wall option, ordered/hybrid parts, BlueSurf 3+ sections, Extend surface
-(API limit), Thinwalls.Add with open faces (crashes SE), a part_copy tool / Teamcenter library search (user 2026-12-04: the user pulls standard parts in with Part Copy, the server only places them; G51), drafting / drawing-dimension tools (user 2026-12-04: "just ignore the
-drafting skills"; the spike stays in G52 only). On hold: read-only Teamcenter queries.
+(API limit), Thinwalls.Add with open faces (crashes SE), a part_copy tool / Teamcenter library search (user 2026-12-04: the user pulls standard parts in with Part Copy, the server only places them; G51), drawing-dimension tools (user 2026-12-04; the spike stays in G52 only; drawing CREATION + standard views came
+back 2026-12-08 as new_drawing / add_drawing_views). On hold: read-only Teamcenter queries.
 
 ## mcp 2.x notes (installed 2.3.0)
 

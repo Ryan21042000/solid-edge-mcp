@@ -2,6 +2,19 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.13.0 - 2026-12-08
+78 tools (drawing tools: `dev/docs/specs/2026-12-08-drawing-tools-design.md`).
+- `new_drawing`: a draft for a saved part that has none, part linked (read only). Existing = an open draft linking
+  the part or a .dft with its name beside it. Online the draft stays unsaved (Teamcenter template); offline it is
+  saved in scratch. An unsaved part is refused (a link needs a file).
+- `add_drawing_views`: top / front / right folded from the front (third angle) + a shaded dimetric, scaled to fit
+  the page (largest scale, reciprocal rounded up to 2 significant figures). Free area = sheet minus the title
+  block (background text boxes) minus tables / notes on the sheet; the dimetric goes in the top-right corner or
+  its own column, whichever gives the larger scale. Refused when existing views are in the way.
+- Safety (user 2026-12-08): drawings follow the parts' rules - never-saved drafts are writable; saved checked-out
+  Teamcenter drawings under the allow_editing grant. Never saved, checked in or revised.
+- live_drawing 8/8 online (Teamcenter part, Company-style template). Unit tests 108 pass.
+
 ## 0.12.0 - 2026-12-08
 76 tools (speed plan 2026-12-08: `dev/docs/specs/2026-12-08-speed-and-sketch-panels-design.md`).
 - Every write result carries `bodies_now`: each body's box (min x y z, max x y z) after the write, in the call's

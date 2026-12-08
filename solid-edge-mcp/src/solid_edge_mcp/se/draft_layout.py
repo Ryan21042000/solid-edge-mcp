@@ -105,12 +105,24 @@ def plan_views(size_mm: tuple[float, float, float], area: Box, views: list[str],
     if "front" not in want:          # dimetric only: it gets the whole area
         s_d = scale or fit_scale(min((aw - border) / dw, (ah - border) / dh))
         return {"scale": s_d, "dimetric_scale": s_d, "centers": {"dimetric": ((ax0 + ax1) / 2, (ay0 + ay1) / 2)}}
-    col2 = max(D if "right" in want else 0.0, DIMETRIC_SHARE * dw if has_dim else 0.0)
-    row2 = max(D if "top" in want else 0.0, DIMETRIC_SHARE * dh if has_dim else 0.0)
-    fixed_w = border + (gap + border if col2 else 0.0)
-    fixed_h = border + (gap + border if row2 else 0.0)
+    d_right = D if "right" in want else 0.0
+    d_top = D if "top" in want else 0.0
+    n_cols = 1 + bool(d_right)
+    n_rows = 1 + bool(d_top)
+
+    def fit(width: float, height: float, cols: int, rows: int) -> float:
+        return min((aw - cols * border - (cols - 1) * gap) / width, (ah - rows * border - (rows - 1) * gap) / height)
+
+    # dimetric in the top-right CORNER (right of the top view, above the right view) ...
+    corner = fit(W + max(d_right, DIMETRIC_SHARE * dw if has_dim else 0.0),
+                 H + max(d_top, DIMETRIC_SHARE * dh if has_dim else 0.0),
+                 max(n_cols, 1 + has_dim), max(n_rows, 1 + has_dim))
+    # ... or in its own COLUMN right of the right view (tall / long parts): the layout with the larger scale wins
+    column = (fit(W + d_right + DIMETRIC_SHARE * dw, max(H + d_top, DIMETRIC_SHARE * dh), n_cols + 1, n_rows)
+              if has_dim else 0.0)
+    in_column = column > corner
     if scale is None:
-        scale = fit_scale(min((aw - fixed_w) / (W + col2), (ah - fixed_h) / (H + row2)))
+        scale = fit_scale(max(corner, column))
     s = scale
     fw, fh = W * s + border, H * s + border
     fx0, fy0 = ax0, ay0
@@ -121,7 +133,11 @@ def plan_views(size_mm: tuple[float, float, float], area: Box, views: list[str],
         centers["right"] = (fx0 + fw + gap + (D * s + border) / 2, fy0 + fh / 2)
     s_d = None
     if has_dim:
-        cx0, cy0 = fx0 + fw + gap, fy0 + fh + gap
+        if in_column:
+            cx0 = fx0 + fw + gap + ((D * s + border + gap) if d_right else 0.0)
+            cy0 = ay0
+        else:
+            cx0, cy0 = fx0 + fw + gap, fy0 + fh + gap
         cw, ch = ax1 - cx0, ay1 - cy0
         s_d = min(s, fit_scale(min((cw - border) / dw, (ch - border) / dh)))
         centers["dimetric"] = (cx0 + cw / 2, cy0 + ch / 2)
