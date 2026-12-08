@@ -246,8 +246,23 @@ def _move_center(v: Any, cx_mm: float, cy_mm: float) -> None:
     v.SetOrigin(ox + cx_mm / 1000 - (r[0] + r[2]) / 2, oy + cy_mm / 1000 - (r[1] + r[3]) / 2)
 
 
+
+def set_hidden_edges(view: Any, show: bool) -> None:
+    """Hidden (dashed) edges of a drawing view on / off: its own hidden edges AND edges hidden by other bodies /
+    parts (a multi-body part draws those dashed too), on every model member, then Update. A new view's members
+    read False while the template still draws them: each flag is toggled, and the whole round runs TWICE - one
+    round leaves a new view unchanged (G56)."""
+    safe(lambda: view.DVLines2d.Count)   # reading the edges computes a new view
+    for _ in range(2):
+        for m in items(view.ModelMembers):
+            for flag in ("ShowHiddenEdges", "ShowEdgesHiddenByOtherParts"):
+                setattr(m, flag, not show)
+                setattr(m, flag, bool(show))
+        view.Update()
+
+
 def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = None, model: str | None = None,
-              area_mm: list[float] | None = None, sheet: str | None = None) -> dict:
+              area_mm: list[float] | None = None, sheet: str | None = None, hidden_edges: bool = False) -> dict:
     """Place top / front / right (third angle, folded from the front) and a shaded dimetric on a sheet, scaled to
     fit the free area (beside the title block, clear of tables and existing views). Writes only to `doc`, which
     the caller already cleared with the safety rules."""
@@ -303,6 +318,9 @@ def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = 
             if safe(lambda: setattr(dim, "ScaleFactor", new) or True):
                 plan["dimetric_scale"] = new
                 _move_center(dim, *c["dimetric"])
+    with quiet_alerts(app):
+        for v in placed.values():   # Update also makes the dimetric's shading show
+            set_hidden_edges(v, hidden_edges)
     boxes = {n: [round(x, 1) for x in _box_mm(v)] for n, v in placed.items()}
     outside = [n for n, b in boxes.items()
                if b[0] < area[0] - 1 or b[1] < area[1] - 1 or b[2] > area[2] + 1 or b[3] > area[3] + 1]
@@ -311,4 +329,5 @@ def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = 
             "scale": L.scale_text(plan["scale"]), "scale_factor": plan["scale"],
             "dimetric_scale": L.scale_text(plan["dimetric_scale"]), "dimetric_shaded": shading,
             "area_mm": [round(v, 1) for v in area], "views": boxes, "outside_area": outside,
+            "hidden_edges": bool(hidden_edges),
             "note": "Views placed; dimensions, sections and notes are the user's."}

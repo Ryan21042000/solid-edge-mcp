@@ -128,13 +128,12 @@ def _even(spans, lo, hi):
 def test_views_are_spread_evenly_across_the_area(size, area):   # user 2026-12-08: "nice and neat"
     p = L.plan_views(size, area, ["top", "front", "right", "dimetric"])
     boxes = L.view_boxes(size, p)
-    ok, gaps = _even(_spans(list(boxes.values()), 0), area[0], area[2])
-    assert ok, f"columns not evenly spaced: {gaps}"
-    rows = [boxes["front"], boxes["top"]]
-    if boxes["dimetric"][0] < boxes["right"][2]:          # corner dimetric shares the top row
-        rows.append(boxes["dimetric"])
-    ok, gaps = _even(_spans(rows, 1), area[1], area[3])
-    assert ok, f"rows not evenly spaced: {gaps}"
+    cols = _spans([boxes["front"], boxes["top"], boxes["right"]], 0)     # dimetric is nudged (own test)
+    gaps = [cols[0][0] - area[0]] + [q[0] - p_[1] for p_, q in zip(cols, cols[1:])]
+    assert max(gaps) - min(gaps) < 0.5 or all(abs(g - L.GAP) < 0.01 for g in gaps[1:]), gaps
+    ok, gaps = _even(_spans([boxes["front"], boxes["top"]], 1), area[1], area[3])
+    if not ok:      # a corner dimetric taller than the top view sets the second row's height
+        assert abs(gaps[0] - gaps[1]) < 0.5 or abs(gaps[1] - L.GAP) < 0.01, gaps
     assert boxes["top"][1] - boxes["front"][3] >= L.GAP - 0.01      # never closer than the dimension room
     assert boxes["right"][0] - boxes["front"][2] >= L.GAP - 0.01
 
@@ -145,4 +144,16 @@ def test_views_neat_alignment():
     p = L.plan_views(size, area, ["top", "front", "right", "dimetric"])
     c = p["centers"]
     assert c["top"][0] == pytest.approx(c["front"][0]) and c["right"][1] == pytest.approx(c["front"][1])
-    assert c["dimetric"][1] == pytest.approx((area[1] + area[3]) / 2)   # column dimetric centred on the page
+
+
+@pytest.mark.parametrize("size,area", [(NIGHTSTAND, TEMPLATE_AREA), ((762.0, 34.9, 1676.4), (10.0, 10.0, 345.5, 224.0)),
+                                       ((300, 300, 300), TEMPLATE_AREA)])
+def test_dimetric_nudged_toward_top_right_corner(size, area):   # user 2026-12-08
+    p = L.plan_views(size, area, ["top", "front", "right", "dimetric"])
+    boxes = L.view_boxes(size, p)
+    d = boxes["dimetric"]
+    others = [boxes[n] for n in ("front", "top", "right")]
+    assert area[2] - d[2] >= -0.01 and area[3] - d[3] >= -0.01               # still inside
+    assert not L.overlaps(others + [d])
+    assert area[2] - d[2] <= d[0] - max(b[2] for b in others if b[1] < d[3] and d[1] < b[3]) + 0.01
+    assert area[3] - d[3] <= (d[1] - area[1]) + 0.01 or area[3] - d[3] < 1   # closer to the top than the bottom

@@ -82,3 +82,35 @@ def test_pick_link_several_without_model_lists_them():
 def test_pick_link_none_points_to_new_drawing():
     with pytest.raises(ValueError, match="new_drawing"):
         draft.pick_link(_draft("Draft3"), None)
+
+
+
+class _Member:
+    def __init__(self):
+        self.log = []
+
+    def __setattr__(self, name, v):
+        if name != "log":
+            self.log.append((name, v))
+        object.__setattr__(self, name, v)
+
+
+class _View:
+    def __init__(self):
+        self.member = _Member()
+        self.ModelMembers = Coll(self.member)
+        self.updates = 0
+
+    def Update(self):
+        self.updates += 1
+
+
+def test_hidden_edges_both_flags_toggled_then_updated():   # G56: stale False flags must be re-set
+    v = _View()
+    draft.set_hidden_edges(v, show=False)
+    one_round = [("ShowHiddenEdges", True), ("ShowHiddenEdges", False),
+                 ("ShowEdgesHiddenByOtherParts", True), ("ShowEdgesHiddenByOtherParts", False)]
+    assert v.member.log == one_round * 2 and v.updates == 2
+    draft.set_hidden_edges(v, show=True)
+    assert v.member.ShowHiddenEdges is True and v.member.ShowEdgesHiddenByOtherParts is True and v.updates == 4
+

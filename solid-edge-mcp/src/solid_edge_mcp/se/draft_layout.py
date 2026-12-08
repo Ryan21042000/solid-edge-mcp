@@ -13,6 +13,7 @@ BORDER = 12.7
 GAP = 25.0                # room for dimensions between views
 VIEWS = ("top", "front", "right", "dimetric")
 DIMETRIC_SHARE = 0.6      # the dimetric gets a corner big enough for ~0.6x the orthographic scale
+DIMETRIC_NUDGE = 0.5      # share of the way from its even slot to the area's top-right corner
 
 
 def _ceil_2sig(r: float) -> float:
@@ -159,6 +160,10 @@ def plan_views(size_mm: tuple[float, float, float], area: Box, views: list[str],
             centers["dimetric"] = (xs[-1] + dmw / 2, (ay0 + ay1) / 2)
         else:             # corner: above the right view, bottom in line with the top view
             centers["dimetric"] = (xs[1] + dmw / 2, row2_y0 + dmh / 2)
+        # then halfway toward the area's top-right corner (user 2026-12-08); its slot runs to that corner
+        cx, cy = centers["dimetric"]
+        centers["dimetric"] = (cx + max(0.0, (ax1 - dmw / 2 - cx) * DIMETRIC_NUDGE),
+                               cy + max(0.0, (ay1 - dmh / 2 - cy) * DIMETRIC_NUDGE))
     return {"scale": s, "dimetric_scale": s_d, "centers": centers}
 
 
