@@ -125,6 +125,7 @@ def main() -> None:
     ap.add_argument("--prompts", type=int, default=len(PROMPTS), help="run only the first N prompts")
     a = ap.parse_args()
     env = dict(os.environ)
+    env.pop("BUN_INSPECT", None)   # inherited from an IDE shell: the child would try to open the same debugger port
     for kv in a.env:
         k, _, v = kv.partition("=")
         env[k] = v

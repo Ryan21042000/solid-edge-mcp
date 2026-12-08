@@ -41,3 +41,22 @@ Log: `data\measure_logs\20261208-150629-se-alwaysload.log`
   batches the tools it needs into one lookup.
 - Kept: tool search as is. Shorter tool descriptions still help (smaller lookup results); revisit alwaysLoad if the
   definitions shrink a lot.
+
+
+## after-split-bodiesnow-sketchpanels (2026-12-08 15:15; env: default; CLI anthropic.claude-code-2.1.337-win32-x64)
+
+| prompt | first_se_s | total_s | ToolSearch | Skill | Read | solid-edge | list_bodies | other | first_turn_ctx | tokens_in | tokens_out | cost_usd | turns | ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.0 | 10.4 | 1 | 0 | 0 | 1 | 0 | 0 | 46662 | 141329 | 221 | 0.2336995 | 3 | True |
+| 2 | 15.5 | 42.6 | 1 | 1 | 0 | 7 | 0 | 1 | 48105 | 547001 | 3231 | 0.5726368999999999 | 12 | True |
+| 3 | 8.2 | 21.1 | 1 | 0 | 0 | 3 | 0 | 1 | 69375 | 372221 | 1279 | 0.7443302999999999 | 6 | True |
+
+Log: `data\measure_logs\20261208-151544-after-split-bodiesnow-sketchpanels.log`
+
+## Reading the after-split run (2026-12-08)
+- Times are within run-to-run noise of the baseline (single runs, +-5 s); cost per prompt down 20-40 %
+  (0.23 / 0.57 / 0.74 vs 0.40 / 0.72 / 0.92 USD).
+- Edit prompt: 3 solid-edge calls instead of 5 (no check_changes before the stretch: bodies_now carried the state).
+- Claude found the fix rules by Grep in the skill folder instead of opening references/fixes.md - worked.
+- The remaining time is Claude's own thinking: ~7 s before the first build call, ~3-4 s between calls. The build
+  is 4 add_panels calls because the skill asks for body-by-body progress (user 2026-12-02).
