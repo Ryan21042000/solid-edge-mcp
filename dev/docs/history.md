@@ -1,4 +1,4 @@
-﻿# Project history (moved from CLAUDE.md on 2026-11-28)
+# Project history (moved from CLAUDE.md on 2026-11-28)
 
 Full status log, user decisions and test results, verbatim. CLAUDE.md keeps only the short current state and the standing rules.
 
@@ -251,5 +251,5 @@ Full status log, user decisions and test results, verbatim. CLAUDE.md keeps only
   **Full-view screenshots ARE allowed for studying results** (user 2026-11-28: "you can perform Full-view
   screenshots to collect the finest result for your studying"): capture_view iso/front/right/... with fit=true
   (camera restored afterwards). Only the automatic zoom after every write stays off.
-- Original Phase 4 scope (approved 2026-11-23, later reduced as above): `get_draft_info` (read), `create_drawing` (front/top/right, third angle, scratch), `update_views` (scratch). Dropped: list_bodies, parts lists, batch_export (on hold). See `docs/phase4_plan.md` Decisions.
+- Original Phase 4 scope (approved 2026-11-23, later reduced as above): `get_draft_info` (read), `create_drawing` (front/top/right, third angle, scratch), `update_views` (scratch). Dropped: list_bodies, parts lists, batch_export (on hold). (docs/phase4_plan.md removed 2026-12-08, in git history.)
 

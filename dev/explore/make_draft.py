@@ -1,6 +1,6 @@
 """New scratch DRAWING of a scratch part (user request 2026-11-28, GR-100 sofa: "let's try create draft file for
 the sofa you just designed"). OFFLINE only; writes ONLY a new .dft under C:\\SE_MCP_Scratch; the part is only linked.
-Layout = the Phase 4 decisions (docs/phase4_plan.md): CompanyDraft.dft, sheet MAIN VIEWS, FRONT + TOP (fold up) + RIGHT
+Layout = the Phase 4 decisions (old docs/phase4_plan.md, in git history): CompanyDraft.dft, sheet MAIN VIEWS, FRONT + TOP (fold up) + RIGHT
 (fold right), third angle; scale FIT TO PAGE rounded DOWN to 2 significant figures; optional dimetric (their drawings
 use DimetricTopFrontRight) in the free top-right corner. Tangent AND hidden edges off by default (subdivision / loft
 patch borders and the frame cavity cluttered the GR-100 views).
