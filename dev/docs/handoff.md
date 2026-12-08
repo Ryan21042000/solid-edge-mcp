@@ -1,89 +1,73 @@
-# Handoff: SE MCP server + chat panel (as of 2026-12-07, end of day)
+# Handoff: SE MCP server, Solid Edge 2025 support, installers (as of 2026-12-08)
 
 ## 1. The goal
-Keep building the Solid Edge MCP server (generic tools only) and its Solid Edge chat panel add-in for the user's
-design work in `C:\RYAN\Design Engineer`, and keep the project ready to hand to IT (README, INSTALL.md, setup.ps1).
-The server is still "under construction": never call it done or ready. The demo is paused.
+Keep building the generic Solid Edge MCP server (tools only) and its chat panel add-in for design work in
+`C:\RYAN\Design Engineer`. Make it installable on other PCs, starting with a test device that runs **Solid Edge
+2025**. The server is still under construction: never call it done or ready.
 
 ## 2. Current state
-- **Server 0.11.0, loaded**: 76 tools, newest = `union`. **Full regression passed on 2026-12-07**:
-  - unit tests 67 pass;
-  - online, 9 tests 109/109, plus stdio smoke (76 tools);
-  - offline, 31 tests 313/315. The only failures are the 2 obsolete `live_fit_view` auto-zoom checks.
-- **Add-in 0.9.2, installed and verified in Solid Edge** (user: "worked great"). A 2-page drawing PDF went inline;
-  Claude called `allow_editing` itself; the edit took ~43 s with no Allow cards. It contains:
-  - PDF attachments;
-  - all Bash / PowerShell commands allowed without asking;
-  - skill tick boxes (since 0.9.0);
-  - no personal paths (since 0.9.1).
+- **Server 0.11.1** (code on disk; this PC's chats still load the dev venv copy). It has 76 tools and 71 passing
+  unit tests. It finds the Solid Edge version from the registry: it picks the newest installed version, and
+  `SE_MCP_SE_VERSION=2025` overrides that choice.
+- **Two install routes, both tested on this PC:**
+  - `Install.cmd`: double-click it. It opens a workspace folder picker and asks about the panel (y/N). It installs
+    Python 3.11.9 if Python is missing, then sets up the venv, runs the tests and writes `.mcp.json`.
+  - `dist\SolidEdgeMCP-Setup-0.11.1.exe` (21 MB, built by `installer\build_exe.ps1`): it bundles a private offline
+    Python. It installs per user, has a workspace page and an optional chat panel task, and takes ~12 s silently.
+    Over stdio the server lists 76 tools. The user clicked through the wizard ("it installed fine"), and it has
+    since been uninstalled. Uninstalling left the user's own panel registration alone.
 - **Untested:**
-  - a big PDF (over 5 MB / 30 pages = the path-only route) inside Solid Edge (only tested in the console harness);
-  - INSTALL.md followed on a fresh PC;
-  - `setup.ps1 -AddIn` end to end (it would overwrite the installed panel here).
-- **Finding:** headless `claude -p` (what the panel runs) loads a workspace's `.mcp.json` servers without any
-  approval. Interactive Claude Code (VS Code / terminal) asks once per workspace.
-- **Request = permission** (user rule): Claude calls `allow_editing` itself for a change the user asked for, never
-  on its own initiative.
-- **Environment:** Solid Edge running with Teamcenter OFF (offline); no scratch documents open.
-- **Git:** main, clean, in sync with origin (post-commit hook auto-pushes). Last commit before this handoff:
-  `b1d2ae4` (INSTALL.md). Commit `fb65be1` has an invisible BOM at the start of its subject; it is harmless and was
-  not rewritten.
+  - Solid Edge 2025 itself (the test device);
+  - the exe's chat panel task;
+  - a real PC with no Python at all;
+  - the `install_warning` in get_session_info when the registry version and the running Solid Edge differ.
+- **Git:** main, last commit 2213093 (pushed), tree clean apart from untracked generated files (`build\`,
+  `dist\`, `installer\python-*`).
 
 ## 3. Files involved
-- `INSTALL.md` (new): the step-by-step guide for a new PC. Covers prerequisites with checks, getting the code, the
-  workspace, `setup.ps1`, connecting Claude (VS Code / CLI / desktop app), a first test, the chat panel, rules and
-  skills, updating, uninstalling and troubleshooting.
-- `README.md`: the front door for IT, with configuration, panel features and permissions, and the last full run.
-  `setup.ps1` is the one-command setup.
-- `addin/SeChatAddIn/Attachments.cs` (new):
-  - saves and checks PDFs into `<data>\attachments` (kept 14 days);
-  - counts pages, including compressed object streams;
-  - `ReadHint` names a Python that has pypdfium2 / PyMuPDF / pypdf.
-- `addin/SeChatAddIn/ClaudeSession.cs`:
-  - the `Allowed` tool list (includes Bash, PowerShell);
-  - `Send(...)` with the inline PDF limits: 5 MB / 30 pages per PDF, 12 MB / 60 pages per chat;
-  - `LoadHistory` shows `[PDF: name]` and recounts the chat's PDFs;
-  - `--add-dir` for the attachments folder.
-- `addin/SeChatAddIn/WebChatPanel.cs` ("send" reads the `pdfs` list), `ui/chat.html` (PDF chips, picker, paste /
-  drop).
-- `addin/register.ps1` (`-Workspace`), `addin/unregister.ps1`.
-- `dev/CLAUDE.md`: status, including the add-in 0.9.2 and full-regression 0.11.0 entries.
-- Server: `se/design.py` (`union`), `tools/bodies.py`, `core/safety.py` (unsaved parts are editable after a server
-  restart, line ~267), `tests/live/live_*.py`.
-- Scratch test tools, not in the repo (`C:\Users\tadoan\AppData\Local\Temp\claude\s\699142836969\scratchpad\`):
-  - `pdftest\`: drives ClaudeSession by reflection with real claude.exe;
-  - `wvtest\`: loads a page in WebView2 and prints its web messages;
-  - `regr_online\`, `regr_offline\`: today's regression logs.
+- `solid-edge-mcp/src/solid_edge_mcp/core/se_install.py`: finds the installed Solid Edge versions in the registry
+  and picks one. It gives the install, Program and Preferences folders.
+- The modules that use it:
+  - `core/safety.py`: the version key and the SEEC cache (it tries every installed version);
+  - `core/util.py`: `SE_PROGRAM`;
+  - `se/templates.py`: the local Template folder;
+  - `se/hole_settings.py`: `Custom.XML`;
+  - `se/session.py`: `install` and `install_warning`.
+- `tests/unit/test_se_install.py`: 4 tests.
+- `Install.cmd` calls `installer/setup.ps1` (`-Workspace -AddIn -SkipTests -Ask -LogFile`). setup.ps1 switches to
+  bundled mode when `<root>\python\python.exe` exists: in that mode it only runs a self-check.
+- `installer/SolidEdgeMCP.iss` is the Inno Setup script: workspace page, chatpanel task, Solid Edge running checks,
+  and an uninstall gated on the task. `installer/build_exe.ps1` builds the exe: unit tests, the embeddable Python,
+  `pip --target`, the panel build, then ISCC.
+- `INSTALL.md` (exe section plus Install.cmd steps), `README.md`, `solid-edge-mcp/README.md`, `CHANGELOG.md`
+  (0.11.1), `.gitattributes` (CRLF for .cmd).
 
 ## 4. What changed (this session)
-- Add-in 0.9.0: skill tick boxes. Server 0.10.1: the user's request is the permission. Server 0.11.0: `union`.
-- Demo deck rebuilt (15 slides).
-- IT sharing: README, `setup.ps1`, add-in 0.9.1 without personal paths.
-- Add-in 0.9.2: PDF attachments and all Bash / PowerShell allowed. Installed and verified in Solid Edge.
-- Full regression on 0.11.0 (results above).
-- INSTALL.md written; README links it.
+- Solid Edge 2025 support: no hard-coded 226 / `C:\Solid Edge 2026` paths left in the server. Docs say
+  2025 or 2026.
+- Install.cmd with a folder picker. setup.ps1 moved into `installer\`.
+- An Inno Setup exe, first with a downloaded Python and then with a private offline Python. The server runs as
+  `python.exe -s -m solid_edge_mcp`.
+- `addin/unregister.ps1` now cleans every `Version *` key.
+- Imperial demo prompts (a nightstand and a credenza) were given in chat only. By the user's request they are not
+  in any doc.
 
-## 5. What failed and why (dead ends: ruled out)
-- **Hiding a skill with a deny rule**: the skill is still listed. Switching a skill off moves its folder instead.
-- **Read tool with `pages` on a PDF**: fails with "pdftoppm is not installed" (poppler missing). Fixed with
-  `ReadHint`, which names a Python with a PDF library. Installing poppler was not attempted.
-- **Headless Edge (`msedge --headless --dump-dom`)**: exit 21, no output (likely a policy). Use the WebView2 harness.
-- **No node.js on this PC**: JavaScript is checked in WebView2 instead.
-- **union_spike hung silently**: in-process scripts must call `server.worker.start()`.
-- **pip behind the proxy**: reports success without upgrading. `setup.ps1` checks the pip version, then retries
-  with the Windows certificates.
-- **PowerShell `git commit -F -` with a here-string**: becomes a pathspec. Write the message to a file (UTF-8
-  without BOM). In double-quoted PowerShell strings `"\n"` is literal; use `` `n ``.
-- **A stray "N" in a WebView2 test**: the hidden test window took focus while the user typed. Don't run UI
-  harnesses while the user types.
-- **Not a project problem**: the auto-mode command check sometimes gives no verdict. Retry later instead of looping.
+## 5. What failed and why (don't retry)
+- **Embeddable Python without `-s`** loads the user's `%APPDATA%\Python\Python311` packages. Always pass `-s`.
+- **Uninstalling without the `chatpanel` task gate** unregistered the user's own dev panel. Keep the
+  `Tasks: chatpanel` gating.
+- PowerShell 5.1 `Set-Content` adds a BOM. Use the Edit tool or WriteAllText.
+- `git add` with an old, moved path fails the whole add. Commit a892b61 only got the rename; pushed history is not
+  rewritten (92069c1 holds the rest).
+- `python -` without stdin hangs the shell.
 
 ## 6. Next step
-1. **User**: once, attach a big PDF (over 30 pages) in the panel to try the path-only route in Solid Edge. Check
-   `C:\SE_AddIn\addin.log` for `pdf <name>: ... path only`.
-2. **User / IT**, when sharing: follow INSTALL.md on a fresh PC or account, including `setup.ps1 -AddIn`, and note
-   every place it is unclear or fails. **Claude** then fixes the guide and `setup.ps1`.
-3. **Still open** (dev/CLAUDE.md):
-   - the company AI / data-policy decision (user);
-   - re-measuring a real build for the runtime optimization (Claude, on request);
-   - seating is parked.
+1. User: on the Solid Edge 2025 test device, run `SolidEdgeMCP-Setup-0.11.1.exe`. Pick the real workspace and
+   tick the chat panel if wanted. Then in a chat, run get_session_info and check that `install` shows version 225
+   with no `install_warning`.
+2. User: report any failure along with `%LOCALAPPDATA%\Programs\Solid Edge MCP\install.log`. Claude fixes the
+   problem, rebuilds with `installer\build_exe.ps1` and commits.
+3. Claude, after a good 2025 run: note the result in dev/CLAUDE.md (the installer's "not yet tested" list) and
+   bump the version for the next exe.
+4. On this PC, if the exe is reinstalled: don't pick `C:\RYAN\Design Engineer` as the workspace, and leave the
+   panel unticked (both would replace the dev setup).
