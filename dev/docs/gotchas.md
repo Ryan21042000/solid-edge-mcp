@@ -918,3 +918,17 @@ unsaved draft opened. give it some overall dimensions" (Draft9: front / top / ri
   non-manifold, 1 = fail on non-manifold (G36: left the target unreadable). Later writes on the result work.
 - Spike: dev/explore/union_spike.py (remember `worker.start()` in in-process scripts: without it every call hangs
   silently - lost 10 min on 2026-12-07). Tool: `union` (se/design.py), live_union 13/13.
+
+## G54. Panels = sketch + extrude, never the Box command ([LIVE], 2026-12-08, offline scratch)
+User decision 2026-12-08 (a colleague considers the Box command risky): the server never calls
+`Models.AddBox*`. `se/part.add_panel` (also add_panels / build_steps) now draws a closed 4-line profile on the top
+plane at z (`resolve_plane(doc, "top", z)`) and runs `Models.AddFiniteExtrudedProtrusion(1, [prof], side, h)` into
+the pending body (G19).
+- Sketch coordinates come from the SAME profile's `Convert2DCoordinate(0,0) / (1,0) / (0,1)` (model metres): no
+  assumption about the top plane's sketch axes. Corners must be in order around the rectangle.
+- Extrude side: `igRight` when `rp.GetNormal()[2] > 0` (along the normal), else `igLeft` -> always toward +Z.
+- Verified: 5 tool cases (z negative, fractional inch sizes, offsets) and 3 turned cases through the internal
+  angle_deg (30 / -45 / 90; the tool doesn't expose it): placement_check ok, boxes and volumes exact.
+- Features now read `Protrusion N` (ExtrudedProtrusion) instead of a box feature.
+- Subdivision `SubdivisionFeatures.AddBox` (subd_start / soft_block) is a different command (subdivision cage) and
+  stays.

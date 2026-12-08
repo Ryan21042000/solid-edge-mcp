@@ -471,30 +471,48 @@ def add_plane(doc: Any, base: str, offset_mm: float = 0.0, tilt_deg: float = 0.0
                    "(normal = along 'normal'). Sketch point (a, b) lands at origin + a*sketch_x + b*sketch_y."}
 
 
-# ---- panels (box primitive) -------------------------------------------------------
+# ---- panels (sketch + extrude; never the Box command, user 2026-12-08) -------------------
 def add_panel(doc: Any, x_mm: float, y_mm: float, z_mm: float, width_mm: float, depth_mm: float,
               height_mm: float, angle_deg: float = 0.0) -> dict:
-    """Box from corner (x, y, z) extending +X width, +Y depth, +Z height, as the NEW pending body.
-    angle_deg turns the box about the vertical line through the corner (counter-clockwise seen from +Z).
-    Verified: AddBoxByTwoPoints places the box on the plane it is given (ignores z), so an offset
-    plane at the box's base height is used; its dAngle pivots about the first point."""
+    """Box-shaped body from corner (x, y, z) extending +X width, +Y depth, +Z height, as the NEW pending body.
+    angle_deg turns it about the vertical line through the corner (counter-clockwise seen from +Z).
+    Built as a closed 4-line sketch on the top plane at z, extruded height toward +Z (gotchas G54: the Box
+    command, Models.AddBoxByTwoPoints, is not used any more)."""
     _require_sync(doc)
     if doc.FullName not in _PENDING_BODY:
         raise ValueError("Call add_body(name) first: add_panel creates the geometry of the new body.")
     if min(width_mm, depth_mm, height_mm) <= 0:
         raise ValueError("width_mm, depth_mm and height_mm must be positive.")
     before = _bodies_snapshot(doc)
-    plane, _ = resolve_plane(doc, "top", z_mm)
-    x, y, z = mm_to_m(x_mm), mm_to_m(y_mm), mm_to_m(z_mm)
-    doc.Models.AddBoxByTwoPoints(x, y, z, x + mm_to_m(width_mm), y + mm_to_m(depth_mm), z,
-                                 math.radians(angle_deg or 0.0), mm_to_m(height_mm), plane, igRight, False,
-                                 None, 0)
-    name = _consume_pending(doc, before)
-    safe(lambda: setattr(doc.PMI, "ShowDimensions", False))  # user: hide the boxes' live 3D dimensions
-    info = _body_info(_model_named(doc, name))
     a = math.radians(angle_deg or 0.0)
     c, s = math.cos(a), math.sin(a)
-    corners = [(x_mm + u * c - v * s, y_mm + u * s + v * c) for u in (0, width_mm) for v in (0, depth_mm)]
+    # model corners IN ORDER around the rectangle (counter-clockwise seen from +Z)
+    ring = [(x_mm + u * c - v * s, y_mm + u * s + v * c)
+            for u, v in ((0, 0), (width_mm, 0), (width_mm, depth_mm), (0, depth_mm))]
+    rp, _ = resolve_plane(doc, "top", z_mm)
+    prof = doc.ProfileSets.Add().Profiles.Add(rp)
+    o = prof.Convert2DCoordinate(0.0, 0.0)            # sketch (0,0) / unit x / unit y in model metres
+    ex = [q - p for q, p in zip(prof.Convert2DCoordinate(1.0, 0.0), o)]
+    ey = [q - p for q, p in zip(prof.Convert2DCoordinate(0.0, 1.0), o)]
+
+    def to_sketch(px_mm: float, py_mm: float) -> tuple[float, float]:
+        d = (mm_to_m(px_mm) - o[0], mm_to_m(py_mm) - o[1], mm_to_m(z_mm) - o[2])
+        return sum(i * j for i, j in zip(d, ex)), sum(i * j for i, j in zip(d, ey))
+
+    pts = [to_sketch(*q) for q in ring]
+    lines = [prof.Lines2d.AddBy2Points(*p, *q) for p, q in zip(pts, pts[1:] + pts[:1])]
+    for i, ln in enumerate(lines):
+        prof.Relations2d.AddKeypoint(ln, igLineEnd, lines[(i + 1) % 4], igLineStart)
+    status = prof.End(igProfileClosed)
+    if status != 0:
+        safe(lambda: prof.Delete())
+        raise RuntimeError(f"Panel sketch is not a valid closed profile (Profile.End status={status}).")
+    up = igRight if rp.GetNormal([0.0] * 3)[2] > 0 else igLeft    # igRight = along the plane normal
+    doc.Models.AddFiniteExtrudedProtrusion(1, [prof], up, mm_to_m(height_mm))
+    name = _consume_pending(doc, before)
+    safe(lambda: setattr(doc.PMI, "ShowDimensions", False))  # user: hide the panels' live 3D dimensions
+    info = _body_info(_model_named(doc, name))
+    corners = ring
     expected_min = [round(min(p[0] for p in corners), 3), round(min(p[1] for p in corners), 3), round(z_mm, 3)]
     expected_max = [round(max(p[0] for p in corners), 3), round(max(p[1] for p in corners), 3),
                     round(z_mm + height_mm, 3)]
