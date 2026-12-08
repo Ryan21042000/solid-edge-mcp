@@ -1,81 +1,72 @@
-# Handoff: speed work, sketch panels, skill split, drawing libraries in the exe (as of 2026-12-08)
+# Handoff: drawing (draft) tools 0.13-0.14, history scrub (as of 2026-12-08)
+
+Company names in this file are placeholders (CompanyDraft, CompanyDimStyle, PARTNO); the real names are in
+`dev/local/company.md` (gitignored).
 
 ## 1. The goal
-"Push the limit of this server to the max" (user). Agreed order:
-1. Speed: tool search, skill reading, list_bodies round trips - DONE.
-2. Panels by sketch + extrude instead of the Box command - DONE.
-3. Drafting - ON HOLD, the user will describe the scope ("I'll talk about it later").
-4. Assemblies + deeper Teamcenter - LAST; needs a safety-rule review first.
-Seating / sofas on hold. The server stays generic (tools only) and is still under construction: never call it done.
+Build the server's drafting tools, step by step with the user ("let's build the draft tool together"): from the
+open part, a drawing with neat, fit-to-page standard views and overall dimensions in the user's standard. The
+server stays GENERIC (tools only); company defaults and the drawing workflow live in the user's Design Engineer
+(DE) workspace. The server is still under construction: never call it done.
 
 ## 2. Current state
-- **Server 0.12.0** (code on disk, 76 tools, 75 unit tests). Every write result carries `bodies_now`;
-  add_panel(s) = sketch + extrude (G54). NOT YET LOADED in this workspace (`/mcp` reconnect) - panel chats load it
-  on a new chat.
-- **Regression 2026-12-08, all pass** except known items: ONLINE 10 tests (live_online 28/29: an unsaved
-  measurement part was open = environment), OFFLINE 33 tests (2 obsolete live_fit_view checks, AUTO_FIT off),
-  stdio smoke 76 tools.
-- **Exe** `dist\SolidEdgeMCP-Setup-0.12.0.exe` (38.1 MB) on GitHub pre-release v0.12.0 (replaced once today: the
-  first upload, 21 MB, had no drawing libraries). Private Python carries pypdfium2 5.15.0 / pillow 12.2.0 /
-  numpy 2.4.6 for the user's drawing scripts. NOT installed anywhere from the exe yet.
-- **This PC's installed copy** (`%LOCALAPPDATA%\Programs\Solid Edge MCP`): the three libraries copied in by hand;
-  drawing_read.py output identical to the system Python; server there reports 0.12.0 / 76 tools.
-- **Chat panel add-in** unchanged at 0.9.2 (its start screen shows the PANEL version, not the server's).
-- **Design Engineer** (casegoods skill): split + few-calls rule + shorter core + learning rule + relative paths.
-  Untested in a real panel chat: whether Claude actually writes a lesson into the skill when corrected.
-- **Git:** SE MCP main, last commit 6ca707a, pushed (auto-push hook). Design Engineer (local only, no remote):
-  a01c22b; the user's own uncommitted changes there (seating, redline deleted, `.knowledge`, `skills-off/`) were
-  left alone on purpose.
+- **Server 0.14.0, 79 tools** (code on disk, pushed). Drawing tools: `new_drawing`, `add_drawing_views`,
+  `add_drawing_dimensions` (+ read-only `get_draft_info`). NOT YET LOADED: needs `/mcp` reconnect or a new panel
+  chat.
+- Tested ONLINE on a tall multi-body mirror panel (PARTNO): `tests/live/live_drawing.py` 14/14 (create, existing
+  found, 4 views, fit 1:11, inside free area, dimetric shaded, refusal when views are in the way, 3 overall dims
+  = model size, style + text scale applied, no duplicates). Unit 124 pass; stdio 79 tools.
+- UNTESTED: a saved checked-out Teamcenter drawing (allow_editing grant path); offline (scratch) drawings; other
+  part shapes (wide cabinets, doors / drawers); outermost edge being an arc / spline (dims use lines only).
+- DE workspace: CLAUDE.md rule "Default drawing template = CompanyDraft" + dimension standard CompanyDimStyle,
+  text_scale 1.5, round_off 1/64 (uncommitted there; DE has other uncommitted user changes).
+- Add-in: repo title now "Solid Edge Helper Agent"; the INSTALLED panel still shows the old title until rebuilt.
+- **Git: history scrubbed + force-pushed** (main + tags v0.11.1 / v0.12.0). Last commit a1bf06e, main in sync
+  with origin. Backup of the old history: `c:\RYAN\SE MCP backup 2026-12-08 pre-scrub\` (bundle, step_sections,
+  demo deck) - never push it.
+- Open on the user's side: the part and its saved drawing (the user saved the last test draft).
 
 ## 3. Files involved
-- `solid-edge-mcp/src/solid_edge_mcp/se/watch.py`: `remember()` returns the snapshot; `shape_bodies_now()`
-  (mm / in, cap 60 bodies). `app.py` `_write` adds `bodies_now`; `tools/batch.py` adds it once per build_steps.
-- `solid-edge-mcp/src/solid_edge_mcp/se/part.py` `add_panel`: ring of 4 corners -> profile on the top plane at z
-  -> `AddFiniteExtrudedProtrusion`.
-- `solid-edge-mcp/tests/live/live_bodies_now.py` (6 checks; passes CompanyPart template in both environments).
-- `installer/build_exe.ps1`: now also pip-installs the drawing libraries and checks they import.
-- `dev/scripts/measure_chat.py` (panel-like chat timing), `dev/scripts/tool_sizes.py` (tool text sizes).
-- `dev/docs/specs/2026-12-08-speed-and-sketch-panels-design.md` (design), `dev/docs/plans/2026-12-08-speed-and-sketch-panels.md`
-  (plan), `dev/docs/specs/2026-12-08-speed-measurements.md` (every run + readings).
-- `C:\RYAN\Design Engineer\.claude\skills\casegoods\SKILL.md` (core, 17.6 KB) + `references/` (`fixes.md`,
-  `construction.md`, `reading-drawings.md`). Design Engineer `CLAUDE.md`: knowledge-base sync rule.
-- Backups beside Design Engineer: `... backup 2026-12-08 pre-skill-split`, `pre-core-shorten`, `pre-learning-rule`.
+- `solid-edge-mcp/src/solid_edge_mcp/se/draft_layout.py` - pure layout maths: fit_scale, free_area, avoid
+  (tables / notes), plan_views (corner vs column dimetric, `_spread` even spacing, DIMETRIC_NUDGE 0.5).
+- `se/draft.py` - COM: existing_drawing, new_drawing, add_views, set_hidden_edges (G56), table boxes.
+- `se/draft_dims.py` - overall dimensions: round_off_code, outer_edges, level_picks, value check + axis flip (G57).
+- `tools/drawings.py` - the three MCP tools.
+- `tests/unit/test_draft_layout.py`, `test_drawing_tools.py`, `test_draft_dims.py`; `tests/live/live_drawing.py
+  <part> <template> [--close-draft N] [--dim-style S --text-scale 1.5 --round-off 1/64]`.
+- `tests/live/_templates.py` + `local_templates.json` (gitignored): part templates for all live tests.
+- `dev/docs/gotchas.md` G55-G57; `dev/docs/specs/2026-12-08-drawing-tools-design.md`; `dev/local/company.md`.
+- Spikes: `dev/explore/draft_*probe*.py`, `draft_hidden_*.py`, `draft_overall_dims_spike.py`.
 
 ## 4. What changed (this session)
-- Server 0.12.0: bodies_now; sketch panels; CHANGELOG, version, tool guide, dev/CLAUDE.md status.
-- Casegoods skill: core + references split (option A: company standards stay in the core); ONE add_panels + ONE
-  build_steps per build, no per-body progress; wording pass 22.5 -> 16.4 KB with four contradictions settled;
-  fixes.md: no check_changes before an edit; "Keep this skill learning" (when / where / how, dated rules, "Skill
-  updated" line, "For the knowledge base" hand-off); paths via `<workspace>` / the skill's Base directory;
-  drawing scripts run with `%LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I`.
-- Measurements: build prompt 0.72 -> 0.43-0.44 USD, 39 s -> 33-37 s, 4 SE calls; edit prompt 4 calls / 0.62 USD.
-  The remaining time is Claude's thinking (~16 s before the first SE call).
-- Releases: v0.11.1 (for the colleague), v0.12.0 (exe with drawing libraries).
-- Memories: close my own unsaved test parts online without saving (per doc, never saved / TC files);
-  no hardcoded workspace paths.
+- 0.13.0: new_drawing + add_drawing_views (fit to page, no standard scales, clear of title block and tables).
+- 0.13.1: neat layout - spare room spread evenly (margins = gaps, min 25 mm), rows / columns aligned.
+- 0.14.0: dimetric nudged halfway to the top-right corner; hidden edges off by default (`hidden_edges`);
+  new `add_drawing_dimensions` (W / H on front, D on right or top; style, text_scale, round_off per call).
+- History scrub (user request): git-filter-repo replaced company / template names, part numbers, seating codes,
+  the TC server name in all commits + messages; removed designer seating data (`dev/explore/step_sections`, now
+  gitignored on disk) and old versions of the tool guide / demo deck; live tests read templates locally; add-in
+  title generic.
 
 ## 5. What failed and why (don't retry)
-- **`ENABLE_TOOL_SEARCH=false`** (all tools up front): ~2x cost. **`.mcp.json` `"alwaysLoad": true`**: +40-70 %
-  cost. Tool search stays; `.mcp.json` restored.
-- **measure_chat.py with `BUN_INSPECT` inherited** from the IDE shell: the CLI dies at once (debugger port in use).
-  The script pops it.
-- **A single measurement run**: cold prompt cache doubles cost and adds ~13 s (run `short-core` discarded); runs
-  swing +-4 s. Compare several runs.
-- **The shorter core pointing clearly at fixes.md** surfaced an old "check_changes before a fix" rule (edit got
-  slower) - fixed in fixes.md; watch for other stale rules in references when the core changes.
-- **live_bodies_now online with template=None**: online new_part without a template only lists templates.
-- **GitHub release body via shell quoting** -> "Problems parsing JSON": write JSON to a file, `--data-binary @file`;
-  parse API answers with Python, not grep.
-- Online the server refuses close_scratch (by design); close test parts with per-document `doc.Close(False)`,
-  never `Documents.Close()`.
+- Hidden edges: changing `FilePreferences.DVShowHiddenEdgesInOrthographicViews` doesn't reach API-made views;
+  setting `ShowHiddenEdges` once (it reads a stale False) does nothing; `DisplayType = 0` works but shows hidden
+  construction bodies. Working recipe: read DVLines2d, toggle ShowHiddenEdges AND ShowEdgesHiddenByOtherParts,
+  Update, twice (G56).
+- Dimensions: AddDistanceBetweenObjects measures along the larger pick-point offset (a depth came out vertical,
+  85.75 instead of 34.9 mm); setting MeasurementAxisDirection blindly made width 0. Fix = level picks + value
+  check + flip (G57).
+- `Dimension.Constraint = True` (driving) is ignored on model-view dimensions: they stay driven. Not settable.
+- Round-off on `Dimension.Style` changes only that dimension (checked), so the user's style is safe.
 
 ## 6. Next step
-1. User: `/mcp` reconnect here (or a new panel chat) to load 0.12.0; try a real casegoods request in the panel and
-   correct something, to see the skill write a dated lesson + "Skill updated" line.
-2. User: give the colleague the v0.12.0 exe (repo is private: access or send the file). When reinstalling on this
-   PC, don't pick `C:\RYAN\Design Engineer` as the workspace and leave the panel unticked (it would replace the dev
-   setup / `.mcp.json`).
-3. User: describe the drafting scope; Claude then brainstorms -> design -> plan before any code.
-4. Later, Claude with the user: assemblies + deeper Teamcenter, starting with a safety-rule review.
-5. Later (when seating resumes): add shapely to the exe bundle and point the seating skill at the bundled Python.
-6. Still open from before: Solid Edge 2025 test device run (`install` = 225, no `install_warning`).
+1. User: `/mcp` reconnect (or a new panel chat) to load 0.14.0; rebuild + reinstall the add-in when convenient
+   (only changes the panel title).
+2. User: optionally delete the old installer .exe files on the GitHub Releases page (built from pre-scrub code);
+   GitHub Support can purge unreferenced old commits if needed.
+3. User: pick which drawing ideas to build (proposed: tools + a DE `drawings` skill for the workflow):
+   check_drawing (read-only checklist), views with bodies hidden (doors / drawers removed, back / left),
+   add_section_view, title-block fill (needs a rule: may the server write properties on drafts it created?),
+   stone page, relayout_views. Recommended first: check_drawing + views with hidden bodies.
+4. Claude: then brainstorm -> spec -> plan -> build, live-test on a real part, and test the untested paths
+   (saved Teamcenter drawing under the grant, offline scratch drawing).
