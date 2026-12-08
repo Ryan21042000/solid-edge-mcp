@@ -2,7 +2,8 @@
 # project venv).   powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1
 # 1. Version from solid-edge-mcp\pyproject.toml; unit tests.
 # 2. A PRIVATE Python for the exe: the python.org 3.11.9 embeddable build (python.exe / python311.dll signature
-#    checked) in build\bundle\python, with the server + mcp + pywin32 installed into its Lib\site-packages. The
+#    checked) in build\bundle\python, with the server + mcp + pywin32 (+ pypdfium2 / pillow / numpy for the
+#    user's drawing scripts) installed into its Lib\site-packages. The
 #    installed PC then needs no Python and downloads nothing.
 # 3. Builds the chat panel (Release) so the exe ships it prebuilt.
 # 4. Compiles installer\SolidEdgeMCP.iss with Inno Setup's ISCC.
@@ -55,6 +56,12 @@ $pth = "python311.zip`r`n.`r`nLib\site-packages`r`n`r`n# site.main(): runs the .
 # Same Python minor version (3.11) as the project venv, so its pip installs matching packages (cp311, win_amd64)
 & $devPy -m pip install --quiet --target (Join-Path $py "Lib\site-packages") (Join-Path $root "solid-edge-mcp")
 if ($LASTEXITCODE -ne 0) { throw "Installing the server into the private Python failed." }
+# PDF / drawing libraries for the USER'S workspace scripts (e.g. a skill's drawing reader; user 2026-12-08). The
+# server never imports them; they ride along so every PC has one Python that can read drawings:
+# %LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I <script>. Pinned to the versions tested here.
+$DrawingLibs = "pypdfium2==5.15.0", "pillow==12.2.0", "numpy==2.4.6"
+& $devPy -m pip install --quiet --target (Join-Path $py "Lib\site-packages") @DrawingLibs
+if ($LASTEXITCODE -ne 0) { throw "Installing the drawing libraries into the private Python failed." }
 # pywin32 parts the server never uses: the help file, the Pythonwin IDE, demos and tests
 $site = Join-Path $py "Lib\site-packages"
 foreach ($p in "PyWin32.chm", "pythonwin", "win32\Demos", "win32\test", "win32com\demos", "win32com\test") {
@@ -68,6 +75,8 @@ $check = "import asyncio, win32com.client, solid_edge_mcp; from solid_edge_mcp.s
          "print(solid_edge_mcp.__version__, len(asyncio.run(mcp.list_tools())))"
 $out = & (Join-Path $py "python.exe") -s -c $check
 if ($LASTEXITCODE -ne 0) { throw "The private Python can't start the server (see above)." }
+& (Join-Path $py "python.exe") -I -c "import pypdfium2, PIL.Image, numpy"
+if ($LASTEXITCODE -ne 0) { throw "The private Python can't import the drawing libraries (see above)." }
 Write-Host ("  {0}: {1:N1} MB" -f "$out tools", ((Get-ChildItem $py -Recurse -File | Measure-Object Length -Sum).Sum / 1MB))
 
 # 3. chat panel, prebuilt
