@@ -190,7 +190,11 @@ Hard bans found in Phase 0:
   split into core + references, few-calls build rule, core 22.5 -> 16.4 KB, fixes.md without check_changes.
   REGRESSION 2026-12-08 (in-process): unit 75; ONLINE 10 tests all pass except live_online 28/29 (an unsaved
   measurement part was open = environment) + stdio 76 tools; OFFLINE 33 tests all pass except the 2 obsolete
-  live_fit_view checks. NOT YET LOADED: new panel chat / /mcp reconnect. Exe not rebuilt (last 0.11.1).**
+  live_fit_view checks. NOT YET LOADED: new panel chat / /mcp reconnect. Exe 0.12.0 on GitHub Release v0.12.0
+  (38 MB): the private Python also carries pypdfium2 / pillow / numpy for the user's drawing scripts (casegoods
+  runs them with `%LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I`; copied into this PC's install
+  too). LATER (user 2026-12-08, "when we work on it"): seating skill still names the system Python and needs
+  shapely - add shapely to the bundle then.**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
