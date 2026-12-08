@@ -84,3 +84,46 @@ unit 75 pass; live_online 28/29 (the one fail = Part18, the measurement run's un
 are modifiable by rule, so "no other open document is modifiable" can't hold - environment, not code), units 3/3,
 move_faces 12/12, replace_face 12/12, selection 9/9, stretch 10/10, subdivision 15/15, surfacing 8/8, union 13/13,
 bodies_now 6/6 (after a test fix: online new_part needs a template), stdio smoke 76 tools.
+
+## short-core (2026-12-08 16:43; env: default; CLI anthropic.claude-code-2.1.337-win32-x64)
+
+| prompt | first_se_s | total_s | ToolSearch | Skill | Read | solid-edge | list_bodies | other | first_turn_ctx | tokens_in | tokens_out | cost_usd | turns | ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 19.8 | 28.0 | 1 | 0 | 0 | 1 | 0 | 0 | 46662 | 141447 | 241 | 0.4048963 | 3 | True |
+| 2 | 19.5 | 40.2 | 1 | 1 | 0 | 4 | 0 | 1 | 48243 | 347440 | 2677 | 0.6645163 | 9 | True |
+| 3 | 8.5 | 20.7 | 1 | 0 | 0 | 3 | 0 | 1 | 65814 | 354980 | 1002 | 0.8253375000000001 | 6 | True |
+
+Log: `data\measure_logs\20261208-164341-short-core.log`
+
+## short-core-2 (2026-12-08 16:45; env: default; CLI anthropic.claude-code-2.1.337-win32-x64)
+
+| prompt | first_se_s | total_s | ToolSearch | Skill | Read | solid-edge | list_bodies | other | first_turn_ctx | tokens_in | tokens_out | cost_usd | turns | ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 6.9 | 10.8 | 1 | 0 | 0 | 1 | 0 | 0 | 46681 | 141504 | 245 | 0.1879371 | 3 | True |
+| 2 | 16.0 | 32.9 | 1 | 1 | 0 | 4 | 0 | 0 | 47882 | 340527 | 2285 | 0.42555790000000004 | 8 | True |
+| 3 | 9.1 | 24.7 | 1 | 0 | 1 | 5 | 0 | 0 | 64162 | 485823 | 1023 | 0.6337507000000001 | 8 | True |
+
+Log: `data\measure_logs\20261208-164539-short-core-2.log`
+
+## short-core-fixes (2026-12-08 16:47; env: default; CLI anthropic.claude-code-2.1.337-win32-x64)
+
+| prompt | first_se_s | total_s | ToolSearch | Skill | Read | solid-edge | list_bodies | other | first_turn_ctx | tokens_in | tokens_out | cost_usd | turns | ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 6.9 | 10.1 | 1 | 0 | 0 | 1 | 0 | 0 | 46681 | 141124 | 166 | 0.1847991 | 3 | True |
+| 2 | 17.1 | 36.9 | 1 | 1 | 0 | 4 | 0 | 1 | 47629 | 343467 | 2553 | 0.43746270000000004 | 9 | True |
+| 3 | 8.0 | 23.7 | 1 | 0 | 0 | 4 | 0 | 1 | 65096 | 354600 | 1194 | 0.6239737 | 7 | True |
+
+Log: `data\measure_logs\20261208-164725-short-core-fixes.log`
+
+## Reading the short-core runs (2026-12-08, online; casegoods SKILL.md 22.5 -> 16.4 KB)
+- `short-core`: discard - cold prompt cache (first request wrote all 46.6k tokens to cache: prompt 1 cost 0.40 vs
+  0.19 and 19.8 s to its first call though it never opens the skill).
+- `short-core-2`: build prompt 16.0 s to first SE call / 32.9 s total / 0.43 USD (few-calls run: 17.5 / 36.5 /
+  0.46), no Grep of the skill folder. Edit prompt got WORSE (24.7 s, 5 calls): the clearer pointer made Claude open
+  references/fixes.md, which said check_changes before a fix -> extra check_changes + a capture.
+- fixes.md changed: no check_changes / list_bodies before an edit (bodies_now + changed_outside_server on every
+  write); a capture after an edit only if asked or the change is visual.
+- `short-core-fixes`: build 17.1 / 36.9 / 0.44; edit 4 calls (stretch, move_faces, check_design, capture), no
+  check_changes, 23.7 s / 0.62 USD.
+- Net: the build prompt is ~35-40 % cheaper than the baseline (0.43-0.44 vs 0.72), times 33-37 s vs 39 s; single
+  runs swing +-4 s, so time differences under that are noise. The remaining time is Claude's thinking.
