@@ -1,0 +1,77 @@
+"""Drawing layout maths (no Solid Edge): fit-to-page scale, free area beside the title block, view placement."""
+import pytest
+
+from solid_edge_mcp.se import draft_layout as L
+
+NIGHTSTAND = (508.0, 482.6, 711.2)          # 20 x 19 x 28 in
+TEMPLATE_AREA = (10.0, 10.0, 345.5, 269.4)
+
+
+def test_fit_scale_rounds_reciprocal_up():
+    assert abs(1 / L.fit_scale(1 / 7.34) - 7.4) < 1e-9
+    assert abs(1 / L.fit_scale(1 / 137) - 140) < 1e-9
+    assert L.fit_scale(1 / 8) == 0.125
+    assert L.fit_scale(3.47) == 3.4
+
+
+def test_parse_and_text():
+    assert L.parse_scale("1:8") == 0.125 and L.parse_scale("2:1") == 2.0 and L.parse_scale(0.2) == 0.2
+    assert L.scale_text(0.125) == "1:8" and L.scale_text(0.4) == "1:2.5" and L.scale_text(2.0) == "2:1"
+    with pytest.raises(ValueError):
+        L.parse_scale("eight")
+    with pytest.raises(ValueError):
+        L.parse_scale(0)
+
+
+def test_free_area_right_title_strip():   # spike: sheet 431.8 x 279.4, title text x 355-425
+    a = L.free_area(431.8, 279.4, [(355.5, 9.6, 425.4, 249.9), (413.0, 9.6, 425.4, 11.6)])
+    assert a == pytest.approx((10, 10, 345.5, 269.4))
+
+
+def test_free_area_bottom_title_block():
+    a = L.free_area(431.8, 279.4, [(250.0, 5.0, 425.0, 60.0)])
+    assert a == pytest.approx((10, 70, 421.8, 269.4))
+
+
+def test_free_area_no_title():
+    assert L.free_area(431.8, 279.4, []) == pytest.approx((10, 10, 421.8, 269.4))
+
+
+def _inside(b, area):
+    return area[0] - 0.01 <= b[0] and b[2] <= area[2] + 0.01 and area[1] - 0.01 <= b[1] and b[3] <= area[3] + 0.01
+
+
+def test_plan_nightstand_fits_page():
+    p = L.plan_views(NIGHTSTAND, TEMPLATE_AREA, ["top", "front", "right", "dimetric"])
+    assert 1 / 9 < p["scale"] < 1 / 4
+    boxes = L.view_boxes(NIGHTSTAND, p)
+    assert set(boxes) == {"top", "front", "right", "dimetric"}
+    assert all(_inside(b, TEMPLATE_AREA) for b in boxes.values())
+    assert not L.overlaps(list(boxes.values()))
+    assert boxes["top"][1] > boxes["front"][3] and boxes["right"][0] > boxes["front"][2]
+    assert p["dimetric_scale"] <= p["scale"]
+
+
+def test_plan_given_scale_and_subset():
+    p = L.plan_views(NIGHTSTAND, TEMPLATE_AREA, ["front", "dimetric"], scale=0.1)
+    assert p["scale"] == 0.1 and set(p["centers"]) == {"front", "dimetric"}
+
+
+def test_plan_needs_front_for_folds():
+    with pytest.raises(ValueError):
+        L.plan_views((500, 500, 500), TEMPLATE_AREA, ["top"])
+    with pytest.raises(ValueError):
+        L.plan_views((500, 500, 500), TEMPLATE_AREA, ["front", "iso"])
+
+
+@pytest.mark.parametrize("size", [(5000, 900, 800), (762, 34.9, 1676.4), (20, 20, 5), (300, 300, 300)])
+def test_plan_any_part_stays_inside(size):
+    p = L.plan_views(size, TEMPLATE_AREA, ["top", "front", "right", "dimetric"])
+    boxes = L.view_boxes(size, p)
+    assert all(_inside(b, TEMPLATE_AREA) for b in boxes.values()), boxes
+    assert not L.overlaps(list(boxes.values()))
+
+
+def test_overlaps():
+    assert L.overlaps([(0, 0, 10, 10), (5, 5, 20, 20)])
+    assert not L.overlaps([(0, 0, 10, 10), (11, 0, 20, 10)])

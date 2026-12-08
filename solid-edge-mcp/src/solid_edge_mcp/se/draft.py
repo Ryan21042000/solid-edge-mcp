@@ -10,17 +10,7 @@ from typing import Any
 
 from ..core.safety import is_under, seec_cache_path
 from ..core.util import enum_name, items, safe
-
-
-def _scale_text(s: float | None) -> str | None:
-    """0.1 -> '1:10', 2.0 -> '2:1'."""
-    if not s:
-        return None
-    if s >= 1:
-        n = round(s, 3)
-        return f"{int(n) if n == int(n) else n}:1"
-    n = round(1 / s, 3)
-    return f"1:{int(n) if n == int(n) else n}"
+from .draft_layout import scale_text as _scale_text
 
 
 def _strip(name: str | None, prefix: str) -> str | None:
