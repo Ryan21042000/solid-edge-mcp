@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Two MCP tools: `new_drawing` creates a draft for a saved part that has none (part linked), and
-`add_drawing_views` places top / front / right + a shaded dimetric at a standard scale on a draft's active sheet.
+`add_drawing_views` places top / front / right + a shaded dimetric scaled to fit the page on a draft's active sheet.
 
 **Architecture:** Pure layout maths (scale, free area, view centres) in a new `se/draft_layout.py` (unit-tested
 without Solid Edge); COM work in `se/draft.py` (next to the existing draft reads); tools in a new
@@ -27,7 +27,7 @@ without Solid Edge); COM work in `se/draft.py` (next to the existing draft reads
 ## Review Focus
 - Part not saved (online new part) -> new_drawing refuses with "save the part first", creates nothing.
 - Part already has a drawing open / beside it -> `created: false` with the drawing named; no second draft.
-- Very large or very small part -> scale still standard, views inside the free area (fallback 2 sig figs).
+- Very large or very small part -> scale still fits, views inside the free area (fallback 2 sig figs).
 - Saved Teamcenter draft that is read-only (not checked out) or without the edit grant -> refused, nothing placed.
 - Draft with several model links and no `model` arg -> error listing the links.
 
@@ -41,10 +41,8 @@ without Solid Edge); COM work in `se/draft.py` (next to the existing draft reads
 
 **Interfaces:**
 - Produces:
-  - `STANDARD_SCALES: tuple[float, ...]` = reciprocals of 1, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 16, 20, 24, 25, 30,
-    40, 48, 50, 100 (as factors 1.0, 0.5, ...).
-  - `standard_scale(fit: float) -> float`: largest standard factor <= fit; above 1 -> 1.0; below 1/100 ->
-    `1 / ceil_2sig(1 / fit)` (1/137 -> 1/140).
+  - `fit_scale(fit: float) -> float`: `1 / ceil_2sig(1 / fit)` (fit 1/7.34 -> 1/7.4; 1/137 -> 1/140);
+    fit >= 1 -> fit rounded DOWN to 2 sig figs (3.47 -> 3.4). User: "scale to fit page" (no standard-scale snapping).
   - `parse_scale(scale: str | float) -> float`: "1:8" -> 0.125, "2:1" -> 2.0, 0.125 -> 0.125; bad text -> ValueError.
   - `scale_text(factor: float) -> str`: reuse/move `draft._scale_text` here (draft.py imports it).
   - `free_area(sheet_w: float, sheet_h: float, title_boxes: list[tuple[float,float,float,float]], margin: float = 10.0) -> tuple[float,float,float,float]`
@@ -56,10 +54,10 @@ without Solid Edge); COM work in `se/draft.py` (next to the existing draft reads
     in sheet mm. size = (W along X, D along Y, H along Z). View boxes (incl. 12.7 border): front W*s x H*s,
     top W*s x D*s, right D*s x H*s. Front box bottom-left at (area.x0, area.y0); top above front (+gap);
     right to the right of front (+gap). Fit: s_fit = min((aw - gap*k_w - border*n_w) / sum widths, same for h)
-    over the views present; s = standard_scale(s_fit) unless `scale` given. Dimetric corner = right of the top
+    over the views present; s = fit_scale(s_fit) unless `scale` given. Dimetric corner = right of the top
     view's column and above the right view (x from right box x0 or front x1+gap, y from max(front,right) top + gap)
     to area top-right; dimetric span estimate 0.94W+0.47D wide, 0.97H+0.35(W+D) high (make_draft.py);
-    dimetric_scale = standard_scale(fit in corner), capped at s. Views list must contain "front" if it contains
+    dimetric_scale = fit_scale(fit in corner), capped at s. Views list must contain "front" if it contains
     "top" or "right" -> ValueError otherwise. Unknown view name -> ValueError.
 
 - [ ] **Step 1: Write the failing tests**
@@ -67,12 +65,11 @@ without Solid Edge); COM work in `se/draft.py` (next to the existing draft reads
 ```python
 from solid_edge_mcp.se import draft_layout as L
 
-def test_standard_scale_rounds_down():
-    assert L.standard_scale(0.13) == 0.125
-    assert L.standard_scale(0.125) == 0.125
-    assert L.standard_scale(0.11) == 0.1
-    assert L.standard_scale(3.0) == 1.0
-    assert abs(1 / L.standard_scale(1 / 137) - 140) < 1e-6
+def test_fit_scale_rounds_reciprocal_up():
+    assert abs(1 / L.fit_scale(1 / 7.34) - 7.4) < 1e-9
+    assert abs(1 / L.fit_scale(1 / 137) - 140) < 1e-9
+    assert L.fit_scale(1 / 8) == 0.125
+    assert L.fit_scale(3.47) == 3.4
 
 def test_parse_and_text():
     assert L.parse_scale("1:8") == 0.125 and L.parse_scale("2:1") == 2.0 and L.parse_scale(0.2) == 0.2
@@ -87,10 +84,10 @@ def test_free_area_right_title_strip():   # spike numbers: sheet 431.8 x 279.4, 
 def test_free_area_no_title():
     assert L.free_area(431.8, 279.4, []) == pytest.approx((10, 10, 421.8, 269.4))
 
-def test_plan_nightstand_fits_at_standard_scale():   # 20 x 19 x 28 in (reference drawing ~1:8)
+def test_plan_nightstand_fits_page():   # 20 x 19 x 28 in (reference drawing ~1:8)
     area = (10, 10, 345.5, 269.4)
     p = L.plan_views((508, 482.6, 711.2), area, ["top", "front", "right", "dimetric"])
-    assert p["scale"] in L.STANDARD_SCALES
+    assert 1 / 9 < p["scale"] < 1 / 5           # fills the page
     boxes = L.view_boxes((508, 482.6, 711.2), p)       # helper: centre + size -> (x0,y0,x1,y1) per view
     for b in boxes.values():
         assert area[0] - 0.01 <= b[0] and b[2] <= area[2] + 0.01 and area[1] - 0.01 <= b[1] and b[3] <= area[3] + 0.01
@@ -116,7 +113,7 @@ def test_plan_huge_part_still_inside():   # 5 m long
 - [ ] **Step 2: Run** `.venv\Scripts\python.exe -m pytest tests/unit/test_draft_layout.py -q` -> FAIL (module missing).
 - [ ] **Step 3: Implement** the interface above in `se/draft_layout.py`; make `se/draft.py` import `scale_text`.
 - [ ] **Step 4: Run** the new tests and the whole unit suite -> all pass.
-- [ ] **Step 5: Commit** `git commit -m "Drawing layout maths: standard scales, free area, view plan"`
+- [ ] **Step 5: Commit** `git commit -m "Drawing layout maths: fit scale, free area, view plan"`
 
 ### Task 2: Safety: `new_drawing` action, drafts under the rules
 
@@ -196,7 +193,7 @@ def test_plan_huge_part_still_inside():   # 5 m long
   Return `{"draft", "sheet", "scale": "1:8", "scale_factor", "dimetric_scale", "area_mm", "views": {name: {"box_mm": [...]}}, "outside_area": [...]}`.
 
 - [ ] **Step 1:** tool count 78. **Step 2:** run -> FAIL. **Step 3:** implement. **Step 4:** unit -> pass.
-- [ ] **Step 5: Commit** `git commit -m "add_drawing_views: top / front / right + shaded dimetric at a standard scale"`
+- [ ] **Step 5: Commit** `git commit -m "add_drawing_views: top / front / right + shaded dimetric fit to page"`
 
 ### Task 5: Live test, docs, version
 
@@ -208,7 +205,7 @@ def test_plan_huge_part_still_inside():   # 5 m long
 
 - [ ] **Step 1: Live checks ONLINE** on the open saved part (arg: part name): new_drawing without template ->
   needs_template; with the Teamcenter draft template -> created, unsaved, link = part path; second call ->
-  created False (open draft found); add_drawing_views -> 4 views, standard scale, all inside area, no overlaps,
+  created False (open draft found); add_drawing_views -> 4 views, fit scale, all inside area, no overlaps,
   dimetric shaded (read back `get_draft_info`); add_drawing_views again on the same sheet -> refused (overlap);
   unsaved new part -> new_drawing refused "Save the part first".
 - [ ] **Step 2: Live checks OFFLINE** (when the user switches Teamcenter off): scratch part via new_part +

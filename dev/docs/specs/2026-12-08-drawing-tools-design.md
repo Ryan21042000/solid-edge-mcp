@@ -7,8 +7,7 @@ sheet instead of an empty template. Reference layout: the user's Company drawing
 
 ## Goals
 - `new_drawing`: create a draft for the part if it has none; link the part.
-- `add_drawing_views`: place TOP, FRONT, RIGHT (third angle) and a shaded DIMETRIC on a draft's active sheet, at a
-  fitting standard scale; also on an existing saved (checked-out) Teamcenter draft.
+- `add_drawing_views`: place TOP, FRONT, RIGHT (third angle) and a shaded DIMETRIC on a draft's active sheet, scaled to fit the page; also on an existing saved (checked-out) Teamcenter draft.
 
 ## Non-goals / anti-goals
 - No dimensions, sections, details, notes, parts lists, title-block text (the user's hand work; G52 stays a spike).
@@ -53,10 +52,9 @@ sheet instead of an empty template. Reference layout: the user's Company drawing
   (report their boxes). `area_mm=[x0,y0,x1,y1]` overrides.
 - Layout (from the reference): FRONT bottom-left; TOP folded up above it; RIGHT folded right of it (third angle,
   `AddByFold`); DIMETRIC (TopFrontRight) in the free top-right corner, `Shading=True`. 25 mm gaps for dimensions.
-- Scale (my call): fit the orthographic block into the area, round DOWN to the next standard scale
-  (1:1, 1:2, 1:2.5, 1:3, 1:4, 1:5, 1:6, 1:8, 1:10, 1:12, 1:15, 1:16, 1:20, 1:24, 1:25, 1:30, 1:40, 1:48, 1:50,
-  1:100; larger parts fall back to 2 significant figures). `scale` overrides ("1:8" or 0.125). The dimetric gets
-  its own standard scale that fits its corner.
+- Scale (user 2026-12-08: "scale to fit page"): the largest scale at which the orthographic block fits the free
+  area, its reciprocal rounded UP to 2 significant figures (fit 1:7.34 -> 1:7.4; my call: readable, stays
+  inside). `scale` overrides ("1:8" or 0.125). The dimetric fits its corner the same way, capped at the main scale.
 - Subsets work: e.g. views=["front","dimetric"]; top / right need front (folded from it).
 - Hidden / tangent edges: left as the template sets them.
 - Return: sheet, scale text, each view's box on the sheet (mm), views outside the area (should be none).
