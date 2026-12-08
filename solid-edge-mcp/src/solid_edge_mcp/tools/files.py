@@ -51,11 +51,13 @@ async def export(document: str, format: str, file_name: str | None = None) -> di
 
 @mcp.tool(annotations=WRITE)
 async def allow_editing(confirm: str = "", document: str | None = None, allow: bool = True) -> dict:
-    """ONLINE (Teamcenter mode) only: let the write tools change SAVED parts - Teamcenter files the user opened
-    and checked out - for the rest of this Solid Edge session (every checked-out part, this chat and later ones;
+    """ONLINE (Teamcenter mode) only: let the write tools change SAVED parts and drawings - Teamcenter files the
+    user opened and checked out - for the rest of this Solid Edge session (every checked-out part / drawing, this
+    chat and later ones;
     get_session_info shows saved_part_editing). The user's request to change a saved part IS their permission:
     call this without asking first, then make the change. Never call it on your own initiative (only for a
-    change the user asked for). confirm must be "EDIT SAVED PARTS". document (optional) = the part you want to edit first:
+    change the user asked for). confirm must be "EDIT SAVED PARTS" (also for drawings). document (optional) = the
+    part or drawing you want to edit first:
     reported if it can't be edited yet (read-only = not checked out: the user checks it out first).
     Changes stay in memory: saving, check-in / check-out and revising remain the user's job (the server never
     does them). allow=false withdraws the permission (no confirm needed)."""

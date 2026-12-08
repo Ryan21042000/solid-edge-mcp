@@ -144,6 +144,22 @@ def is_unsaved_part(doc: Any) -> bool:
         return False
 
 
+_DRAFT_TYPE = 2   # se.session.DRAFT_TYPES
+
+
+def is_unsaved_draft(doc: Any) -> bool:
+    """True for a drawing that has NEVER been saved (no file). User decision 2026-12-08: drawings follow the parts'
+    rules - never-saved drafts (new_drawing's or the user's own) may be changed."""
+    try:
+        return not doc.Path and not doc.FullName.count("\\") and int(doc.Type) == _DRAFT_TYPE
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _is_unsaved_writable(doc: Any) -> bool:
+    return is_tc_new_doc(doc) or is_unsaved_part(doc) or is_unsaved_draft(doc)
+
+
 # ---- edit permission for saved / Teamcenter parts -------------------------------------------------------------
 # User decision 2026-12-02: ONLINE, a SAVED part (a Teamcenter file the user opened and checked out) may be modified
 # once the user has said yes (allow_editing). Widened 2026-12-04 ("only ask once for the current session"): ONE yes
@@ -178,11 +194,11 @@ def edit_problem(app: Any, doc: Any | None = None) -> str | None:
     if doc is None:
         return None
     try:
-        if int(doc.Type) not in _UNSAVED_PART_TYPES:
-            return f"'{doc.Name}' is not a part document; only parts can be edited."
+        if int(doc.Type) not in _UNSAVED_PART_TYPES | {_DRAFT_TYPE}:
+            return f"'{doc.Name}' is not a part or drawing document; only parts and drawings can be edited."
     except Exception:  # noqa: BLE001
         return f"'{doc.Name}': can't read the document type."
-    if is_tc_new_doc(doc) or is_unsaved_part(doc):
+    if _is_unsaved_writable(doc):
         return None  # already editable without a grant
     try:
         if bool(doc.ReadOnly):
@@ -244,7 +260,7 @@ def server_may_modify(env: str, doc: Any) -> bool:
     try:
         if env == environment.ONLINE and has_edit_grant(doc.Application) and edit_problem(doc.Application, doc) is None:
             return True
-        return is_tc_new_doc(doc) or is_unsaved_part(doc) or (env != environment.ONLINE
+        return _is_unsaved_writable(doc) or (env != environment.ONLINE
                                                                and _offline_doc_problem(doc) is None)
     except Exception:  # noqa: BLE001
         return False
@@ -258,7 +274,7 @@ def require_scratch(app: Any, doc: Any, action: str = "modify", tool: str | None
     OFFLINE: any action on scratch documents; "modify" also on an unsaved part (user decision 2026-12-01)."""
     env = require_allowed(app, action, tool)
     if env == environment.ONLINE:
-        if is_tc_new_doc(doc) or is_unsaved_part(doc):
+        if _is_unsaved_writable(doc):
             return str(doc.Name)
         if action == "modify" and has_edit_grant(app):
             problem = edit_problem(app, doc)
@@ -266,10 +282,10 @@ def require_scratch(app: Any, doc: Any, action: str = "modify", tool: str | None
                 raise WriteRefused(problem)
             return doc.FullName or str(doc.Name)
         raise WriteRefused(f"{environment.POLICY[env]['label']}: '{doc.Name}' is a saved (Teamcenter) file. Ask the "
-                           "user ONCE whether you may edit saved parts in this Solid Edge session; only after they "
+                           "user ONCE whether you may edit saved parts / drawings in this Solid Edge session; only after they "
                            f"say yes, call allow_editing(confirm='{EDIT_CONFIRM}', document=...). One yes covers "
                            "every checked-out part until Solid Edge closes. Or open a new part (or call new_part).")
-    if action == "modify" and is_unsaved_part(doc):
+    if action == "modify" and (is_unsaved_part(doc) or is_unsaved_draft(doc)):
         return str(doc.Name)
     problem = _offline_doc_problem(doc)
     if problem:

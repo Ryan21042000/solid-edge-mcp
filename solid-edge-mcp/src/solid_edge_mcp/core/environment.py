@@ -14,28 +14,29 @@ from typing import Any
 ONLINE, OFFLINE = "online", "offline"
 
 # Actions a write tool can need. "modify" = geometry / bodies / variables on an allowed document.
-ACTIONS = ("new_part", "modify", "save", "close", "file_properties", "export")
+ACTIONS = ("new_part", "new_drawing", "modify", "save", "close", "file_properties", "export")
 
 POLICY: dict[str, dict[str, Any]] = {
     ONLINE: {
         "label": "ONLINE (Teamcenter on)",
         "templates": "Teamcenter-stored templates (Solid Edge's local copy in the SEEC cache)",
         "new_part": "created from a Teamcenter-stored template, kept UNSAVED in memory; returns its name (e.g. 'Part4')",
-        "server_may_modify": "parts that have never been saved (new_part's or ones the user opened as new); a "
-                             "checked-out saved / Teamcenter part the user asked to change (allow_editing, "
-                             "once per Solid Edge session)",
+        "server_may_modify": "parts and drawings that have never been saved (new_part's / new_drawing's or ones "
+                             "the user opened as new); a checked-out saved / Teamcenter part or drawing the user "
+                             "asked to change (allow_editing, once per Solid Edge session)",
         "saving": "the user saves (into Teamcenter) and closes; the server never does",
-        "allowed": {"new_part": True, "modify": True, "save": False, "close": False, "file_properties": False,
-                    "export": False},
+        "allowed": {"new_part": True, "new_drawing": True, "modify": True, "save": False, "close": False,
+                    "file_properties": False, "export": False},
     },
     OFFLINE: {
         "label": "OFFLINE (Teamcenter off)",
         "templates": "local templates (the Solid Edge Template folder)",
         "new_part": "created from a local template and saved at once in the scratch folder (C:\\SE_MCP_Scratch)",
-        "server_may_modify": "files in the scratch folder (C:\\SE_MCP_Scratch) and parts that have never been saved",
+        "server_may_modify": "files in the scratch folder (C:\\SE_MCP_Scratch) and parts / drawings that have never "
+                             "been saved",
         "saving": "save_scratch / close_scratch on scratch files",
-        "allowed": {"new_part": True, "modify": True, "save": True, "close": True, "file_properties": True,
-                    "export": True},
+        "allowed": {"new_part": True, "new_drawing": True, "modify": True, "save": True, "close": True,
+                    "file_properties": True, "export": True},
     },
 }
 
