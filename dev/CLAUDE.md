@@ -33,7 +33,7 @@ SE MCP/
   design work", `.knowledge\solid_edge_design_log.md`). Design / modeling sessions run THERE; this workspace is for
   server development (code, tests, API spikes). Never add domain skills here again.
 - **Shareable setup (2026-12-07, for IT):** root `README.md` (front door) + `Install.cmd` (double-click; runs `installer/setup.ps1 -Ask`: workspace folder picker, panel y/N, silent per-user Python 3.11.9 install if missing, signature checked; venv, pip bootstrap via the
-  Windows certs, unit tests, writes / merges `.mcp.json`, `-Workspace`, `-AddIn`; tested on a fresh copy).
+  Windows certs, unit tests, writes / merges `.mcp.json`, `-Workspace`, `-AddIn`; tested on a fresh copy). **Installer .exe (2026-12-08, Inno Setup 7.1.1 at %LOCALAPPDATA%ProgramsInno Setup 7):** `installerbuild_exe.ps1` -> `distSolidEdgeMCP-Setup-<ver>.exe` (27 MB: server, unit tests, Python 3.11.9 installer, prebuilt panel; per user in %LOCALAPPDATA%ProgramsSolid Edge MCP; workspace page, chatpanel task, /WORKSPACE= for silent; runs setup.ps1 -LogFile; uninstall unregisters the panel only if it installed it). Tested silent install 45 s + stdio 76 tools + uninstall; wizard clicks and the panel task not yet.
   `.mcp.json` is GENERATED now (untracked, gitignored). Add-in 0.9.1: no personal paths - workspace from env
   SE_CHAT_CWD > `<data>\panel_workspace.txt` (register.ps1 -Workspace; ours = Design Engineer) > Documents\Solid
   Edge Claude. **Add-in 0.9.2 INSTALLED 2026-12-07:** PDF attachments (picker / paste / drop, 3 per message; saved

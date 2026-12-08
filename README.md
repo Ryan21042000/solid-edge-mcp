@@ -22,8 +22,8 @@ Two parts:
 | Path | What it is |
 |---|---|
 | `INSTALL.md` | **Step-by-step install guide for a new PC** (prerequisites, checks, updating, uninstalling, troubleshooting) |
-| `Install.cmd` | **The installer: double-click it** (Python if missing, server, Claude registration, optional chat panel) |
-| `installer/` | What `Install.cmd` runs: `setup.ps1` |
+| `Install.cmd` | **Install from this folder: double-click it** (Python if missing, server, Claude registration, optional chat panel) |
+| `installer/` | `setup.ps1` (what `Install.cmd` and the `.exe` run), `SolidEdgeMCP.iss` + `build_exe.ps1` (build the `.exe` installer) |
 | `solid-edge-mcp/` | The server: `src/solid_edge_mcp/`, unit + live tests, its own [README](solid-edge-mcp/README.md) (tool reference) and [CHANGELOG](solid-edge-mcp/CHANGELOG.md) |
 | `addin/` | The chat panel add-in: `SeChatAddIn/` (C# + `ui/chat.html`), `register.ps1` / `unregister.ps1` |
 | `dev/` | Development material, not needed to run anything: docs, API spikes, scripts (details below) |
@@ -45,6 +45,11 @@ No admin rights are needed for this project: everything installs per user. Some 
 ## Quick start
 
 Full step-by-step guide with a check after each step: **[INSTALL.md](INSTALL.md)**.
+
+**On a user's PC:** run `SolidEdgeMCP-Setup-<version>.exe` (built from this repo, see Development). It installs
+per user, with Python and the prebuilt chat panel included, and lists itself in Settings > Apps.
+
+**From a copy of this repo:**
 
 1. Get the project folder (`git clone <this repo> "C:\Tools\solid-edge-mcp"`, or download and unzip it).
 2. **Double-click `Install.cmd`** in it. Pick your design workspace in the folder picker, answer whether to install
@@ -197,8 +202,12 @@ own workspace.
 
 ## Development
 
-- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 67 tests; run them after
+- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 71 tests; run them after
   every change.
+- **Building the installer:** `powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1` (needs Inno Setup
+  6 or 7 and the .NET SDK). It downloads the Python 3.11.9 installer once (signature checked), builds the chat
+  panel, runs the unit tests and writes `dist\SolidEdgeMCP-Setup-<version>.exe` (about 27 MB; `dist\` is not in
+  git). The version comes from `solid-edge-mcp\pyproject.toml`.
 - **Live tests** (Solid Edge running): `.venv\Scripts\python.exe tests\live\live_<area>.py`. Each one creates its
   own new part.
   - Online, that part stays unsaved: close it without saving afterwards. Offline, it goes to the scratch folder

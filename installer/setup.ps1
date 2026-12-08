@@ -28,8 +28,10 @@ param(
     [string]$Workspace = "",
     [switch]$AddIn,
     [switch]$SkipTests,
-    [switch]$Ask   # Install.cmd double-clicked: ask for the workspace and the chat panel
+    [switch]$Ask,   # Install.cmd double-clicked: ask for the workspace and the chat panel
+    [string]$LogFile = ""   # the .exe installer: keep a transcript, to show the reason if setup stops
 )
+if ($LogFile) { Start-Transcript -Path $LogFile -Force | Out-Null }
 # Native tools (python, pip, dotnet) write progress to stderr; failures are caught through $LASTEXITCODE instead.
 $ErrorActionPreference = "Continue"
 $root = Split-Path $PSScriptRoot -Parent   # this script lives in <project>\installer
@@ -38,7 +40,11 @@ $server = Join-Path $root "solid-edge-mcp"
 $venvPy = Join-Path $server ".venv\Scripts\python.exe"
 
 function Write-Step([string]$msg) { Write-Host ""; Write-Host "== $msg" -ForegroundColor Cyan }
-function Stop-Setup([string]$msg) { Write-Host "SETUP STOPPED: $msg" -ForegroundColor Red; exit 1 }
+function Stop-Setup([string]$msg) {
+    Write-Host "SETUP STOPPED: $msg" -ForegroundColor Red
+    if ($LogFile) { Stop-Transcript | Out-Null }
+    exit 1
+}
 
 function Find-Python {
     # py launcher first, then python on PATH (skips the Microsoft Store stub), then the per-user python.org install
@@ -210,13 +216,19 @@ if ($Workspace) {
 
 # ---- 5. chat panel add-in --------------------------------------------------------------------------------------
 if ($AddIn) {
-    Write-Step "Building and registering the Solid Edge chat panel"
-    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    Write-Step "Registering the Solid Edge chat panel"
+    if (Get-Process Edge -ErrorAction SilentlyContinue) { Stop-Setup "Solid Edge is running: close it, then run again." }
+    # Build it when the source and the .NET SDK are here (developer PC); the .exe installer ships it prebuilt
+    $csproj = Join-Path $root "addin\SeChatAddIn\SeChatAddIn.csproj"
+    $prebuilt = Join-Path $root "addin\SeChatAddIn\bin\Release\net48\SeChatAddIn.dll"
+    if ((Test-Path $csproj) -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+        & dotnet build $csproj -c Release -nologo -v q
+        if ($LASTEXITCODE -ne 0) { Stop-Setup "Building the add-in failed (see the error above)." }
+    } elseif (Test-Path $prebuilt) {
+        Write-Host "  Using the prebuilt chat panel."
+    } else {
         Stop-Setup ".NET SDK not found: install a current SDK from https://dotnet.microsoft.com/download, then run again."
     }
-    if (Get-Process Edge -ErrorAction SilentlyContinue) { Stop-Setup "Solid Edge is running: close it, then run again." }
-    & dotnet build (Join-Path $root "addin\SeChatAddIn\SeChatAddIn.csproj") -c Release -nologo -v q
-    if ($LASTEXITCODE -ne 0) { Stop-Setup "Building the add-in failed (see the error above)." }
     $reg = Join-Path $root "addin\register.ps1"
     try { if ($Workspace) { & $reg -Workspace $Workspace } else { & $reg } }
     catch { Stop-Setup "Registering the add-in failed: $_" }
@@ -233,3 +245,5 @@ Write-Host "  - Start Solid Edge (the server attaches to the running session; it
 Write-Host "  - Claude Code: open $(if ($Workspace) { $Workspace } else { $root }) and approve the 'solid-edge' server when asked (or run /mcp)."
 Write-Host "  - Claude desktop app: add the same 'solid-edge' entry to %APPDATA%\Claude\claude_desktop_config.json, then quit and restart it."
 if ($AddIn) { Write-Host "  - Chat panel: start Solid Edge, sign in with your Claude login in the panel, ask 'What Solid Edge session is open?'." }
+if ($LogFile) { Stop-Transcript | Out-Null }
+exit 0
