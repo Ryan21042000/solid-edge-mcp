@@ -31,9 +31,10 @@ async def main() -> None:
     doc = None
     try:
         info = await call("get_session_info")
-        online = info["environment"] == "online"
-        np = await call("new_part", template="Company\\CompanyPart.par" if not online else None, name="bodies_now")
-        doc = np.get("document") or np.get("path") or np.get("name")
+        print("environment:", info["environment"])
+        # A template in BOTH environments: online, new_part without one only lists the templates.
+        np = await call("new_part", template=r"Company\CompanyPart.par", name="bodies_now")
+        doc = np["document"]
         r = await call("add_body", document=doc, name="Side")
         r = await call("add_panel", document=doc, x_mm=0, y_mm=0, z_mm=0, width_mm=19, depth_mm=300, height_mm=900)
         bn = r.get("bodies_now", {})

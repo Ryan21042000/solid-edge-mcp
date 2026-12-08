@@ -60,3 +60,27 @@ Log: `data\measure_logs\20261208-151544-after-split-bodiesnow-sketchpanels.log`
 - Claude found the fix rules by Grep in the skill folder instead of opening references/fixes.md - worked.
 - The remaining time is Claude's own thinking: ~7 s before the first build call, ~3-4 s between calls. The build
   is 4 add_panels calls because the skill asks for body-by-body progress (user 2026-12-02).
+
+## few-calls-rule (2026-12-08 15:24; env: default; CLI anthropic.claude-code-2.1.337-win32-x64)
+
+| prompt | first_se_s | total_s | ToolSearch | Skill | Read | solid-edge | list_bodies | other | first_turn_ctx | tokens_in | tokens_out | cost_usd | turns | ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 6.2 | 9.3 | 1 | 0 | 0 | 1 | 0 | 0 | 46681 | 141124 | 212 | 0.18571909999999997 | 3 | True |
+| 2 | 17.5 | 36.5 | 1 | 1 | 0 | 4 | 0 | 1 | 47675 | 355213 | 2629 | 0.46139309999999994 | 9 | True |
+| 3 | 7.9 | 18.4 | 1 | 0 | 0 | 3 | 0 | 1 | 67599 | 360937 | 962 | 0.6167556999999999 | 6 | True |
+
+Log: `data\measure_logs\20261208-152415-few-calls-rule.log`
+
+## Reading the few-calls run (2026-12-08; ONLINE, Teamcenter on - not strictly comparable to the offline runs)
+- Build prompt: ONE add_panels for all 7 panels -> 4 solid-edge calls (was 6-7), 36.5 s total, 0.46 USD
+  (baseline 39.2 s / 0.72). First SE action -> finished check ~10 s (was ~15 s).
+- Edit prompt: 18.4 s, 3 calls (stretch, move_faces, check_design), no state check first.
+- What's left is ~17 s before the first SE call: deciding to open the skill (4.6 s), reading it, a Grep of the skill
+  folder, ~9 s of thinking. Next lever: a shorter core skill (casegoods SKILL.md 22.5 KB -> 16.4 KB, 2026-12-08,
+  wording only; not yet measured).
+
+## Online regression 0.12.0 code (2026-12-08, in-process)
+unit 75 pass; live_online 28/29 (the one fail = Part18, the measurement run's unsaved part, was open: unsaved parts
+are modifiable by rule, so "no other open document is modifiable" can't hold - environment, not code), units 3/3,
+move_faces 12/12, replace_face 12/12, selection 9/9, stretch 10/10, subdivision 15/15, surfacing 8/8, union 13/13,
+bodies_now 6/6 (after a test fix: online new_part needs a template), stdio smoke 76 tools.
