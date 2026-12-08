@@ -33,14 +33,34 @@ def _doc(app: Any, document: str | None) -> Any | None:
     return safe(lambda: resolve_document(app, document))
 
 
-def remember(app: Any, document: str | None) -> None:
-    """Store the part's current state as 'what the server last left'. Never raises."""
+def remember(app: Any, document: str | None) -> dict[str, tuple] | None:
+    """Store the part's current state as 'what the server last left' and return it (None if unreadable).
+    Never raises."""
     doc = _doc(app, document)
     if doc is None:
-        return
+        return None
     snap = safe(lambda: snapshot(doc))
     if snap is not None:
         _KNOWN[doc.FullName.lower()] = snap
+    return snap
+
+
+BODIES_NOW_CAP = 60
+_IN_PER_MM = 1 / 25.4
+
+
+def shape_bodies_now(snap: dict[str, tuple], units: str | None = "mm", cap: int = BODIES_NOW_CAP) -> dict:
+    """Compact body state for write results (speed plan 2026-12-08): {"units", name: [min xyz, max xyz]}.
+    snap = snapshot() (volume mm3, box mm); boxes are GetRange (loose on curved surfaces). Over `cap` bodies only a
+    count + note, so huge parts don't flood the result."""
+    u = "in" if (units or "").lower() == "in" else "mm"
+    if len(snap) > cap:
+        return {"units": u, "count": len(snap), "note": f"more than {cap} bodies: call list_bodies"}
+    k, nd = (_IN_PER_MM, 3) if u == "in" else (1.0, 1)
+    out: dict[str, Any] = {"units": u}
+    for name, t in snap.items():
+        out[name] = [round(v * k, nd) + 0.0 for v in t[1:7]]   # + 0.0: no -0.0
+    return out
 
 
 def forget(document_fullname: str) -> None:

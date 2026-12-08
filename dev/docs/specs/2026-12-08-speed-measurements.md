@@ -11,3 +11,33 @@ Prompts: see dev/scripts/measure_chat.py. first_se_s = seconds to the first soli
 | 3 | 5.4 | 19.5 | 1 | 0 | 0 | 5 | 0 | 0 | 68460 | 437058 | 1270 | 0.9155949 | 7 | True |
 
 Log: `data\measure_logs\20261208-145903-baseline.log`
+
+## tools-upfront (2026-12-08 15:04; env: ENABLE_TOOL_SEARCH=false; CLI anthropic.claude-code-2.1.337-win32-x64)
+
+| prompt | first_se_s | total_s | ToolSearch | Skill | Read | solid-edge | list_bodies | other | first_turn_ctx | tokens_in | tokens_out | cost_usd | turns | ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.0 | 10.7 | 0 | 0 | 0 | 1 | 0 | 0 | 123737 | 247865 | 121 | 1.0203165 | 2 | True |
+| 2 | 7.8 | 48.5 | 0 | 1 | 0 | 9 | 0 | 1 | 124302 | 1360184 | 3250 | 1.5058903 | 13 | True |
+| 3 | 5.0 | 17.2 | 0 | 0 | 0 | 3 | 0 | 0 | 143684 | 580708 | 738 | 1.6666143 | 4 | True |
+
+Log: `data\measure_logs\20261208-150447-tools-upfront.log`
+
+## se-alwaysload (2026-12-08 15:06; env: default; CLI anthropic.claude-code-2.1.337-win32-x64)
+
+| prompt | first_se_s | total_s | ToolSearch | Skill | Read | solid-edge | list_bodies | other | first_turn_ctx | tokens_in | tokens_out | cost_usd | turns | ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 5.4 | 8.4 | 0 | 0 | 0 | 1 | 0 | 0 | 81388 | 163344 | 140 | 0.6748507 | 2 | True |
+| 2 | 10.5 | 44.7 | 0 | 1 | 1 | 6 | 0 | 1 | 82149 | 739470 | 3155 | 1.0213405 | 11 | True |
+| 3 | 5.5 | 18.3 | 0 | 0 | 0 | 3 | 0 | 0 | 99960 | 405679 | 813 | 1.1493035 | 4 | True |
+
+Log: `data\measure_logs\20261208-150629-se-alwaysload.log`
+
+## Decision on tool loading (2026-12-08)
+- `ENABLE_TOOL_SEARCH=false` loads EVERY connector's tools (artifacts, docs, design-helper ...): first request 47k -> 124k
+  tokens, cost about x2. Rejected.
+- `"alwaysLoad": true` on the solid-edge entry of `.mcp.json` (Claude Code per-server option) loads only the 76
+  server tools (~19.5k tokens of definitions): first request 47k -> 81k, cost +40-70 %, first build action 6 s
+  sooner but totals flat / slower. Rejected for now: a lookup costs only 1-2 s per prompt, and Claude already
+  batches the tools it needs into one lookup.
+- Kept: tool search as is. Shorter tool descriptions still help (smaller lookup results); revisit alwaysLoad if the
+  definitions shrink a lot.

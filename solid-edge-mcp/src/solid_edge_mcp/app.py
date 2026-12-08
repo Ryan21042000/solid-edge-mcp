@@ -96,8 +96,10 @@ come from the user or the client's skills, not from the server.
   each end (all bodies together, like box-select + drag). Never resize a part body by body or face by face.
 - The user works in the same part between your steps. get_selection = what they selected ("this face", "that
   body") with body names; check_changes = what changed since your last write (bodies added / removed / resized /
-  moved). A write result with `changed_outside_server` means the user edited the part: re-read sizes before
-  continuing, never undo their change without asking.
+  moved). Every write result carries `bodies_now` = each body's box after the write ([min xyz, max xyz]; loose on
+  curved bodies): use it for the next edit instead of list_bodies. Call list_bodies at the start of a chat, for
+  exact sizes of curved bodies, or when a result has `changed_outside_server` (the user edited the part: re-read
+  sizes before continuing, never undo their change without asking).
 - Symmetric models: build one side and mirror_body(body, new_name, plane="right" | "front" | "top", at=...);
   models centred on the default planes mirror with at=0.
 - Wrong body? delete_body (dry run first). Never delete a part's only body: build the replacement first,
@@ -213,17 +215,20 @@ async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
     def job(app: Any) -> dict:
         outside = None if batch else watch.compare(app, doc_arg)
         out = None
+        snap = None
         try:
             out = fn(app)
         finally:
             if not batch:
                 target = out.get("document") if isinstance(out, dict) and out.get("document") else doc_arg
-                watch.remember(app, target)
+                snap = watch.remember(app, target)
         _fit_after(app, out, tool)
         if isinstance(out, dict):
             out.setdefault("environment", environment.current(app))
             if outside:
                 out["changed_outside_server"] = outside
+            if snap:   # every body's box after the write: no list_bodies needed before the next edit
+                out["bodies_now"] = watch.shape_bodies_now(snap, args.get("units"))
         return out
 
     t0 = time.perf_counter()

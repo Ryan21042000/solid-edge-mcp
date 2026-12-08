@@ -293,7 +293,8 @@ async def rename_body(document: str, old_name: str, new_name: str) -> dict:
 async def list_bodies(document: str | None = None, include_construction: bool = False) -> dict:
     """Design bodies of a part (as in PathFinder 'Design Bodies'): name, volume mm3, bounding box and size
     along model X/Y/Z, which one is active. include_construction=true adds construction bodies. Read-only;
-    works on any part, Teamcenter included."""
+    works on any part, Teamcenter included. Not needed between your own edits: every write result carries
+    bodies_now (each body's box); call this at the start of a chat or after changed_outside_server."""
     def job(app: Any) -> dict:
         doc = resolve_document(app, document)
         _require_type(doc, PART_TYPES, "list_bodies works on parts")

@@ -343,9 +343,10 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
         out = await _execute()
     finally:
         IN_BATCH.reset(token)
-        if live:
-            await worker.run(lambda app: watch.remember(app, document))
+        snap = await worker.run(lambda app: watch.remember(app, document)) if live else None
     if outside:
         out["changed_outside_server"] = outside
+    if snap and not validate_only:
+        out["bodies_now"] = watch.shape_bodies_now(snap, units)
     return out
 
