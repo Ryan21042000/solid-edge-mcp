@@ -15,8 +15,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -63,7 +64,7 @@ async def panel_on_plane(doc, name, fr, plane_id, corners):
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="angled_plane_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="angled_plane_test"))["document"]
     t10 = math.radians(10)
 
     # 1) BACK leaning back 10 deg

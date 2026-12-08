@@ -11,8 +11,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 LEG = [[0, 0], [25, 0], [25, 100], [15, 150], [15, 300], [0, 300]]
 LEG_VOL = math.pi * 25 ** 2 * 100 + math.pi * 50 / 3 * (25 ** 2 + 25 * 15 + 15 ** 2) + math.pi * 15 ** 2 * 150
@@ -43,7 +44,7 @@ async def refused(label: str, tool: str, **args) -> None:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="revolve_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="revolve_test"))["document"]
     await call("add_body", document=doc, name="LEG")
     r = await call("revolve", document=doc, plane="front", points=LEG, axis=[[0, 0], [0, 100]])
     b = next(x for x in r["bodies"] if x["name"] == "LEG")

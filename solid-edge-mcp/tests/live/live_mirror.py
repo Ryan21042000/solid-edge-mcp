@@ -11,8 +11,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -45,7 +46,7 @@ async def refused(label: str, tool: str, **args) -> None:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="mirror_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="mirror_test"))["document"]
     # inches, centered: 24 x 16 bottom, 3/4 end panel at the left end, 3/4 front rail
     await call("add_panels", document=doc, units="in", panels=[
         {"name": "BOTTOM", "x": -12, "y": 0, "z": 0, "width": 24, "depth": 16, "height": 0.75},

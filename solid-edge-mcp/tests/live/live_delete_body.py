@@ -12,8 +12,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -28,7 +29,7 @@ def check(label: str, ok: bool, detail: str = "") -> None:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="delete_body_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="delete_body_test"))["document"]
     await call("add_panels", document=doc, units="mm", panels=[
         {"name": "A", "x": 0, "y": 0, "z": 0, "width": 100, "depth": 100, "height": 100},
         {"name": "C", "x": 150, "y": 0, "z": 0, "width": 100, "depth": 100, "height": 100},

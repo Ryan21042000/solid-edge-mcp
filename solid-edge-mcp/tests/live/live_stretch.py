@@ -9,6 +9,7 @@ import json
 import time
 
 from solid_edge_mcp import server
+from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 IN3 = 16387.064   # mm3 per in3
@@ -43,7 +44,7 @@ async def boxes(doc: str) -> dict:
 
 
 async def main() -> None:
-    r = await call("new_part", template=r"Company\CompanyPart.par", name="stretch_test")
+    r = await call("new_part", template=tc_part_template(), name="stretch_test")
     doc, env = r["document"], r.get("environment")
     print("part:", doc, env)
 

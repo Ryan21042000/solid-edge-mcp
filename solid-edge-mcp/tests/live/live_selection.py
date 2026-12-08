@@ -9,6 +9,7 @@ import time
 
 from solid_edge_mcp import server
 from solid_edge_mcp.se import part
+from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 
@@ -32,7 +33,7 @@ def com(doc_name: str, fn):
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=r"Company\CompanyPart.par", name="selection_test"))["document"]
+    doc = (await call("new_part", template=tc_part_template(), name="selection_test"))["document"]
     t = time.perf_counter()
     b = await call("build_steps", document=doc, units="in", check=False, steps=[
         {"tool": "add_panels", "panels": [{"name": "A", "x": 0, "y": 0, "z": 0, "width": 10, "depth": 5, "height": 1},

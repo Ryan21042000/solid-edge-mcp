@@ -7,8 +7,9 @@ import json
 import time
 
 from solid_edge_mcp import server
+from _templates import local_part_template  # noqa: E402
 
-TEMPLATE = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"  # any local part template works
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -48,7 +49,7 @@ STEPS = [
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=TEMPLATE, name="build_steps_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="build_steps_test"))["document"]
 
     v = await call("build_steps", document=doc, steps=STEPS + [{"tool": "add_body", "nmae": "X"}], units="in")
     check("bad step -> nothing runs", v["ran"] == 0 and any("nmae" in p for p in v["problems"]), str(v["problems"]))

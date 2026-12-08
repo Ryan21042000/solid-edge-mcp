@@ -10,8 +10,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -40,7 +41,7 @@ async def refused(label: str, tool: str, **args) -> None:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="pattern_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="pattern_test"))["document"]
     await call("add_panels", document=doc, panels=[
         {"name": "LEFT SIDE", "x": -300, "y": 0, "z": 0, "width": 18, "depth": 400, "height": 700},
         {"name": "TOP", "x": -300, "y": 0, "z": 700, "width": 600, "depth": 400, "height": 18},

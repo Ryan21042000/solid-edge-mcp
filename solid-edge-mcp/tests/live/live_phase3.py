@@ -14,8 +14,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -60,7 +61,7 @@ async def main() -> None:
           f"{len(r.get('templates', []))} templates")
 
     # 3. the carcass panel
-    panel = (await call("new_part", template=Company, name="carcass_panel"))["document"]
+    panel = (await call("new_part", template=PART_TEMPLATE, name="carcass_panel"))["document"]
     check("new_part in scratch", panel.lower().startswith(r"c:\se_mcp_scratch"), panel)
     # synchronous multi-body workflow (Phase 5): add_body -> sketch -> extrude
     await call("add_body", document=panel, name="PANEL")
@@ -97,7 +98,7 @@ async def main() -> None:
     check("save_scratch", sv["dirty"] is False, sv["document"])
 
     # 4. rounds (non-dry) on a separate block
-    blk = (await call("new_part", template=Company, name="round_test"))["document"]
+    blk = (await call("new_part", template=PART_TEMPLATE, name="round_test"))["document"]
     await call("add_body", document=blk, name="BLOCK")
     await call("add_panel", document=blk, x_mm=0, y_mm=0, z_mm=0, width_mm=100, depth_mm=100, height_mm=18)
     dry = await call("add_round", document=blk, body="BLOCK", radius=5, parallel_to="z")

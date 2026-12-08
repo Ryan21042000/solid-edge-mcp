@@ -13,8 +13,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 IN = 25.4
 IN3 = IN ** 3
 results: list[tuple[str, bool, str]] = []
@@ -52,7 +53,7 @@ def ok_tw(label: str, r: dict, exp_in3: float) -> None:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="thin_wall_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="thin_wall_test"))["document"]
     await call("add_panels", document=doc, units="in", panels=[
         {"name": "BOX", "x": -30, "y": 0, "z": 0, "width": 12, "depth": 16, "height": 20},
         {"name": "BOX 2", "x": -14, "y": 0, "z": 0, "width": 12, "depth": 16, "height": 20},

@@ -8,6 +8,7 @@ import json
 import math
 
 from solid_edge_mcp import server
+from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 
@@ -36,7 +37,7 @@ def near(a, b, tol=0.02):
 
 
 async def main() -> None:
-    r = await call("new_part", template=r"Company\CompanyPart.par", name="replace_face_test")
+    r = await call("new_part", template=tc_part_template(), name="replace_face_test")
     doc, env = r["document"], r.get("environment")
     print("part:", doc, env)
     await call("add_panels", document=doc, panels=[

@@ -7,6 +7,7 @@ import asyncio
 import json
 
 from solid_edge_mcp import server
+from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 
@@ -35,7 +36,7 @@ def P(n: str, x: float, y: float, z: float = 0, w: float = 100, d: float = 50, h
 
 
 async def main() -> None:
-    r = await call("new_part", template=r"Company\CompanyPart.par", name="union_test")
+    r = await call("new_part", template=tc_part_template(), name="union_test")
     doc, env = r["document"], r.get("environment")
     print("part:", doc, env)
     await call("add_panels", document=doc, panels=[

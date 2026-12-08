@@ -12,8 +12,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 IN3 = 25.4 ** 3
 results: list[tuple[str, bool, str]] = []
 
@@ -56,7 +57,7 @@ async def metal(doc, label, name, axis, origin, size, wall, r=0.0):
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="hollow_profiles_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="hollow_profiles_test"))["document"]
     print("document:", doc)
     # metal, every run axis; y-run starts at y=3 to exercise the front plane's -Y normal
     await metal(doc, "metal 1.5 x 1.5 x 1/8, vertical (z), square corners", "TUBE Z", "z",

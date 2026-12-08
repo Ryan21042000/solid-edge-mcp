@@ -24,3 +24,8 @@ solid-edge-mcp/logs/
 # a Python installer dropped next to setup.ps1 for offline PCs (25 MB, not versioned)
 installer/python-*
 dev/data/measure_logs/
+
+# company names / data stay on this PC (history scrubbed 2026-12-08)
+dev/local/
+solid-edge-mcp/tests/live/local_templates.json
+dev/explore/step_sections/

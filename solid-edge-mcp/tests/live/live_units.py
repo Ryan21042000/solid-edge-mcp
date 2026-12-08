@@ -8,6 +8,7 @@ import json
 import math
 
 from solid_edge_mcp import server
+from _templates import tc_part_template  # noqa: E402
 
 IN3 = 25.4 ** 3
 results: list[tuple[str, bool, str]] = []
@@ -25,7 +26,7 @@ def check(label: str, ok: bool, detail: str = "") -> None:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=r"Company\CompanyPart.par", name="units_test"))["document"]
+    doc = (await call("new_part", template=tc_part_template(), name="units_test"))["document"]
     out = await call("build_steps", document=doc, units="in", check=False, steps=[
         {"tool": "add_body", "name": "BLOCK"},
         {"tool": "sketch_rectangle", "plane": "top", "x": 0, "y": 0, "width": 2, "height": 3},

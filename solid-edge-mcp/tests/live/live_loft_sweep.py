@@ -11,8 +11,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -55,7 +56,7 @@ async def circ(doc, plane, cx, cy, d, offset=0.0):
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="loft_sweep_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="loft_sweep_test"))["document"]
 
     # LOFT 1: tapered square leg 60 -> 30 over 700
     await call("add_body", document=doc, name="TAPERED LEG")

@@ -15,6 +15,7 @@ import math
 
 from solid_edge_mcp import server
 from mcp.server.mcpserver.exceptions import ToolError
+from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 
@@ -46,7 +47,7 @@ async def attempt(label, coro):
 
 async def main() -> None:
     s = await call("get_session_info")
-    doc = (await call("new_part", template=r"Company\CompanyPart.par", name="surf_test"))["document"]
+    doc = (await call("new_part", template=tc_part_template(), name="surf_test"))["document"]
     print("part:", doc, "environment:", s["environment"])
     W, D = 200.0, 150.0
 

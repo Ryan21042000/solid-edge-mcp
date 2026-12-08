@@ -10,8 +10,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 
 
 async def main() -> None:
@@ -23,7 +24,7 @@ async def main() -> None:
         for r in tc["reasons"]:
             print(f"      - {r}")
     try:
-        await server.mcp.call_tool("new_part", {"template": Company, "name": "tc_guard_test"})
+        await server.mcp.call_tool("new_part", {"template": PART_TEMPLATE, "name": "tc_guard_test"})
         print("new_part: NOT REFUSED  <-- problem")
     except ToolError as e:
         print("new_part refused:", str(e)[:220])

@@ -16,8 +16,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 IN = 25.4
 results: list[tuple[str, bool, str]] = []
 
@@ -69,7 +70,7 @@ async def round_body(doc, name, plane, cx, cy, d, length, offset=0.0, inner=None
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="length_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="length_test"))["document"]
     await round_body(doc, "POST", "top", 0, 0, 14, 20, inner=12.5)
     await round_body(doc, "BOTTOM CAP", "top", 0, 0, 12.5, 0.75)
     await round_body(doc, "TOP CAP", "top", 0, 0, 12.5, 0.75, offset=19.25)

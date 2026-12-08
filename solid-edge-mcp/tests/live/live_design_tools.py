@@ -13,8 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 # Test fixture: a 54 x 23.75 x 36.875 in case of 27 box bodies (name: x, y, z, width, depth, height), copied from
 # the archived dev/archive/per_piece_builders/build_dresser.py so the test doesn't import archived code.
 PANELS: dict[str, tuple[float, float, float, float, float, float]] = {
@@ -70,7 +71,7 @@ def close(a, b, tol=1e-3):
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="design_tools_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="design_tools_test"))["document"]
     panels = [{"name": n, "x": x, "y": y, "z": z, "width": w, "depth": d, "height": h}
               for n, (x, y, z, w, d, h) in PANELS.items()]
     t0 = time.time()

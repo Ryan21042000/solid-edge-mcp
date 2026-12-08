@@ -7,6 +7,7 @@ import asyncio
 import json
 
 from solid_edge_mcp import server
+from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 
@@ -33,7 +34,7 @@ async def main() -> None:
         info = await call("get_session_info")
         print("environment:", info["environment"])
         # A template in BOTH environments: online, new_part without one only lists the templates.
-        np = await call("new_part", template=r"Company\CompanyPart.par", name="bodies_now")
+        np = await call("new_part", template=tc_part_template(), name="bodies_now")
         doc = np["document"]
         r = await call("add_body", document=doc, name="Side")
         r = await call("add_panel", document=doc, x_mm=0, y_mm=0, z_mm=0, width_mm=19, depth_mm=300, height_mm=900)

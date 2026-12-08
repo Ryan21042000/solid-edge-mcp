@@ -12,8 +12,9 @@ from pathlib import Path
 
 
 from solid_edge_mcp import server  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -34,7 +35,7 @@ def check(label: str, ok: bool, detail: str = "") -> None:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="cut_winding_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="cut_winding_test"))["document"]
     await call("add_panels", document=doc, panels=[
         {"name": "BLOCK", "x": -100, "y": -100, "z": 0, "width": 200, "depth": 200, "height": 100}])
     sq = [[-40, -40], [40, -40], [40, 40], [-40, 40]]          # CCW in the top plane

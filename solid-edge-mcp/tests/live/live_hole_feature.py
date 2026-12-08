@@ -13,8 +13,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 IN = 25.4
 T = 0.75 * IN
 results: list[tuple[str, bool, str]] = []
@@ -51,7 +52,7 @@ def ok_vol(label: str, r: dict, n: int, exp_one: float) -> None:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="hole_feature_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="hole_feature_test"))["document"]
     await call("add_panels", document=doc, units="in", panels=[
         {"name": "LEFT SIDE", "x": -12, "y": 0, "z": 0, "width": 0.75, "depth": 16, "height": 28.25},
         {"name": "TOP", "x": -12, "y": 0, "z": 28.25, "width": 24, "depth": 16, "height": 0.75},

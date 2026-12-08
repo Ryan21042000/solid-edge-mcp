@@ -12,6 +12,7 @@ import json
 import math
 
 from solid_edge_mcp import server
+from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 
@@ -30,7 +31,7 @@ def check(label: str, ok: bool, detail: str = "") -> None:
 async def main() -> None:
     s = await call("get_session_info")
     online = s["environment"] == "online"
-    tpl = r"Company\CompanyPart.par"
+    tpl = tc_part_template()
     np = await call("new_part", template=tpl, name="subd_test")
     doc = np["document"]
     print("part:", doc, "environment:", s["environment"])

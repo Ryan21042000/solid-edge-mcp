@@ -12,8 +12,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from solid_edge_mcp.se.session import resolve_document  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -48,7 +49,7 @@ def same(a: list[float], b: list[float], tol: float = 1e-6) -> bool:
 
 
 async def main() -> None:
-    doc = (await call("new_part", template=Company, name="fit_view_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="fit_view_test"))["document"]
     c0 = await camera(doc)
     await call("add_panels", document=doc, units="mm", panels=[
         {"name": "TOP", "x": -1200, "y": 0, "z": 700, "width": 2400, "depth": 600, "height": 25}])

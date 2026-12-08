@@ -12,8 +12,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -48,7 +49,7 @@ async def main() -> None:
         if d["in_scratch_folder"]:
             await call("close_scratch", document=d["full_path"])
 
-    doc = (await call("new_part", template=Company, name="mb_cabinet"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="mb_cabinet"))["document"]
     info = await call("get_active_document", document=doc)
     check("new part is synchronous", info.get("modeling_mode") == "synchronous", str(info.get("modeling_mode")))
 

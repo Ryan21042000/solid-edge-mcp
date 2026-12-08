@@ -9,8 +9,9 @@ import asyncio
 import json
 
 from solid_edge_mcp import server
+from _templates import local_part_template  # noqa: E402
 
-TEMPLATE = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"  # any local part template works
+PART_TEMPLATE = local_part_template()
 IN = 25.4
 # Loft stations (offset in, scale, stretch): a 5 % crown across a 20" width and a soft roll over the last 1" of each
 # side down to 0.6 scale. Fixed numbers so the test depends on nothing outside the server.
@@ -48,7 +49,7 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 
 async def go() -> None:
-    doc = (await call("new_part", template=TEMPLATE, name="shape_tools_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="shape_tools_test"))["document"]
     log = await call("build_steps", document=doc, steps=STEPS, units="in", expected_size=[22, 20, 10])
     check("build_steps ran all steps", log["ran"] == len(STEPS) and not log["failed"],
           json.dumps([s.get("error") for s in log["steps"] if not s["ok"]]))

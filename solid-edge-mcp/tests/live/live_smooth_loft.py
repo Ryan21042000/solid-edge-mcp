@@ -12,8 +12,9 @@ from pathlib import Path
 
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
-Company = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+PART_TEMPLATE = local_part_template()
 DATA = Path(__file__).resolve().parents[3] / "dev" / "explore" / "step_sections" / "smooth_sections.json"
 results: list[tuple[str, bool, str]] = []
 
@@ -49,7 +50,7 @@ async def sections(doc, secs, split=None):
 
 async def main() -> None:
     data = json.loads(DATA.read_text())
-    doc = (await call("new_part", template=Company, name="smooth_loft_test"))["document"]
+    doc = (await call("new_part", template=PART_TEMPLATE, name="smooth_loft_test"))["document"]
 
     # 1 smooth circle sections: D100 -> D60 over 200 = frustum (spline through 40 points of a circle)
     def circle(d, n=40):

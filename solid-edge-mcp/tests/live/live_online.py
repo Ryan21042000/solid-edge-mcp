@@ -3,7 +3,7 @@
 Needs Solid Edge in Teamcenter mode. Through the MCP tool path it checks:
   - get_session_info reports environment "online" with its rules; write results carry environment "online";
   - list_templates shows the Teamcenter-stored templates (SEEC cache), not the local ones;
-  - new_part refuses a LOCAL template, accepts the Teamcenter CompanyPart.par, keeps the part UNSAVED;
+  - new_part refuses a LOCAL template, accepts the Teamcenter part template, keeps the part UNSAVED;
   - add_body / add_panel / add_panels / list_bodies work on that part (exact volumes);
   - save_scratch / close_scratch / set_file_property / export are refused for it;
   - an unsaved part the server did NOT create (one the user opened, e.g. Part1) is ALLOWED (user 2026-12-01);
@@ -22,8 +22,10 @@ from pathlib import Path
 from solid_edge_mcp import server  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 from solid_edge_mcp.se import templates  # noqa: E402
+from _templates import local_part_template, tc_part_template  # noqa: E402
 
-LOCAL_TEMPLATE_PATH = r"C:\Solid Edge 2026\Template\Company\CompanyPart.par"
+LOCAL_TEMPLATE = local_part_template()
+TC_TEMPLATE = tc_part_template()
 results: list[tuple[str, bool, str]] = []
 
 
@@ -75,7 +77,7 @@ async def main() -> None:
           set(rules.get("not_available", [])) == {"save", "close", "file_properties", "export"})
     tc_root = templates.teamcenter_template_root()
     check("Teamcenter template folder found", tc_root is not None and tc_root.is_dir(), str(tc_root))
-    tc_tpl = tc_root / "Company" / "CompanyPart.par"
+    tc_tpl = tc_root / TC_TEMPLATE
     tpl_hash = sha(tc_tpl)
 
     # 1. templates
@@ -86,16 +88,16 @@ async def main() -> None:
     check("list_templates: all Teamcenter-stored",
           bool(lst) and all(t["source"] == "teamcenter" and t["path"].startswith(str(tc_root)) for t in lst),
           f"{len(lst)} part templates")
-    check("list_templates: has Company\\CompanyPart.par", str(tc_tpl) in paths)
+    check("list_templates: has the Teamcenter part template", str(tc_tpl) in paths)
     check("list_templates: Obsolete skipped", not any("obsolete" in p.lower() for p in paths))
 
     # 2. new_part
-    msg = await refused("new_part refuses the LOCAL Company template", "new_part", template=LOCAL_TEMPLATE_PATH, name="tc_test")
+    msg = await refused("new_part refuses the LOCAL template", "new_part", template=LOCAL_TEMPLATE, name="tc_test")
     check("refusal names the Teamcenter equivalent", str(tc_tpl) in msg)
     docs_before = {d["name"] for d in (await call("get_session_info"))["documents"]}
-    np = await call("new_part", template=r"Company\CompanyPart.par", name="tc_test")
+    np = await call("new_part", template=TC_TEMPLATE, name="tc_test")
     doc = np["document"]
-    check("new_part (Teamcenter CompanyPart.par) unsaved, environment online",
+    check("new_part (Teamcenter template) unsaved, environment online",
           np.get("saved") is False and "\\" not in doc and np.get("environment") == "online",
           f"document={doc}, template={np.get('template')}")
     info = {d["name"]: d for d in (await call("get_session_info"))["documents"]}
@@ -181,7 +183,7 @@ async def main() -> None:
     # 6. still unsaved, template untouched
     ad = await call("get_active_document", document=doc)
     check("part still unsaved (no path)", ad["full_path"] == doc, f"full_path={ad['full_path']} dirty={ad['dirty']}")
-    check("Teamcenter CompanyPart.par unchanged", sha(tc_tpl) == tpl_hash)
+    check("Teamcenter template unchanged", sha(tc_tpl) == tpl_hash)
 
     print(f"\n{sum(ok for _, ok, _ in results)}/{len(results)} passed. '{doc}' left open and UNSAVED for the user.")
 
