@@ -23,3 +23,4 @@ solid-edge-mcp/logs/
 
 # a Python installer dropped next to setup.ps1 for offline PCs (25 MB, not versioned)
 installer/python-*
+dev/data/measure_logs/
