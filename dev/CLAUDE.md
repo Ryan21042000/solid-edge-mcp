@@ -61,7 +61,11 @@ SE MCP/
   https://github.com/Ryan21042000/solid-edge-mcp (first push 2026-12-04, user's request). **Auto-push
   (user 2026-12-06): `.git\hooks\post-commit` pushes every commit on main to origin** (not versioned; a failed push
   keeps the commit, push later). So never commit company data: drawings, part numbers, template / company names
-  (company policy, 2026-12-06); keep the repo private. Pushing from this tool's shell needs
+  (company policy, 2026-12-06); keep the repo private. **History SCRUBBED 2026-12-08 (user request; git-filter-repo,
+  force-pushed main + tags; backup bundle in `c:\RYAN\SE MCP backup 2026-12-08 pre-scrub\`, never push it):**
+  tracked files use placeholders (CompanyPart / CompanyDraft / CompanyDimStyle, `Template\Company\`, PARTNO,
+  MODEL); the real names are in `dev/local/company.md` (gitignored, loaded by the root CLAUDE.md); live tests read
+  templates from `tests/live/local_templates.json` (gitignored). Write new docs / tests that way. Pushing from this tool's shell needs
   `$env:GCM_INTERACTIVE='auto'` (the shell sets `never`); the GitHub login is cached in Git Credential Manager.
 
 ## Safety rules (non-negotiable, from the plan)
