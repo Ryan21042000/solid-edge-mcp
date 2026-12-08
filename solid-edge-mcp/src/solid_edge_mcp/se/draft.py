@@ -8,6 +8,7 @@ Reads never update views.
 """
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from ..core import environment
 from ..core.safety import (is_under, quiet_alerts, register_tc_new_doc, require_allowed, seec_cache_path,
                            unique_scratch_path)
 from ..core.util import enum_name, items, safe
+from . import draft_layout as L
 from . import templates
 from .draft_layout import scale_text as _scale_text
 from .session import DRAFT_TYPES, PART_TYPES
@@ -156,3 +158,157 @@ def new_drawing(app: Any, part: Any, template: str) -> dict:
             "note": ("Kept unsaved (ONLINE): the user saves it into Teamcenter." if tc
                      else "Saved in the scratch folder."),
             "next": f"add_drawing_views(draft='{name}')"}
+
+
+# ---- add_drawing_views (write) ----------------------------------------------------------------------------------
+_FRONT, _DIMETRIC = 4, 17           # ViewOrientationConstants igFrontView, igDimetricTopFrontRightView
+_FOLD_UP, _FOLD_RIGHT = 1, 3        # igFoldUp (top view, third angle), igFoldRight (right view)
+_DESIGNED_VIEW = 0                  # sePartDesignedView
+
+
+def pick_link(doc: Any, model: str | None) -> Any:
+    """The draft's model link: its only one, or the one whose file name / path matches `model`."""
+    links = list(items(doc.ModelLinks))
+    if not links:
+        raise ValueError(f"'{doc.Name}' has no linked model. Use new_drawing to create a drawing linked to a part.")
+    names = [os.path.basename(safe(lambda: ml.FileName) or "") for ml in links]
+    if model:
+        want = model.strip().strip('"')
+        for ml, n in zip(links, names):
+            fn = safe(lambda: ml.FileName) or ""
+            if n.lower() == os.path.basename(want).lower() or (fn and _norm(fn) == _norm(want)):
+                return ml
+        raise ValueError(f"No model link matches '{model}'. Linked: {names}")
+    if len(links) > 1:
+        raise ValueError(f"'{doc.Name}' links several models; pass model=<file name>. Linked: {names}")
+    return links[0]
+
+
+def _sheet(doc: Any, name: str | None) -> Any:
+    if not name:
+        return doc.ActiveSheet
+    for sh in items(doc.Sheets):
+        if (safe(lambda: sh.Name) or "").lower() == name.strip().lower():
+            return sh
+    raise ValueError(f"No sheet named '{name}'. Working sheets: {working_sheets(doc)}")
+
+
+def _model_size_mm(app: Any, link: Any) -> tuple[float, float, float]:
+    """Size (X, Y, Z) of the linked part's design bodies; the part must be open (it's read, never changed)."""
+    from .part import _design_models
+    fn = safe(lambda: link.FileName) or ""
+    part = next((d for d in items(app.Documents) if fn and _norm(safe(lambda: d.FullName) or "") == _norm(fn)), None)
+    if part is None:
+        raise ValueError(f"Open the linked part so its size can be read: {fn}")
+    lo, hi = [math.inf] * 3, [-math.inf] * 3
+    for m in _design_models(part):
+        rng = safe(lambda: m.Body.GetExactRange([0.0] * 3, [0.0] * 3))
+        if not rng:
+            continue
+        lo = [min(a, b * 1000) for a, b in zip(lo, rng[0])]
+        hi = [max(a, b * 1000) for a, b in zip(hi, rng[1])]
+    if lo[0] == math.inf:
+        raise ValueError(f"The linked part has no design bodies to draw: {fn}")
+    return tuple(h - l for l, h in zip(lo, hi))
+
+
+def _box_mm(obj: Any) -> L.Box | None:
+    r = safe(lambda: obj.Range())
+    return tuple(v * 1000 for v in r[:4]) if r else None
+
+
+def _on_sheet(b: L.Box | None, w: float, h: float) -> bool:
+    return b is not None and b[2] > 0 and b[3] > 0 and b[0] < w and b[1] < h
+
+
+def _table_boxes(sheet: Any) -> list[L.Box]:
+    """Table pages on the sheet (a material list, a parts list...): origin + size + the table's anchor corner."""
+    import win32com.client
+    out = []
+    objs = safe(lambda: sheet.DrawingObjects)
+    for o in items(objs) if objs is not None else []:
+        tp = safe(lambda: win32com.client.CastTo(o, "TablePage"))
+        if tp is None:
+            continue
+        origin = safe(lambda: tp.GetOrigin())
+        w, h = safe(lambda: tp.Width), safe(lambda: tp.Height)
+        if not origin or w is None or h is None:
+            continue
+        anchor = safe(lambda: int(tp.Parent.AnchorPoint), -1)
+        out.append(L.table_page_box((origin[0] * 1000, origin[1] * 1000), w * 1000, h * 1000, anchor))
+    return out
+
+
+def _move_center(v: Any, cx_mm: float, cy_mm: float) -> None:
+    """Move a view so its box centre lands on (cx, cy) mm (GetOrigin is only a reference point, G18)."""
+    ox, oy = v.GetOrigin()
+    r = v.Range()
+    v.SetOrigin(ox + cx_mm / 1000 - (r[0] + r[2]) / 2, oy + cy_mm / 1000 - (r[1] + r[3]) / 2)
+
+
+def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = None, model: str | None = None,
+              area_mm: list[float] | None = None, sheet: str | None = None) -> dict:
+    """Place top / front / right (third angle, folded from the front) and a shaded dimetric on a sheet, scaled to
+    fit the free area (beside the title block, clear of tables and existing views). Writes only to `doc`, which
+    the caller already cleared with the safety rules."""
+    want = [v.lower().strip() for v in views]
+    link = pick_link(doc, model)
+    sh = _sheet(doc, sheet)
+    setup = sh.SheetSetup
+    sw, shh = setup.SheetWidth * 1000, setup.SheetHeight * 1000
+    if area_mm:
+        if len(area_mm) != 4:
+            raise ValueError("area_mm = [x0, y0, x1, y1] in sheet mm.")
+        area = tuple(float(v) for v in area_mm)
+    else:
+        bg = safe(lambda: sh.Background)
+        title = [b for b in (_box_mm(t) for t in (items(bg.TextBoxes) if bg is not None else [])) if _on_sheet(b, sw, shh)]
+        area = L.free_area(sw, shh, title)
+        notes = [b for b in (_box_mm(t) for t in items(sh.TextBoxes)) if _on_sheet(b, sw, shh)]
+        area = L.avoid(area, [b for b in _table_boxes(sh) + notes if _on_sheet(b, sw, shh)])
+    size = _model_size_mm(app, link)
+    plan = L.plan_views(size, area, want, L.parse_scale(scale) if scale is not None else None)
+    planned = L.view_boxes(size, plan)
+    existing = {safe(lambda: v.Name): _box_mm(v) for v in items(sh.DrawingViews)}
+    clash = {n: [round(c, 1) for c in b] for n, b in existing.items()
+             if b and any(L.boxes_overlap(b, p) for p in planned.values())}
+    if clash:
+        raise ValueError(f"Sheet '{sh.Name}' already has views where these would go: {clash}. Pass area_mm for a "
+                         "free part of the sheet, another sheet, or remove those views.")
+    dvs = sh.DrawingViews
+    c = plan["centers"]
+    placed: dict[str, Any] = {}
+    with quiet_alerts(app):
+        if "front" in c:
+            placed["front"] = dvs.AddPartView(link, _FRONT, plan["scale"], c["front"][0] / 1000,
+                                              c["front"][1] / 1000, _DESIGNED_VIEW)
+        if "top" in c:
+            placed["top"] = dvs.AddByFold(placed["front"], _FOLD_UP, c["top"][0] / 1000, c["top"][1] / 1000)
+        if "right" in c:
+            placed["right"] = dvs.AddByFold(placed["front"], _FOLD_RIGHT, c["right"][0] / 1000, c["right"][1] / 1000)
+        if "dimetric" in c:
+            placed["dimetric"] = dvs.AddPartView(link, _DIMETRIC, plan["dimetric_scale"], c["dimetric"][0] / 1000,
+                                                 c["dimetric"][1] / 1000, _DESIGNED_VIEW)
+    for n, v in placed.items():
+        _move_center(v, *c[n])
+    shading = None
+    if "dimetric" in placed:
+        dim = placed["dimetric"]
+        shading = safe(lambda: setattr(dim, "Shading", True) or bool(dim.Shading))
+        # the dimetric's size was estimated: if it came out bigger than its corner, scale it down to fit
+        b, (pw, ph) = _box_mm(dim), L.view_sizes(size, plan)["dimetric"]
+        if b and (b[2] - b[0] > pw + 0.5 or b[3] - b[1] > ph + 0.5):
+            f = min((pw - L.BORDER) / (b[2] - b[0] - L.BORDER), (ph - L.BORDER) / (b[3] - b[1] - L.BORDER))
+            new = L.fit_scale(plan["dimetric_scale"] * f)
+            if safe(lambda: setattr(dim, "ScaleFactor", new) or True):
+                plan["dimetric_scale"] = new
+                _move_center(dim, *c["dimetric"])
+    boxes = {n: [round(x, 1) for x in _box_mm(v)] for n, v in placed.items()}
+    outside = [n for n, b in boxes.items()
+               if b[0] < area[0] - 1 or b[1] < area[1] - 1 or b[2] > area[2] + 1 or b[3] > area[3] + 1]
+    return {"draft": str(doc.Name) if not doc.Path else doc.FullName, "sheet": str(sh.Name),
+            "model": safe(lambda: link.FileName), "model_size_mm": [round(v, 1) for v in size],
+            "scale": L.scale_text(plan["scale"]), "scale_factor": plan["scale"],
+            "dimetric_scale": L.scale_text(plan["dimetric_scale"]), "dimetric_shaded": shading,
+            "area_mm": [round(v, 1) for v in area], "views": boxes, "outside_area": outside,
+            "note": "Views placed; dimensions, sections and notes are the user's."}

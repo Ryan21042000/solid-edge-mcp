@@ -75,3 +75,19 @@ def test_plan_any_part_stays_inside(size):
 def test_overlaps():
     assert L.overlaps([(0, 0, 10, 10), (5, 5, 20, 20)])
     assert not L.overlaps([(0, 0, 10, 10), (11, 0, 20, 10)])
+
+
+def test_avoid_shrinks_area_below_top_tables():   # CompanyDraft MAIN VIEWS tables (probe 2026-12-08)
+    a = L.avoid(TEMPLATE_AREA, [(6, 234, 79, 273), (99, 258, 199, 273), (356, 54, 424, 173), (-121, 7, -39, 13)])
+    assert a == pytest.approx((10, 10, 345.5, 224))
+
+
+def test_avoid_nothing_in_the_way():
+    assert L.avoid(TEMPLATE_AREA, []) == TEMPLATE_AREA
+
+
+def test_table_page_box_by_anchor():
+    assert L.table_page_box((6, 273), 73, 39, 0) == (6, 234, 79, 273)       # top-left anchor
+    assert L.table_page_box((425, 246), 70, 7, 1) == (355, 239, 425, 246)   # top-right anchor
+    x0, y0, x1, y1 = L.table_page_box((100, 100), 10, 10, 7)                # unknown: covers every corner
+    assert (x0, y0, x1, y1) == (90, 90, 110, 110)

@@ -154,3 +154,28 @@ def boxes_overlap(a: Box, b: Box) -> bool:
 def overlaps(boxes: list[Box]) -> bool:
     """True if any two boxes overlap (touching edges don't count)."""
     return any(boxes_overlap(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:])
+
+
+def table_page_box(origin: tuple[float, float], width: float, height: float, anchor: int) -> Box:
+    """Box of a table page on the sheet from its origin, size and the table's AnchorPoint (0 = top-left,
+    1 = top-right, verified on a real template; anything else: a box covering every corner, to be safe)."""
+    x, y = origin
+    if anchor == 0:
+        return (x, y - height, x + width, y)
+    if anchor == 1:
+        return (x - width, y - height, x, y)
+    return (x - width, y - height, x + width, y + height)
+
+
+def avoid(area: Box, obstacles: list[Box], margin: float = 10.0) -> Box:
+    """Shrink `area` so it clears every obstacle in it (tables, notes on the working sheet): for each one, keep the
+    largest of the four strips beside it."""
+    a = tuple(area)
+    for ob in obstacles:
+        if not boxes_overlap(a, ob):
+            continue
+        x0, y0, x1, y1 = a
+        candidates = [(x0, y0, min(x1, ob[0] - margin), y1), (max(x0, ob[2] + margin), y0, x1, y1),
+                      (x0, y0, x1, min(y1, ob[1] - margin)), (x0, max(y0, ob[3] + margin), x1, y1)]
+        a = max(candidates, key=lambda b: max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1]))
+    return a

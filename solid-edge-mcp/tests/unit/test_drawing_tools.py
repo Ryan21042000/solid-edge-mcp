@@ -64,3 +64,21 @@ def test_new_drawing_reports_existing_without_creating(tmp_path):
     app = SimpleNamespace(Documents=Coll(part))   # no Documents.Add: creating would raise AttributeError
     out = draft.new_drawing(app, part, "Draft.dft")
     assert out["created"] is False and out["existing_drawing"]["source"] == "file"
+
+
+def test_pick_link_single_and_by_name():
+    one = _draft("Draft1", [r"C:\x\A100.par"])
+    assert draft.pick_link(one, None).FileName == r"C:\x\A100.par"
+    two = _draft("Draft2", [r"C:\x\A100.par", r"C:\x\B200.par"])
+    assert draft.pick_link(two, "b200.par").FileName == r"C:\x\B200.par"
+
+
+def test_pick_link_several_without_model_lists_them():
+    two = _draft("Draft2", [r"C:\x\A100.par", r"C:\x\B200.par"])
+    with pytest.raises(ValueError, match="B200.par"):
+        draft.pick_link(two, None)
+
+
+def test_pick_link_none_points_to_new_drawing():
+    with pytest.raises(ValueError, match="new_drawing"):
+        draft.pick_link(_draft("Draft3"), None)
