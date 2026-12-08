@@ -1,72 +1,70 @@
-# Handoff: drawing (draft) tools 0.13-0.14, history scrub (as of 2026-12-08)
+# Handoff: drafting tools, round 2 (brainstorm in progress, as of 2026-12-08 evening)
 
-Company names in this file are placeholders (CompanyDraft, CompanyDimStyle, PARTNO); the real names are in
-`dev/local/company.md` (gitignored).
+Company names in this file are placeholders (CompanyDraft, CompanyDimStyle, PARTNO, "Company"); the real names are
+in `dev/local/company.md` (gitignored).
 
 ## 1. The goal
-Build the server's drafting tools, step by step with the user ("let's build the draft tool together"): from the
-open part, a drawing with neat, fit-to-page standard views and overall dimensions in the user's standard. The
-server stays GENERIC (tools only); company defaults and the drawing workflow live in the user's Design Engineer
-(DE) workspace. The server is still under construction: never call it done.
+Build the rest of the drafting tools with the user, so a drawing set comes out like the user's real ones. The
+server stays GENERIC (tools only); the drawing workflow / rules go in a Design Engineer (DE) `drawings` skill.
+Server still under construction: never call it done.
 
 ## 2. Current state
-- **Server 0.14.0, 79 tools** (code on disk, pushed). Drawing tools: `new_drawing`, `add_drawing_views`,
-  `add_drawing_dimensions` (+ read-only `get_draft_info`). NOT YET LOADED: needs `/mcp` reconnect or a new panel
-  chat.
-- Tested ONLINE on a tall multi-body mirror panel (PARTNO): `tests/live/live_drawing.py` 14/14 (create, existing
-  found, 4 views, fit 1:11, inside free area, dimetric shaded, refusal when views are in the way, 3 overall dims
-  = model size, style + text scale applied, no duplicates). Unit 124 pass; stdio 79 tools.
-- UNTESTED: a saved checked-out Teamcenter drawing (allow_editing grant path); offline (scratch) drawings; other
-  part shapes (wide cabinets, doors / drawers); outermost edge being an arc / spline (dims use lines only).
-- DE workspace: CLAUDE.md rule "Default drawing template = CompanyDraft" + dimension standard CompanyDimStyle,
-  text_scale 1.5, round_off 1/64 (uncommitted there; DE has other uncommitted user changes).
-- Add-in: repo title now "Solid Edge Helper Agent"; the INSTALLED panel still shows the old title until rebuilt.
-- **Git: history scrubbed + force-pushed** (main + tags v0.11.1 / v0.12.0). Last commit a1bf06e, main in sync
-  with origin. Backup of the old history: `c:\RYAN\SE MCP backup 2026-12-08 pre-scrub\` (bundle, step_sections,
-  demo deck) - never push it.
-- Open on the user's side: the part and its saved drawing (the user saved the last test draft).
+- Server 0.14.0, 79 tools (code on disk, pushed). Drawing tools: new_drawing, add_drawing_views,
+  add_drawing_dimensions, get_draft_info. Details + untested paths: see the 0.13 / 0.14 entries in `dev/CLAUDE.md`.
+- This session: BRAINSTORM ONLY (superpowers:brainstorming), no code, no spike run yet. No design doc written yet.
+- Open in Solid Edge (ONLINE): PARTNO.par (the tall mirror panel, multi-body) + its saved TC drawing PARTNO.dft,
+  active, DIRTY (user's unsaved changes - never save; my test views must be deleted after a spike).
+- Git: main clean before this handoff; last commit 16ce9df (this handoff commits on top, auto-pushed).
 
 ## 3. Files involved
-- `solid-edge-mcp/src/solid_edge_mcp/se/draft_layout.py` - pure layout maths: fit_scale, free_area, avoid
-  (tables / notes), plan_views (corner vs column dimetric, `_spread` even spacing, DIMETRIC_NUDGE 0.5).
-- `se/draft.py` - COM: existing_drawing, new_drawing, add_views, set_hidden_edges (G56), table boxes.
-- `se/draft_dims.py` - overall dimensions: round_off_code, outer_edges, level_picks, value check + axis flip (G57).
-- `tools/drawings.py` - the three MCP tools.
-- `tests/unit/test_draft_layout.py`, `test_drawing_tools.py`, `test_draft_dims.py`; `tests/live/live_drawing.py
-  <part> <template> [--close-draft N] [--dim-style S --text-scale 1.5 --round-off 1/64]`.
-- `tests/live/_templates.py` + `local_templates.json` (gitignored): part templates for all live tests.
-- `dev/docs/gotchas.md` G55-G57; `dev/docs/specs/2026-12-08-drawing-tools-design.md`; `dev/local/company.md`.
-- Spikes: `dev/explore/draft_*probe*.py`, `draft_hidden_*.py`, `draft_overall_dims_spike.py`.
+- Existing drawing code: `solid-edge-mcp/src/solid_edge_mcp/tools/drawings.py`, `se/draft.py`,
+  `se/draft_layout.py`, `se/draft_dims.py`; spec `dev/docs/specs/2026-12-08-drawing-tools-design.md`.
+- Reference set the user attached (not in git, company data): a 3-sheet nightstand drawing
+  (`<model>_Rev_1_Drawing_1.pdf`, uploaded into the chat) - structure summarised in 4. below.
+- DE `spec` skill (`C:\RYAN\Design Engineer\.claude\skills\spec\SKILL.md`): its analysis (materials / finish per
+  part, hardware, customer #, description, size) = the source for the drawing's information part (user).
+- API found (makepy `/tmp/gen_py/3.11`, draft lib 3E2B3BDC...): section = `DrawingView.CuttingPlanes.Add()` ->
+  draw the line in `CuttingPlane.Profile` -> `CuttingPlane.CreateView(SectionType)`; detail =
+  `DrawingViews.AddDetailView(From, x1, y1, Radius, Scale, x2, y2, Independent)` (also AddByDetailEnvelope);
+  part display configs = part `Configurations.Add(name)` + draft `AddPartViewByConfiguration`. NO per-view body
+  show/hide method found in the draft type library.
 
-## 4. What changed (this session)
-- 0.13.0: new_drawing + add_drawing_views (fit to page, no standard scales, clear of title block and tables).
-- 0.13.1: neat layout - spare room spread evenly (margins = gaps, min 25 mm), rows / columns aligned.
-- 0.14.0: dimetric nudged halfway to the top-right corner; hidden edges off by default (`hidden_edges`);
-  new `add_drawing_dimensions` (W / H on front, D on right or top; style, text_scale, round_off per call).
-- History scrub (user request): git-filter-repo replaced company / template names, part numbers, seating codes,
-  the TC server name in all commits + messages; removed designer seating data (`dev/explore/step_sections`, now
-  gitignored on disk) and old versions of the tool guide / demo deck; live tests read templates locally; add-in
-  title generic.
+## 4. What was decided (this session, user)
+- Drafting = option 2: SAME server, drafting in its own code section + a DE `drawings` skill. Do this
+  REORGANIZE LAST, after all planned drawing tools are built.
+- Biggest time sink (user): placing views (3 standard, SECTION, DETAIL views); then the information part (look
+  up the spec, fill tables).
+- Split into 3 sub-projects, one at a time: (1) VIEWS: add_section_view, add_detail_view, component page,
+  relayout when a detail must fit on sheet 1; (2) INFORMATION: title-block properties, table rows (material,
+  components), notes text, callouts; (3) REORGANIZE + DE drawings skill.
+- Positions = approach A "by numbers": tools take explicit positions (section: view, cut position, looking
+  direction, target sheet; default through the middle. Detail: model point or body + radius + scale). Where to
+  cut / what to detail has no fixed rule - the skill learns it through projects later.
+- DROPPED for now: check_drawing (to be built later TOGETHER with a check-drawing skill); the mirrored
+  right-unit view ("a different case, not now").
+- Test on the OPEN document (user), no scratch drawing.
+- The user's drawing set (structure, generic):
+  * Sheet 1 MAIN VIEWS: material table (top left, SE table), revision table, NOTES (one text box, numbered),
+    top / front / right with dims, shaded views + components tables, detail view, section cut line A-A.
+  * Sheet 2: Section A-A + detail of it, hatched, hand dims and labels.
+  * Sheet 3 STONE / component page: one body only (top + front + Section C-C), edge legend.
+  * Title block on all sheets except the component page reads PROPERTIES: `%{regid}`, `%{UnitSize}`,
+    `%{<Company> Project}` (shared by the sheets). On the component page the model number, overall size and
+    description are TYPED CALLOUTS (Callout Properties dialog), not properties.
+- Components (user): K/D parts ship as separate components with suffix -B (stone), -C, -D... but are BODIES in the
+  same multi-body part. So the "stone page" = a generic COMPONENT PAGE: a new sheet with views of chosen bodies +
+  callout text for number / size / description.
+- The design-helper app has NOTHING to do with the drawing work (user) - don't bring it in.
 
 ## 5. What failed and why (don't retry)
-- Hidden edges: changing `FilePreferences.DVShowHiddenEdgesInOrthographicViews` doesn't reach API-made views;
-  setting `ShowHiddenEdges` once (it reads a stale False) does nothing; `DisplayType = 0` works but shows hidden
-  construction bodies. Working recipe: read DVLines2d, toggle ShowHiddenEdges AND ShowEdgesHiddenByOtherParts,
-  Update, twice (G56).
-- Dimensions: AddDistanceBetweenObjects measures along the larger pick-point offset (a depth came out vertical,
-  85.75 instead of 34.9 mm); setting MeasurementAxisDirection blindly made width 0. Fix = level picks + value
-  check + flip (G57).
-- `Dimension.Constraint = True` (driving) is ignored on model-view dimensions: they stay driven. Not settable.
-- Round-off on `Dimension.Style` changes only that dimension (checked), so the user's style is safe.
+- Nothing failed this session. Known from before: G55-G57 (layout, hidden edges, dimension pick points).
 
 ## 6. Next step
-1. User: `/mcp` reconnect (or a new panel chat) to load 0.14.0; rebuild + reinstall the add-in when convenient
-   (only changes the panel title).
-2. User: optionally delete the old installer .exe files on the GitHub Releases page (built from pre-scrub code);
-   GitHub Support can purge unreferenced old commits if needed.
-3. User: pick which drawing ideas to build (proposed: tools + a DE `drawings` skill for the workflow):
-   check_drawing (read-only checklist), views with bodies hidden (doors / drawers removed, back / left),
-   add_section_view, title-block fill (needs a rule: may the server write properties on drafts it created?),
-   stone page, relayout_views. Recommended first: check_drawing + views with hidden bodies.
-4. Claude: then brainstorm -> spec -> plan -> build, live-test on a real part, and test the untested paths
-   (saved Teamcenter drawing under the grant, offline scratch drawing).
+1. User: answer the pending question - OK to run the throwaway SPIKE on the open PARTNO drawing (add a section
+   view + a detail view on sheet 1, read back, delete them; look for a per-view body hide in the live view's
+   properties; if none, try a part display configuration). Never save; the draft is dirty with user changes.
+2. Claude: decide body-only views: B = per-view hide in the draft (preferred, part untouched) if it exists, else
+   A = named display configuration written into the part (saved into TC when the user saves - tell the user).
+3. Claude: write the VIEWS design doc (`dev/docs/specs/2026-12-0x-drawing-views-design.md`, placeholders only),
+   builder check, user approval -> superpowers:writing-plans -> build -> live test on the open document.
+4. Then sub-project 2 (information) brainstorm, then 3 (reorganize + DE drawings skill).
