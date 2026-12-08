@@ -1,0 +1,66 @@
+"""new_drawing / add_drawing_views logic that runs without Solid Edge (fake COM objects)."""
+from types import SimpleNamespace
+
+import pytest
+
+from solid_edge_mcp.se import draft
+
+
+class Coll:
+    def __init__(self, *objs):
+        self._o = list(objs)
+
+    @property
+    def Count(self):
+        return len(self._o)
+
+    def Item(self, i):
+        return self._o[i - 1]
+
+
+def _part(folder, name="A100.par"):
+    return SimpleNamespace(Name=name, Path=str(folder), FullName=str(folder / name), Type=1)
+
+
+def _draft(name, links=()):
+    return SimpleNamespace(Name=name, Path="", FullName=name, Type=2,
+                           ModelLinks=Coll(*[SimpleNamespace(FileName=f) for f in links]))
+
+
+def test_existing_drawing_open_draft_links_part(tmp_path):
+    part = _part(tmp_path)
+    app = SimpleNamespace(Documents=Coll(part, _draft("Draft1", [part.FullName.upper()])))
+    assert draft.existing_drawing(app, part) == {"source": "open", "document": "Draft1"}
+
+
+def test_existing_drawing_file_beside_part(tmp_path):
+    part = _part(tmp_path)
+    (tmp_path / "A100.dft").write_text("x")
+    app = SimpleNamespace(Documents=Coll(part, _draft("Draft1", [str(tmp_path / "other.par")])))
+    assert draft.existing_drawing(app, part) == {"source": "file", "path": str(tmp_path / "A100.dft")}
+
+
+def test_no_existing_drawing(tmp_path):
+    part = _part(tmp_path)
+    app = SimpleNamespace(Documents=Coll(part))
+    assert draft.existing_drawing(app, part) is None
+
+
+def test_new_drawing_refuses_unsaved_part():
+    part = SimpleNamespace(Name="Part4", Path="", FullName="Part4", Type=1)
+    with pytest.raises(ValueError, match="Save the part first"):
+        draft.new_drawing(SimpleNamespace(Documents=Coll(part)), part, "Draft.dft")
+
+
+def test_new_drawing_refuses_non_part(tmp_path):
+    asm = SimpleNamespace(Name="A.asm", Path=str(tmp_path), FullName=str(tmp_path / "A.asm"), Type=3)
+    with pytest.raises(ValueError, match="part"):
+        draft.new_drawing(SimpleNamespace(Documents=Coll(asm)), asm, "Draft.dft")
+
+
+def test_new_drawing_reports_existing_without_creating(tmp_path):
+    part = _part(tmp_path)
+    (tmp_path / "A100.dft").write_text("x")
+    app = SimpleNamespace(Documents=Coll(part))   # no Documents.Add: creating would raise AttributeError
+    out = draft.new_drawing(app, part, "Draft.dft")
+    assert out["created"] is False and out["existing_drawing"]["source"] == "file"
