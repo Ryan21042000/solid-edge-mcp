@@ -182,6 +182,15 @@ Hard bans found in Phase 0:
   **FULL REGRESSION 0.11.0, 2026-12-07 (in-process): unit 67 pass; ONLINE 9 tests 109/109 (live_online 27, units 3,
   move_faces 12, replace_face 12, selection 9, stretch 10, subdivision 15, surfacing 8, union 13) + stdio smoke (76
   tools); OFFLINE 31 tests 313/315 - only the 2 obsolete live_fit_view "already fitted" checks fail (AUTO_FIT off).**
+  **0.12.0 2026-12-08 (speed plan, `docs/specs/2026-12-08-speed-and-sketch-panels-design.md`): 76 tools; every
+  write result carries `bodies_now` (no list_bodies between edits); add_panel(s) = sketch + extrude, the Box
+  command is never used (G54). Tool loading: keep tool search (all tools up front / alwaysLoad cost +40-100 %).
+  Measure with `scripts/measure_chat.py` (results `docs/specs/2026-12-08-speed-measurements.md`): build prompt
+  0.72 -> 0.44 USD; the rest is Claude's thinking. DE side (uncommitted, backups beside the workspace): casegoods
+  split into core + references, few-calls build rule, core 22.5 -> 16.4 KB, fixes.md without check_changes.
+  REGRESSION 2026-12-08 (in-process): unit 75; ONLINE 10 tests all pass except live_online 28/29 (an unsaved
+  measurement part was open = environment) + stdio 76 tools; OFFLINE 33 tests all pass except the 2 obsolete
+  live_fit_view checks. NOT YET LOADED: new panel chat / /mcp reconnect. Exe not rebuilt (last 0.11.1).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12

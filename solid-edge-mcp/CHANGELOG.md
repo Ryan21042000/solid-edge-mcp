@@ -2,6 +2,18 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.12.0 - 2026-12-08
+76 tools (speed plan 2026-12-08: `dev/docs/specs/2026-12-08-speed-and-sketch-panels-design.md`).
+- Every write result carries `bodies_now`: each body's box (min x y z, max x y z) after the write, in the call's
+  units (mm / in), taken from the change-detection snapshot the write makes anyway (no extra Solid Edge calls).
+  build_steps adds it once at the end (not per step). Over 60 bodies it says to call list_bodies. The instructions
+  and list_bodies say list_bodies isn't needed between your own edits. live_bodies_now 6/6 online.
+- add_panel / add_panels build each panel as a sketch on the top plane + a finite extrude; the Box command
+  (`Models.AddBox*`) is no longer used (gotchas G54). Same arguments, same result fields; boxes are exact.
+- Dev: `dev/scripts/measure_chat.py` (panel-like chat timing), `dev/scripts/tool_sizes.py` (tool definition
+  sizes). Decision: keep the client's tool search (loading all tools up front cost +40-100 %).
+  Unit tests 75 pass.
+
 ## 0.11.1 - 2026-12-07
 - Works with Solid Edge 2025 as well as 2026 (the test device has 2025). New `core/se_install.py` finds the
   install from HKLM `SOFTWARE\Siemens\Solid Edge\Version NNN\CurrentVersion` (InstallPath / InstallDir /
