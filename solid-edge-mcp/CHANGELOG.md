@@ -2,6 +2,11 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.13.1 - 2026-12-08
+- `add_drawing_views` lays the views out neatly: the spare room is spread evenly (margins = gaps between columns
+  and rows, never below 25 mm; a tight page keeps 25 mm gaps with the group centred); top and dimetric share the
+  second row's baseline, a column dimetric is centred on the page height. live_drawing 8/8 online.
+
 ## 0.13.0 - 2026-12-08
 78 tools (drawing tools: `dev/docs/specs/2026-12-08-drawing-tools-design.md`).
 - `new_drawing`: a draft for a saved part that has none, part linked (read only). Existing = an open draft linking

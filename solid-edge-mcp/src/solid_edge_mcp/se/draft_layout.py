@@ -125,23 +125,55 @@ def plan_views(size_mm: tuple[float, float, float], area: Box, views: list[str],
         scale = fit_scale(max(corner, column))
     s = scale
     fw, fh = W * s + border, H * s + border
-    fx0, fy0 = ax0, ay0
-    centers: dict[str, tuple[float, float]] = {"front": (fx0 + fw / 2, fy0 + fh / 2)}
-    if "top" in want:
-        centers["top"] = (fx0 + fw / 2, fy0 + fh + gap + (D * s + border) / 2)
-    if "right" in want:
-        centers["right"] = (fx0 + fw + gap + (D * s + border) / 2, fy0 + fh / 2)
+    rw, th = D * s + border, D * s + border
     s_d = None
-    if has_dim:
+    if has_dim:   # dimetric scale from the room left by the packed orthographic block
         if in_column:
-            cx0 = fx0 + fw + gap + ((D * s + border + gap) if d_right else 0.0)
-            cy0 = ay0
+            cw = aw - fw - gap - ((rw + gap) if d_right else 0.0)
+            ch = ah
         else:
-            cx0, cy0 = fx0 + fw + gap, fy0 + fh + gap
-        cw, ch = ax1 - cx0, ay1 - cy0
+            cw, ch = aw - fw - gap, ah - fh - gap
         s_d = min(s, fit_scale(min((cw - border) / dw, (ch - border) / dh)))
-        centers["dimetric"] = (cx0 + cw / 2, cy0 + ch / 2)
+    dmw, dmh = dw * (s_d or 0) + border, dh * (s_d or 0) + border
+
+    # neat: spread the spare room evenly (margins = gaps between columns / rows, never below `gap`)
+    if in_column:
+        cols = [fw] + ([rw] if d_right else []) + [dmw]
+        row2 = th if d_top else 0.0
+    else:
+        col2 = max(rw if d_right else 0.0, dmw if has_dim else 0.0)
+        cols = [fw] + ([col2] if col2 else [])
+        row2 = max(th if d_top else 0.0, dmh if has_dim else 0.0)
+    xs = _spread(cols, ax0, ax1, gap)
+    rows = [fh] + ([row2] if row2 else [])
+    ys = _spread(rows, ay0, ay1, gap)
+    fx0, fy0 = xs[0], ys[0]
+    row2_y0 = ys[1] if len(ys) > 1 else fy0 + fh + gap
+    centers: dict[str, tuple[float, float]] = {"front": (fx0 + fw / 2, fy0 + fh / 2)}
+    if "top" in want:   # bottom of the second row, right above the front
+        centers["top"] = (fx0 + fw / 2, row2_y0 + th / 2)
+    if "right" in want:   # left of the second column, beside the front
+        centers["right"] = (xs[1] + rw / 2, fy0 + fh / 2)
+    if has_dim:
+        if in_column:     # own column, centred on the page height (the block left of it is centred too)
+            centers["dimetric"] = (xs[-1] + dmw / 2, (ay0 + ay1) / 2)
+        else:             # corner: above the right view, bottom in line with the top view
+            centers["dimetric"] = (xs[1] + dmw / 2, row2_y0 + dmh / 2)
     return {"scale": s, "dimetric_scale": s_d, "centers": centers}
+
+
+def _spread(sizes: list[float], lo: float, hi: float, gap: float) -> list[float]:
+    """Start of each item along one axis, with equal room before, between and after them; the room between
+    is never below `gap` (then the margins take what is left, centring the group)."""
+    spare = hi - lo - sum(sizes)
+    n = len(sizes)
+    between = max(gap, spare / (n + 1)) if n > 1 else 0.0
+    margin = max(0.0, (spare - (n - 1) * between) / 2)
+    out, pos = [], lo + margin
+    for size in sizes:
+        out.append(pos)
+        pos += size + between
+    return out
 
 
 def view_sizes(size_mm: tuple[float, float, float], plan: dict, border: float = BORDER) -> dict[str, tuple[float, float]]:

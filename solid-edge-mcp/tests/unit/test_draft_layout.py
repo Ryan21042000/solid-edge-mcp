@@ -101,3 +101,48 @@ def test_tall_panel_puts_dimetric_in_a_column_and_fills_the_page():   # PARTNO l
     boxes = L.view_boxes(size, p)
     assert boxes["dimetric"][0] > boxes["right"][2]            # beside the right view, not above it
     assert all(_inside(b, area) for b in boxes.values()) and not L.overlaps(list(boxes.values()))
+
+
+def _spans(boxes, axis):
+    """Merged extents of the boxes along axis 0 (x) or 1 (y), sorted: one entry per column / row."""
+    spans = sorted((b[axis], b[axis + 2]) for b in boxes)
+    merged = [list(spans[0])]
+    for lo, hi in spans[1:]:
+        if lo < merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    return merged
+
+
+def _even(spans, lo, hi):
+    """Even spacing, or (tight page) the minimum gap between views with the group centred."""
+    gaps = [spans[0][0] - lo] + [b[0] - a[1] for a, b in zip(spans, spans[1:])] + [hi - spans[-1][1]]
+    even = max(gaps) - min(gaps) < 0.5
+    tight = abs(gaps[0] - gaps[-1]) < 0.5 and all(abs(g - L.GAP) < 0.01 for g in gaps[1:-1])
+    return even or tight, gaps
+
+
+@pytest.mark.parametrize("size,area", [(NIGHTSTAND, TEMPLATE_AREA), ((762.0, 34.9, 1676.4), (10.0, 10.0, 345.5, 224.0)),
+                                       ((5000, 900, 800), TEMPLATE_AREA), ((300, 300, 300), TEMPLATE_AREA)])
+def test_views_are_spread_evenly_across_the_area(size, area):   # user 2026-12-08: "nice and neat"
+    p = L.plan_views(size, area, ["top", "front", "right", "dimetric"])
+    boxes = L.view_boxes(size, p)
+    ok, gaps = _even(_spans(list(boxes.values()), 0), area[0], area[2])
+    assert ok, f"columns not evenly spaced: {gaps}"
+    rows = [boxes["front"], boxes["top"]]
+    if boxes["dimetric"][0] < boxes["right"][2]:          # corner dimetric shares the top row
+        rows.append(boxes["dimetric"])
+    ok, gaps = _even(_spans(rows, 1), area[1], area[3])
+    assert ok, f"rows not evenly spaced: {gaps}"
+    assert boxes["top"][1] - boxes["front"][3] >= L.GAP - 0.01      # never closer than the dimension room
+    assert boxes["right"][0] - boxes["front"][2] >= L.GAP - 0.01
+
+
+def test_views_neat_alignment():
+    size = (762.0, 34.9, 1676.4)
+    area = (10.0, 10.0, 345.5, 224.0)
+    p = L.plan_views(size, area, ["top", "front", "right", "dimetric"])
+    c = p["centers"]
+    assert c["top"][0] == pytest.approx(c["front"][0]) and c["right"][1] == pytest.approx(c["front"][1])
+    assert c["dimetric"][1] == pytest.approx((area[1] + area[3]) / 2)   # column dimetric centred on the page
