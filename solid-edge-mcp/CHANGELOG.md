@@ -2,6 +2,15 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.14.0 - 2026-12-08
+79 tools.
+- `add_drawing_dimensions`: overall width + height on the front view, depth on the right view (else the top
+  view), between the outermost edges, `offset_mm` outside the view; `style`, `text_scale`, `round_off` ("1/64",
+  "0.01") per call (round-off set on these dimensions only); no duplicates on a second call. Dimensions on model
+  views stay driven (G57).
+- `add_drawing_views`: hidden edges off by default (`hidden_edges=true` shows them), whatever the template says
+  (G56); the dimetric moves halfway from its slot toward the free area's top-right corner.
+
 ## 0.13.1 - 2026-12-08
 - `add_drawing_views` lays the views out neatly: the spare room is spread evenly (margins = gaps between columns
   and rows, never below 25 mm; a tight page keeps 25 mm gaps with the group centred); top and dimetric share the

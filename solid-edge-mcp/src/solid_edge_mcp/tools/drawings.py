@@ -1,10 +1,12 @@
-"""Drawing tools (2026-12-08): new_drawing (a draft for a part that has none) and add_drawing_views."""
+"""Drawing tools (2026-12-08): new_drawing (a draft for a part that has none), add_drawing_views,
+add_drawing_dimensions (overall sizes on the standard views)."""
 from __future__ import annotations
 
 from typing import Any
 
 from ..app import WRITE, _require_type, _scratch_doc, _write, mcp
 from ..se import draft as se_draft
+from ..se import draft_dims
 from ..se.session import DRAFT_TYPES, resolve_document
 from .info import list_templates
 
@@ -53,3 +55,25 @@ async def add_drawing_views(draft: str, views: list[str] | None = None, scale: s
         return se_draft.add_views(app, doc, views or ["top", "front", "right", "dimetric"], scale, model,
                                   area_mm, sheet, hidden_edges)
     return await _write(job, "add_drawing_views", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_drawing_dimensions(draft: str, sheet: str | None = None, style: str | None = None,
+                                 text_scale: float | None = None, round_off: str | None = None,
+                                 offset_mm: float = 10.0) -> dict:
+    """Overall dimensions on a draft's standard views (after add_drawing_views): WIDTH above and HEIGHT right of
+    the FRONT view, DEPTH above the RIGHT view (else right of the TOP view), each between the view's outermost
+    edges, offset_mm outside the view. style = a dimension style of the draft (e.g. the user's standard; the
+    draft's active style is put back afterwards), text_scale (e.g. 1.5), round_off ("1/64", "1/16", "0.01" ...)
+    set on these dimensions only (the draft's styles are not changed). Returns each value (mm, in) and its text.
+    A dimension whose value is already on the sheet is skipped. Dimensions on model views are driven (Solid Edge
+    does not allow driving ones there). Same permissions as add_drawing_views; the draft is never saved."""
+    args = {"document": draft, "sheet": sheet, "style": style, "text_scale": text_scale, "round_off": round_off,
+            "offset_mm": offset_mm}
+
+    def job(app: Any) -> dict:
+        doc = _scratch_doc(app, draft)
+        _require_type(doc, DRAFT_TYPES, "add_drawing_dimensions needs a drawing (.dft)")
+        return draft_dims.add_overall(app, doc, se_draft._sheet(doc, sheet), style, text_scale, round_off,
+                                      offset_mm)
+    return await _write(job, "add_drawing_dimensions", args)

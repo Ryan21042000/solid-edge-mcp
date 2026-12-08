@@ -27,7 +27,7 @@ async def call(tool: str, **args):
     return json.loads(texts[-1]) if texts else None
 
 
-async def main(part: str, template: str, close_draft: str | None) -> None:
+async def main(part: str, template: str, close_draft: str | None, dim: dict) -> None:
     worker.start()
     if close_draft:
         def close(app):
@@ -63,6 +63,22 @@ async def main(part: str, template: str, close_draft: str | None) -> None:
     except ToolError as e:
         check("second add refused (views in the way)", "already has views" in str(e), e)
 
+    dims = await call("add_drawing_dimensions", draft=draft, **dim)
+    print(json.dumps(dims, indent=1))
+    d = dims.get("dimensions", {})
+    W, D, H = views["model_size_mm"]
+    check("3 overall dimensions", set(d) == {"width", "height", "depth"}, dims)
+    check("values = model size", all(abs(d[n]["value_mm"] - v) < 0.2 for n, v in
+                                     (("width", W), ("height", H), ("depth", D)) if n in d), d)
+    check("placed outside the views", all(x.get("placed_outside_view") for x in d.values()), d)
+    if dim.get("style"):
+        check("style applied", all(x.get("style") == dim["style"] for x in d.values()), d)
+    if dim.get("text_scale"):
+        check("text scale applied", all(abs((x.get("text_scale") or 0) - dim["text_scale"]) < 1e-6
+                                        for x in d.values()), d)
+    again = await call("add_drawing_dimensions", draft=draft, **dim)
+    check("second call adds no duplicates", not again.get("dimensions") and len(again.get("skipped", {})) == 3, again)
+
     passed = sum(ok for _, ok, _ in results)
     print(f"\n{passed}/{len(results)} passed; draft left open for the user: {draft}")
     worker.stop()
@@ -70,6 +86,9 @@ async def main(part: str, template: str, close_draft: str | None) -> None:
 
 if __name__ == "__main__":
     flags = sys.argv[1:]
-    cd = flags[flags.index("--close-draft") + 1] if "--close-draft" in flags else None
-    pos = [a for i, a in enumerate(flags) if not a.startswith("--") and (i == 0 or flags[i - 1] != "--close-draft")]
-    asyncio.run(main(pos[0], pos[1], cd))
+    opt = {f: flags[flags.index(f) + 1] for f in ("--close-draft", "--dim-style", "--text-scale", "--round-off")
+           if f in flags}
+    pos = [a for i, a in enumerate(flags) if not a.startswith("--") and (i == 0 or flags[i - 1] not in opt)]
+    dim = {k: v for k, v in (("style", opt.get("--dim-style")), ("round_off", opt.get("--round-off")),
+                             ("text_scale", float(opt["--text-scale"]) if "--text-scale" in opt else None)) if v}
+    asyncio.run(main(pos[0], pos[1], opt.get("--close-draft"), dim))

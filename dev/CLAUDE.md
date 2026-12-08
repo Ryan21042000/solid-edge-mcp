@@ -204,6 +204,12 @@ Hard bans found in Phase 0:
   scales; free area beside the title block and clear of tables, G55). Default template CompanyDraft = the user's
   workspace rule (DE), not the server. live_drawing 8/8 ONLINE; unit 108; stdio 78. NOT YET: grant path on a
   saved TC drawing, offline run; NOT YET LOADED (/mcp reconnect / new panel chat).**
+  **0.14.0 2026-12-08 (user: "organize the views nice and neat", hidden edges off, "put on some dimensions"):
+  79 tools = + add_drawing_dimensions (overall W / H on the front, D on the right / top view; style, text_scale,
+  round_off per call - the user's standard style / 1.5 / 1/64 lives in DE, not the server; dims on model views
+  stay DRIVEN, G57). add_drawing_views: spare room spread evenly (0.13.1), dimetric nudged halfway to the top-right
+  corner, hidden edges OFF by default (hidden_edges option; G56: both member flags toggled, twice). live_drawing
+  14/14 ONLINE; unit 124. NOT YET LOADED.**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
@@ -232,8 +238,8 @@ Hard bans found in Phase 0:
 
 Cancelled / dropped (don't build or propose): tilted-box add_panel angle, per-body properties, batch export,
 tapped holes / threads, extrude thin-wall option, ordered/hybrid parts, BlueSurf 3+ sections, Extend surface
-(API limit), Thinwalls.Add with open faces (crashes SE), a part_copy tool / Teamcenter library search (user 2026-12-04: the user pulls standard parts in with Part Copy, the server only places them; G51), drawing-dimension tools (user 2026-12-04; the spike stays in G52 only; drawing CREATION + standard views came
-back 2026-12-08 as new_drawing / add_drawing_views). On hold: read-only Teamcenter queries.
+(API limit), Thinwalls.Add with open faces (crashes SE), a part_copy tool / Teamcenter library search (user 2026-12-04: the user pulls standard parts in with Part Copy, the server only places them; G51), drawing DETAIL-dimension tools (user 2026-12-04; G52; drawing CREATION + standard views came back 2026-12-08
+as new_drawing / add_drawing_views, OVERALL dimensions as add_drawing_dimensions on the user's request). On hold: read-only Teamcenter queries.
 
 ## mcp 2.x notes (installed 2.3.0)
 

@@ -950,3 +950,28 @@ the pending body (G19).
 - Folded views (`AddByFold`) follow the front's scale; `SetOrigin` moves by box centre (G18). A tall thin part
   (762 x 35 x 1676) fits best with the dimetric in its own column right of the right view (1:11 vs 1:18).
 - Not yet live-tested: add_drawing_views on a SAVED checked-out Teamcenter drawing (grant path), offline scratch.
+
+## G56. Hidden edges on API drawing views: toggle BOTH member flags, TWICE ([LIVE], 2026-12-08, ONLINE, tall multi-body panel)
+`explore/draft_hidden_probe.py`, `draft_prefs_probe.py`, `draft_hidden_debug.py`, `draft_hidden_twojobs.py`.
+- The company draft template's `FilePreferences.DVShowHiddenEdgesInOrthographicViews` = True: views made with AddPartView /
+  AddByFold draw hidden edges dashed, yet every `ModelMember.ShowHiddenEdges` (and `ShowEdgesHiddenByOtherParts`)
+  READS False (DisplayType 3 = undefined). Changing the preference does not reach existing views (also not with
+  Update); restoring it afterwards does not bring the edges back either.
+- In a multi-body part most dashes are edges hidden by OTHER BODIES: `ShowEdgesHiddenByOtherParts` matters too.
+- What works (`se/draft.py set_hidden_edges`): read `DVLines2d.Count` (computes the view), then for every member
+  set each flag to the opposite and back, `Update()`, and do the whole round TWICE - one round in the job that
+  made the views leaves them unchanged (a second round, or a later job, works). Front view 69 -> 40 lines.
+- `DisplayType = 0` (show) also removes them but shows the part's hidden construction bodies: don't.
+- The Update also makes the dimetric's `Shading = True` show (it looked unshaded before an Update).
+
+## G57. Overall drawing dimensions: level picks, check the value, per-dimension round-off ([LIVE], 2026-12-08)
+`explore/draft_overall_dims_spike.py`, `draft_style_probe.py`; tool add_drawing_dimensions (se/draft_dims.py).
+- `AddDistanceBetweenObjects` between two parallel view lines measures along the LARGER offset between the two
+  pick points (a short clip line lower down -> a vertical 85.75 mm instead of 34.9 mm) and a new dimension may
+  keep the previous one's `MeasurementAxisDirection`. Fix: pick both points level (`level_picks`), compare
+  `Value` with the line distance / view scale, flip `MeasurementAxisDirection` when it differs.
+- Style: `DraftDocument.DimensionStyles.Active` (string) = the style new dimensions take; put the user's back.
+  `Dimension.TextScale` (1.5) per dimension. Round-off via `Dimension.Style.RoundOffType` (2 = fraction) +
+  `PrimaryFractionRoundOff` (7 = 1/64; 1/2..1/64 = 2..7) changes THAT dimension only (ANSImm style unchanged).
+- `Dimension.Constraint = True` (driving) is ignored on dimensions to model-view edges: they stay driven.
+- Text: `GetDisplayData()` -> `GetTextCount` / `GetTextAtIndex` ("30", "1 3/8").

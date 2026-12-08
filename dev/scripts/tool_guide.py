@@ -79,6 +79,7 @@ KIND = {
     "show_bodies": VIEW, "show_dimensions": VIEW, "show_sketches": VIEW, "rotate_view": VIEW,
     "allow_editing": FILE, "close_scratch": FILE, "export": FILE, "save_scratch": FILE, "set_file_property": FILE,
     "save_hole_setting": SETTINGS, "new_part": PART, "new_drawing": FILE, "add_drawing_views": FILE,
+    "add_drawing_dimensions": FILE,
 }
 WHERE = {
     "rotate_view": "Both - any open part / assembly (camera only)",
@@ -89,6 +90,7 @@ WHERE = {
     "save_hole_setting": "Both - writes the server's own hole_settings.json (Solid Edge untouched)",
     "new_drawing": "Both - online: kept unsaved in memory; offline: saved at once in the scratch folder",
     "add_drawing_views": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
+    "add_drawing_dimensions": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "list_hole_settings": "Both", "list_surfaces": "Both - curves / surfaces made in this server session",
 }
 
@@ -194,6 +196,13 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "sheet, scale (e.g. 1:7.4), each view's box on the sheet, outside_area",
         "\"Add the standard views.\"",
         "add_drawing_views(draft=\"Draft3\")"),
+    "add_drawing_dimensions": (
+        "Adds the overall width and height to the front view and the depth to the right (or top) view, in the "
+        "dimension style, text scale and round-off you give; skips dimensions already on the sheet.",
+        "Right after add_drawing_views. Detail dimensions, sections and notes stay your hand work.",
+        "each dimension's value (mm, in), its text, style and text scale; skipped / missing ones",
+        "\"Put the overall dimensions on.\"",
+        "add_drawing_dimensions(draft=\"Draft3\", style=\"Standard\", text_scale=1.5, round_off=\"1/64\")"),
     "list_templates": (
         "Lists Solid Edge template files for the current mode: the Teamcenter-stored templates when online, the "
         "local template folder when offline; filter by part / assembly / draft / sheet metal.",
@@ -906,6 +915,11 @@ P: dict[str, str] = {
     "model": "Which linked part, when the drawing links several (file name).",
     "area_mm": "Override the free area: [x0, y0, x1, y1] in sheet mm.",
     "sheet": "Sheet name (default: the active sheet).",
+    "hidden_edges": "true = draw hidden (dashed) edges; false (default) = without them.",
+    "style": "Dimension style of the drawing (e.g. the company style); default = the drawing's active style.",
+    "text_scale": "Dimension text scale (e.g. 1.5); default = the style's.",
+    "round_off": "Dimension round-off: \"1/64\", \"1/16\" ... or \"0.01\"; default = the style's.",
+    "offset_mm": "Distance of the dimension line from the view (sheet mm, default 10).",
     "save": "true = save before closing; false (default) = discard changes.",
     "filter_text": "Only presets whose name contains this text.",
     "note": "Free note stored with the preset.",
@@ -968,7 +982,8 @@ WORKFLOWS = [
     ("Edit a Teamcenter part", "open + check out the part -> ask for the change -> allow_editing -> edit tools -> "
      "you save / check in", "Your request is the yes; it lasts until Solid Edge closes (all parts, all chats)."),
     ("Finish (offline scratch)", "show_sketches(false) -> save_scratch and / or export -> close_scratch", ""),
-    ("Start a drawing", "new_drawing(template) -> add_drawing_views(draft)", "Then dimension it by hand."),
+    ("Start a drawing", "new_drawing(template) -> add_drawing_views(draft) -> add_drawing_dimensions(draft)",
+     "Then add detail dimensions by hand."),
     ("Drawings, assemblies, properties (read)", "get_draft_info, list_occurrences, get_file_properties, "
      "get_mass_properties, list_variables", "Read only: safe on Teamcenter files."),
 ]

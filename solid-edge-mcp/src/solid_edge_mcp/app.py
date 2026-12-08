@@ -83,8 +83,10 @@ come from the user or the client's skills, not from the server.
     to write tools (the name or path new_part returned). A refusal says which environment allows the action.
 - Drawings: new_drawing(document=<saved part>, template) creates a draft for a part that has none (it reports
   an existing one instead), then add_drawing_views(draft) places top / front / right + a shaded dimetric scaled
-  to fit the page. Same environment rules as parts (online: the draft stays unsaved; a saved checked-out
-  drawing only after allow_editing). Dimensions, sections and notes stay the user's.
+  to fit the page (hidden edges off unless hidden_edges=true); add_drawing_dimensions(draft, style, text_scale,
+  round_off) adds the overall width / height / depth. Same environment rules as parts (online: the draft stays
+  unsaved; a saved checked-out drawing only after allow_editing). Detail dimensions, sections and notes stay
+  the user's.
 - Parts are SYNCHRONOUS and MULTI-BODY. Workflow (like Add Body, type the name, create geometry):
     new_part(template) -> add_body("A") -> add_panel(x, y, z, width, depth, height)
                        -> add_body("B") -> sketch_* + extrude(mode="add")  (or revolve / loft / sweep / builders)

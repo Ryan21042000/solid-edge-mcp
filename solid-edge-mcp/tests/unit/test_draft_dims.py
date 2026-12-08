@@ -1,0 +1,49 @@
+"""Overall drawing dimensions: logic without Solid Edge (round-off codes, outermost view edges)."""
+import pytest
+
+from solid_edge_mcp.se import draft_dims as D
+
+
+def test_round_off_fraction_codes():   # DimFractionRoundOffTypeConstants: 1 -> 1 ... 1/64 -> 7
+    assert D.round_off_code("1/64") == ("fraction", 7)
+    assert D.round_off_code("1/16") == ("fraction", 5)
+    assert D.round_off_code("1") == ("fraction", 1)
+
+
+def test_round_off_decimal_places():
+    assert D.round_off_code("0.01") == ("decimal", 2)
+    assert D.round_off_code("0.5") == ("decimal", 1)
+
+
+def test_round_off_rejects_nonsense():
+    for bad in ("1/3", "abc", "1/128"):
+        with pytest.raises(ValueError):
+            D.round_off_code(bad)
+
+
+def test_outer_edges_pick_extreme_and_longest():
+    segs = [("L", 0, 0, 0, 100), ("Lshort", 0, 40, 0, 60), ("R", 50, 0, 50, 100), ("inner", 10, 5, 10, 95),
+            ("B", 0, 0, 50, 0), ("T", 0, 100, 50, 100), ("diag", 0, 0, 50, 100)]
+    e = D.outer_edges(segs)
+    assert e["left"][0] == "L" and e["right"][0] == "R" and e["bottom"][0] == "B" and e["top"][0] == "T"
+
+
+def test_outer_edges_missing_side_is_none():
+    e = D.outer_edges([("B", 0, 0, 50, 0), ("T", 0, 100, 50, 100)])
+    assert e["left"] is None and e["right"] is None and e["top"][0] == "T"
+
+
+def test_level_picks_on_overlap_for_vertical_lines():   # live right view: tall left line, short clip line
+    a = ("L", 177.51, 20.36, 177.51, 172.76)
+    b = ("R", 180.69, 164.96, 180.69, 162.66)
+    pa, pb, dist = D.level_picks(a, b)
+    assert pa == pytest.approx((177.51, 164.96)) and pb == pytest.approx((180.69, 164.96))
+    assert dist == pytest.approx(3.18)
+
+
+def test_level_picks_horizontal_lines_use_right_end():
+    a = ("B", 55.94, 20.36, 125.22, 20.36)
+    b = ("T", 125.22, 172.76, 55.94, 172.76)
+    pa, pb, dist = D.level_picks(a, b)
+    assert pa == pytest.approx((125.22, 20.36)) and pb == pytest.approx((125.22, 172.76))
+    assert dist == pytest.approx(152.4)

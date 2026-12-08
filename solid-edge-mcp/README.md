@@ -192,7 +192,8 @@ To let Claude edit one of your own files, Save As a copy into `C:\SE_MCP_Scratch
 |---|---|
 | `get_draft_info` | working sheets, views (type, orientation, scale, up-to-date), model links, out-of-date list. Safe on Teamcenter drawings |
 | `new_drawing` | a draft for a SAVED part that has none (an open draft linking it or a same-name .dft beside it counts as existing); part linked. Online unsaved, offline in scratch |
-| `add_drawing_views` | top / front / right (third angle) + shaded dimetric, scaled to fit the free area beside the title block and clear of tables; refuses if views are in the way |
+| `add_drawing_views` | top / front / right (third angle) + shaded dimetric, scaled to fit the free area beside the title block and clear of tables, spread evenly; hidden edges off unless `hidden_edges=true`; refuses if views are in the way |
+| `add_drawing_dimensions` | overall width / height (front view) and depth (right or top view) with the given style, text scale and round-off; skips ones already there |
 
 Dimensions, sections, details and notes stay manual.
 
