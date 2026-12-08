@@ -1,7 +1,7 @@
 # Solid Edge MCP Server
 
 Local stdio MCP server (Python, FastMCP) that drives Siemens Solid Edge 2026 through COM for the Claude desktop app.
-Full plan and phases: `../SOLID EDGE MCP PLAN.md`. API study: `docs/object_model.md`, `docs/gotchas.md`
+API study: `docs/object_model.md`, `docs/gotchas.md`
 (paths in this file are relative to `dev/` unless they start with `solid-edge-mcp/`).
 
 ## Project layout (restructured 2026-11-30; backup `c:\RYAN\SE MCP backup 2026-11-30 pre-restructure.zip`)

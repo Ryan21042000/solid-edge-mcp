@@ -27,7 +27,6 @@ Two parts:
 | `solid-edge-mcp/` | The server: `src/solid_edge_mcp/`, unit + live tests, its own [README](solid-edge-mcp/README.md) (tool reference) and [CHANGELOG](solid-edge-mcp/CHANGELOG.md) |
 | `addin/` | The chat panel add-in: `SeChatAddIn/` (C# + `ui/chat.html`), `register.ps1` / `unregister.ps1` |
 | `dev/` | Development material, not needed to run anything: docs, API spikes, scripts (details below) |
-| `SOLID EDGE MCP PLAN.md` | The original plan and phases |
 | `CLAUDE.md`, `dev/CLAUDE.md` | Working notes and rules for Claude Code when developing in this repo (written for the original laptop; adjust paths) |
 
 ## Requirements
