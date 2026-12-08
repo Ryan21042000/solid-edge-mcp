@@ -1,73 +1,81 @@
-# Handoff: SE MCP server, Solid Edge 2025 support, installers (as of 2026-12-08)
+# Handoff: speed work, sketch panels, skill split, drawing libraries in the exe (as of 2026-12-08)
 
 ## 1. The goal
-Keep building the generic Solid Edge MCP server (tools only) and its chat panel add-in for design work in
-`C:\RYAN\Design Engineer`. Make it installable on other PCs, starting with a test device that runs **Solid Edge
-2025**. The server is still under construction: never call it done or ready.
+"Push the limit of this server to the max" (user). Agreed order:
+1. Speed: tool search, skill reading, list_bodies round trips - DONE.
+2. Panels by sketch + extrude instead of the Box command - DONE.
+3. Drafting - ON HOLD, the user will describe the scope ("I'll talk about it later").
+4. Assemblies + deeper Teamcenter - LAST; needs a safety-rule review first.
+Seating / sofas on hold. The server stays generic (tools only) and is still under construction: never call it done.
 
 ## 2. Current state
-- **Server 0.11.1** (code on disk; this PC's chats still load the dev venv copy). It has 76 tools and 71 passing
-  unit tests. It finds the Solid Edge version from the registry: it picks the newest installed version, and
-  `SE_MCP_SE_VERSION=2025` overrides that choice.
-- **Two install routes, both tested on this PC:**
-  - `Install.cmd`: double-click it. It opens a workspace folder picker and asks about the panel (y/N). It installs
-    Python 3.11.9 if Python is missing, then sets up the venv, runs the tests and writes `.mcp.json`.
-  - `dist\SolidEdgeMCP-Setup-0.11.1.exe` (21 MB, built by `installer\build_exe.ps1`): it bundles a private offline
-    Python. It installs per user, has a workspace page and an optional chat panel task, and takes ~12 s silently.
-    Over stdio the server lists 76 tools. The user clicked through the wizard ("it installed fine"), and it has
-    since been uninstalled. Uninstalling left the user's own panel registration alone.
-- **Untested:**
-  - Solid Edge 2025 itself (the test device);
-  - the exe's chat panel task;
-  - a real PC with no Python at all;
-  - the `install_warning` in get_session_info when the registry version and the running Solid Edge differ.
-- **Git:** main, last commit 2213093 (pushed), tree clean apart from untracked generated files (`build\`,
-  `dist\`, `installer\python-*`).
+- **Server 0.12.0** (code on disk, 76 tools, 75 unit tests). Every write result carries `bodies_now`;
+  add_panel(s) = sketch + extrude (G54). NOT YET LOADED in this workspace (`/mcp` reconnect) - panel chats load it
+  on a new chat.
+- **Regression 2026-12-08, all pass** except known items: ONLINE 10 tests (live_online 28/29: an unsaved
+  measurement part was open = environment), OFFLINE 33 tests (2 obsolete live_fit_view checks, AUTO_FIT off),
+  stdio smoke 76 tools.
+- **Exe** `dist\SolidEdgeMCP-Setup-0.12.0.exe` (38.1 MB) on GitHub pre-release v0.12.0 (replaced once today: the
+  first upload, 21 MB, had no drawing libraries). Private Python carries pypdfium2 5.15.0 / pillow 12.2.0 /
+  numpy 2.4.6 for the user's drawing scripts. NOT installed anywhere from the exe yet.
+- **This PC's installed copy** (`%LOCALAPPDATA%\Programs\Solid Edge MCP`): the three libraries copied in by hand;
+  drawing_read.py output identical to the system Python; server there reports 0.12.0 / 76 tools.
+- **Chat panel add-in** unchanged at 0.9.2 (its start screen shows the PANEL version, not the server's).
+- **Design Engineer** (casegoods skill): split + few-calls rule + shorter core + learning rule + relative paths.
+  Untested in a real panel chat: whether Claude actually writes a lesson into the skill when corrected.
+- **Git:** SE MCP main, last commit 6ca707a, pushed (auto-push hook). Design Engineer (local only, no remote):
+  a01c22b; the user's own uncommitted changes there (seating, redline deleted, `.knowledge`, `skills-off/`) were
+  left alone on purpose.
 
 ## 3. Files involved
-- `solid-edge-mcp/src/solid_edge_mcp/core/se_install.py`: finds the installed Solid Edge versions in the registry
-  and picks one. It gives the install, Program and Preferences folders.
-- The modules that use it:
-  - `core/safety.py`: the version key and the SEEC cache (it tries every installed version);
-  - `core/util.py`: `SE_PROGRAM`;
-  - `se/templates.py`: the local Template folder;
-  - `se/hole_settings.py`: `Custom.XML`;
-  - `se/session.py`: `install` and `install_warning`.
-- `tests/unit/test_se_install.py`: 4 tests.
-- `Install.cmd` calls `installer/setup.ps1` (`-Workspace -AddIn -SkipTests -Ask -LogFile`). setup.ps1 switches to
-  bundled mode when `<root>\python\python.exe` exists: in that mode it only runs a self-check.
-- `installer/SolidEdgeMCP.iss` is the Inno Setup script: workspace page, chatpanel task, Solid Edge running checks,
-  and an uninstall gated on the task. `installer/build_exe.ps1` builds the exe: unit tests, the embeddable Python,
-  `pip --target`, the panel build, then ISCC.
-- `INSTALL.md` (exe section plus Install.cmd steps), `README.md`, `solid-edge-mcp/README.md`, `CHANGELOG.md`
-  (0.11.1), `.gitattributes` (CRLF for .cmd).
+- `solid-edge-mcp/src/solid_edge_mcp/se/watch.py`: `remember()` returns the snapshot; `shape_bodies_now()`
+  (mm / in, cap 60 bodies). `app.py` `_write` adds `bodies_now`; `tools/batch.py` adds it once per build_steps.
+- `solid-edge-mcp/src/solid_edge_mcp/se/part.py` `add_panel`: ring of 4 corners -> profile on the top plane at z
+  -> `AddFiniteExtrudedProtrusion`.
+- `solid-edge-mcp/tests/live/live_bodies_now.py` (6 checks; passes CompanyPart template in both environments).
+- `installer/build_exe.ps1`: now also pip-installs the drawing libraries and checks they import.
+- `dev/scripts/measure_chat.py` (panel-like chat timing), `dev/scripts/tool_sizes.py` (tool text sizes).
+- `dev/docs/specs/2026-12-08-speed-and-sketch-panels-design.md` (design), `dev/docs/plans/2026-12-08-speed-and-sketch-panels.md`
+  (plan), `dev/docs/specs/2026-12-08-speed-measurements.md` (every run + readings).
+- `C:\RYAN\Design Engineer\.claude\skills\casegoods\SKILL.md` (core, 17.6 KB) + `references/` (`fixes.md`,
+  `construction.md`, `reading-drawings.md`). Design Engineer `CLAUDE.md`: knowledge-base sync rule.
+- Backups beside Design Engineer: `... backup 2026-12-08 pre-skill-split`, `pre-core-shorten`, `pre-learning-rule`.
 
 ## 4. What changed (this session)
-- Solid Edge 2025 support: no hard-coded 226 / `C:\Solid Edge 2026` paths left in the server. Docs say
-  2025 or 2026.
-- Install.cmd with a folder picker. setup.ps1 moved into `installer\`.
-- An Inno Setup exe, first with a downloaded Python and then with a private offline Python. The server runs as
-  `python.exe -s -m solid_edge_mcp`.
-- `addin/unregister.ps1` now cleans every `Version *` key.
-- Imperial demo prompts (a nightstand and a credenza) were given in chat only. By the user's request they are not
-  in any doc.
+- Server 0.12.0: bodies_now; sketch panels; CHANGELOG, version, tool guide, dev/CLAUDE.md status.
+- Casegoods skill: core + references split (option A: company standards stay in the core); ONE add_panels + ONE
+  build_steps per build, no per-body progress; wording pass 22.5 -> 16.4 KB with four contradictions settled;
+  fixes.md: no check_changes before an edit; "Keep this skill learning" (when / where / how, dated rules, "Skill
+  updated" line, "For the knowledge base" hand-off); paths via `<workspace>` / the skill's Base directory;
+  drawing scripts run with `%LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I`.
+- Measurements: build prompt 0.72 -> 0.43-0.44 USD, 39 s -> 33-37 s, 4 SE calls; edit prompt 4 calls / 0.62 USD.
+  The remaining time is Claude's thinking (~16 s before the first SE call).
+- Releases: v0.11.1 (for the colleague), v0.12.0 (exe with drawing libraries).
+- Memories: close my own unsaved test parts online without saving (per doc, never saved / TC files);
+  no hardcoded workspace paths.
 
 ## 5. What failed and why (don't retry)
-- **Embeddable Python without `-s`** loads the user's `%APPDATA%\Python\Python311` packages. Always pass `-s`.
-- **Uninstalling without the `chatpanel` task gate** unregistered the user's own dev panel. Keep the
-  `Tasks: chatpanel` gating.
-- PowerShell 5.1 `Set-Content` adds a BOM. Use the Edit tool or WriteAllText.
-- `git add` with an old, moved path fails the whole add. Commit a892b61 only got the rename; pushed history is not
-  rewritten (92069c1 holds the rest).
-- `python -` without stdin hangs the shell.
+- **`ENABLE_TOOL_SEARCH=false`** (all tools up front): ~2x cost. **`.mcp.json` `"alwaysLoad": true`**: +40-70 %
+  cost. Tool search stays; `.mcp.json` restored.
+- **measure_chat.py with `BUN_INSPECT` inherited** from the IDE shell: the CLI dies at once (debugger port in use).
+  The script pops it.
+- **A single measurement run**: cold prompt cache doubles cost and adds ~13 s (run `short-core` discarded); runs
+  swing +-4 s. Compare several runs.
+- **The shorter core pointing clearly at fixes.md** surfaced an old "check_changes before a fix" rule (edit got
+  slower) - fixed in fixes.md; watch for other stale rules in references when the core changes.
+- **live_bodies_now online with template=None**: online new_part without a template only lists templates.
+- **GitHub release body via shell quoting** -> "Problems parsing JSON": write JSON to a file, `--data-binary @file`;
+  parse API answers with Python, not grep.
+- Online the server refuses close_scratch (by design); close test parts with per-document `doc.Close(False)`,
+  never `Documents.Close()`.
 
 ## 6. Next step
-1. User: on the Solid Edge 2025 test device, run `SolidEdgeMCP-Setup-0.11.1.exe`. Pick the real workspace and
-   tick the chat panel if wanted. Then in a chat, run get_session_info and check that `install` shows version 225
-   with no `install_warning`.
-2. User: report any failure along with `%LOCALAPPDATA%\Programs\Solid Edge MCP\install.log`. Claude fixes the
-   problem, rebuilds with `installer\build_exe.ps1` and commits.
-3. Claude, after a good 2025 run: note the result in dev/CLAUDE.md (the installer's "not yet tested" list) and
-   bump the version for the next exe.
-4. On this PC, if the exe is reinstalled: don't pick `C:\RYAN\Design Engineer` as the workspace, and leave the
-   panel unticked (both would replace the dev setup).
+1. User: `/mcp` reconnect here (or a new panel chat) to load 0.12.0; try a real casegoods request in the panel and
+   correct something, to see the skill write a dated lesson + "Skill updated" line.
+2. User: give the colleague the v0.12.0 exe (repo is private: access or send the file). When reinstalling on this
+   PC, don't pick `C:\RYAN\Design Engineer` as the workspace and leave the panel unticked (it would replace the dev
+   setup / `.mcp.json`).
+3. User: describe the drafting scope; Claude then brainstorms -> design -> plan before any code.
+4. Later, Claude with the user: assemblies + deeper Teamcenter, starting with a safety-rule review.
+5. Later (when seating resumes): add shapely to the exe bundle and point the seating skill at the bundled Python.
+6. Still open from before: Solid Edge 2025 test device run (`install` = 225, no `install_warning`).
