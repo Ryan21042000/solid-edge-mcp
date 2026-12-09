@@ -232,7 +232,18 @@ def _result(doc: Any, sh: Any, v: Any, placed: dict, **extra: Any) -> dict:
     return {"draft": str(doc.Name) if not safe(lambda: doc.Path) else doc.FullName, "sheet": str(sh.Name),
             "view": str(v.Name), "caption": safe(lambda: v.CaptionDisplayedTextPrimary) or None,
             "scale": L.scale_text(safe(lambda: float(v.ScaleFactor))),
-            "box_mm": [round(x, 1) for x in _box(v)], "moved": placed.get("moved", []), **extra}
+            "box_mm": [round(x, 1) for x in _box(v)],
+            "outline_mm": [round(x, 1) for x in safe(lambda: outline_size_mm(v), (0.0, 0.0))],
+            "moved": placed.get("moved", []), **extra}
+
+
+def delete_cutting_plane(doc: Any, cp: Any) -> None:
+    """A CuttingPlane has no Delete (G58): select it alone and delete the selection (the user's selection is
+    cleared)."""
+    ss = doc.SelectSet
+    ss.RemoveAll()
+    ss.Add(cp)
+    ss.Delete()
 
 
 def _check_at(v: Any, at: float | None, axis: int, f: float, units: str, what: str) -> float | None:
@@ -298,7 +309,7 @@ def add_section(app: Any, doc: Any, view: str, cut: str = "vertical", at: float 
         except Exception:
             if sv is not None:
                 safe(lambda: sv.Delete())
-            safe(lambda: cp.Delete())
+            safe(lambda: delete_cutting_plane(doc, cp))
             raise
     return _result(doc, tgt, sv, placed, source_view=str(src.Name), source_sheet=str(sh.Name),
                    cut=cut, cut_line_mm=[round(c, 1) for c in line], looking_side=safe(lambda: int(cp.ViewSide)))

@@ -240,3 +240,33 @@ def test_component_unknown_body_refused_before_a_sheet_is_added(tmp_path):
     app = SimpleNamespace(Documents=Coll(part))
     with pytest.raises(ValueError, match=r"\['CASE', 'STONE'\]"):
         V.add_component(app, doc, ["MARBLE"])
+
+
+# ---- cutting planes have no Delete: removed through the selection set (G58) -----------------------------------
+class FakeSelectSet:
+    def __init__(self):
+        self.items, self.deleted = [], []
+
+    def RemoveAll(self):
+        self.items = []
+
+    def Add(self, o):
+        self.items.append(o)
+
+    def Delete(self):
+        self.deleted += self.items
+        self.items = []
+
+
+def test_delete_cutting_plane_goes_through_the_selection_set():
+    ss, cp = FakeSelectSet(), object()
+    V.delete_cutting_plane(SimpleNamespace(SelectSet=ss), cp)
+    assert ss.deleted == [cp] and ss.items == []
+
+
+def test_result_reports_the_visible_outline_size():
+    v = View()
+    v.CaptionDisplayedTextPrimary = "SECTION A-A"
+    v.Range = lambda: (0.0, 0.0, 0.1, 0.1)
+    out = V._result(SimpleNamespace(Name="D.dft", Path=""), _sheet("S"), v, {})
+    assert out["outline_mm"] == [1000.0, 600.0]
