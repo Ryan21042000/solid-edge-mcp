@@ -88,6 +88,10 @@ SE MCP/
    **User decision 2026-12-08 (server 0.13.0, "I grant you the permission to execute on TC saved files"): DRAWINGS
    follow the same rules** - never-saved drafts are writable; saved checked-out Teamcenter drawings under the same
    allow_editing grant (add_drawing_views). Never saved / checked in / revised.
+   **User decisions 2026-12-09 (drawing tools round 3, list OK'd): (a) set_drawing_properties may write a
+   drawing's properties IN MEMORY while ONLINE (set_file_property stays refused online); (b) place_block may READ
+   a block library .dft, Teamcenter's local cached copy included (file only read, mtime unchanged). Detail
+   dimensions (add_dimension / edit_dimension) are back in scope (the 12/4 cancel is lifted by the OK'd list).**
 4. Every tool that changes geometry or properties logs tool name, args, document path and timestamp to `<data>\logs\actions.log`.
 5. If unsure whether a call modifies data, treat it as a write and ask the user.
 

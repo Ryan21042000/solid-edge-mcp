@@ -86,7 +86,8 @@ tool list waiting for the user's OK). Server still under construction: never cal
 2. User: if any bodies were hidden in PARTNO before 14:18 today, check they are still hidden (see 4).
 3. Claude (when the user asks): OFFLINE regression for 0.16 / 0.17 (live_delete_body, live_cut_miss,
    live_capture_display run in both environments).
-4. User: answer the drawing-tools questions from the previous handoff: (a) OK the proposed tool list
+4. DONE 2026-12-09: the user OK'd the list and said yes to (b) and (c) below; Claude is building them.
+   Was: answer the drawing-tools questions from the previous handoff: (a) OK the proposed tool list
    (get_draft_info extension, add_drawing_view, edit_drawing_view, add_dimension, edit_dimension,
    add_annotation, add_center_lines, place_block, draw_2d, edit_sheets, set_table_cells,
    set_drawing_properties, move / delete_drawing_items, capture_drawing); (b) set_drawing_properties may write
