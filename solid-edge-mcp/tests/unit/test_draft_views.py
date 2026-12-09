@@ -161,3 +161,33 @@ def test_apply_moves_failure_puts_every_view_back():
         V.apply_moves({"a": a, "b": b}, {"a": ((0.0, 0.0, 62.7, 37.7), 0.5), "b": ((70.0, 0.0, 132.7, 37.7), 0.5)})
     assert a.GetOrigin() == pytest.approx((0.2, 0.1)) and a.ScaleFactor == pytest.approx(0.1)
     assert b.ScaleFactor == pytest.approx(0.1)
+
+
+# ---- add_section: arguments checked before anything is created -------------------------------------------------
+class NoCut:
+    def Add(self):
+        raise AssertionError("a cutting plane was created")
+
+
+def _section_doc():
+    v = View()
+    v.CuttingPlanes = NoCut()
+    return _doc(_sheet("MAIN", [v])), v
+
+
+def test_section_at_outside_outline_refused_before_any_change():
+    doc, _ = _section_doc()     # outline 1000 x 600 mm (model)
+    with pytest.raises(ValueError, match="1000"):
+        V.add_section(None, doc, "front", cut="vertical", at=1200)
+
+
+def test_section_at_in_inches_checked_in_inches():
+    doc, _ = _section_doc()
+    with pytest.raises(ValueError, match="23.6"):          # 600 mm = 23.6 in
+        V.add_section(None, doc, "front", cut="horizontal", at=30, units="in")
+
+
+def test_section_bad_cut_word_refused():
+    doc, _ = _section_doc()
+    with pytest.raises(ValueError, match="vertical"):
+        V.add_section(None, doc, "front", cut="slanted")

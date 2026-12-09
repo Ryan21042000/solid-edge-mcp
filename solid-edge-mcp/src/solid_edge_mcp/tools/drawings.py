@@ -104,3 +104,25 @@ async def set_view_bodies(draft: str, view: str, only: list[str] | None = None, 
         out.update(sheet=str(sh.Name), box_mm=[round(x, 1) for x in se_draft._box_mm(v)])
         return out
     return await _write(job, "set_view_bodies", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_section_view(draft: str, view: str, cut: str = "vertical", at: float | None = None,
+                           flip: bool = False, target_sheet: str | None = None, place_mm: list[float] | None = None,
+                           scale: str | float | None = None, sheet: str | None = None, units: str = "mm") -> dict:
+    """Section view through an existing drawing view (Solid Edge letters it, e.g. "SECTION A-A"). view = its name
+    (get_draft_info) or orientation ("front", "top", "right" ...); sheet = where to look. cut = "vertical" or
+    "horizontal" line across the view; at = its position in MODEL units (mm, or units="in") from the left
+    (vertical) / bottom (horizontal) of the outline of the bodies shown in that view; default the middle.
+    flip=true looks the other way. Placed beside the source on the same sheet, in free room - other views slide
+    over (and only if still needed shrink) to make room, every move is reported in `moved`; target_sheet = put it
+    on another working sheet (a new name adds a sheet with the same background); place_mm=[x, y] = its centre on
+    the sheet. scale overrides ("1:8"). Bodies hidden in the source stay hidden; hidden edges off. Same
+    permissions as add_drawing_views; the draft is never saved. Next: add_detail_view on it if needed."""
+    args = {"document": draft, "view": view, "cut": cut, "at": at, "flip": flip, "target_sheet": target_sheet,
+            "place_mm": place_mm, "scale": scale, "sheet": sheet, "units": units}
+
+    def job(app: Any) -> dict:
+        return dv.add_section(app, _draft_doc(app, draft, "add_section_view"), view, cut, at, flip, target_sheet,
+                              place_mm, scale, sheet, units)
+    return await _write(job, "add_section_view", args)

@@ -225,3 +225,80 @@ def place_new_view(sh: Any, new: Any, near_mm: tuple[float, float], place_mm: li
     moved = apply_moves(others, plan["moves"]) if plan["moves"] else []
     _center_on(new, *plan["center"])
     return {"moved": moved, "shrink": plan["shrink"]}
+
+
+# ---- results ----------------------------------------------------------------------------------------------------
+def _result(doc: Any, sh: Any, v: Any, placed: dict, **extra: Any) -> dict:
+    return {"draft": str(doc.Name) if not safe(lambda: doc.Path) else doc.FullName, "sheet": str(sh.Name),
+            "view": str(v.Name), "caption": safe(lambda: v.CaptionDisplayedTextPrimary) or None,
+            "scale": L.scale_text(safe(lambda: float(v.ScaleFactor))),
+            "box_mm": [round(x, 1) for x in _box(v)], "moved": placed.get("moved", []), **extra}
+
+
+def _check_at(v: Any, at: float | None, axis: int, f: float, units: str, what: str) -> float | None:
+    """`at` (user units, from the visible outline's left / bottom) -> model mm; refused outside the outline."""
+    if at is None:
+        return None
+    size = outline_size_mm(v)[axis]
+    mm = float(at) * f
+    if not 0 < mm < size:
+        raise ValueError(f"{what} {at:g} {units} is outside the view's outline (0..{size / f:.1f} {units}, "
+                         "measured from its left / bottom).")
+    return mm
+
+
+# ---- add_section_view -------------------------------------------------------------------------------------------
+_STANDARD_SECTION = 0   # DraftSectionViewType seDraftSectionViewTypeStandard
+
+
+def add_section(app: Any, doc: Any, view: str, cut: str = "vertical", at: float | None = None, flip: bool = False,
+                target_sheet_name: str | None = None, place_mm: list[float] | None = None,
+                scale: str | float | None = None, sheet: str | None = None, units: str = "mm") -> dict:
+    """Section view through `view`: a cut line across its visible outline, `at` from the left (vertical cut) /
+    bottom (horizontal cut), default the middle; placed beside the source or on `target_sheet_name`."""
+    from . import draft
+    from ..core.safety import quiet_alerts
+    f = unit_factor(units)
+    if cut not in ("vertical", "horizontal"):
+        raise ValueError(f"cut must be 'vertical' or 'horizontal', got {cut!r}.")
+    sh, src = find_view(doc, view, sheet)
+    at_mm = _check_at(src, at, 0 if cut == "vertical" else 1, f, units, "Cut position")
+    new_scale = L.parse_scale(scale) if scale is not None else None
+    outline = visible_outline_mm(src)
+    k = float(src.ScaleFactor)
+    line = L.cut_line(outline, cut, None if at_mm is None else at_mm * k)
+    tgt = target_sheet(doc, target_sheet_name, sh)
+    shown = [n for n, m in body_members(src).items() if safe(lambda: bool(m.DisplayPart))]
+    with quiet_alerts(app):
+        cp = src.CuttingPlanes.Add()
+        sv = None
+        try:
+            cp.Profile.Lines2d.AddBy2Points(*(c / 1000 for c in line))
+            if flip:
+                side = safe(lambda: int(cp.ViewSide), 1)
+                cp.ViewSide = 2 if side == 1 else 1
+            sv = cp.CreateView(_STANDARD_SECTION)
+            if new_scale:
+                sv.ScaleFactor = new_scale
+            if tgt is not sh:
+                sv.Sheet = tgt
+            sv.Update()
+            if set(shown) != set(n for n, m in body_members(sv).items() if safe(lambda: bool(m.DisplayPart))):
+                set_bodies(sv, only=shown)
+            draft.set_hidden_edges(sv, False)
+            sb, ob = _box(sv), _box(src)
+            if tgt is not sh:
+                a = draft.sheet_area(tgt)
+                near = ((a[0] + a[2]) / 2, (a[1] + a[3]) / 2)
+            elif cut == "vertical":
+                near = (ob[2] + L.GAP + (sb[2] - sb[0]) / 2, (ob[1] + ob[3]) / 2)
+            else:
+                near = ((ob[0] + ob[2]) / 2, ob[3] + L.GAP + (sb[3] - sb[1]) / 2)
+            placed = place_new_view(tgt, sv, near, place_mm)
+        except Exception:
+            if sv is not None:
+                safe(lambda: sv.Delete())
+            safe(lambda: cp.Delete())
+            raise
+    return _result(doc, tgt, sv, placed, source_view=str(src.Name), source_sheet=str(sh.Name),
+                   cut=cut, cut_line_mm=[round(c, 1) for c in line], looking_side=safe(lambda: int(cp.ViewSide)))

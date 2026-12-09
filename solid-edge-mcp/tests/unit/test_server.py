@@ -19,8 +19,8 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 80
-    assert {"new_drawing", "add_drawing_views", "set_view_bodies"} <= set(_tools())
+    assert len(_tools()) == 81
+    assert {"new_drawing", "add_drawing_views", "set_view_bodies", "add_section_view"} <= set(_tools())
 
 
 def test_every_tool_documented():
