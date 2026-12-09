@@ -191,3 +191,34 @@ def test_section_bad_cut_word_refused():
     doc, _ = _section_doc()
     with pytest.raises(ValueError, match="vertical"):
         V.add_section(None, doc, "front", cut="slanted")
+
+
+# ---- add_detail: arguments checked before anything is created --------------------------------------------------
+class NoDetail(Coll):
+    def AddDetailView(self, *a):
+        raise AssertionError("a detail view was created")
+
+
+def _detail_doc():
+    v = View()
+    return SimpleNamespace(Name="D.dft", Sheets=Coll(s := SimpleNamespace(Name="MAIN", SectionType=0,
+                                                                          DrawingViews=NoDetail(v))),
+                           ActiveSheet=s), v
+
+
+def test_detail_centre_outside_outline_refused():
+    doc, _ = _detail_doc()
+    with pytest.raises(ValueError, match="600"):
+        V.add_detail(None, doc, "front", at=[100, 700], radius=50)
+
+
+def test_detail_radius_must_be_positive():
+    doc, _ = _detail_doc()
+    with pytest.raises(ValueError, match="radius"):
+        V.add_detail(None, doc, "front", at=[100, 100], radius=0)
+
+
+def test_detail_default_scale_is_four_times_the_source():
+    assert V.detail_scale(0.1, None) == pytest.approx(0.4)
+    assert V.detail_scale(1 / 11, None) == pytest.approx(1 / 2.8)
+    assert V.detail_scale(0.1, "1:2") == 0.5

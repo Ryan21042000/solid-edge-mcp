@@ -126,3 +126,25 @@ async def add_section_view(draft: str, view: str, cut: str = "vertical", at: flo
         return dv.add_section(app, _draft_doc(app, draft, "add_section_view"), view, cut, at, flip, target_sheet,
                               place_mm, scale, sheet, units)
     return await _write(job, "add_section_view", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_detail_view(draft: str, view: str, at: list[float], radius: float, scale: str | float | None = None,
+                          target_sheet: str | None = None, place_mm: list[float] | None = None,
+                          sheet: str | None = None, units: str = "mm") -> dict:
+    """Enlarged detail view of a circular area of an existing drawing view (Solid Edge letters it, e.g.
+    "DETAIL B"). view = its name (get_draft_info) or orientation ("front" ...), also a section view; sheet = where
+    to look. at = [x, y] the circle's centre in MODEL units (mm, or units="in") from the left / bottom of the
+    outline of the bodies shown in that view; radius in model units. scale = the detail's scale ("1:2"); default
+    4x the source view's scale. Placed in free room near the circle; if there is none the other views slide over
+    first and, only if still needed, shrink (never below half their scale) - every move is reported in `moved`;
+    nothing changes when even that can't make room (then use target_sheet). target_sheet = another working sheet
+    (a new name adds one); place_mm=[x, y] = its centre on the sheet. Hidden edges off. Same permissions as
+    add_drawing_views; the draft is never saved."""
+    args = {"document": draft, "view": view, "at": at, "radius": radius, "scale": scale,
+            "target_sheet": target_sheet, "place_mm": place_mm, "sheet": sheet, "units": units}
+
+    def job(app: Any) -> dict:
+        return dv.add_detail(app, _draft_doc(app, draft, "add_detail_view"), view, at, radius, scale, target_sheet,
+                             place_mm, sheet, units)
+    return await _write(job, "add_detail_view", args)

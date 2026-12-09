@@ -302,3 +302,56 @@ def add_section(app: Any, doc: Any, view: str, cut: str = "vertical", at: float 
             raise
     return _result(doc, tgt, sv, placed, source_view=str(src.Name), source_sheet=str(sh.Name),
                    cut=cut, cut_line_mm=[round(c, 1) for c in line], looking_side=safe(lambda: int(cp.ViewSide)))
+
+
+# ---- add_detail_view --------------------------------------------------------------------------------------------
+DETAIL_ENLARGE = 4.0   # default detail scale = 4x its source view's (my call, spec 2026-12-09)
+
+
+def detail_scale(source_scale: float, scale: str | float | None) -> float:
+    return L.parse_scale(scale) if scale is not None else L.fit_scale(source_scale * DETAIL_ENLARGE)
+
+
+def add_detail(app: Any, doc: Any, view: str, at: list[float], radius: float, scale: str | float | None = None,
+               target_sheet_name: str | None = None, place_mm: list[float] | None = None, sheet: str | None = None,
+               units: str = "mm") -> dict:
+    """Detail view of a circle on `view`: centre `at` = [x, y] model units from the left / bottom of the visible
+    outline, `radius` model units. Placed in free room near the source (other views slide, then shrink, if
+    needed) or on `target_sheet_name`."""
+    from . import draft
+    from ..core.safety import quiet_alerts
+    f = unit_factor(units)
+    if not at or len(at) != 2:
+        raise ValueError("at = [x, y], the detail circle's centre in model units from the view outline's left / bottom.")
+    if not radius or float(radius) <= 0:
+        raise ValueError(f"radius must be positive, got {radius!r}.")
+    sh, src = find_view(doc, view, sheet)
+    x_mm = _check_at(src, at[0], 0, f, units, "Detail centre x")
+    y_mm = _check_at(src, at[1], 1, f, units, "Detail centre y")
+    k = float(src.ScaleFactor)
+    s = detail_scale(k, scale)
+    cx, cy = model_to_sheet(src, (x_mm, y_mm))
+    r = float(radius) * f * k
+    tgt = target_sheet(doc, target_sheet_name, sh)
+    with quiet_alerts(app):
+        dv = sh.DrawingViews.AddDetailView(src, cx / 1000, cy / 1000, r / 1000, s, cx / 1000, cy / 1000, False)
+        try:
+            if tgt is not sh:
+                dv.Sheet = tgt
+            dv.Update()
+            draft.set_hidden_edges(dv, False)
+            if tgt is not sh:
+                a = draft.sheet_area(tgt)
+                near = ((a[0] + a[2]) / 2, (a[1] + a[3]) / 2)
+            else:
+                near = (cx, cy)
+            placed = place_new_view(tgt, dv, near, place_mm)
+            if scale is None and placed.get("shrink", 1.0) < 1.0:   # the source shrank: default scale follows it
+                c = _box(dv)
+                dv.ScaleFactor = detail_scale(float(src.ScaleFactor), None)
+                _center_on(dv, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2)
+        except Exception:
+            safe(lambda: dv.Delete())
+            raise
+    return _result(doc, tgt, dv, placed, source_view=str(src.Name), source_sheet=str(sh.Name),
+                   circle_on_source_mm={"center": [round(cx, 1), round(cy, 1)], "radius": round(r, 2)})
