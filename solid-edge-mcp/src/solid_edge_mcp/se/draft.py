@@ -51,12 +51,18 @@ def _view_info(v: Any) -> dict:
     }
 
 
-def draft_info(doc: Any, include_background: bool = False) -> dict:
-    """Sheets, views, model links of a draft. Read-only: never calls Update.
+def draft_info(doc: Any, include_background: bool = False, include: list[str] | None = None,
+               units: str = "mm") -> dict:
+    """Sheets, views, model links of a draft; `include` adds dimensions / annotations / blocks / tables / sheets /
+    edges (draft_items). Read-only: never calls Update.
 
     By default only WORKING sheets are listed. Solid Edge also keeps background (title block) sheets,
     a 2D-model sheet and one internal 'DrawingViewSection' sheet per view; those are counted, not listed.
     """
+    from . import draft_items
+    from .design import _factor
+    words = draft_items.check_include(include)
+    f = _factor(units)
     sheets, stale = [], []
     hidden: dict[str, int] = {}
     for sh in items(doc.Sheets):
@@ -86,7 +92,7 @@ def draft_info(doc: Any, include_background: bool = False) -> dict:
     for ml in items(doc.ModelLinks):
         fn = safe(lambda: ml.FileName) or ""
         links.append({"file": fn, "teamcenter": bool(cache and fn and is_under(fn, cache))})
-    return {
+    out = {
         "document": safe(lambda: doc.FullName),
         "sheet_count": len(sheets),
         "sheets_note": "sheet_box_mm is the view's box on the sheet, including a ~6.35 mm border around the geometry.",
@@ -96,6 +102,10 @@ def draft_info(doc: Any, include_background: bool = False) -> dict:
         "out_of_date_views": stale,
         "note": "Read-only: out-of-date views are reported, never updated.",
     }
+    if words:
+        out["units"] = units
+        out.update(draft_items.draft_extras(doc, words, f))
+    return out
 
 
 # ---- new_drawing (write) ----------------------------------------------------------------------------------------
