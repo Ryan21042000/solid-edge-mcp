@@ -124,3 +124,40 @@ def test_target_sheet_existing_same_and_background():
     assert V.target_sheet(doc, "section views", main) is sec
     with pytest.raises(ValueError, match="background"):
         V.target_sheet(doc, "Main Sheet", main)
+
+
+# ---- apply_moves: all or nothing --------------------------------------------------------------------------------
+class Placed:
+    """A view whose box (metres) is centred on its origin, geometry w x h at scale 1, plus the 12.7 mm border."""
+
+    def __init__(self, name, origin, geo=(1.0, 0.5), scale=0.1, fail_on=None):
+        self.Name, self._o, self._geo, self.ScaleFactor, self._fail_on, self.calls = name, origin, geo, scale, fail_on, 0
+
+    def GetOrigin(self):
+        return self._o
+
+    def SetOrigin(self, x, y):
+        self.calls += 1
+        if self._fail_on == self.calls:
+            raise RuntimeError("COM busy")
+        self._o = (x, y)
+
+    def Range(self):
+        w = self._geo[0] * self.ScaleFactor + 0.0127
+        h = self._geo[1] * self.ScaleFactor + 0.0127
+        return (self._o[0] - w / 2, self._o[1] - h / 2, self._o[0] + w / 2, self._o[1] + h / 2)
+
+
+def test_apply_moves_moves_and_rescales():
+    a = Placed("a", (0.2, 0.1))
+    V.apply_moves({"a": a}, {"a": ((100.0, 50.0, 162.7, 87.7), 0.5)})
+    assert a.ScaleFactor == pytest.approx(0.05)
+    assert [round(c * 1000, 3) for c in a.Range()[:2]] == [100.0, 50.0]
+
+
+def test_apply_moves_failure_puts_every_view_back():
+    a, b = Placed("a", (0.2, 0.1)), Placed("b", (0.3, 0.1), fail_on=1)
+    with pytest.raises(RuntimeError):
+        V.apply_moves({"a": a, "b": b}, {"a": ((0.0, 0.0, 62.7, 37.7), 0.5), "b": ((70.0, 0.0, 132.7, 37.7), 0.5)})
+    assert a.GetOrigin() == pytest.approx((0.2, 0.1)) and a.ScaleFactor == pytest.approx(0.1)
+    assert b.ScaleFactor == pytest.approx(0.1)

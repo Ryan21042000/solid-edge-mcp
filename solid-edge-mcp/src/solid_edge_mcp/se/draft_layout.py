@@ -327,3 +327,39 @@ def cut_line(outline: Box, cut: str, at: float | None, overhang: float = 5.0) ->
     if cut == "vertical":
         return (x0 + pos, y0 - overhang, x0 + pos, y1 + overhang)
     return (x0 - overhang, y0 + pos, x1 + overhang, y0 + pos)
+
+
+def plan_room(area: Box, views: dict[str, tuple[Box, bool]], size: tuple[float, float], near: tuple[float, float],
+              scale: float | None = None, gap: float = GAP) -> dict | None:
+    """Where a new `size` view goes, and how existing views move first (user 2026-12-09: slide first, shrink only
+    if it still doesn't fit). views = name -> (box, rescalable). Planned in full before anything is touched.
+    Returns {"center", "shrink" (factor on the rescalable views' scale, 1.0 = none), "moves": name -> (new box,
+    factor)}, only views that change; None when not even half the scale makes room."""
+    boxes = {n: b for n, (b, _) in views.items()}
+    c = find_spot(area, list(boxes.values()), size, near, gap)
+    if c is not None:
+        return {"center": c, "shrink": 1.0, "moves": {}}
+    if boxes:
+        sp = slide_plan(area, boxes, [], size, near, gap)
+        if sp is not None:
+            return {"center": sp["center"], "shrink": 1.0,
+                    "moves": {n: (_shift(b, sp["dx"], sp["dy"]), 1.0) for n, b in boxes.items()}}
+    base = scale or 1.0
+    resc = {n: b for n, (b, r) in views.items() if r}
+    if not resc:
+        return None
+    for s in shrink_steps(base, base / 2):
+        f = s / base
+        scaled = scale_group(resc, (area[0], area[1]), f)
+        combined = {**boxes, **scaled}
+        factor = {n: (f if n in scaled else 1.0) for n in combined}
+        if not overlaps(list(combined.values())):
+            c = find_spot(area, list(combined.values()), size, near, gap)
+            if c is not None:
+                return {"center": c, "shrink": f,
+                        "moves": {n: (b, factor[n]) for n, b in combined.items() if n in scaled}}
+        sp = slide_plan(area, combined, [], size, near, gap)
+        if sp is not None:
+            return {"center": sp["center"], "shrink": f,
+                    "moves": {n: (_shift(b, sp["dx"], sp["dy"]), factor[n]) for n, b in combined.items()}}
+    return None

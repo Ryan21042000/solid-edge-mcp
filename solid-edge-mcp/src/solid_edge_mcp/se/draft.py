@@ -239,6 +239,18 @@ def _table_boxes(sheet: Any) -> list[L.Box]:
     return out
 
 
+def sheet_area(sh: Any) -> L.Box:
+    """Free drawing area of a working sheet (mm): beside the title block (its background's text boxes), clear of
+    the tables and notes on the sheet. Existing views are NOT taken out."""
+    setup = sh.SheetSetup
+    sw, shh = setup.SheetWidth * 1000, setup.SheetHeight * 1000
+    bg = safe(lambda: sh.Background)
+    title = [b for b in (_box_mm(t) for t in (items(bg.TextBoxes) if bg is not None else [])) if _on_sheet(b, sw, shh)]
+    area = L.free_area(sw, shh, title)
+    notes = [b for b in (_box_mm(t) for t in items(sh.TextBoxes)) if _on_sheet(b, sw, shh)]
+    return L.avoid(area, [b for b in _table_boxes(sh) + notes if _on_sheet(b, sw, shh)])
+
+
 def _move_center(v: Any, cx_mm: float, cy_mm: float) -> None:
     """Move a view so its box centre lands on (cx, cy) mm (GetOrigin is only a reference point, G18)."""
     ox, oy = v.GetOrigin()
@@ -276,11 +288,7 @@ def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = 
             raise ValueError("area_mm = [x0, y0, x1, y1] in sheet mm.")
         area = tuple(float(v) for v in area_mm)
     else:
-        bg = safe(lambda: sh.Background)
-        title = [b for b in (_box_mm(t) for t in (items(bg.TextBoxes) if bg is not None else [])) if _on_sheet(b, sw, shh)]
-        area = L.free_area(sw, shh, title)
-        notes = [b for b in (_box_mm(t) for t in items(sh.TextBoxes)) if _on_sheet(b, sw, shh)]
-        area = L.avoid(area, [b for b in _table_boxes(sh) + notes if _on_sheet(b, sw, shh)])
+        area = sheet_area(sh)
     size = _model_size_mm(app, link)
     plan = L.plan_views(size, area, want, L.parse_scale(scale) if scale is not None else None)
     planned = L.view_boxes(size, plan)

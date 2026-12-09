@@ -153,3 +153,75 @@ def set_bodies(v: Any, show: list[str] | None = None, hide: list[str] | None = N
     v.Update()
     return {"view": str(v.Name), "shown": sorted(n for n, s in want.items() if s),
             "hidden": sorted(n for n, s in want.items() if not s)}
+
+
+# ---- making room and placing a new view -------------------------------------------------------------------------
+_RESCALABLE_TYPES = {1, 3, 4, 8, 9}   # principal, auxiliary, section, revolved section, broken (not iso / detail)
+
+
+def rescalable(v: Any) -> bool:
+    """Main model views that shrink together (orthographic part views and sections); details and pictorial views
+    keep their own scale and only slide."""
+    if safe(lambda: int(v.DrawingViewType)) not in _RESCALABLE_TYPES:
+        return False
+    o = safe(lambda: v.ViewOrientation())
+    return not o or not (6 < int(o[-1]) < 100)
+
+
+def _box(v: Any) -> Box:
+    r = v.Range()
+    return (r[0] * 1000, r[1] * 1000, r[2] * 1000, r[3] * 1000)
+
+
+def _center_on(v: Any, cx_mm: float, cy_mm: float) -> None:
+    ox, oy = v.GetOrigin()
+    r = v.Range()
+    v.SetOrigin(ox + cx_mm / 1000 - (r[0] + r[2]) / 2, oy + cy_mm / 1000 - (r[1] + r[3]) / 2)
+
+
+def apply_moves(views: dict[str, Any], moves: dict[str, tuple[Box, float]]) -> list[dict]:
+    """Rescale (factor) and move each view so its box lands on the planned box. All or nothing: if any step fails,
+    every view touched so far gets its old origin and scale back, then the error is raised."""
+    before = {n: (views[n].GetOrigin(), float(views[n].ScaleFactor), _box(views[n])) for n in moves}
+    try:
+        for n, (_, f) in moves.items():
+            if abs(f - 1.0) > 1e-9:
+                views[n].ScaleFactor = before[n][1] * f
+        for _ in range(2):   # twice: moving a parent view can drag the views folded from it
+            for n, (b, _) in moves.items():
+                _center_on(views[n], (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+    except Exception:
+        for n, (o, s, _) in before.items():
+            safe(lambda: setattr(views[n], "ScaleFactor", s))
+            safe(lambda: views[n].SetOrigin(*o))
+        raise
+    return [{"view": n, "from_box_mm": [round(x, 1) for x in before[n][2]],
+             "to_box_mm": [round(x, 1) for x in _box(views[n])],
+             **({"scale_from": L.scale_text(before[n][1]), "scale_to": L.scale_text(float(views[n].ScaleFactor))}
+                if abs(f - 1.0) > 1e-9 else {})}
+            for n, (_, f) in moves.items()]
+
+
+def place_new_view(sh: Any, new: Any, near_mm: tuple[float, float], place_mm: list[float] | None = None) -> dict:
+    """Put a just-created view in free room on its sheet, sliding / shrinking the other views first if needed.
+    Raises ValueError (nothing moved) when there's no room even at half scale."""
+    from .draft import sheet_area
+    if place_mm:
+        if len(place_mm) != 2:
+            raise ValueError("place_mm = [x, y], the view's centre on the sheet in mm.")
+        _center_on(new, float(place_mm[0]), float(place_mm[1]))
+        return {"moved": []}
+    nb = _box(new)
+    size = (nb[2] - nb[0], nb[3] - nb[1])
+    others = {str(v.Name): v for v in items(sh.DrawingViews) if str(v.Name) != str(new.Name)}
+    area = sheet_area(sh)
+    main = [float(v.ScaleFactor) for v in others.values() if rescalable(v)]
+    plan = L.plan_room(area, {n: (_box(v), rescalable(v)) for n, v in others.items()}, size, near_mm,
+                       scale=max(main) if main else None)
+    if plan is None:
+        raise ValueError(f"No room for a {size[0]:.0f} x {size[1]:.0f} mm view on sheet '{sh.Name}', not even with "
+                         "the other views moved and shrunk to half scale. Use another sheet (target_sheet) or a "
+                         "smaller scale.")
+    moved = apply_moves(others, plan["moves"]) if plan["moves"] else []
+    _center_on(new, *plan["center"])
+    return {"moved": moved, "shrink": plan["shrink"]}

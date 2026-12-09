@@ -217,3 +217,32 @@ def test_cut_line_outside_outline_refused():
         L.cut_line((0.0, 0.0, 100.0, 200.0), "horizontal", 250.0)
     with pytest.raises(ValueError, match="vertical"):
         L.cut_line((0.0, 0.0, 100.0, 200.0), "diagonal", None)
+
+
+# ---- plan_room: where the new view goes, and what must move first ----------------------------------------------
+def test_plan_room_direct_fit_moves_nothing():
+    p = L.plan_room(AREA2, {"a": ((0.0, 0.0, 100.0, 100.0), True)}, (50.0, 50.0), (0.0, 0.0))
+    assert p["moves"] == {} and p["center"] is not None
+
+
+def test_plan_room_slides_before_shrinking():
+    views = {n: (b, True) for n, b in GROUP.items()}
+    p = L.plan_room(AREA2, views, (100.0, 100.0), (0.0, 0.0))
+    assert p["shrink"] == 1.0
+    assert p["moves"]["a"][0] == (0.0, 50.0, 80.0, 150.0) and p["moves"]["a"][1] == 1.0
+
+
+def test_plan_room_shrinks_only_rescalable_views_when_sliding_is_not_enough():
+    views = {"main": ((0.0, 0.0, 312.7, 200.0), True), "detail": ((340.0, 140.0, 400.0, 200.0), False)}
+    p = L.plan_room(AREA2, views, (80.0, 100.0), (200.0, 100.0), scale=0.1)
+    assert p is not None and p["shrink"] < 1.0
+    mb = p["moves"]["main"][0]
+    assert mb[2] - mb[0] < 312.7 and p["moves"]["main"][1] == p["shrink"]
+    if "detail" in p["moves"]:
+        db = p["moves"]["detail"][0]
+        assert abs((db[2] - db[0]) - 60.0) < 1e-9 and p["moves"]["detail"][1] == 1.0
+
+
+def test_plan_room_gives_up_below_half_scale():
+    views = {"main": ((0.0, 0.0, 400.0, 200.0), True)}
+    assert L.plan_room(AREA2, views, (390.0, 190.0), (0.0, 0.0), scale=0.1) is None
