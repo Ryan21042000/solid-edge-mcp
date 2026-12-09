@@ -1030,7 +1030,7 @@ with the API and what worked. Traps found:
 - Title block = background callouts with `%{property}` text: setting the DRAFT's property shows at once.
 
 ## G60. FIXED 0.17.0: delete_body leaves the body behind; extrude cut 0x80004003 after user edits ([LIVE], 2026-12-09, ONLINE, saved checked-out part + allow_editing)
-Reported from a casegoods chat (oval 2-tier side table, 3639K16AXX.par, synchronous, bodies built with
+Reported from a casegoods chat (oval 2-tier side table, PARTNO.par, synchronous, bodies built with
 sketch_rectangle + 2 sketch_circle + extrude add/cut per oval; the user had also edited bodies by hand).
 1. delete_body(dry_run=false) on a multi-feature body: reports `deleted_features` but `body_removed: false`,
    `check: MISMATCH`, body still listed. Repeat calls delete fewer features each time and stall: the FIRST
@@ -1094,3 +1094,21 @@ FIX (2026-12-09, spikes `explore/delete_body_spike2..9.py`, `explore/cut_miss_sp
   (capture_drawing, `restored` all true); switching the active sheet back left the other open drawings unchanged.
 - Items placed inside a view live on `view.Sheet` (view space from the visible outline's lower-left): their ids
   are addressed with view= in move / delete.
+
+## G63. Open a Teamcenter file by item / revision ([LIVE], 2026-12-09, ONLINE, spike `explore/tc_open_probe.py`)
+User OK'd approach A ("just open it and nothing else"; latest revision by default, other revisions optional; never
+rely on an existing cache copy). SolidEdgeTCE methods that ran SAFELY: GetTeamCenterMode, GetPDMCachePath,
+DoesTeamCenterFileExists(item, rev) (0.3 s), GetListOfFilesFromTeamcenterServer(item, rev) -> (names, n),
+GetMFKAttributesAndItemTypeForGivenFile(path) -> ('Item', (('item_id', X),)),
+DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", True, False, 2, []) (3-6 s; activity log
+= download only, One Level).
+- **GetAllRevisions(mfk, item_type) with the tuple above CRASHED Solid Edge** (heap corruption 0xc0000374, the
+  user's session lost). Never call it blind. Latest revision instead = DoesTeamCenterFileExists on 1, 2, ... / A, B,
+  ... until two misses (the test item had rev "1" only).
+- The download returns NO file list (pvarListOfFiles -> None). It writes into GetPDMCachePath(); an up-to-date file
+  is NOT rewritten, but its sidecar `<file>.xml` / `.props` IS refreshed: freshness proof = sidecar mtime >=
+  download start.
+- vbReadOnly=True does not make the open read-only, and Documents.Open has no read-only arg. Read-only = global
+  parameter 89 seApplicationGlobalOpenAsReadOnly3DFile (90 = .dft) set True around Documents.Open and restored:
+  doc.ReadOnly True (14 s open after an SE restart). Without it the doc opened ReadOnly=False.
+- IsTeamCenterFileCheckedOut(path) returns 1 (meaning unclear).
