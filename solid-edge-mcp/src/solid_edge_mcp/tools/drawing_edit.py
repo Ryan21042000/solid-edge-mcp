@@ -145,3 +145,43 @@ async def add_center_lines(draft: str, view: str, between: list[dict] | None = N
         return da.add_center_lines(app, _draft_doc(app, draft, "add_center_lines"), view, between, marks, at,
                                    units, sheet)
     return await _write(job, "add_center_lines", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def place_block(draft: str, block: str, library: str | None = None, sheet: str | None = None,
+                      place_mm: list[float] | None = None, view: str | None = None, at: list[float] | None = None,
+                      scale: float = 1.0, rotation_deg: float = 0.0, units: str = "mm") -> dict:
+    """Place ONE block (a symbol / label saved as a block) on a drawing. block = its name in the draft, or in
+    library = a block library drawing (.dft path; Teamcenter's local cached copy is fine): its blocks are imported
+    into the draft, the library file is only read (its modified time is checked). Exactly one placement:
+    place_mm = [x, y] sheet mm, or view + at = [x, y] model units inside that view (it then moves / scales with
+    the view). scale (a label can be large at 1), rotation_deg. An unknown name is refused with the draft's block
+    list. Returns its id (items inside a view: pass view= to move / delete them). Same permissions as
+    add_drawing_views; the draft is never saved."""
+    from ..se import draft_blocks as db
+    args = {"document": draft, "block": block, "library": library, "sheet": sheet, "place_mm": place_mm,
+            "view": view, "at": at, "scale": scale, "rotation_deg": rotation_deg, "units": units}
+
+    def job(app: Any) -> dict:
+        return db.place_block(app, _draft_doc(app, draft, "place_block"), block, library, sheet, place_mm, view, at,
+                              scale, rotation_deg, units)
+    return await _write(job, "place_block", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def draw_2d(draft: str, shapes: list[dict], fill: dict | None = None, sheet: str | None = None,
+                  view: str | None = None, units: str = "mm") -> dict:
+    """Draw 2D geometry on a drawing. shapes = list of {"type": "line" | "rect" | "polyline", "points": [[x, y],
+    ...], "closed": bool (polyline)} or {"type": "circle", "center": [x, y], "radius": r} or {"type": "arc",
+    "center", "start", "end"} (counter-clockwise), each optionally with "style" (a line type of the draft, e.g.
+    "Phantom", "Hidden") and "width" (line width mm). Without view: sheet mm from the sheet's lower-left corner.
+    With view: model units from the left / bottom of the bodies shown there (moves / scales with the view).
+    fill = {"style": <fill style of the draft>, "at": [x, y] inside} fills the closed area the shapes make. All
+    or nothing. Returns the ids made (inside a view: pass view= to move / delete them). Same permissions as
+    add_drawing_views; the draft is never saved."""
+    from ..se import draft_2d as d2
+    args = {"document": draft, "shapes": shapes, "fill": fill, "sheet": sheet, "view": view, "units": units}
+
+    def job(app: Any) -> dict:
+        return d2.draw_2d(app, _draft_doc(app, draft, "draw_2d"), shapes, fill, sheet, view, units)
+    return await _write(job, "draw_2d", args)
