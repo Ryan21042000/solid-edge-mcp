@@ -990,3 +990,8 @@ the pending body (G19).
   Scale = absolute view scale) -> type 5 view, caption "DETAIL B", box right; read back 0 edges before an Update.
 - Cleanup: `view.Delete()` (detail, section, source) removed them and their internal sheets; the draft is left
   DIRTY even though its content is back to the same.
+- ANOTHER SHEET (user: View Properties > General > Sheet): `view.Sheet = <working sheet>` moves a section view
+  there (target DrawingViews 0 -> 1, source loses it; cutting plane stays on the source view; then SetOrigin +
+  Update in the target's coordinates). Reading `view.Sheet` back gives the view's INTERNAL sheet (a number name),
+  not the working sheet: count the working sheets' DrawingViews instead. A detail of that section via
+  `target.DrawingViews.AddDetailView(section, ...)` lands on the target sheet. Spike `explore/views_sheet_spike.py`.

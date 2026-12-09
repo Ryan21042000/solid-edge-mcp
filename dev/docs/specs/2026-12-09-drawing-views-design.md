@@ -71,10 +71,9 @@ offline) and logs to actions.log. The linked part is only read.
   details, below; my call: ONE shared room-finding + slide + shrink step for both tools). `target_sheet` (see
   conventions): placed in that sheet's free area (title block / tables / views avoided, like add_drawing_views). `place_mm=[x, y]` = centre on the
   sheet, overrides. `scale` overrides the scale ("1:8" / 0.125).
-- UNKNOWN, verify first: getting the section view onto ANOTHER sheet. Try in order: a sheet argument/property on
-  the view, `Cut` + `Paste` into the target sheet (clipboard: allowed only if it leaves the user's clipboard as it
-  was - else not used), any `MoveToSheet`-style method in the type library. If none works: section on the source
-  sheet and the tool says so (`target_sheet` refused with the reason) - bring back to the user.
+- Another sheet (user 2026-12-09: View Properties > Sheet; verified live, G58): create on the source sheet,
+  then `view.Sheet = <target working sheet>`, then place in the target's free area. Details of a view on the
+  target sheet: `target.DrawingViews.AddDetailView(...)`.
 - Hatch / edges: as the template sets them, except hidden edges off (same `set_hidden_edges` as 0.14). Bodies
   hidden in the source view are hidden in the section too (verify; set them if not inherited).
 
