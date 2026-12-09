@@ -397,3 +397,39 @@ def test_place_new_view_reports_views_dragged_by_alignment(monkeypatch):
     out = V.place_new_view(sh, new, (300.0, 30.0))
     dragged = [m for m in out["moved"] if m["view"] == "src"]
     assert dragged and "aligned" in dragged[0]["note"]
+
+
+# ---- add_drawing_view / edit_drawing_view (round 3) ----------------------------------------------------------
+def test_orientation_code():
+    assert V.orientation_code("Front") == 4
+    assert V.orientation_code("dimetric") == 17
+    with pytest.raises(ValueError, match="trimetric"):
+        V.orientation_code("sideways")
+
+
+def test_shading_flags():
+    assert V.shading_flags("gray") == (True, True)
+    assert V.shading_flags("color") == (True, False)
+    assert V.shading_flags("off") == (False, False)
+    with pytest.raises(ValueError, match="off.*color.*gray"):
+        V.shading_flags("pink")
+
+
+def test_add_view_args():
+    with pytest.raises(ValueError, match="edge"):
+        V.check_add_args("auxiliary", view="front", orientation=None, edge=None, rect=None)
+    with pytest.raises(ValueError, match="rect"):
+        V.check_add_args("detail_rect", view="front", orientation=None, edge=None, rect=[5, 0, 5, 10])
+    with pytest.raises(ValueError, match="orientation"):
+        V.check_add_args("part", view=None, orientation=None, edge=None, rect=None)
+    with pytest.raises(ValueError, match="part.*auxiliary.*detail_rect"):
+        V.check_add_args("broken", view=None, orientation=None, edge=None, rect=None)
+    V.check_add_args("detail_rect", view="front", orientation=None, edge=None, rect=[0, 0, 5, 10])
+
+
+def test_edit_view_delete_alone():
+    with pytest.raises(ValueError, match="delete"):
+        V.check_edit_args(delete=True, scale="1:4")
+    V.check_edit_args(delete=True)
+    with pytest.raises(ValueError, match="nothing"):
+        V.check_edit_args(delete=False)

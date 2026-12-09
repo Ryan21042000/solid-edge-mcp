@@ -498,3 +498,235 @@ def add_component(app: Any, doc: Any, bodies: list[str], views: list[str] | None
                background=safe(lambda: str(new.Background.Name)),
                note="Component views placed; title / number / size callouts are the user's.")
     return out
+
+
+# ---- add_drawing_view / edit_drawing_view (round 3) -------------------------------------------------------------
+ORIENTATIONS = {"top": 1, "right": 2, "left": 3, "front": 4, "bottom": 5, "back": 6, "iso": 9, "dimetric": 17,
+                "trimetric": 25}
+_PICTORIAL = ("iso", "dimetric", "trimetric")
+SHADING = {"off": (False, False), "color": (True, False), "gray": (True, True)}
+VIEW_KINDS = ("part", "auxiliary", "detail_rect")
+
+
+def orientation_code(word: str | None) -> int:
+    code = ORIENTATIONS.get((word or "").strip().lower())
+    if code is None:
+        raise ValueError(f"orientation {word!r} not known; use one of {', '.join(ORIENTATIONS)}.")
+    return code
+
+
+def shading_flags(word: str) -> tuple[bool, bool]:
+    """'off' / 'color' / 'gray' -> (Shading, ShadingGrayscale)."""
+    flags = SHADING.get((word or "").strip().lower())
+    if flags is None:
+        raise ValueError(f"shading {word!r} not known; use {' / '.join(SHADING)}.")
+    return flags
+
+
+def check_add_args(kind: str, view: str | None, orientation: str | None, edge: dict | None,
+                   rect: list[float] | None) -> None:
+    if kind not in VIEW_KINDS:
+        raise ValueError(f"kind {kind!r} not known; use {' / '.join(VIEW_KINDS)}.")
+    if kind == "part":
+        orientation_code(orientation)
+        return
+    if not view:
+        raise ValueError(f"kind '{kind}' needs view = the source view (its name or 'front' / 'top' ...).")
+    if kind == "auxiliary" and not edge:
+        raise ValueError("kind 'auxiliary' needs edge = the fold edge: {\"body\": <name>, \"side\": \"top\"} or "
+                         "{\"at\": [x, y]} (model units in the source view).")
+    if kind == "detail_rect":
+        if not rect or len(rect) != 4 or not (float(rect[0]) < float(rect[2]) and float(rect[1]) < float(rect[3])):
+            raise ValueError("kind 'detail_rect' needs rect = [x0, y0, x1, y1] with x0 < x1 and y0 < y1 (model units "
+                             "from the source view's outline left / bottom).")
+
+
+def check_edit_args(delete: bool = False, **changes: Any) -> None:
+    given = [k for k, v in changes.items() if v is not None]
+    if delete and given:
+        raise ValueError(f"delete=true removes the view: don't combine it with other changes ({', '.join(given)}).")
+    if not delete and not given:
+        raise ValueError("nothing to change: give scale, shading, caption, show_caption, lock, hidden_edges, "
+                         "to_sheet or delete=true.")
+
+
+def _area_center(sh: Any) -> tuple[float, float]:
+    from .draft import sheet_area
+    a = sheet_area(sh)
+    return ((a[0] + a[2]) / 2, (a[1] + a[3]) / 2)
+
+
+def _main_scale(sh: Any) -> float | None:
+    s = [float(v.ScaleFactor) for v in items(sh.DrawingViews) if rescalable(v)]
+    return max(s) if s else None
+
+
+def _add_part_view(app: Any, doc: Any, orientation: str, scale: Any, model: str | None, sheet: str | None,
+                   place_mm: list[float] | None) -> dict:
+    from . import draft
+    from ..core.safety import quiet_alerts
+    code = orientation_code(orientation)
+    sh = draft._sheet(doc, sheet)
+    k = L.parse_scale(scale) if scale is not None else _main_scale(sh)
+    if k is None:
+        raise ValueError(f"Sheet '{sh.Name}' has no views to take a scale from: pass scale (e.g. '1:10').")
+    link = draft.pick_link(doc, model)
+    cx, cy = _area_center(sh)
+    placed: dict = {}
+    with quiet_alerts(app):
+        v = sh.DrawingViews.AddPartView(link, code, k, cx / 1000, cy / 1000, 0)
+        try:
+            pictorial = orientation.strip().lower() in _PICTORIAL
+            if pictorial:
+                v.Shading = True
+            draft.set_hidden_edges(v, False)
+            placed = place_new_view(sh, v, (cx, cy), place_mm)
+            return _result(doc, sh, v, placed, kind="part", orientation=orientation.strip().lower(),
+                           shaded=pictorial)
+        except Exception:
+            _undo(placed)
+            safe(lambda: v.Delete())
+            raise
+
+
+def _add_auxiliary(app: Any, doc: Any, view: str, edge: dict, sheet: str | None, place_mm: list[float] | None,
+                   units: str) -> dict:
+    from . import draft
+    from .draft_edges import pick_edge, report
+    from ..core.safety import quiet_alerts
+    sh, src = find_view(doc, view, sheet)
+    _, info = pick_edge(src, edge, units)
+    if info.get("kind") != "line":
+        raise ValueError(f"An auxiliary view folds from a straight edge; the pick found a {info.get('kind')}.")
+    (x1, y1), (x2, y2) = info["sheet_start_mm"], info["sheet_end_mm"]
+    mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+    b = _box(src)
+    nx, ny = -(y2 - y1), x2 - x1                      # normal of the edge, pointing away from the view's centre
+    n = (nx * nx + ny * ny) ** 0.5 or 1.0
+    nx, ny = nx / n, ny / n
+    if nx * ((b[0] + b[2]) / 2 - mx) + ny * ((b[1] + b[3]) / 2 - my) > 0:
+        nx, ny = -nx, -ny
+    px, py = mx + nx * 3 * L.GAP, my + ny * 3 * L.GAP
+    placed: dict = {}
+    with quiet_alerts(app):
+        v = sh.DrawingViews.AddByAuxiliaryFold(src, x1 / 1000, y1 / 1000, x2 / 1000, y2 / 1000, px / 1000, py / 1000)
+        try:
+            draft.set_hidden_edges(v, False)
+            placed = place_new_view(sh, v, (px, py), place_mm)
+            return _result(doc, sh, v, placed, kind="auxiliary", source_view=str(src.Name), fold_edge=report(info))
+        except Exception:
+            _undo(placed)
+            safe(lambda: v.Delete())
+            raise
+
+
+def _add_detail_rect(app: Any, doc: Any, view: str, rect: list[float], scale: Any, sheet: str | None,
+                     place_mm: list[float] | None, units: str) -> dict:
+    from . import draft
+    from ..core.safety import quiet_alerts
+    f = unit_factor(units)
+    sh, src = find_view(doc, view, sheet)
+    x0 = _check_at(src, rect[0], 0, f, units, "rect x0") if float(rect[0]) > 0 else 0.0
+    y0 = _check_at(src, rect[1], 1, f, units, "rect y0") if float(rect[1]) > 0 else 0.0
+    w, h = outline_size_mm(src)
+    x1, y1 = min(float(rect[2]) * f, w), min(float(rect[3]) * f, h)
+    p, q = model_to_sheet(src, (x0, y0)), model_to_sheet(src, (x1, y1))
+    cx, cy = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+    r = ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5 / 2
+    s = detail_scale(float(src.ScaleFactor), scale)
+    keep = int(src.DetailEnvelopes.Count)
+    placed: dict = {}
+    with quiet_alerts(app):
+        det = sh.DrawingViews.AddDetailView(src, cx / 1000, cy / 1000, r / 1000, s, cx / 1000, cy / 1000, False)
+        try:
+            prof = src.DetailEnvelopes.Item(keep + 1).Profile
+            prof.BeginEdit()
+            prof.Circles2d.Item(1).Delete()
+            a, b, c, d = p[0] / 1000, p[1] / 1000, q[0] / 1000, q[1] / 1000
+            for seg in ((a, b, c, b), (c, b, c, d), (c, d, a, d), (a, d, a, b)):
+                prof.Lines2d.AddBy2Points(*seg)
+            prof.Validate()
+            prof.EndEdit()
+            det.Update()
+            draft.set_hidden_edges(det, False)
+            placed = place_new_view(sh, det, (cx, cy), place_mm)
+            return _result(doc, sh, det, placed, kind="detail_rect", source_view=str(src.Name),
+                           rect_on_source_mm=[round(v, 1) for v in (p[0], p[1], q[0], q[1])])
+        except Exception:
+            _undo(placed)
+            safe(lambda: det.Delete())
+            raise
+
+
+def add_view(app: Any, doc: Any, kind: str, view: str | None = None, orientation: str | None = None,
+             scale: str | float | None = None, edge: dict | None = None, rect: list[float] | None = None,
+             place_mm: list[float] | None = None, sheet: str | None = None, units: str = "mm",
+             model: str | None = None) -> dict:
+    """One new view: a part view in any orientation, an auxiliary view folded from an edge, or a rectangular
+    detail. Placed in free room (other views slide / shrink, reported) or at place_mm."""
+    check_add_args(kind, view, orientation, edge, rect)
+    unit_factor(units)
+    if kind == "part":
+        return _add_part_view(app, doc, orientation, scale, model, sheet, place_mm)
+    if kind == "auxiliary":
+        return _add_auxiliary(app, doc, view, edge, sheet, place_mm, units)
+    return _add_detail_rect(app, doc, view, rect, scale, sheet, place_mm, units)
+
+
+def edit_view(app: Any, doc: Any, view: str, scale: str | float | None = None, shading: str | None = None,
+              caption: str | None = None, show_caption: bool | None = None, lock: bool | None = None,
+              hidden_edges: bool | None = None, to_sheet: str | None = None, delete: bool = False,
+              sheet: str | None = None) -> dict:
+    """Change one view's scale / shading / caption / lock / hidden edges, move it to another sheet, or delete it."""
+    from . import draft
+    from ..core.safety import quiet_alerts
+    check_edit_args(delete, scale=scale, shading=shading, caption=caption, show_caption=show_caption, lock=lock,
+                    hidden_edges=hidden_edges, to_sheet=to_sheet)
+    flags = shading_flags(shading) if shading is not None else None
+    k = L.parse_scale(scale) if scale is not None else None
+    sh, v = find_view(doc, view, sheet)
+    name = str(v.Name)
+    if delete:
+        before = {str(x.Name) for s in _working(doc) for x in items(s.DrawingViews)}
+        with quiet_alerts(app):
+            v.Delete()
+        after = {str(x.Name) for s in _working(doc) for x in items(s.DrawingViews)}
+        gone = sorted(before - after - {name})
+        return {"view": name, "sheet": str(sh.Name), "deleted": True,
+                **({"also_deleted": gone, "note": "Views made from it (details) went with it."} if gone else {})}
+    if k is not None and not rescalable(v):
+        raise ValueError(f"View '{name}' takes its scale from its parent (pictorial / detail scale is set on it "
+                         "only when it is a principal, auxiliary or section view).")
+    changed: dict = {}
+    with quiet_alerts(app):
+        if k is not None:
+            v.ScaleFactor = k
+            changed["scale"] = L.scale_text(float(v.ScaleFactor))
+        if flags is not None:
+            v.Shading = flags[0]
+            if flags[0]:
+                v.ShadingGrayscale = flags[1]
+            changed["shading"] = shading.strip().lower()
+        if caption is not None:
+            v.CaptionDefinitionTextPrimary = caption
+            changed["caption"] = safe(lambda: v.CaptionDisplayedTextPrimary)
+        if show_caption is not None:
+            v.DisplayCaption = bool(show_caption)
+            changed["show_caption"] = bool(show_caption)
+        if lock is not None:
+            v.LockView = bool(lock)
+            changed["lock"] = bool(lock)
+        if hidden_edges is not None:
+            draft.set_hidden_edges(v, bool(hidden_edges))
+            changed["hidden_edges"] = bool(hidden_edges)
+        tgt = sh
+        if to_sheet is not None:
+            tgt = target_sheet(doc, to_sheet, sh)
+            if tgt is not sh:
+                v.Sheet = tgt
+                placed = place_new_view(tgt, v, _area_center(tgt))
+                changed["to_sheet"] = str(tgt.Name)
+                changed["moved"] = placed.get("moved", [])
+        if flags is not None or caption is not None:
+            safe(lambda: v.Update())
+    return {"view": name, "sheet": str(tgt.Name), "changed": changed, "box_mm": [round(x, 1) for x in _box(v)]}
