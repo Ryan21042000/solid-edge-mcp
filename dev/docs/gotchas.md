@@ -975,3 +975,18 @@ the pending body (G19).
   `PrimaryFractionRoundOff` (7 = 1/64; 1/2..1/64 = 2..7) changes THAT dimension only (ANSImm style unchanged).
 - `Dimension.Constraint = True` (driving) is ignored on dimensions to model-view edges: they stay driven.
 - Text: `GetDisplayData()` -> `GetTextCount` / `GetTextAtIndex` ("30", "1 3/8").
+
+## G58. Section / detail views and per-view body hide ([LIVE], 2026-12-09, ONLINE, tall multi-body panel, spike `explore/views_spike_run.py`)
+- PER-VIEW BODY HIDE EXISTS: `view.ModelMembers.Item(1)` (the part, ComponentType 1) has its own `ModelMembers`, one
+  per design body (ComponentType 7, `ComponentName` = body name; construction bodies / planes = Type 2). Set
+  `child.DisplayPart = False` + `view.Update()` -> the body is gone from THAT view only (69 -> 65 edges hiding one
+  body; "only BACK PNL" = 4 edges, box shrank to the body). The part is not touched. Restore = True + Update.
+- SECTION: `cp = view.CuttingPlanes.Add()`; `cp.Profile.Lines2d.AddBy2Points(x1, y1, x2, y2)` in SHEET metres
+  (a line across the view's sheet box worked); `Profile.Validate()` = 0; `cp.CreateView(0)` (0 = standard) returns
+  an empty out-of-date view (type 4) -> `SetOrigin` + `Update` -> drawn, same scale, caption "SECTION A-A" (letters
+  are automatic). `cp.ViewSide` = looking direction (1 seen). Not yet tried: placing it on another sheet, flipping
+  ViewSide, hatch settings.
+- DETAIL: `DrawingViews.AddDetailView(From, x1, y1, Radius, Scale, x2, y2, Independent=False)` (sheet metres;
+  Scale = absolute view scale) -> type 5 view, caption "DETAIL B", box right; read back 0 edges before an Update.
+- Cleanup: `view.Delete()` (detail, section, source) removed them and their internal sheets; the draft is left
+  DIRTY even though its content is back to the same.
