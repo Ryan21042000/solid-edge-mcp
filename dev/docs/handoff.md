@@ -71,12 +71,11 @@ under construction: never call it done.
 1. User: /mcp reconnect (or a new panel chat) to load 0.18.0; try e.g. "dimension the gap between the legs",
    "add a callout on the top", "show me the drawing" on a test drawing; check the 0.17.0 panel start screen /
    Report button.
-2. Claude (ask the user first): parts regression ONLINE (live_online, stretch, move_faces, union ...) because the
-   worker change touches every write; live_drawing_views on a drawing the user names; live checks of
-   units="in", hidden-body picks, in-view positions and a block library import.
-3. Claude, when asked: the deferred minors (Key read via safe, partial delete report, unverified moves, arcs as
+2. Claude, when asked: the deferred minors (Key read via safe, partial delete report, unverified moves, arcs as
    full circles in picks, arc terminator point, balloon style, fill fallback, duplicate property names, unreadable
    cell restore, capture file name characters, "view it measures" on dimensions, edges include speed, first write
    after an SE restart).
-4. Claude, only on request: exe 0.18.0 + GitHub pre-release; DE `drawings` skill (the casegoods line "2D
+3. Claude, only on request: exe 0.18.0 + GitHub pre-release; DE `drawings` skill (the casegoods line "2D
    drawings are the user's job - don't offer drafting" now conflicts with the drawing tools - user decides).
+
+No extra regression / live test rounds unless the user asks (user 2026-12-09).
