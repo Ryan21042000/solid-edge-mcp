@@ -2,10 +2,19 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
-## 0.17.0 - in progress
-84 tools.
+## 0.17.0 - 2026-12-09
+84 tools (gotchas G60).
+- FIX `delete_body`: deletes the whole body with `PartDocument.DeleteEntities([Body])` (= PathFinder delete).
+  Deleting features one by one silently failed on bodies made of several merged protrusions (a protrusion left
+  with one face refuses Delete) and then removed only the cuts, so the body GREW. Features shared with other
+  bodies (a cut through several panels, a multi-body Face Set) no longer block it: they stay for those bodies
+  (`kept_for_other_bodies`). Anything not clean is undone (Undo of this call's own steps), check
+  "FAILED, part restored" + hint. Subdivision bodies keep the feature delete (G34). live_delete_body 9/9 online.
+- FIX `extrude` cut: 0x80004003 (E_POINTER) = the cut removes no material of `cut_bodies` -> a clear message
+  (overlap + direction; nothing changed; the profile works again). live_cut_miss 4/4 online.
 - `report_issue`: saves a problem report (summary, details, failing tool / args / raw error, server + Solid Edge
-  versions, last lines of calls / actions / server logs) as one Markdown file in `<data>eports`. The chat
+  versions, last lines of calls / actions / server logs) as one Markdown file in `<data>
+eports`. The chat
   panel's "Report a problem" button zips the reports + logs onto the Desktop. Instructions: report server
   problems with it, never into other folders (a panel chat had appended its report to the dev gotchas file).
 - `get_session_info`: `server_version`.

@@ -189,13 +189,27 @@ def list_bodies(doc: Any, include_construction: bool = False) -> dict:
 RPC_E_SERVERFAULT = -2147417851  # 0x80010105 "The server threw an exception"
 
 
+def _com_codes(e: Exception) -> set[int]:
+    """HRESULTs of a COM error: the outer one and the EXCEPINFO scode, signed and unsigned."""
+    args = getattr(e, "args", ())
+    codes = {args[0]} if args and isinstance(args[0], int) else set()
+    if len(args) > 2 and isinstance(args[2], tuple) and len(args[2]) > 5 and isinstance(args[2][5], int):
+        codes.add(args[2][5])
+    return codes | {c & 0xFFFFFFFF for c in codes}
+
+
 def _is_server_fault(e: Exception) -> bool:
     """True for RPC_E_SERVERFAULT (also when it arrives inside the EXCEPINFO scode)."""
-    args = getattr(e, "args", ())
-    codes = {args[0]} if args else set()
-    if len(args) > 2 and isinstance(args[2], tuple) and len(args[2]) > 5:
-        codes.add(args[2][5])
-    return RPC_E_SERVERFAULT in codes or (RPC_E_SERVERFAULT & 0xFFFFFFFF) in codes
+    return (RPC_E_SERVERFAULT & 0xFFFFFFFF) in _com_codes(e)
+
+
+E_POINTER = 0x80004003
+
+
+def _is_null_pointer(e: Exception) -> bool:
+    """E_POINTER: [LIVE] 2026-12-09 (explore/cut_miss_spike.py, G60) = an extruded cut that removes no material of
+    the bodies it may cut (profile beside them, over another body only, or a cut that only reaches a face)."""
+    return E_POINTER in _com_codes(e)
 
 
 def _bodies_snapshot(doc: Any) -> dict[str, float]:
@@ -783,6 +797,14 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
         except Exception as e:  # noqa: BLE001
             # gotchas G32: the cut can raise RPC_E_SERVERFAULT (0x80010105) and STILL be applied. Accept it only when
             # a named body really lost material; otherwise it is a real failure.
+            if _is_null_pointer(e):
+                boxes = {n: _body_info(m) for n, m in zip(cut_bodies, models)}
+                where = {n: {"min_mm": b["bbox_min_mm"], "max_mm": b["bbox_max_mm"]} for n, b in boxes.items()}
+                raise ValueError(
+                    f"The cut removes no material from {cut_bodies} (Solid Edge 0x80004003): the outline must "
+                    "overlap those bodies AND the cut must run INTO them. direction='normal' cuts along the sketch "
+                    "plane's normal (top plane: up), 'reverse' the other way; a cut that only reaches a face removes "
+                    f"nothing. Nothing changed; the profile {profile_id} can be used again. Bodies: {where}") from None
             if not _is_server_fault(e):
                 raise
             check = _bodies_snapshot(doc)

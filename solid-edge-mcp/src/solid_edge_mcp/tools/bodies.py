@@ -85,9 +85,10 @@ async def add_hollow_profile(document: str, name: str, kind: str, axis: str, ori
 async def delete_body(document: str, body: str, dry_run: bool = True) -> dict:
     """Delete ONE design body from a scratch part (to remove a wrong body without making a new file).
     Defaults to dry_run=true: lists the features that would be deleted; repeat with dry_run=false.
-    Only features that belong solely to this body are deleted. If a feature also shapes another body
-    (e.g. one cut through several panels), it refuses. Verifies afterwards that every other body is
-    unchanged (other_bodies_changed must be empty)."""
+    The whole body goes (like deleting it in PathFinder), also bodies made of many merged features or edited
+    by hand. Features that also shape other bodies (e.g. one cut through several panels) stay for those bodies
+    (kept_for_other_bodies). Verifies afterwards that the body is gone and every other body is unchanged;
+    otherwise the part is put back as it was (check "FAILED, part restored") with a hint."""
     args = {"document": document, "body": body, "dry_run": dry_run}
     return await _write(lambda app: design.delete_body(_scratch_doc(app, document), body, dry_run),
                         "delete_body", args)

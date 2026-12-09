@@ -1029,7 +1029,7 @@ with the API and what worked. Traps found:
 - Picture of a sheet: window `View.Fit()` + `SaveAsImage`; `Sheet.CopyEMFToClipboard` omits the drawing views.
 - Title block = background callouts with `%{property}` text: setting the DRAFT's property shows at once.
 
-## G60. OPEN: delete_body leaves the body behind; extrude cut 0x80004003 after user edits ([LIVE], 2026-12-09, ONLINE, saved checked-out part + allow_editing)
+## G60. FIXED 0.17.0: delete_body leaves the body behind; extrude cut 0x80004003 after user edits ([LIVE], 2026-12-09, ONLINE, saved checked-out part + allow_editing)
 Reported from a casegoods chat (oval 2-tier side table, 3639K16AXX.par, synchronous, bodies built with
 sketch_rectangle + 2 sketch_circle + extrude add/cut per oval; the user had also edited bodies by hand).
 1. delete_body(dry_run=false) on a multi-feature body: reports `deleted_features` but `body_removed: false`,
@@ -1047,6 +1047,21 @@ sketch_rectangle + 2 sketch_circle + extrude add/cut per oval; the user had also
    the top plane offset -0.1875 in, distance 0.1875 in, after the user had hand-edited METAL FRAME. Same cut on a
    freshly built body worked. Possibly the cut region held no material of that body (the user had moved the
    ledge) - if so, catch it and say "the cut touches no material of <body>".
+
+FIX (2026-12-09, spikes `explore/delete_body_spike2..9.py`, `explore/cut_miss_spike.py`, ONLINE new parts):
+- Cause 1 is NOT the user's edits: any body made of several protrusions merged into one (rectangle + 2 circles
+  added with body=) fails. After the merge the circle protrusions own ONE face (their arc side); the top / bottom
+  belong to the first protrusion. `feature.Delete()` on them returns without error and does nothing (feature stays
+  in the tree); only the cut deletes -> the body GROWS. Same with: activated body, forward order, all features in
+  the SelectSet + `SelectSet.Delete` (no effect on 3D), `DeleteFaces.Add/AddNoHeal` (E_FAIL), a cut bigger than
+  the body (0x80004005), SelectSet with all faces (no effect). No Delete on Model / Body / ConstructionModel.
+- WORKS: `PartDocument.DeleteEntities([in,out] SAFEARRAY dispatch, [out] not deleted)` via raw InvokeTypes with
+  `[Body]`: the whole body + its own features go in ONE undo step; features shared with another body (cut through
+  two panels) stay for it, that body unchanged; part usable after. With `[Model]` -> E_NOINTERFACE 0x80004002.
+  `doc.UndoTransactionCount()` / `doc.Undo(n)` work (used to roll back a delete that is not clean).
+- Cause 3: an extruded cut whose region removes no material of `cut_bodies` raises E_POINTER (beside the body,
+  over another body only, or ending exactly at a face: the report's -3/16" plane cutting 3/16" up = stops at the
+  bottom face). The profile stays usable for a corrected cut.
 
 ## G61. 3D display mode for captures ([LIVE], 2026-12-09, ONLINE, spike `explore/render_mode_spike.py`)
 - `Window.View.RenderModeType` (SeRenderModeType) is read / write: 1 wireframe, 6 visible + hidden lines (VHL),

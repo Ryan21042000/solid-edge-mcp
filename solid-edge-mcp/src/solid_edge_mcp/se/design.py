@@ -1130,11 +1130,34 @@ def _feature_owners(feat: Any, prints: dict[tuple, str]) -> set[str] | None:
     return owners
 
 
+def _delete_entities(doc: Any, objs: list[Any]) -> Any:
+    """PartDocument.DeleteEntities([in,out] SAFEARRAY dispatch, [out] SAFEARRAY not deleted) through raw InvokeTypes
+    (same pattern as _mirror_sync_ex). [LIVE] 2026-12-09 (explore/delete_body_spike8/9.py, G60): with [Body] it
+    removes the WHOLE design body and its own features in ONE undo step; features it shares with other bodies
+    stay for them; the other bodies are untouched; the part stays usable."""
+    import pythoncom
+    vt = pythoncom
+    ole = doc._oleobj_
+    dispid = ole.GetIDsOfNames("DeleteEntities")
+    argtypes = ((vt.VT_ARRAY | vt.VT_DISPATCH | vt.VT_BYREF, 3), (vt.VT_ARRAY | vt.VT_DISPATCH | vt.VT_BYREF, 2))
+    return ole.InvokeTypes(dispid, 0, pythoncom.DISPATCH_METHOD, (vt.VT_EMPTY, 0), argtypes,
+                           [o._oleobj_ for o in objs], None)
+
+
+def _changed_bodies(before: dict, after: dict, name: str) -> list[str]:
+    return [n for n in before if n != name and (n not in after or any(
+        abs(a - b) > TOL_MM for a, b in zip(before[n][0] + before[n][1], after[n][0] + after[n][1]))
+        or abs(before[n][2] - after[n][2]) > 0.01)]
+
+
 def delete_body(doc: Any, body: str, dry_run: bool = True) -> dict:
-    """Delete ONE design body by deleting the features that built it.
-    VERIFIED HAZARD (explore/delete_spike.py): a Model's feature collections also list OTHER bodies' features,
-    so ownership is decided per feature from its faces. A feature whose faces belong to the target AND another
-    body (e.g. one cut through several panels) blocks the delete: removing it would change the other body."""
+    """Delete ONE design body (= PathFinder delete): PartDocument.DeleteEntities([Body]).
+    [LIVE] 2026-12-09 (G60): deleting the body's FEATURES one by one fails silently on a body made of several
+    merged protrusions (a protrusion left with one face refuses Delete) and then only removes its cuts, so the body
+    GREW. DeleteEntities removes the whole body; features shared with other bodies (a cut through several panels,
+    the user's multi-body Face Set) stay for those bodies. Verified afterwards (body gone, every other body the
+    same); anything else is undone (Undo of exactly the steps this call made) and reported.
+    Subdivision bodies keep the verified feature delete (G34: the feature also removes the hidden cage)."""
     part._require_sync(doc)
     m = part._model_named(doc, body)
     name = safe(lambda: m.BodyName)
@@ -1144,43 +1167,65 @@ def delete_body(doc: Any, body: str, dry_run: bool = True) -> dict:
         raise ValueError(f"'{name}' is the only body in the part. Create its replacement first (under a temporary "
                          "name), then delete this body and rename_body the new one.")
     prints = {_fingerprint(x.Body): safe(lambda: x.BodyName) for x in part._design_models(doc)}
-    if len(prints) != len(part._design_models(doc)):
-        raise RuntimeError("Two bodies have identical size and position; cannot tell their features apart.")
-    mine, shared = [], []
-    for feat in list(safe(lambda: [f for f in doc.DesignEdgebarFeatures], []) or []):
-        owners = _feature_owners(feat, prints)
-        if not owners or name not in owners:
-            continue
-        label = safe(lambda: feat.EdgebarName) or safe(lambda: feat.Name)
-        if owners == {name}:
-            mine.append((label, feat))
-        elif owners - {name} == {"?"} and safe(lambda: feat.GetSubdivisionBodies()) is not None:
-            # [LIVE] 2026-11-28 (MODEL cushions): a subdivision feature's other faces are its OWN hidden cage (a
-            # construction body, not a design body -> "?"). Deleting the feature removes the design body + its cage;
-            # no other body changes (checked below by other_bodies_changed).
-            mine.append((label, feat))
-        else:
-            shared.append({"feature": label, "bodies": sorted(owners)})
-    if shared:
-        raise ValueError(f"Cannot delete '{name}' alone: these features also shape other bodies: {shared}. "
-                         "Deleting them would change those bodies.")
-    if not mine:
-        raise RuntimeError(f"No features found that belong only to '{name}'.")
-    plan = [lbl for lbl, _ in mine]
+    mine, shared, subd = [], [], []
+    if len(prints) == len(part._design_models(doc)):      # else two identical bodies: features can't be told apart
+        for feat in list(safe(lambda: [f for f in doc.DesignEdgebarFeatures], []) or []):
+            owners = _feature_owners(feat, prints)
+            if not owners or name not in owners:
+                continue
+            label = safe(lambda: feat.EdgebarName) or safe(lambda: feat.Name)
+            if owners == {name}:
+                mine.append(label)
+            elif owners - {name} == {"?"} and safe(lambda: feat.GetSubdivisionBodies()) is not None:
+                subd.append((label, feat))     # its other faces are the body's own hidden cage (G34)
+            else:
+                shared.append({"feature": label, "bodies": sorted(owners)})
     if dry_run:
-        return {"document": doc.FullName, "body": name, "dry_run": True, "would_delete_features": plan,
-                "note": "Repeat with dry_run=false to delete."}
+        out = {"document": doc.FullName, "body": name, "dry_run": True,
+               "would_delete_features": mine + [lbl for lbl, _ in subd],
+               "note": "Repeat with dry_run=false to delete."}
+        if shared:
+            out["kept_for_other_bodies"] = shared
+        return out
+
     before = _all_boxes(doc)
-    for _, feat in reversed(mine):
-        feat.Delete()
+    steps0 = safe(lambda: int(doc.UndoTransactionCount()))
+    error = None
+    try:
+        if subd:
+            for _, feat in reversed(subd):
+                feat.Delete()
+        else:
+            _delete_entities(doc, [m.Body])
+    except Exception as exc:  # noqa: BLE001 - checked + undone below
+        error = str(exc)
     after = _all_boxes(doc)
-    changed = [n for n in before if n != name and (n not in after or any(
-        abs(a - b) > TOL_MM for a, b in zip(before[n][0] + before[n][1], after[n][0] + after[n][1]))
-        or abs(before[n][2] - after[n][2]) > 0.01)]
+    changed = _changed_bodies(before, after, name)
     gone = name not in after
-    return {"document": doc.FullName, "body": name, "dry_run": False, "deleted_features": plan,
-            "body_removed": gone, "other_bodies_changed": changed,
-            "check": "ok" if gone and not changed else "MISMATCH", "remaining_bodies": sorted(after)}
+    out = {"document": doc.FullName, "body": name, "dry_run": False,
+           "deleted_features": mine + [lbl for lbl, _ in subd], "body_removed": gone,
+           "other_bodies_changed": changed, "remaining_bodies": sorted(after)}
+    if shared:
+        out["kept_for_other_bodies"] = shared
+    if gone and not changed and error is None:
+        out["check"] = "ok"
+        return out
+    # Not clean: put the part back exactly as it was (only the undo steps this call added).
+    steps = (safe(lambda: int(doc.UndoTransactionCount())) or 0) - (steps0 or 0)
+    undone = False
+    if steps0 is not None and steps > 0:
+        try:
+            doc.Undo(steps)
+            undone = True
+        except Exception as exc:  # noqa: BLE001
+            out["undo_error"] = str(exc)
+    restored = _all_boxes(doc)
+    out.update({"check": "FAILED, part restored" if undone and not _changed_bodies(before, restored, "") else
+                "MISMATCH", "undone_steps": steps if undone else 0, "remaining_bodies": sorted(restored)})
+    if error:
+        out["error"] = error
+    out["hint"] = "Hide the body (show_bodies) and ask the user to delete it in PathFinder."
+    return out
 
 
 # ---- mirror_body ------------------------------------------------------------------

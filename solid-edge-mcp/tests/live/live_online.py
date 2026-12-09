@@ -168,7 +168,12 @@ async def main() -> None:
         print("SKIP  no user-opened unsaved part open")
     # a Teamcenter-managed (saved) document, if one is open: every write refused
     tc_doc = next((n for n, x in info.items() if (x.get("teamcenter") or {}).get("managed")), None)
-    if tc_doc:
+    granted = str((await call("get_session_info")).get("saved_part_editing", "")).startswith("allowed")
+    if tc_doc and granted:
+        # 2026-12-09: with the allow_editing grant the write is NOT refused and really changed the user's saved
+        # part (all bodies shown). Never send a write to a user's document just to test a refusal.
+        print(f"SKIP  Teamcenter doc '{tc_doc}' refusal: saved-part editing is allowed in this Solid Edge session")
+    elif tc_doc:
         await refused(f"show_bodies on Teamcenter doc '{tc_doc}' refused", "show_bodies", document=tc_doc)
     else:
         print("SKIP  no Teamcenter-managed document open")
