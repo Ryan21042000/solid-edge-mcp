@@ -1,4 +1,4 @@
-# Handoff: 0.18.0 drawing EDITING tools built + live-tested (as of 2026-12-09)
+# Handoff: 0.18.0 drawing EDITING tools built, reviewed, live-tested (as of 2026-12-09)
 
 Company names in this file are placeholders (PARTNO, "Company"); the real names are in `dev/local/company.md`
 (gitignored).
@@ -15,16 +15,18 @@ under construction: never call it done.
 - Server **0.18.0, 98 tools**, all committed and pushed (last commit 67dd5c2, main == origin/main via the
   post-commit hook). NOT released, exe NOT built, NOT loaded in any chat (needs /mcp reconnect / new panel chat).
 - Installed on this PC is still 0.17.0 (exe + panel 0.10.0, released as GitHub pre-release v0.17.0).
-- Tests: unit 254 pass; stdio smoke 98 tools; **live_drawing_edit 49/49 ONLINE** (own unsaved test draft of the
+- Tests: unit 264 pass; stdio smoke 98 tools; **live_drawing_edit 50/50 ONLINE** (own unsaved test draft of the
   user's open saved part, made from the Teamcenter draft template + linked, closed unsaved; the user's open
   drawing checked unchanged). Radius / diameter verified on VIEW arcs (exact).
 - NOT re-run for 0.18.0: live_drawing (needs a saved part WITHOUT a drawing), live_drawing_views (writes into
   the user's open saved drawing - ask first), the parts regression (the core worker change touches every write),
   OFFLINE runs.
-- FINAL WHOLE-BRANCH REVIEW: a fresh reviewer (opus) was dispatched on e859b37..67dd5c2; its findings were NOT
-  yet received / acted on when this handoff was written. Ledger with every ruling:
-  `.superpowers/sdd/2026-12-09-drawing-edit-tools/progress.md` (gitignored; delete the folder once the review
-  fixes are committed). Review package: same folder, `review-e859b37..67dd5c2.diff`.
+- FINAL REVIEW DONE (fresh opus reviewer): no critical; 7 important + 1 promoted minor FIXED (commit fcb050f),
+  each with a failing unit test first: background sheets refused (also when active), in-view items listed as
+  view_items, failed library placement removes imported blocks, draw_2d on a sheet refuses units != mm,
+  contradicting vertical= refused, ambiguous / far "at" picks refused, edit_drawing_view(to_sheet) rolled back,
+  capture_drawing switches sheets only on drawings the server may change. Unit 264, live 50/50.
+  15 deferred minors are listed in the final chat message (and below in 6).
 - Still unchecked from 0.17.0: panel start screen "server v0.17.0" and "Report a problem" inside Solid Edge.
 
 ## 3. Files involved
@@ -66,12 +68,15 @@ under construction: never call it done.
 - Don't run `python -` without stdin in a shell command (it waits forever).
 
 ## 6. Next step
-1. Claude: act on the final reviewer's findings (Critical / Important: one fix pass, each with a failing test
-   first, full unit suite green; Minor: list as deferred), report rulings + deferred minors to the user, then
-   delete the `.superpowers/sdd/2026-12-09-drawing-edit-tools/` folder.
+1. User: /mcp reconnect (or a new panel chat) to load 0.18.0; try e.g. "dimension the gap between the legs",
+   "add a callout on the top", "show me the drawing" on a test drawing; check the 0.17.0 panel start screen /
+   Report button.
 2. Claude (ask the user first): parts regression ONLINE (live_online, stretch, move_faces, union ...) because the
-   worker change touches every write; live_drawing_views on a drawing the user names.
-3. User: /mcp reconnect (or a new panel chat) to load 0.18.0; try e.g. "dimension the gap between the legs" and
-   "add a callout on the top" on a test drawing; check the 0.17.0 panel start screen / Report button.
-4. Claude, only on request: exe 0.18.0 + GitHub pre-release; DE `drawings` skill (casegoods line "2D drawings
-   are the user's job - don't offer drafting" now conflicts with the drawing tools - user decides).
+   worker change touches every write; live_drawing_views on a drawing the user names; live checks of
+   units="in", hidden-body picks, in-view positions and a block library import.
+3. Claude, when asked: the deferred minors (Key read via safe, partial delete report, unverified moves, arcs as
+   full circles in picks, arc terminator point, balloon style, fill fallback, duplicate property names, unreadable
+   cell restore, capture file name characters, "view it measures" on dimensions, edges include speed, first write
+   after an SE restart).
+4. Claude, only on request: exe 0.18.0 + GitHub pre-release; DE `drawings` skill (the casegoods line "2D
+   drawings are the user's job - don't offer drafting" now conflicts with the drawing tools - user decides).
