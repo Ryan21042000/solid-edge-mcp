@@ -14,12 +14,29 @@ from ..app import READ_ONLY, WRITE, _run, _scratch_doc, _write, mcp
 
 @mcp.tool(annotations=READ_ONLY, structured_output=False)
 async def capture_view(document: str | None = None, view: str = "current", fit: bool = True,
-                       width: int = 1600, height: int = 1000) -> list:
+                       width: int = 1600, height: int = 1000, display: str = "current",
+                       hide_bodies: list[str] | None = None, show_only: list[str] | None = None) -> list:
     """Screenshot of a document's window as PNG (saved in the scratch folder) so you can SEE the model.
     view: current, iso, front, top, right, left, back, bottom, dimetric, trimetric.
-    The user's on-screen camera is saved first and restored afterwards. Draft docs are captured as shown."""
-    info = await _run(lambda app: se_doc.capture_view(resolve_document(app, document),
-                                                      width, height, view, fit), "capture_view")
+    display: current, shaded, wireframe (every edge, inside ones too), hidden_lines (visible edges, hidden
+    ones drawn faint). Use wireframe / hidden_lines to check what is hidden inside the model.
+    hide_bodies: body names to hide for this shot only (e.g. a top or a side, to look inside);
+    show_only: the only bodies to show for this shot. Use one of the two, not both. Hiding bodies follows the
+    write tools' rules for the part (a part they may change); the display mode alone works on any part.
+    The user's camera, display mode and body visibility are restored afterwards. Drafts: captured as shown."""
+    def job(app: Any) -> dict:
+        doc = (_scratch_doc(app, document, tool="capture_view") if (hide_bodies or show_only)
+               else resolve_document(app, document))
+        return se_doc.capture_view(doc, width, height, view, fit, display, hide_bodies, show_only)
+
+    if hide_bodies or show_only:
+        if document is None:
+            raise ValueError("Pass `document` when hiding bodies for a capture.")
+        args = {"document": document, "view": view, "display": display,
+                "hide_bodies": hide_bodies, "show_only": show_only}
+        info = await _write(job, "capture_view", args)
+    else:
+        info = await _run(job, "capture_view")
     return [Image(path=info["path"]), json.dumps(info)]
 
 

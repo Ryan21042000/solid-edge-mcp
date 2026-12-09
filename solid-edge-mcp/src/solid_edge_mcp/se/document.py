@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.safety import DEFAULT_SCRATCH, quiet_alerts, unique_scratch_path
+from .part import _design_models
 from .session import ASSEMBLY_TYPES, DRAFT_TYPES, PART_TYPES
 from ..core.units import si_to_user, user_to_si
 from ..core.util import enum_name, items, plain, safe
@@ -230,13 +231,61 @@ def _apply_view(doc: Any, v: Any, view: str) -> None:
     v.RotateCamera(180.0, *center, *[c / n for c in ax])
 
 
+# View.RenderModeType (SeRenderModeType). [LIVE] 2026-12-09: 1 / 6 / 8 set and read back and render in
+# SaveAsImage; 11 (smooth boundary) read back as 8, so it is not offered. Display only, restored afterwards.
+DISPLAY_MODES = {"wireframe": 1, "hidden_lines": 6, "shaded": 8}
+
+
+def _check_capture_args(display: str, hide_bodies: list[str] | None, show_only: list[str] | None) -> None:
+    if display.lower() != "current" and display.lower() not in DISPLAY_MODES:
+        raise ValueError(f"Unknown display '{display}'. Use one of: current, {', '.join(DISPLAY_MODES)}")
+    if hide_bodies and show_only:
+        raise ValueError("Pass hide_bodies OR show_only, not both.")
+
+
+def _apply_body_filter(doc: Any, hide_bodies: list[str] | None, show_only: list[str] | None) -> tuple[list, dict]:
+    """Hide bodies for one capture. Returns (models with their original Visible, report).
+    Unknown names are reported, never guessed."""
+    names = hide_bodies or show_only or []
+    wanted = {n.lower() for n in names}
+    saved, found, hidden = [], set(), []
+    for m in _design_models(doc):
+        name = safe(lambda: m.BodyName) or ""
+        was = safe(lambda: bool(m.Body.Visible), True)
+        saved.append((m, was))
+        hit = name.lower() in wanted
+        if hit:
+            found.add(name.lower())
+        target = (was and not hit) if hide_bodies else hit   # hide_bodies leaves the others as they are
+        if was != target:
+            m.Body.Visible = target
+        if not target:
+            hidden.append(name)
+    return saved, {"hidden_in_capture": hidden, "not_found": sorted(wanted - found)}
+
+
+def _restore_bodies(saved: list) -> bool:
+    ok = True
+    for m, was in saved:
+        try:
+            if bool(m.Body.Visible) != was:
+                m.Body.Visible = was
+        except Exception:  # noqa: BLE001 - reported in the result
+            ok = False
+    return ok
+
+
 def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "current",
-                 fit: bool = True) -> dict:
+                 fit: bool = True, display: str = "current", hide_bodies: list[str] | None = None,
+                 show_only: list[str] | None = None) -> dict:
     """Save the document's window as PNG in the scratch folder.
 
-    3D docs: the camera is saved first and restored in `finally`, so the user's view
-    ends up exactly as before. Draft: captured as-is (no fit/view change).
+    3D docs: the camera (and the display mode / body visibility when changed for the shot) is saved
+    first and restored in `finally`, so the user's view ends up exactly as before.
+    Draft: captured as-is (no fit/view/display change). The CALLER checks the write rules before
+    passing hide_bodies / show_only (Body.Visible is stored in the part).
     """
+    _check_capture_args(display, hide_bodies, show_only)
     if safe(lambda: doc.Windows.Count, 0) == 0:
         raise RuntimeError(f"'{doc.Name}' has no open window; open it in Solid Edge to capture it.")
     out_dir = DEFAULT_SCRATCH / "captures"
@@ -246,13 +295,25 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
     win = doc.Windows.Item(1)
 
     if safe(lambda: doc.Type) in DRAFT_TYPES:
+        if display.lower() != "current" or hide_bodies or show_only:
+            raise ValueError("display / hide_bodies / show_only work on parts and assemblies, not drawings.")
         win.SaveAsImage(str(path), width, height)
         return {"path": str(path), "width": width, "height": height, "view": "current", "camera_restored": None}
 
     v = win.View
     cam = v.GetCamera()  # 11 values: eye xyz, target xyz, up xyz, perspective, scale/angle
+    mode = display.lower()
+    old_mode = v.RenderModeType if mode != "current" else None
+    saved: list = []
+    report: dict = {}
     restored = False
+    display_restored = None
+    bodies_restored = None
     try:
+        if hide_bodies or show_only:
+            saved, report = _apply_body_filter(doc, hide_bodies, show_only)
+        if mode != "current":
+            v.RenderModeType = DISPLAY_MODES[mode]
         if view and view.lower() != "current":
             _apply_view(doc, v, view)
         if fit:
@@ -264,9 +325,23 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
             restored = True
         except Exception:  # noqa: BLE001 - reported in the result
             restored = False
+        if old_mode is not None:
+            try:
+                v.RenderModeType = old_mode
+                display_restored = True
+            except Exception:  # noqa: BLE001
+                display_restored = False
+        if saved:
+            bodies_restored = _restore_bodies(saved)
     if not path.exists():
         raise RuntimeError(f"SaveAsImage returned but no file was written at {path}")
-    return {"path": str(path), "width": width, "height": height, "view": view, "camera_restored": restored}
+    out = {"path": str(path), "width": width, "height": height, "view": view, "display": mode,
+           "camera_restored": restored}
+    if display_restored is not None:
+        out["display_restored"] = display_restored
+    if saved:
+        out.update(report, bodies_restored=bodies_restored)
+    return out
 
 
 # ---- keep the whole model in view (camera only) ---------------------------------

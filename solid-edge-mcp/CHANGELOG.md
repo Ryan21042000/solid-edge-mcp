@@ -2,6 +2,13 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.16.0 - 2026-12-09
+83 tools (gotchas G60).
+- `capture_view`: `display` = current / shaded / wireframe / hidden_lines (View.RenderModeType, restored after
+  the shot); `hide_bodies` / `show_only` hide bodies for ONE shot (look inside a model), each body's visibility
+  restored afterwards; hiding follows the write tools' rules for the part (logged), the display mode alone
+  works on any part. live_capture_display 10/10 online.
+
 ## 0.15.0 - 2026-12-09
 83 tools (drawing views round 2: `dev/docs/specs/2026-12-09-drawing-views-design.md`, gotchas G58).
 - `add_section_view`: cutting plane across a view (vertical / horizontal, `at` in model units from the left /

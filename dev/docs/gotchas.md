@@ -1028,3 +1028,29 @@ with the API and what worked. Traps found:
 - `Boundaries2d.AddByObjects(n, objs, x_flood, y_flood)`: the flood point is not optional.
 - Picture of a sheet: window `View.Fit()` + `SaveAsImage`; `Sheet.CopyEMFToClipboard` omits the drawing views.
 - Title block = background callouts with `%{property}` text: setting the DRAFT's property shows at once.
+
+## G60. OPEN: delete_body leaves the body behind; extrude cut 0x80004003 after user edits ([LIVE], 2026-12-09, ONLINE, saved checked-out part + allow_editing)
+Reported from a casegoods chat (oval 2-tier side table, 3639K16AXX.par, synchronous, bodies built with
+sketch_rectangle + 2 sketch_circle + extrude add/cut per oval; the user had also edited bodies by hand).
+1. delete_body(dry_run=false) on a multi-feature body: reports `deleted_features` but `body_removed: false`,
+   `check: MISMATCH`, body still listed. Repeat calls delete fewer features each time and stall: the FIRST
+   protrusions (the ones that created the body, e.g. "Protrusion 39/40/41") are "deleted" on every call but stay;
+   the body shrinks to the remnant of those features (METAL FRAME NEW: 18 features -> 14 -> 10 -> 3 "deleted",
+   remnant box Z -37.0..-2.3 mm). Same on SUB PANEL earlier (6 features, half of the body stayed). Earlier the
+   same session a delete of a body made of 2 protrusions + 8 protrusion/cutout pairs worked (before the user's
+   hand edits). Suspect: deleting the base feature of a body in synchronous needs a different call, or feature
+   order / dependencies after the user's Face Set edits.
+   Workaround used: hide the body, the user deletes it in PathFinder.
+2. delete_body refusal is fine and clear: "features also shape other bodies: Face Set 3 (METAL FRAME, STONE TOP,
+   SUB PANEL)" - the user's multi-body face move. Maybe suggest the workaround in the message.
+3. extrude(mode="cut", cut_bodies=["METAL FRAME"]) -> 0x80004003 (E_POINTER), no detail. Profile = rectangle on
+   the top plane offset -0.1875 in, distance 0.1875 in, after the user had hand-edited METAL FRAME. Same cut on a
+   freshly built body worked. Possibly the cut region held no material of that body (the user had moved the
+   ledge) - if so, catch it and say "the cut touches no material of <body>".
+
+## G60. 3D display mode for captures ([LIVE], 2026-12-09, ONLINE, spike `explore/render_mode_spike.py`)
+- `Window.View.RenderModeType` (SeRenderModeType) is read / write: 1 wireframe, 6 visible + hidden lines (VHL),
+  8 smooth shaded set, read back and render in `View.SaveAsImage`. 11 (smooth boundary) reads back as 8: not
+  offered. The user's own setting seen: 3 (outline) and 10 (smooth VHL). Restore the old value after the shot.
+- Body.Visible is stored in the part, so temporary hiding for a capture goes through the write gate.
+- Sketch profiles left by add_panels stay visible in wireframe (blue outlines), also for a hidden body.

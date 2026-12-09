@@ -223,6 +223,9 @@ Hard bans found in Phase 0:
   chat). Exe 0.15.0 = GitHub PRE-RELEASE v0.15.0 (2026-12-09; no `gh` here: REST API + the Git Credential
   Manager token). Next: sub-project 2 (information: title-block properties, tables, notes, callouts), then 3 (reorganize
   + DE drawings skill; the user offered to demonstrate how they place / label sections).**
+  **0.16.0 2026-12-09 (user: check models in wireframe, hide bodies to see inside): capture_view display
+  (shaded / wireframe / hidden_lines) + hide_bodies / show_only for one shot, all restored (G60);
+  live_capture_display 10/10 ONLINE; unit 179. NOT YET LOADED (/mcp reconnect / new panel chat).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
