@@ -220,8 +220,9 @@ Hard bans found in Phase 0:
   untouched), add_component_views (new sheet, chosen bodies). live_drawing_views 24/24 ONLINE on the user's open
   saved TC drawing (everything deleted again, user's views unmoved, never saved); unit 174; fresh final review
   fixed (slide bounds, aligned sections, checked cut-line removal). NOT YET LOADED (/mcp reconnect / new panel
-  chat). Exe 0.15.0 = GitHub PRE-RELEASE v0.15.0 (2026-12-09; no `gh` here: REST API + the Git Credential
-  Manager token). Next: sub-project 2 (information: title-block properties, tables, notes, callouts), then 3 (reorganize
+  chat). Exe 0.15.0 = GitHub PRE-RELEASE v0.15.0 (2026-12-09; REST API + the Git Credential Manager token).
+  GitHub CLI 2.106.1 installed 2026-12-09 (portable, `%LOCALAPPDATA%\Programs\GitHub CLIin`, user PATH; older
+  shells need the full path); releases via `gh release create` after the user's `gh auth login`. Next: sub-project 2 (information: title-block properties, tables, notes, callouts), then 3 (reorganize
   + DE drawings skill; the user offered to demonstrate how they place / label sections).**
   **0.16.0 2026-12-09 (user: check models in wireframe, hide bodies to see inside): capture_view display
   (shaded / wireframe / hidden_lines; sketches hidden for edge shots) + hide_bodies / show_only for one shot,
