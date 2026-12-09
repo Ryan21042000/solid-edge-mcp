@@ -1,73 +1,83 @@
-# Handoff: drawing views round 2 done (0.15.0), as of 2026-12-09
+# Handoff: Draft commands learned, tool list proposed (as of 2026-12-09)
 
 Company names in this file are placeholders (CompanyDraft, CompanyDimStyle, PARTNO, "Company"); the real names are
 in `dev/local/company.md` (gitignored).
 
 ## 1. The goal
-Build the drafting tools with the user so a drawing set comes out like the user's real ones. The server stays
-GENERIC (tools only); the drawing workflow / rules go in a Design Engineer (DE) `drawings` skill. Three
-sub-projects, one at a time: (1) VIEWS - done this session; (2) INFORMATION: title-block properties, table rows,
-notes, callouts; (3) REORGANIZE the drafting code + write the DE `drawings` skill. Server still under
-construction: never call it done.
+Make drawing sets the way the user draws them, with Claude doing the repetitive drafting. The user's video
+WORKFLOW.mp4 (2026-12-09) showed the AI modeling worked; the manual drafting after it is repetitive. Split agreed
+by the user: the SERVER gets generic tools for every Draft command family a drawing set uses (scope "B"); the
+user's drafting HABITS go in a Design Engineer (DE) `drawings` skill afterwards. Order: (1) learn the Draft
+commands - DONE; (2) compile them into tools - NEXT, waiting for the user's OK on the tool list; (3) the DE
+drawings skill. Server still under construction: never call it done.
 
 ## 2. Current state
-- Server 0.15.0, 83 tools, code on disk, all committed and auto-pushed (last commit = this handoff, on top of
-  4caacf8). Unit 174 pass; `tests/live/live_drawing_views.py` 24/24 ONLINE on the user's open saved Teamcenter
-  drawing of PARTNO (adds, checks, deletes everything; the user's views verified unmoved; never saved).
-- Drawing tools now: new_drawing, add_drawing_views, add_drawing_dimensions, add_section_view, add_detail_view,
-  set_view_bodies, add_component_views, get_draft_info (+ cutting planes). Fresh final review (opus) done; its
-  Critical / Important findings fixed with tests.
-- LOADED here: this Claude Code session lists the 4 new tools (reconnected). The DE workspace's `.mcp.json` runs
-  the DEV venv (editable install), so a new panel chat gets 0.15.0 too.
-- The INSTALLED copy (`%LOCALAPPDATA%\Programs\Solid Edge MCP`, from the exe) is still 0.12.0. Exe 0.15.0 BUILT
-  2026-12-09 (`dist\SolidEdgeMCP-Setup-0.15.0.exe`, 38.2 MB; bundled Python over stdio: 83 tools, session info
-  OK) and on GitHub as PRE-RELEASE v0.15.0 (tag on 5d08020; made through the REST API with the Git Credential
-  Manager token - `gh` is not installed).
-- Untested: a detail moved to another sheet live; component page with a `background` other than the active
-  sheet's; drawing tools OFFLINE.
-- Open in Solid Edge: PARTNO.par + its TC drawing PARTNO.dft, marked dirty by the tests (content as before;
-  the user moved the shaded view themselves).
+- Server 0.15.0, 83 tools (drawing tools: new_drawing, add_drawing_views, add_drawing_dimensions,
+  add_section_view, add_detail_view, set_view_bodies, add_component_views, get_draft_info). No server code
+  changed this session.
+- Exe 0.15.0 built (`dist\SolidEdgeMCP-Setup-0.15.0.exe`, 38.2 MB, bundled Python over stdio: 83 tools) and on
+  GitHub as PRE-RELEASE v0.15.0 (tag on 5d08020; REST API + the Git Credential Manager token, no `gh`). The
+  INSTALLED copy on this PC is still 0.12.0; the DE `.mcp.json` runs the dev venv (0.15.0).
+- Learning phase done: every scope-B family tried live (ONLINE) on a new UNSAVED drawing, results in
+  `dev/docs/draft_commands.md`. Not tried yet: angle / radius / diameter / chamfer dimensions, arrange
+  dimensions, broken-out section, break lines, empty draft view, table add row / column, block move / explode.
+  Coordinate dimensions FAILED (see 5).
+- Open in Solid Edge: `Draft3` = the spike's own unsaved draft (test objects on it; close with the spike's
+  `cleanup` stage, never save). The user's own drawing was not touched.
+- Git: last commit 54cfaba "Draft command catalogue (learned live)" + this handoff, all pushed (main ==
+  origin/main).
 
 ## 3. Files involved
-- `solid-edge-mcp/src/solid_edge_mcp/se/draft_views.py` (new): find view (name / orientation word, main view
-  preferred), visible outline (member GetRange2d + ViewToSheet), set_bodies, target_sheet (copies size +
-  background), place_new_view (plan_room + apply_moves + undo, alignment lock, drag / dims report),
-  add_section, add_detail, add_component, cutting-plane removal through the SelectSet.
-- `se/draft_layout.py`: + find_spot (lock), slide_plan (never further out of the area), shrink_steps,
-  scale_group (keeps gaps / alignment), cut_line, plan_room. `se/draft.py`: sheet_area, body filter in
-  add_views, cutting planes in get_draft_info. `tools/drawings.py`: the 4 tool wrappers.
-- Tests: `tests/unit/test_draft_views.py`, `test_draft_layout.py`, `test_drawing_tools.py`;
-  `tests/live/live_drawing_views.py <draft> [main sheet] [empty sheet]` (needs the linked part OPEN).
-- Docs: spec `dev/docs/specs/2026-12-09-drawing-views-design.md`, plan `dev/docs/plans/2026-12-09-drawing-views.md`,
-  API facts `dev/docs/gotchas.md` G58, spikes `dev/explore/views_*.py`, tool guide xlsx regenerated.
-- Installer: `installer/build_exe.ps1` (version from pyproject, unit tests, private Python, prebuilt panel,
-  Inno Setup) -> `dist\SolidEdgeMCP-Setup-<ver>.exe`; `installer/SolidEdgeMCP.iss`, `installer/setup.ps1`.
+- `dev/docs/draft_commands.md` (new): the command catalogue - API, OK / FAIL / not tried, notes per family:
+  0 basics, 1 views, 2 dimensions, 3 annotations, 4 blocks, 5 2D + fills, 6 sheets / tables / title block.
+- `dev/explore/draft_cmd_spike.py` (new): staged spike `python draft_cmd_spike.py <stage> [args]`; stages setup
+  (part name, template) / inventory / views / views2 / picture / shot / dims / annots / blocks (library .dft,
+  label, grain, arrow block names) / rest / cleanup. State in `C:\SE_MCP_Scratch\draft_spike_state.json`;
+  `mine()` refuses any saved doc.
+- `dev/docs/gotchas.md` G59: pointer to the catalogue + the traps found.
+- Existing drawing code to extend: `solid-edge-mcp/src/solid_edge_mcp/se/draft.py`, `draft_views.py`,
+  `draft_layout.py`, `draft_dims.py`; wrappers `tools/drawings.py`.
+- Not in git (scratchpad, may be gone): type-library dumps (draft.tlb 197 interfaces, fwksupp.tlb 228,
+  constant.tlb 745 enums; `tlb_dump.py`), video frames / contact sheets of WORKFLOW.mp4.
 
 ## 4. What changed (this session)
-- Spike on the user's open drawing: section = `CuttingPlanes.Add` -> `Profile.Lines2d.AddBy2Points` (sheet m) ->
-  `CreateView(0)`; detail = `AddDetailView`; per-view body hide = body member `DisplayPart` (option B, part never
-  touched); another sheet = `view.Sheet = sheet` (the user's View Properties > Sheet tip).
-- User decisions: views tool set = approach A (one tool per job); making room = slide first, shrink only if it
-  still doesn't fit; test on the open document; the user will RECORD a full drawing set to develop the skill.
-- Built 0.15.0 (4 tools), live-tested, reviewed, fixed: slides never push views off the area, no overlap after
-  a shrink, gaps kept for dimensions, aligned same-sheet sections keep their line, all-or-nothing placement.
+- Exe 0.15.0 built + checked; GitHub pre-release v0.15.0; notes in CLAUDE.md (commit 409f5b8).
+- Watched WORKFLOW.mp4 (frames only, no audio): hybrid AI modeling + manual drafting.
+- Learned the Draft API live (catalogue + spike + G59). Key facts: section types 0-4; view orientations
+  (top 1, right 2, left 3, front 4, bottom 5, back 6, iso 9, dimetric 17, trimetric 25); rectangular detail
+  via the envelope Profile edit; edges know their body (`ModelMember.ComponentName`); style via
+  `DimensionStyles.Active`; callout = Balloons.AddByTerminator + Callout + Leader + AddVertex; library blocks
+  via `Blocks.AddBlockByFile`; fills via `Boundaries2d.AddByObjects(n, objs, x, y)`; title block = draft
+  properties shown through `%{...}` callouts on the background; sheet picture via window `SaveAsImage`.
+- Proposed tool list (waiting for OK): extend get_draft_info (dims, notes, blocks, tables, sheets, edges per
+  body); add_drawing_view; edit_drawing_view; add_dimension; edit_dimension; add_annotation; add_center_lines;
+  place_block; draw_2d; edit_sheets; set_table_cells; set_drawing_properties; move_drawing_items /
+  delete_drawing_items; capture_drawing. Edges picked by body + side or a model position (like the section
+  tool). Same drawing rules; every tool cleans up what it made when a step fails.
 
 ## 5. What failed and why (don't retry)
-- `CuttingPlane.Delete()` does not exist: spike cleanups in try/except left 3 orphan cut lines on the user's
-  front view (removed via SelectSet). Always delete cut lines via the selection set, and check the count.
-- Holding lists of sheets / views across deletes -> "object invoked has disconnected": deleting a section deletes
-  its details and internal sheets; re-read after every delete.
-- New sheets from `Sheets.AddSheet` come out A2 (594 x 420): copy SheetSetup from the source sheet.
-- Moving an aligned same-sheet section across its alignment line drags the source view.
-- Scaling view positions proportionally on a shrink squeezed the 25 mm dimension gaps to 11 mm (replaced).
+- Coordinate dimensions `AddCoordinateOrigin` + `AddCoordinate` with the tried args: 0x80020009, and they left
+  two broken dimensions (one 3 m off the sheet, Value 0). Needs a fresh look before any tool uses them.
+- `dimension.Style = DimensionStyles.Item(...)`: 0x80020009. Use `doc.DimensionStyles.Active` before creating.
+- `Sheet.CopyEMFToClipboard`: picture without the drawing views. A screen grab showed VS Code. Use the draft
+  window's `View.Fit()` + `SaveAsImage`.
+- `ModelMember.Name` does not exist: use `ComponentName`.
+- `BlockOccurrences.Add(name, x, y, None, scale, rot)`: fails; the block view name ("View1") is required.
+  `BlockOccurrence.Scale` is a method, not a property.
+- `Boundaries2d.AddByObjects(4, lines)`: "Parameter not optional" - the flood point x, y is required.
+- Callout `Move`: the text doesn't move; place it with `Leader = True` + `AddVertex`.
+- Dependent detail views have no edges (looked "empty"): use `independent=True` to dimension a detail.
+- Picking "top" / "right" by orientation alone grabbed the independent detail: pick by alignment with the front.
 
 ## 6. Next step
-1. DONE 2026-12-09: exe 0.15.0 built + checked, GitHub pre-release v0.15.0.
-2. User: close Solid Edge, run the installer (or Claude silently with `/WORKSPACE=`), then a new panel chat.
-   Installing into Design Engineer likely re-points its `.mcp.json` from the dev venv to the installed copy.
-3. User: record a full drawing set (a different product than PARTNO), saying WHY at each choice.
-4. Claude: from the recording, brainstorm sub-project 2 (information: title block `%{...}` properties, material /
-   components tables, notes, component-page callouts), then sub-project 3 (reorganize + DE `drawings` skill).
-5. Deferred minors (pick up when touching the code): detail at [0, 0] refused; `flip` doesn't change placement
-   side; component page size from the active sheet, not `background`; detail on another sheet untested live;
-   get_draft_info `detail_of`; one domain-flavoured example ("STONE TOP") in an error text.
+1. User: answer the open questions: (a) OK the tool list; (b) `set_drawing_properties` writes the drawing's
+   properties in memory ONLINE (today `set_file_property` is refused online); (c) `place_block` may READ a block
+   library .dft, including Teamcenter's local cached copy (file only read, mtime unchanged).
+2. Claude: close `Draft3` with `draft_cmd_spike.py cleanup` (unless the user wants to look at it first).
+3. Claude: spec -> builder check -> plan -> build the tools (unit tests + live tests on a new unsaved draft);
+   try the untried families (angle / radius dims, break lines, broken-out section, table rows) along the way.
+4. User: install 0.15.0 (close Solid Edge, run the exe) and open a new panel chat, when convenient.
+5. Then: the DE `drawings` skill from the user's habits (the WORKFLOW.mp4 steps + a recording with reasons).
+6. Deferred minors from 0.15.0 (when touching the code): detail at [0, 0] refused; `flip` doesn't change
+   placement side; component page size from the active sheet, not `background`; detail on another sheet
+   untested live; get_draft_info `detail_of`; one domain-flavoured example in an error text.
