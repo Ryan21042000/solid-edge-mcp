@@ -44,7 +44,10 @@ async def state(doc: str) -> dict:
         d = resolve_document(app, doc)
         v = d.Windows.Item(1).View
         return {"mode": v.RenderModeType, "camera": list(v.GetCamera()),
-                "visible": {m.BodyName: bool(m.Body.Visible) for m in _design_models(d)}}
+                "visible": {m.BodyName: bool(m.Body.Visible) for m in _design_models(d)},
+                "sketches": [bool(p.Visible) for i in range(1, d.ProfileSets.Count + 1)
+                             for p in [d.ProfileSets.Item(i).Profiles.Item(k)
+                                       for k in range(1, d.ProfileSets.Item(i).Profiles.Count + 1)]]}
     return await server.worker.run(job)
 
 
@@ -71,6 +74,7 @@ async def main() -> None:
     check("2 wireframe image differs from shaded", shots["wireframe"] != shots["shaded"])
 
     o = await call("capture_view", document=doc, view="iso", display="wireframe", hide_bodies=["Top", "NoSuch"])
+    o2 = o
     s = await state(doc)
     check("3 hide_bodies: Top hidden in shot, unknown name reported",
           sorted(o["hidden_in_capture"]) == ["Shelf", "Top"] and o["not_found"] == ["nosuch"], json.dumps(o)[:300])
@@ -82,6 +86,12 @@ async def main() -> None:
     check("5 show_only: only Shelf + Bottom in shot", sorted(o["hidden_in_capture"]) == ["SideL", "SideR", "Top"],
           json.dumps(o)[:300])
     check("6 show_only: visibility restored", s["visible"] == before["visible"], str(s["visible"]))
+
+    s = await state(doc)
+    check("8 sketches: visible ones hidden in wireframe shots, restored after",
+          o2["sketches_hidden_in_capture"] == sum(before["sketches"]) > 0 and o2.get("sketches_restored") is True
+          and s["sketches"] == before["sketches"], f"{o2.get('sketches_hidden_in_capture')} of {before['sketches']}")
+    print("   wireframe shot with sketches hidden:", o2["path"])
 
     for label, kw, want in [("7a bad display", {"display": "xray"}, "Unknown display"),
                             ("7b both lists", {"hide_bodies": ["Top"], "show_only": ["Shelf"]}, "not both")]:

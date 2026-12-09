@@ -33,7 +33,8 @@ class _View:
         pass
 
     def SaveAsImage(self, path, w, h):
-        self.log.append(("shot", self.RenderModeType, {m.BodyName: m.Body.Visible for m in self.models}))
+        self.log.append(("shot", self.RenderModeType, {m.BodyName: m.Body.Visible for m in self.models},
+                         [p.Visible for p in self.doc.profiles]))
         open(path, "wb").close()
 
 
@@ -47,6 +48,15 @@ class _Windows:
         return self._w
 
 
+class _Coll:
+    def __init__(self, things):
+        self._t = things
+        self.Count = len(things)
+
+    def Item(self, i):
+        return self._t[i - 1]
+
+
 class _Doc:
     Type = 1
     Name = "Fake.par"
@@ -55,6 +65,10 @@ class _Doc:
         self.log = []
         self.models = models
         self.Windows = _Windows(_View(self.log, models))
+        self.Windows.Item(1).View.doc = self
+        self.profiles = [_Body(True), _Body(False), _Body(True)]
+        ps = type("PS", (), {"Profiles": _Coll(self.profiles)})()
+        self.ProfileSets = _Coll([ps])
 
 
 @pytest.fixture
@@ -97,3 +111,17 @@ def test_show_only(doc):
     assert shot[2] == {"Top": False, "Side": False, "Shelf": True}
     assert doc.models[2].Body.Visible is False
     assert sorted(out["hidden_in_capture"]) == ["Side", "Top"]
+
+
+def test_hide_sketches_for_shot_only(doc):
+    out = d.capture_view(doc, view="current", fit=False, display="wireframe", hide_sketches=True)
+    shot = [e for e in doc.log if e[0] == "shot"][0]
+    assert shot[3] == [False, False, False]
+    assert [p.Visible for p in doc.profiles] == [True, False, True]
+    assert out["sketches_hidden_in_capture"] == 2 and out["sketches_restored"] is True
+
+
+def test_sketches_untouched_by_default(doc):
+    out = d.capture_view(doc, view="current", fit=False, display="wireframe")
+    shot = [e for e in doc.log if e[0] == "shot"][0]
+    assert shot[3] == [True, False, True] and "sketches_hidden_in_capture" not in out

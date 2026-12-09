@@ -8,7 +8,8 @@ from mcp.server.mcpserver import Image
 
 from ..se import design
 from ..se import document as se_doc
-from ..se.session import resolve_document
+from ..core.safety import WriteRefused, require_scratch
+from ..se.session import PART_TYPES, resolve_document
 from ..app import READ_ONLY, WRITE, _run, _scratch_doc, _write, mcp
 
 
@@ -19,24 +20,45 @@ async def capture_view(document: str | None = None, view: str = "current", fit: 
     """Screenshot of a document's window as PNG (saved in the scratch folder) so you can SEE the model.
     view: current, iso, front, top, right, left, back, bottom, dimetric, trimetric.
     display: current, shaded, wireframe (every edge, inside ones too), hidden_lines (visible edges, hidden
-    ones drawn faint). Use wireframe / hidden_lines to check what is hidden inside the model.
+    ones drawn faint). Use wireframe / hidden_lines to check what is hidden inside the model; sketch outlines
+    are hidden for those shots too, on a part the write tools may change (else left as they are, reported).
     hide_bodies: body names to hide for this shot only (e.g. a top or a side, to look inside);
     show_only: the only bodies to show for this shot. Use one of the two, not both. Hiding bodies follows the
     write tools' rules for the part (a part they may change); the display mode alone works on any part.
-    The user's camera, display mode and body visibility are restored afterwards. Drafts: captured as shown."""
-    def job(app: Any) -> dict:
-        doc = (_scratch_doc(app, document, tool="capture_view") if (hide_bodies or show_only)
-               else resolve_document(app, document))
-        return se_doc.capture_view(doc, width, height, view, fit, display, hide_bodies, show_only)
+    The user's camera, display mode, body and sketch visibility are restored afterwards. Drafts: captured as
+    shown."""
+    edge_shot = display.lower() in se_doc.EDGE_MODES
+    hiding_bodies = bool(hide_bodies or show_only)
+    may_change = False
+    if hiding_bodies or edge_shot:
+        def can_modify(app: Any) -> bool:
+            doc = resolve_document(app, document)
+            if doc.Type not in PART_TYPES:
+                return False
+            try:
+                require_scratch(app, doc, "modify", "capture_view")
+                return True
+            except WriteRefused:
+                return False
+        may_change = document is not None and await _run(can_modify, "capture_view")
+    hide_sketches = edge_shot and may_change
 
-    if hide_bodies or show_only:
+    def job(app: Any) -> dict:
+        doc = (_scratch_doc(app, document, tool="capture_view") if (hiding_bodies or hide_sketches)
+               else resolve_document(app, document))
+        return se_doc.capture_view(doc, width, height, view, fit, display, hide_bodies, show_only, hide_sketches)
+
+    if hiding_bodies or hide_sketches:
         if document is None:
             raise ValueError("Pass `document` when hiding bodies for a capture.")
         args = {"document": document, "view": view, "display": display,
-                "hide_bodies": hide_bodies, "show_only": show_only}
+                "hide_bodies": hide_bodies, "show_only": show_only, "hide_sketches": hide_sketches}
         info = await _write(job, "capture_view", args)
     else:
         info = await _run(job, "capture_view")
+        if edge_shot:
+            info["sketches"] = ("left as they are: pass `document` to hide them" if document is None else
+                                "left as they are: this part may not be changed")
     return [Image(path=info["path"]), json.dumps(info)]
 
 

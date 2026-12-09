@@ -1053,4 +1053,6 @@ sketch_rectangle + 2 sketch_circle + extrude add/cut per oval; the user had also
   8 smooth shaded set, read back and render in `View.SaveAsImage`. 11 (smooth boundary) reads back as 8: not
   offered. The user's own setting seen: 3 (outline) and 10 (smooth VHL). Restore the old value after the shot.
 - Body.Visible is stored in the part, so temporary hiding for a capture goes through the write gate.
-- Sketch profiles left by add_panels stay visible in wireframe (blue outlines), also for a hidden body.
+- Sketch profiles left by add_panels stay visible in wireframe (blue outlines), also for a hidden body: capture_view
+  hides the visible Profile objects (ProfileSets -> Profiles, Visible) for wireframe / hidden_lines shots and shows
+  the same ones again (user 2026-12-09); only on a part the write tools may change.

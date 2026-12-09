@@ -264,6 +264,35 @@ def _apply_body_filter(doc: Any, hide_bodies: list[str] | None, show_only: list[
     return saved, {"hidden_in_capture": hidden, "not_found": sorted(wanted - found)}
 
 
+EDGE_MODES = {"wireframe", "hidden_lines"}   # sketches are hidden for these shots (when the caller allows it)
+
+
+def _hide_sketches(doc: Any) -> list:
+    """Hide every visible sketch profile; returns the ones hidden (to show again). Refusing profiles are skipped."""
+    hidden = []
+    for i in range(1, safe(lambda: doc.ProfileSets.Count, 0) + 1):
+        profs = safe(lambda: doc.ProfileSets.Item(i).Profiles)
+        for k in range(1, safe(lambda: profs.Count, 0) + 1):
+            try:
+                p = profs.Item(k)
+                if bool(p.Visible):
+                    p.Visible = False
+                    hidden.append(p)
+            except Exception:  # noqa: BLE001
+                pass
+    return hidden
+
+
+def _show_sketches(hidden: list) -> bool:
+    ok = True
+    for p in hidden:
+        try:
+            p.Visible = True
+        except Exception:  # noqa: BLE001 - reported in the result
+            ok = False
+    return ok
+
+
 def _restore_bodies(saved: list) -> bool:
     ok = True
     for m, was in saved:
@@ -277,13 +306,13 @@ def _restore_bodies(saved: list) -> bool:
 
 def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "current",
                  fit: bool = True, display: str = "current", hide_bodies: list[str] | None = None,
-                 show_only: list[str] | None = None) -> dict:
+                 show_only: list[str] | None = None, hide_sketches: bool = False) -> dict:
     """Save the document's window as PNG in the scratch folder.
 
     3D docs: the camera (and the display mode / body visibility when changed for the shot) is saved
     first and restored in `finally`, so the user's view ends up exactly as before.
     Draft: captured as-is (no fit/view/display change). The CALLER checks the write rules before
-    passing hide_bodies / show_only (Body.Visible is stored in the part).
+    passing hide_bodies / show_only / hide_sketches (Body.Visible and Profile.Visible are stored in the part).
     """
     _check_capture_args(display, hide_bodies, show_only)
     if safe(lambda: doc.Windows.Count, 0) == 0:
@@ -305,6 +334,7 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
     mode = display.lower()
     old_mode = v.RenderModeType if mode != "current" else None
     saved: list = []
+    sketches: list = []
     report: dict = {}
     restored = False
     display_restored = None
@@ -312,6 +342,8 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
     try:
         if hide_bodies or show_only:
             saved, report = _apply_body_filter(doc, hide_bodies, show_only)
+        if hide_sketches:
+            sketches = _hide_sketches(doc)
         if mode != "current":
             v.RenderModeType = DISPLAY_MODES[mode]
         if view and view.lower() != "current":
@@ -333,6 +365,7 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
                 display_restored = False
         if saved:
             bodies_restored = _restore_bodies(saved)
+        sketches_restored = _show_sketches(sketches) if sketches else None
     if not path.exists():
         raise RuntimeError(f"SaveAsImage returned but no file was written at {path}")
     out = {"path": str(path), "width": width, "height": height, "view": view, "display": mode,
@@ -341,6 +374,10 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
         out["display_restored"] = display_restored
     if saved:
         out.update(report, bodies_restored=bodies_restored)
+    if hide_sketches:
+        out["sketches_hidden_in_capture"] = len(sketches)
+        if sketches:
+            out["sketches_restored"] = sketches_restored
     return out
 
 
