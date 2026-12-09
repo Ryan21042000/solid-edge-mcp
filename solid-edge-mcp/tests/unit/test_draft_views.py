@@ -1,0 +1,126 @@
+"""Section / detail / component views and per-view body visibility: logic that runs without Solid Edge."""
+from types import SimpleNamespace
+
+import pytest
+
+from solid_edge_mcp.se import draft_views as V
+
+
+class Coll:
+    def __init__(self, *objs):
+        self._o = list(objs)
+
+    @property
+    def Count(self):
+        return len(self._o)
+
+    def Item(self, i):
+        return self._o[i - 1]
+
+
+class Member:
+    def __init__(self, name, rng, ctype=7, shown=True):
+        self.ComponentName, self.ComponentType, self.DisplayPart, self._rng = name, ctype, shown, rng
+
+    def GetRange2d(self):
+        return self._rng
+
+
+class View:
+    """A front view of a 2-body part at 1:10, sheet origin of the view's (0, 0) at (100, 100) mm."""
+
+    def __init__(self, name="DrawingView 1", orient=4, bodies=None, scale=0.1):
+        self.Name, self._orient, self.ScaleFactor = name, orient, scale
+        self.bodies = bodies if bodies is not None else [
+            Member("A", (-0.5, -0.3, 0.0, 0.3)), Member("B", (0.0, -0.3, 0.5, 0.3)),
+            Member("Base", (-1.0, -1.0, 1.0, 1.0), ctype=11, shown=False)]
+        self.ModelMembers = Coll(SimpleNamespace(ComponentType=1, ModelMembers=Coll(*self.bodies)))
+        self.updates = 0
+
+    def ViewOrientation(self):
+        return (0.0,) * 6 + (self._orient,)
+
+    def ViewToSheet(self, x, y):
+        return (0.1 + x * self.ScaleFactor, 0.1 + y * self.ScaleFactor)
+
+    def Update(self):
+        self.updates += 1
+
+
+def _sheet(name, views=(), section=0):
+    return SimpleNamespace(Name=name, SectionType=section, DrawingViews=Coll(*views))
+
+
+def _doc(*sheets, active=0):
+    return SimpleNamespace(Name="D.dft", Sheets=Coll(*sheets), ActiveSheet=sheets[active])
+
+
+# ---- find_view --------------------------------------------------------------------------------------------------
+def test_find_view_by_name_and_by_orientation():
+    f, t = View("DrawingView 1", 4), View("DrawingView 2", 1)
+    doc = _doc(_sheet("MAIN", [f, t]))
+    assert V.find_view(doc, "DrawingView 2")[1] is t
+    assert V.find_view(doc, "front")[1] is f
+    assert V.find_view(doc, "Top")[1] is t
+
+
+def test_find_view_ambiguous_orientation_lists_candidates():
+    doc = _doc(_sheet("MAIN", [View("DrawingView 1", 4), View("DrawingView 9", 4)]))
+    with pytest.raises(ValueError, match="DrawingView 1.*DrawingView 9"):
+        V.find_view(doc, "front")
+
+
+def test_find_view_on_another_working_sheet_by_name():
+    s = View("DrawingView 7", 4)
+    doc = _doc(_sheet("MAIN", [View()]), _sheet("SECTION VIEWS", [s]))
+    sh, v = V.find_view(doc, "DrawingView 7")
+    assert v is s and sh.Name == "SECTION VIEWS"
+
+
+def test_find_view_skips_background_sheets_and_names_views_when_missing():
+    doc = _doc(_sheet("MAIN", [View()]), _sheet("Background", [View("DrawingView 5")], section=1))
+    with pytest.raises(ValueError, match="DrawingView 1"):
+        V.find_view(doc, "DrawingView 5")
+
+
+# ---- outline / positions ---------------------------------------------------------------------------------------
+def test_visible_outline_is_union_of_shown_bodies_on_the_sheet():
+    v = View()
+    assert V.visible_outline_mm(v) == pytest.approx((50.0, 70.0, 150.0, 130.0))
+    v.bodies[0].DisplayPart = False
+    assert V.visible_outline_mm(v) == pytest.approx((100.0, 70.0, 150.0, 130.0))
+
+
+def test_model_offset_to_sheet_from_outline_corner():
+    v = View()
+    assert V.model_to_sheet(v, (250.0, 100.0)) == pytest.approx((75.0, 80.0))
+
+
+# ---- set_bodies -------------------------------------------------------------------------------------------------
+def test_set_bodies_only_hides_the_rest_and_updates():
+    v = View()
+    out = V.set_bodies(v, only=["B"])
+    assert (v.bodies[0].DisplayPart, v.bodies[1].DisplayPart) == (False, True)
+    assert out["shown"] == ["B"] and out["hidden"] == ["A"] and v.updates == 1
+
+
+def test_set_bodies_unknown_name_lists_bodies_and_changes_nothing():
+    v = View()
+    with pytest.raises(ValueError, match=r"\['A', 'B'\]"):
+        V.set_bodies(v, hide=["A", "Z"])
+    assert v.bodies[0].DisplayPart is True and v.updates == 0
+
+
+def test_set_bodies_needs_one_choice():
+    with pytest.raises(ValueError, match="only"):
+        V.set_bodies(View())
+
+
+# ---- target sheet -----------------------------------------------------------------------------------------------
+def test_target_sheet_existing_same_and_background():
+    main, sec, bg = _sheet("MAIN"), _sheet("SECTION VIEWS"), _sheet("Main Sheet", section=1)
+    doc = _doc(main, sec, bg)
+    assert V.target_sheet(doc, None, main) is main
+    assert V.target_sheet(doc, "section views", main) is sec
+    with pytest.raises(ValueError, match="background"):
+        V.target_sheet(doc, "Main Sheet", main)

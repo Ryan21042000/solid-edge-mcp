@@ -1,0 +1,155 @@
+"""Drawing views round 2 (2026-12-09, spec dev/docs/specs/2026-12-09-drawing-views-design.md): find a view, the
+outline of its visible bodies, per-view body visibility, target sheets; section / detail / component views.
+Runs on the COM worker thread, returns plain data. API facts: gotchas G58.
+
+Coordinates: a view's own 2D space is FULL SIZE (metres, `GetRange2d` of its members); `ViewToSheet` maps it to
+the sheet (metres). Positions the tools take are model mm measured from the left / bottom of the outline of the
+VISIBLE bodies in the view.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from ..core.util import enum_name, items, safe
+from . import draft_layout as L
+
+Box = L.Box
+_WORKING = 0       # SheetSectionTypeConstants igWorkingSection
+_PART = 1          # ModelMember ComponentType of the part itself
+_BODY = 7          # ModelMember ComponentType of a design body
+UNITS = {"mm": 1.0, "in": 25.4}
+
+
+def unit_factor(units: str | None) -> float:
+    f = UNITS.get((units or "mm").lower())
+    if f is None:
+        raise ValueError(f"units must be 'mm' or 'in', got {units!r}.")
+    return f
+
+
+# ---- sheets / views ---------------------------------------------------------------------------------------------
+def _working(doc: Any) -> list[Any]:
+    return [sh for sh in items(doc.Sheets) if safe(lambda: int(sh.SectionType)) == _WORKING]
+
+
+def _orientation_word(v: Any) -> str | None:
+    o = safe(lambda: v.ViewOrientation())
+    if not o:
+        return None
+    name = enum_name("ViewOrientationConstants", o[-1]) or ""
+    name = name[2:] if name.startswith("ig") else name
+    return name[:-4].lower() if name.endswith("View") else name.lower()
+
+
+def find_view(doc: Any, view: str, sheet: str | None = None) -> tuple[Any, Any]:
+    """(sheet, view) for a view NAME, or an orientation word ("front", "top" ...) unique on one sheet. `sheet` limits
+    the search to that working sheet; else the active sheet first, then every working sheet."""
+    want = (view or "").strip()
+    if not want:
+        raise ValueError("Name the view: its name (get_draft_info) or 'front' / 'top' / 'right' ...")
+    sheets = _working(doc)
+    if sheet:
+        sheets = [s for s in sheets if (safe(lambda: s.Name) or "").lower() == sheet.strip().lower()]
+        if not sheets:
+            raise ValueError(f"No working sheet named '{sheet}'. Working sheets: {[s.Name for s in _working(doc)]}")
+    else:
+        active = safe(lambda: doc.ActiveSheet.Name)
+        sheets.sort(key=lambda s: safe(lambda: s.Name) != active)
+    for sh in sheets:
+        for v in items(sh.DrawingViews):
+            if (safe(lambda: v.Name) or "").lower() == want.lower():
+                return sh, v
+    for sh in sheets:
+        hits = [v for v in items(sh.DrawingViews) if _orientation_word(v) == want.lower()]
+        if len(hits) == 1:
+            return sh, hits[0]
+        if len(hits) > 1:
+            raise ValueError(f"Several '{want}' views on sheet '{sh.Name}': {[v.Name for v in hits]}. Pass the name.")
+    names = {s.Name: [v.Name for v in items(s.DrawingViews)] for s in sheets}
+    raise ValueError(f"No view '{want}'. Views by sheet: {names}")
+
+
+def target_sheet(doc: Any, name: str | None, source: Any) -> Any:
+    """The working sheet named `name` (None / the source's name -> `source`); a new name adds a working sheet after
+    the last one with the source sheet's background. Background / internal sheet names are refused."""
+    if not name or name.strip().lower() == (safe(lambda: source.Name) or "").lower():
+        return source
+    want = name.strip().lower()
+    for sh in items(doc.Sheets):
+        if (safe(lambda: sh.Name) or "").lower() == want:
+            if safe(lambda: int(sh.SectionType)) != _WORKING:
+                raise ValueError(f"'{name}' is a background / internal sheet, not a working sheet.")
+            return sh
+    last = _working(doc)[-1]
+    new = doc.Sheets.AddSheet(name.strip(), _WORKING, None, last)
+    bg = safe(lambda: source.Background)
+    if bg is not None:
+        new.Background = bg
+    return new
+
+
+# ---- bodies / outline -------------------------------------------------------------------------------------------
+def body_members(v: Any) -> dict[str, Any]:
+    """Design bodies of the view's part, by name (construction bodies / planes left out)."""
+    out: dict[str, Any] = {}
+    for top in items(v.ModelMembers):
+        if safe(lambda: int(top.ComponentType)) != _PART:
+            continue
+        for m in items(top.ModelMembers):
+            if safe(lambda: int(m.ComponentType)) == _BODY:
+                out[str(m.ComponentName)] = m
+    return out
+
+
+def visible_outline_view(v: Any) -> Box:
+    """Outline of the shown bodies in the view's own 2D space (metres, full size)."""
+    boxes = [safe(lambda: m.GetRange2d()) for m in body_members(v).values() if safe(lambda: bool(m.DisplayPart))]
+    boxes = [b for b in boxes if b]
+    if not boxes:
+        raise ValueError(f"View '{v.Name}' shows no bodies.")
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def visible_outline_mm(v: Any) -> Box:
+    """Outline of the shown bodies on the sheet (mm)."""
+    x0, y0, x1, y1 = visible_outline_view(v)
+    a, b = v.ViewToSheet(x0, y0), v.ViewToSheet(x1, y1)
+    return (min(a[0], b[0]) * 1000, min(a[1], b[1]) * 1000, max(a[0], b[0]) * 1000, max(a[1], b[1]) * 1000)
+
+
+def model_to_sheet(v: Any, xy_mm: tuple[float, float]) -> tuple[float, float]:
+    """Sheet mm of a point given in model mm from the left / bottom of the visible outline."""
+    x0, y0, _, _ = visible_outline_view(v)
+    p = v.ViewToSheet(x0 + xy_mm[0] / 1000, y0 + xy_mm[1] / 1000)
+    return (p[0] * 1000, p[1] * 1000)
+
+
+def outline_size_mm(v: Any) -> tuple[float, float]:
+    x0, y0, x1, y1 = visible_outline_view(v)
+    return ((x1 - x0) * 1000, (y1 - y0) * 1000)
+
+
+def set_bodies(v: Any, show: list[str] | None = None, hide: list[str] | None = None,
+               only: list[str] | None = None) -> dict:
+    """Show / hide bodies in ONE view (the part is not touched), then Update."""
+    if not (show or hide or only):
+        raise ValueError("Give only=[...] (show these, hide the rest), show=[...] and / or hide=[...].")
+    bodies = body_members(v)
+    unknown = [n for n in (show or []) + (hide or []) + (only or []) if n not in bodies]
+    if unknown:
+        raise ValueError(f"Not a body of this view's part: {unknown}. Bodies: {sorted(bodies)}")
+    want = {n: bool(safe(lambda: m.DisplayPart)) for n, m in bodies.items()}
+    if only:
+        want = {n: n in only for n in bodies}
+    for n in show or []:
+        want[n] = True
+    for n in hide or []:
+        want[n] = False
+    if not any(want.values()):
+        raise ValueError("That would hide every body in the view.")
+    for n, m in bodies.items():
+        if bool(safe(lambda: m.DisplayPart)) != want[n]:
+            m.DisplayPart = want[n]
+    v.Update()
+    return {"view": str(v.Name), "shown": sorted(n for n, s in want.items() if s),
+            "hidden": sorted(n for n, s in want.items() if not s)}

@@ -7,6 +7,7 @@ from typing import Any
 from ..app import WRITE, _require_type, _scratch_doc, _write, mcp
 from ..se import draft as se_draft
 from ..se import draft_dims
+from ..se import draft_views as dv
 from ..se.session import DRAFT_TYPES, resolve_document
 from .info import list_templates
 
@@ -77,3 +78,29 @@ async def add_drawing_dimensions(draft: str, sheet: str | None = None, style: st
         return draft_dims.add_overall(app, doc, se_draft._sheet(doc, sheet), style, text_scale, round_off,
                                       offset_mm)
     return await _write(job, "add_drawing_dimensions", args)
+
+
+def _draft_doc(app: Any, draft: str, tool: str) -> Any:
+    doc = _scratch_doc(app, draft)
+    _require_type(doc, DRAFT_TYPES, f"{tool} needs a drawing (.dft)")
+    return doc
+
+
+@mcp.tool(annotations=WRITE)
+async def set_view_bodies(draft: str, view: str, only: list[str] | None = None, show: list[str] | None = None,
+                          hide: list[str] | None = None, sheet: str | None = None) -> dict:
+    """Show / hide bodies of a multi-body part in ONE drawing view (the part itself is not changed; other views
+    keep theirs). view = the view's name (get_draft_info) or its orientation ("front", "top", "right" ...) when
+    only one view on the sheet has it; sheet = where to look (default: the active sheet, then every sheet).
+    only=[bodies] shows these and hides the rest; show / hide change single bodies. Body names are the part's
+    design bodies (an unknown name is refused with the list). Same permissions as add_drawing_views; the draft is
+    never saved."""
+    args = {"document": draft, "view": view, "only": only, "show": show, "hide": hide, "sheet": sheet}
+
+    def job(app: Any) -> dict:
+        doc = _draft_doc(app, draft, "set_view_bodies")
+        sh, v = dv.find_view(doc, view, sheet)
+        out = dv.set_bodies(v, show, hide, only)
+        out.update(sheet=str(sh.Name), box_mm=[round(x, 1) for x in se_draft._box_mm(v)])
+        return out
+    return await _write(job, "set_view_bodies", args)
