@@ -90,7 +90,7 @@ def edit_sheets(app: Any, doc: Any, action: str, name: str, new_name: str | None
                            and _section(s).endswith("BackgroundSection")), None)
                 if bg is None:
                     raise ValueError(f"No background sheet named '{background}'.")
-            last = _working(doc)[-1]
+            last = max(_working(doc), key=lambda s: safe(lambda: int(s.Number), 0))   # last in sheet order
             new = doc.Sheets.AddSheet(name.strip(), _WORKING, None, last)
             try:
                 su, nu = src.SheetSetup, new.SheetSetup      # new sheets start at a default paper size (G58)
@@ -101,6 +101,9 @@ def edit_sheets(app: Any, doc: Any, action: str, name: str, new_name: str | None
             except Exception:
                 safe(lambda: new.Delete())
                 raise
+            n = len(_working(doc))
+            if safe(lambda: int(new.Number)) != n:
+                safe(lambda: setattr(new, "Number", n))
             out.update(sheet=str(new.Name), background=safe(lambda: str(new.Background.Name)),
                        size_mm=[round(new.SheetSetup.SheetWidth * 1000, 1), round(new.SheetSetup.SheetHeight * 1000, 1)])
         else:

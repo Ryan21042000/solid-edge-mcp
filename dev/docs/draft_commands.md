@@ -66,7 +66,7 @@ Units: the API takes METRES (sheet coordinates from the sheet's lower-left corne
 | Placement | `TrackDistance` (G52 sign rule) | OK (server); new dims sit inside the view until moved |
 | Coordinate (ordinate) | `AddCoordinateOrigin` + `AddCoordinate` | FAIL with these args (0x80020009) and left broken dims: needs a closer look |
 | Angle | `AddAngleBetweenObjects(e1.Reference, x1, y1, 0, False, e2.Reference, x2, y2, 0, False)` (sheet m) | OK 2026-12-09 (round 3 spike): Value in RADIANS; the side follows the pick points (got 270 deg for a 90 deg corner): report / flip to the inner angle |
-| Radius / diameter | `AddRadius(arc or circle)`, `AddRadialDiameter(arc)`, `AddCircularDiameter(circle)` | OK on SHEET arcs / circles (values exact: 15 / 10 / 30 / 20 mm); on VIEW arcs (DVArcs2d / DVCircles2d `.Reference`) not tried yet - the spike part has no arcs |
+| Radius / diameter | `AddRadius(arc or circle)`, `AddRadialDiameter(arc)`, `AddCircularDiameter(circle)` | OK on SHEET arcs / circles (15 / 10 / 30 / 20 mm) and on VIEW arcs (`DVArcs2d` `.Reference`: 3.023 / 6.045 mm, G62) |
 | Chamfer | `AddChamfer` | - |
 | Arrange / stack | `Sheet.ArrangeDimensionsInSelectSet(pitch, assoc)` + `view.AddConnectedDimensionsToSelectSet` | - |
 

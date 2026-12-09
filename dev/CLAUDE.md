@@ -246,6 +246,14 @@ eports`, never in dev docs: a panel chat had
   panel workspace = Documents\Solid Edge Claude, which uses the INSTALLED server). GitHub PRE-RELEASE v0.17.0
   published with `gh` (title, CHANGELOG notes, exe 38.2 MB, sha256 checked). Not yet checked inside SE:
   start-screen version, Report button.**
+  **0.18.0 2026-12-09 (drawing tools round 3 = EDITING; spec `docs/specs/2026-12-09-drawing-edit-tools-design.md`,
+  plan `docs/plans/2026-12-09-drawing-edit-tools.md`, G62): 98 tools = + add_drawing_view, edit_drawing_view,
+  add_dimension, edit_dimension, add_annotation, add_center_lines, place_block, draw_2d, edit_sheets,
+  set_table_cells, set_drawing_properties, capture_drawing, move_drawing_items, delete_drawing_items;
+  get_draft_info include=[...] (item ids "<kind>:<key>"). CORE FIX: the COM worker no longer re-runs a WRITE job
+  after 0x80010108 (it did: a delete ran twice). live_drawing_edit 49/49 ONLINE (own unsaved test draft of the
+  user's saved part, closed unsaved; other drawings checked unchanged); unit 254; stdio 98. NOT YET LOADED (/mcp
+  reconnect / new panel chat); exe not built.**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12

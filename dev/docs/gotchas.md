@@ -1071,3 +1071,26 @@ FIX (2026-12-09, spikes `explore/delete_body_spike2..9.py`, `explore/cut_miss_sp
 - Sketch profiles left by add_panels stay visible in wireframe (blue outlines), also for a hidden body: capture_view
   hides the visible Profile objects (ProfileSets -> Profiles, Visible) for wireframe / hidden_lines shots and shows
   the same ones again (user 2026-12-09); only on a part the write tools may change.
+
+## G62. Drawing editing tools ([LIVE], 2026-12-09, ONLINE, new unsaved test draft of a saved multi-body part; server 0.18.0, `tests/live/live_drawing_edit.py` 49/49)
+- Radius / diameter on VIEW arcs work: `AddRadius(dvArc.Reference)`, `AddRadialDiameter(arc)` /
+  `AddCircularDiameter(circle)` - values exact (3.023 / 6.045 mm). `DVArcs2d` items read `GetCenterPoint()` /
+  `Radius` (view space, metres).
+- `Dimension.Move(...)` fails with E_NOINTERFACE (0x80004002): dimensions move across their line with
+  `TrackDistance` (G52 sign rule; `move_drawing_items` reports the along-line part as not applied). A dimension's
+  `Range()` spans its extension lines, so after a move the box GROWS on one side instead of shifting: check the
+  dimension line's key points instead. `Key` / `Name` stay the same after TrackDistance and edits.
+- Object keys are NOT increasing (a new dimension got 20025, the next ones 19984, 19983 ...): never infer "newest"
+  from a key; ids = kind + key, matched by Name.
+- Deleting a fill's boundary lines first takes the fill (`Boundaries2d`) with them; a later `fill.Delete()` raises
+  RPC_E_DISCONNECTED (0x80010108). delete_drawing_items deletes fills first and skips items already gone
+  (`deleted_with_other_items`).
+- CORE BUG FOUND + FIXED: the COM worker re-attached and RE-RAN the whole job on 0x80010108 even for writes, so a
+  write that touched a stale object ran twice (the delete above deleted everything, then failed on the second run
+  with "no such id"). Writes are never re-run now (`com_worker._execute`); reads re-attach once.
+- `Sheets.AddSheet(name, 0, None, after)`: "after" = the last sheet in COLLECTION order, which is not the sheet
+  order (`Sheet.Number`) when a sheet was moved: add after the highest Number and set `Number` = count.
+- Sheet window (`doc.Windows.Item(1)`): `Zoom` + `GetOrigin`/`SetOrigin` restore after `Fit` + `SaveAsImage`
+  (capture_drawing, `restored` all true); switching the active sheet back left the other open drawings unchanged.
+- Items placed inside a view live on `view.Sheet` (view space from the visible outline's lower-left): their ids
+  are addressed with view= in move / delete.

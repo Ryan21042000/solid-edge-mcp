@@ -197,11 +197,12 @@ class ComWorker:
                 return
             except pywintypes.com_error as e:
                 err = describe_com_error(e)
-                if err.hresult in GONE_HRESULTS and not reattached:
-                    log.info("Solid Edge connection lost (%s); re-attaching once", err.to_dict()["hresult"])
-                    self._app = None
-                    reattached = True
-                    continue
+                if err.hresult in GONE_HRESULTS:
+                    self._app = None              # re-attach on the next call
+                    if job.retry_busy and not reattached:   # reads only: a write may have run partly
+                        log.info("Solid Edge connection lost (%s); re-attaching once", err.to_dict()["hresult"])
+                        reattached = True
+                        continue
                 if err.hresult in BUSY_HRESULTS and job.retry_busy and time.monotonic() < deadline:
                     pythoncom.PumpWaitingMessages()
                     time.sleep(delay)

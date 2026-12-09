@@ -88,9 +88,13 @@ come from the user or the client's skills, not from the server.
   details of a view at MODEL positions (from the left / bottom of the bodies shown in it), on the same or another
   sheet, finding room by sliding and only then shrinking the other views (moves reported);
   add_component_views makes a sheet showing chosen bodies only; set_view_bodies shows / hides bodies in one view.
-  get_draft_info lists the views (names, boxes, cutting planes). Same environment rules as parts (online: the
-  draft stays unsaved; a saved checked-out drawing only after allow_editing). Detail dimensions, notes and
-  callouts stay the user's.
+  get_draft_info lists the views (names, boxes, cutting planes); include=["dimensions", "annotations", "blocks",
+  "tables", "sheets", "edges"] adds the items with ids ("dimension:20640") for edit_dimension /
+  move_drawing_items / delete_drawing_items, and the edge sides a pick can use. Editing: add_drawing_view /
+  edit_drawing_view, add_dimension (edges = {"body", "side"} or {"at": [x, y]} model position), add_annotation,
+  add_center_lines, place_block, draw_2d, edit_sheets, set_table_cells, set_drawing_properties (in memory);
+  capture_drawing shows a whole sheet - look at it after edits. Same environment rules as parts (online: the
+  draft stays unsaved; a saved checked-out drawing only after allow_editing).
 - Parts are SYNCHRONOUS and MULTI-BODY. Workflow (like Add Body, type the name, create geometry):
     new_part(template) -> add_body("A") -> add_panel(x, y, z, width, depth, height)
                        -> add_body("B") -> sketch_* + extrude(mode="add")  (or revolve / loft / sweep / builders)

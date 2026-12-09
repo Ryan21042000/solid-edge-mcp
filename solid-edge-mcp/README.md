@@ -198,8 +198,15 @@ To let Claude edit one of your own files, Save As a copy into `C:\SE_MCP_Scratch
 | `add_detail_view` | enlarged detail of a circle on a view (centre + radius in model units; default 4x scale); finds room the same way, or another sheet |
 | `set_view_bodies` | show / hide bodies of a multi-body part in ONE view (the part is not changed) |
 | `add_component_views` | new sheet with views of chosen bodies only (a component page), scaled to fit |
+| `add_drawing_view` / `edit_drawing_view` | one more view (part view any orientation, auxiliary from an edge, rectangular detail); change scale / shading / caption / lock / hidden edges, move to a sheet, delete |
+| `add_dimension` / `edit_dimension` | distance / length / angle / radius / diameter on edges picked by body + side or model position; style, text scale, round-off, prefix / suffix / override, offset |
+| `add_annotation` / `add_center_lines` | text, callout, balloon, leader; center lines between edges, center marks |
+| `place_block` / `draw_2d` | blocks of the draft or a block library (.dft, only read); 2D lines / rects / circles / arcs with line style and fill, on the sheet or inside a view |
+| `edit_sheets` / `set_table_cells` / `set_drawing_properties` | add / rename / delete / activate / move sheets; table cells (+ rows); drawing properties in memory |
+| `capture_drawing` | PNG of a whole sheet (active sheet and zoom restored) |
+| `move_drawing_items` / `delete_drawing_items` | move / delete items by the ids `get_draft_info(include=...)` lists |
 
-Detail dimensions, notes, tables and callouts stay manual. Section and detail views find room themselves: other views slide first and shrink only if needed (gaps kept, never below half scale); every move is reported.
+Items are addressed by ids like `dimension:20640` from `get_draft_info(include=[...])`; a tool that fails part way deletes what it made. Section and detail views find room themselves: other views slide first and shrink only if needed (gaps kept, never below half scale); every move is reported.
 
 ## Tests
 

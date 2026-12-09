@@ -101,12 +101,15 @@ def _keyed(sheet: Any, kind: str) -> list[tuple[int, Any]]:
 def find_item(sheet: Any, item_id: str, fingerprint_: str | None = None) -> Any:
     """The object behind an id on this sheet; refused when gone, or when the fingerprint no longer matches."""
     kind, key = parse_id(item_id)
-    for k, obj in _keyed(sheet, kind):
+    keyed = _keyed(sheet, kind)
+    for k, obj in keyed:
         if k == key:
             if fingerprint_ and fingerprint(kind, _box(obj)) != fingerprint_:
                 raise ValueError(f"'{item_id}' has changed or moved since it was listed; re-read get_draft_info.")
             return obj
-    raise ValueError(f"No {kind} '{item_id}' on sheet '{safe(lambda: sheet.Name)}'; re-read get_draft_info.")
+    have = [make_id(kind, k) for k, _ in keyed][:20]
+    raise ValueError(f"No {kind} '{item_id}' on sheet '{safe(lambda: sheet.Name)}' ({kind} ids there: {have}); "
+                     "re-read get_draft_info.")
 
 
 def _text_of(obj: Any) -> str | None:
@@ -281,17 +284,28 @@ def _resolve(sheet: Any, refs: list[tuple[str, str | None]]) -> list[tuple[str, 
     return [(rid, find_item(sheet, rid, fp)) for rid, fp in refs]
 
 
+def delete_order(ids: list[str]) -> list[str]:
+    """Fills first (they hang on their boundary lines), then the highest key first."""
+    return sorted(ids, key=lambda i: (parse_id(i)[0] != "fill", -parse_id(i)[1]))
+
+
 def delete_items(app: Any, doc: Any, sheet: str | None, refs: list, view: Any = None) -> dict:
     """Delete items by id, highest key first; all ids are checked before anything is deleted."""
     sh = items_sheet(doc, sheet, view)
-    found = _resolve(sh, item_refs(refs))
-    found.sort(key=lambda t: parse_id(t[0])[1], reverse=True)
-    deleted = []
-    for rid, obj in found:
-        obj.Delete()
+    found = dict(_resolve(sh, item_refs(refs)))
+    deleted, with_others = [], []
+    for rid in delete_order(list(found)):
+        kind, key = parse_id(rid)
+        if not any(k == key for k, _ in _keyed(sh, kind)):   # went with an item deleted before (e.g. a fill's
+            with_others.append(rid)                           # lines, a callout's leader)
+            continue
+        found[rid].Delete()
         deleted.append(rid)
-    return {"sheet": safe(lambda: str(sh.Name)), "deleted": deleted,
-            "note": "Ids of the remaining items stay the same; re-read get_draft_info before reusing any."}
+    out = {"sheet": safe(lambda: str(sh.Name)), "deleted": deleted + with_others,
+           "note": "Ids of the remaining items stay the same; re-read get_draft_info before reusing any."}
+    if with_others:
+        out["deleted_with_other_items"] = with_others
+    return out
 
 
 def _shift(before: tuple | None, after: tuple | None) -> tuple[float, float] | None:
@@ -300,13 +314,38 @@ def _shift(before: tuple | None, after: tuple | None) -> tuple[float, float] | N
     return after[0] - before[0], after[1] - before[1]
 
 
-def _move_one(obj: Any, kind: str, dx_m: float, dy_m: float) -> None:
+def dimension_move(line_vertical: bool, dx_mm: float, dy_mm: float) -> tuple[float, str | None]:
+    """A dimension moves only across its line (Move fails on dimensions, live 2026-12-09): (the shift used, the
+    axis that was ignored or None)."""
+    if line_vertical:
+        return dx_mm, ("y" if dy_mm else None)
+    return dy_mm, ("x" if dx_mm else None)
+
+
+def _dimension_line(d: Any) -> tuple[bool, float]:
+    """(line is vertical, its position across the line in sheet mm) from the dimension line's end key points."""
+    ends = [k for k in (d.GetKeyPoint(i) for i in range(d.KeyPointCount)) if k[4] == 1]
+    if len(ends) < 2:
+        raise ValueError("this dimension has no straight dimension line to move (angle / radius)")
+    vertical = abs(ends[0][0] - ends[1][0]) < abs(ends[0][1] - ends[1][1])
+    return vertical, (ends[0][0] if vertical else ends[0][1]) * 1000
+
+
+def _move_one(obj: Any, kind: str, dx_m: float, dy_m: float) -> str | None:
+    if kind == "dimension":
+        from .draft_dims import _place
+        vertical, pos = _dimension_line(obj)
+        shift, ignored = dimension_move(vertical, dx_m * 1000, dy_m * 1000)
+        if not _place(obj, vertical, pos + shift):
+            raise RuntimeError("Solid Edge did not move the dimension line")
+        return ignored
     if kind in ("callout", "balloon"):   # Move doesn't move a balloon's text: move the last leader vertex
         n = int(obj.VertexCount)
         x, y, z = obj.GetVertex(n - 1)[:3]
         obj.SetVertex(n - 1, x + dx_m, y + dy_m, z)
-        return
+        return None
     obj.Move(0.0, 0.0, dx_m, dy_m)
+    return None
 
 
 def move_items(app: Any, doc: Any, sheet: str | None, refs: list, dx: float, dy: float, units: str = "mm",
@@ -323,17 +362,27 @@ def move_items(app: Any, doc: Any, sheet: str | None, refs: list, dx: float, dy:
     for rid, obj in found:
         kind = parse_id(rid)[0]
         before = _box(obj)
+        line_before = safe(lambda: _dimension_line(obj)) if kind == "dimension" else None
         try:
-            _move_one(obj, kind, dx_m, dy_m)
+            ignored = _move_one(obj, kind, dx_m, dy_m)
         except Exception as e:   # noqa: BLE001 - reported per item
             not_moved.append({"id": rid, "error": str(e)})
             continue
         after = _box(obj)
-        s = _shift(before, after)
-        want = (dx_m * 1000, dy_m * 1000)
-        if s is not None and (abs(s[0] - want[0]) > _MOVE_TOL_MM or abs(s[1] - want[1]) > _MOVE_TOL_MM):
-            not_moved.append({"id": rid, "box_before_mm": list(before), "box_after_mm": list(after),
+        if line_before is not None:   # its box spans the extension lines too: check the line's position
+            vertical, p0 = line_before
+            p1 = _dimension_line(obj)[1]
+            got, want_one = p1 - p0, (dx_m if vertical else dy_m) * 1000
+            ok = abs(got - want_one) <= _MOVE_TOL_MM
+        else:
+            s = _shift(before, after)
+            want = (dx_m * 1000, dy_m * 1000)
+            ok = s is None or (abs(s[0] - want[0]) <= _MOVE_TOL_MM and abs(s[1] - want[1]) <= _MOVE_TOL_MM)
+        if not ok:
+            not_moved.append({"id": rid, "box_before_mm": list(before or ()), "box_after_mm": list(after or ()),
                               "note": "the item did not move by the asked amount"})
             continue
-        moved.append({"id": rid, "fingerprint": fingerprint(kind, after), "box_mm": list(after) if after else None})
+        moved.append({"id": rid, "fingerprint": fingerprint(kind, after), "box_mm": list(after) if after else None,
+                      **({"note": f"a dimension moves only across its line: the {ignored} shift was not applied"}
+                         if ignored else {})})
     return {"sheet": safe(lambda: str(sh.Name)), "moved": moved, "not_moved": not_moved, "units": units}

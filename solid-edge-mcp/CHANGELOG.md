@@ -2,6 +2,30 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.18.0 - 2026-12-09
+98 tools (gotchas G62; spec `dev/docs/specs/2026-12-09-drawing-edit-tools-design.md`). Drawing EDITING tools:
+- `get_draft_info(include=[...])`: dimensions (id, value, text, prefix / suffix / override, style), annotations,
+  blocks + 2D geometry, tables (header, cells), sheet order, and per view per body the edge sides a pick can use.
+  Item ids `"<kind>:<key>"` (the object's own key: stable when other items are deleted) + a fingerprint.
+- Views: `add_drawing_view` (part view in any orientation, auxiliary view folded from an edge, rectangular
+  detail), `edit_drawing_view` (scale, shading off / color / gray, caption, lock, hidden edges, move to sheet,
+  delete).
+- Dimensions: `add_dimension` (distance / length / angle / radius / diameter between edges picked by body +
+  side or model position; style, text scale, round-off, prefix / suffix / override, offset outside the view),
+  `edit_dimension`.
+- `add_annotation` (text, callout, balloon, leader), `add_center_lines` (between edges, marks on circles / at a
+  point), `place_block` (draft blocks or a block library .dft, only read; on the sheet or inside a view),
+  `draw_2d` (lines, rects, polylines, circles, arcs, line style / width, fill).
+- `edit_sheets` (add / rename / delete / activate / move), `set_table_cells` (+ add rows),
+  `set_drawing_properties` (in memory, also online), `capture_drawing` (PNG of a whole sheet; active sheet and
+  zoom restored), `move_drawing_items`, `delete_drawing_items`.
+- Every new tool deletes what it created when a later step fails.
+- FIX (core worker): a write job that hit "object disconnected" (0x80010108) was re-run after re-attaching, so a
+  partly applied write could run twice (seen: a delete ran again after a fill went with its boundary lines).
+  Writes are never re-run now; reads still re-attach once.
+live_drawing_edit 49/49 online (new unsaved test draft of a saved part, closed unsaved; other drawings checked
+unchanged); unit 254; stdio 98 tools.
+
 ## 0.17.0 - 2026-12-09
 84 tools (gotchas G60).
 - FIX `delete_body`: deletes the whole body with `PartDocument.DeleteEntities([Body])` (= PathFinder delete).

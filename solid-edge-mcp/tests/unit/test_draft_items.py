@@ -157,3 +157,14 @@ def test_delete_newest_key_first_and_nothing_if_one_is_missing():
     out = I.delete_items(None, doc, None, ["dimension:10", "dimension:30", "dimension:20"])
     assert log == [30, 20, 10]
     assert out["deleted"] == ["dimension:30", "dimension:20", "dimension:10"]
+
+
+def test_dimension_moves_across_its_line_only():
+    assert I.dimension_move(False, 3.0, 5.0) == (5.0, "x")     # horizontal line: moves up / down
+    assert I.dimension_move(True, 3.0, 0.0) == (3.0, None)     # vertical line: moves left / right
+    assert I.dimension_move(False, 0.0, 5.0) == (5.0, None)
+
+
+def test_delete_order_fills_first_then_highest_key():
+    refs = ["line:5", "fill:2", "dimension:9", "text:7"]
+    assert I.delete_order(refs) == ["fill:2", "dimension:9", "text:7", "line:5"]
