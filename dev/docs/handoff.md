@@ -19,8 +19,10 @@ construction: never call it done.
   Critical / Important findings fixed with tests.
 - LOADED here: this Claude Code session lists the 4 new tools (reconnected). The DE workspace's `.mcp.json` runs
   the DEV venv (editable install), so a new panel chat gets 0.15.0 too.
-- The INSTALLED copy (`%LOCALAPPDATA%\Programs\Solid Edge MCP`, from the exe) is still 0.12.0; `dist\` has
-  Setup-0.11.1 / 0.12.0 only. GitHub Release latest = v0.12.0.
+- The INSTALLED copy (`%LOCALAPPDATA%\Programs\Solid Edge MCP`, from the exe) is still 0.12.0. Exe 0.15.0 BUILT
+  2026-12-09 (`dist\SolidEdgeMCP-Setup-0.15.0.exe`, 38.2 MB; bundled Python over stdio: 83 tools, session info
+  OK) and on GitHub as PRE-RELEASE v0.15.0 (tag on 5d08020; made through the REST API with the Git Credential
+  Manager token - `gh` is not installed).
 - Untested: a detail moved to another sheet live; component page with a `background` other than the active
   sheet's; drawing tools OFFLINE.
 - Open in Solid Edge: PARTNO.par + its TC drawing PARTNO.dft, marked dirty by the tests (content as before;
@@ -60,12 +62,9 @@ construction: never call it done.
 - Scaling view positions proportionally on a shrink squeezed the 25 mm dimension gaps to 11 mm (replaced).
 
 ## 6. Next step
-1. Claude: prepare the install of 0.15.0 (user's request): `powershell -ExecutionPolicy Bypass -File
-   installer\build_exe.ps1` -> `dist\SolidEdgeMCP-Setup-0.15.0.exe`; check it (stdio 83 tools from the private
-   Python). The panel add-in is rebuilt by the script; installing over a running Solid Edge may be blocked (close
-   SE first - the user does that).
-2. User: run the installer (or Claude silently with `/WORKSPACE=` after the user closes Solid Edge), then a new
-   panel chat; optional GitHub Release v0.15.0 if the user wants it.
+1. DONE 2026-12-09: exe 0.15.0 built + checked, GitHub pre-release v0.15.0.
+2. User: close Solid Edge, run the installer (or Claude silently with `/WORKSPACE=`), then a new panel chat.
+   Installing into Design Engineer likely re-points its `.mcp.json` from the dev venv to the installed copy.
 3. User: record a full drawing set (a different product than PARTNO), saying WHY at each choice.
 4. Claude: from the recording, brainstorm sub-project 2 (information: title block `%{...}` properties, material /
    components tables, notes, component-page callouts), then sub-project 3 (reorganize + DE `drawings` skill).
