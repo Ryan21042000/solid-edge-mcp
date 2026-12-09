@@ -1014,3 +1014,17 @@ the pending body (G19).
     line drags the source (1.6 mm seen). Placement keeps the alignment line (`lock`); any unplanned move is
     reported. A section moved to another sheet (`view.Sheet = ...`) has no such link (live: the user's views
     stayed put to 0.1 mm).
+
+## G59. Draft command families: catalogue in `docs/draft_commands.md` ([LIVE], 2026-12-09, ONLINE, new unsaved draft)
+Every command family a drawing set uses (views, dimensions, annotations, blocks, 2D, sheets, tables, title block),
+with the API and what worked. Traps found:
+- A FAILED creation call can leave a broken object (a failed coordinate dimension left two, one 3 m off the
+  sheet): tools must delete what they created when a later step fails.
+- `dimension.Style = <style>` fails (0x80020009): set `doc.DimensionStyles.Active` before creating.
+- Dependent detail views have no edges (`DVLines2d.Count` 0): to dimension a detail, create it independent.
+- Callout: `Move` does not move it; `Leader = True` + `AddVertex(x, y, 0)` places the text at the last vertex.
+- `BlockOccurrences.Add` with scale / rotation needs the block view name ("View1"); `BlockOccurrence.Scale` is a
+  method. Library blocks: `Blocks.AddBlockByFile(dft)` imports a wrapper block + all blocks (delete the wrapper).
+- `Boundaries2d.AddByObjects(n, objs, x_flood, y_flood)`: the flood point is not optional.
+- Picture of a sheet: window `View.Fit()` + `SaveAsImage`; `Sheet.CopyEMFToClipboard` omits the drawing views.
+- Title block = background callouts with `%{property}` text: setting the DRAFT's property shows at once.
