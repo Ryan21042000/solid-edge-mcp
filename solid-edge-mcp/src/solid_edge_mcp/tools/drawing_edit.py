@@ -251,3 +251,41 @@ async def capture_drawing(draft: str | None = None, sheet: str | None = None, wi
         return ds.capture(doc, sheet, width, height)
     info = await _run(job, "capture_drawing")
     return [Image(path=info["path"]), json.dumps(info)]
+
+
+def _items_view(doc: Any, view: str | None, sheet: str | None) -> Any:
+    return dv.find_view(doc, view, sheet)[1] if view else None
+
+
+@mcp.tool(annotations=WRITE)
+async def move_drawing_items(draft: str, items: list, dx: float, dy: float, units: str = "mm",
+                             sheet: str | None = None, view: str | None = None) -> dict:
+    """Move items on a drawing sheet by dx / dy (sheet distance in `units`): dimensions, texts, callouts,
+    balloons, leaders, blocks, 2D lines / circles / arcs / fills, center lines. items = ids from get_draft_info
+    (e.g. "dimension:20640") or {"id", "fingerprint"} to be sure they're unchanged; sheet = their sheet (default
+    active); view = for items placed INSIDE a view. Every id is checked before anything moves; an item Solid Edge
+    did not move is reported in `not_moved`. Views: use edit_drawing_view. Same permissions as
+    add_drawing_views; the draft is never saved."""
+    from ..se import draft_items as di
+    args = {"document": draft, "items": items, "dx": dx, "dy": dy, "units": units, "sheet": sheet, "view": view}
+
+    def job(app: Any) -> dict:
+        doc = _draft_doc(app, draft, "move_drawing_items")
+        return di.move_items(app, doc, sheet, items, dx, dy, units, _items_view(doc, view, sheet))
+    return await _write(job, "move_drawing_items", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def delete_drawing_items(draft: str, items: list, sheet: str | None = None, view: str | None = None) -> dict:
+    """Delete items from a drawing sheet: dimensions, texts, callouts, balloons, leaders, blocks, 2D geometry,
+    fills, center lines. items = ids from get_draft_info or the add_* tools (or {"id", "fingerprint"}); sheet =
+    their sheet (default active); view = for items placed INSIDE a view. Every id is checked first: if one is
+    missing or changed nothing is deleted. Background sheets are never touched. Views: use edit_drawing_view
+    (delete=true). Same permissions as add_drawing_views; the draft is never saved."""
+    from ..se import draft_items as di
+    args = {"document": draft, "items": items, "sheet": sheet, "view": view}
+
+    def job(app: Any) -> dict:
+        doc = _draft_doc(app, draft, "delete_drawing_items")
+        return di.delete_items(app, doc, sheet, items, _items_view(doc, view, sheet))
+    return await _write(job, "delete_drawing_items", args)

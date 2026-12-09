@@ -238,3 +238,102 @@ def draft_extras(doc: Any, include: list[str], units_factor: float = 1.0) -> dic
     if "sheets" in words:
         out["sheet_list"] = sheets_info(doc)
     return out
+
+
+# ---- move_drawing_items / delete_drawing_items ------------------------------------------------------------------
+_WORKING = 0          # SheetSectionTypeConstants igWorkingSection
+_MOVE_TOL_MM = 0.2
+
+
+def item_refs(refs: list) -> list[tuple[str, str | None]]:
+    """Ids as strings or {"id", "fingerprint"} dicts -> [(normalised id, fingerprint)]; duplicates refused."""
+    if not refs:
+        raise ValueError("items = ids from get_draft_info, e.g. ['dimension:20640'] (or {\"id\", \"fingerprint\"}).")
+    out, seen = [], set()
+    for r in refs:
+        rid, fp = (r.get("id"), r.get("fingerprint")) if isinstance(r, dict) else (r, None)
+        kind, key = parse_id(str(rid))
+        norm = make_id(kind, key)
+        if norm in seen:
+            raise ValueError(f"'{norm}' is listed twice.")
+        seen.add(norm)
+        out.append((norm, fp))
+    return out
+
+
+def items_sheet(doc: Any, sheet: str | None, view: Any = None) -> Any:
+    """Where the items live: a view's own sheet (items placed inside the view), else a WORKING sheet (default the
+    active one). Background / internal sheets are refused (spec R5)."""
+    if view is not None:
+        return view.Sheet
+    if not sheet:
+        return doc.ActiveSheet
+    for sh in items(doc.Sheets):
+        if (safe(lambda: sh.Name) or "").lower() == sheet.strip().lower():
+            if safe(lambda: int(sh.SectionType)) != _WORKING:
+                raise ValueError(f"'{sheet}' is a background / internal sheet: its items are never changed.")
+            return sh
+    raise ValueError(f"No sheet named '{sheet}'.")
+
+
+def _resolve(sheet: Any, refs: list[tuple[str, str | None]]) -> list[tuple[str, Any]]:
+    """Every id -> its object; refused (nothing changed) if any is missing or changed."""
+    return [(rid, find_item(sheet, rid, fp)) for rid, fp in refs]
+
+
+def delete_items(app: Any, doc: Any, sheet: str | None, refs: list, view: Any = None) -> dict:
+    """Delete items by id, highest key first; all ids are checked before anything is deleted."""
+    sh = items_sheet(doc, sheet, view)
+    found = _resolve(sh, item_refs(refs))
+    found.sort(key=lambda t: parse_id(t[0])[1], reverse=True)
+    deleted = []
+    for rid, obj in found:
+        obj.Delete()
+        deleted.append(rid)
+    return {"sheet": safe(lambda: str(sh.Name)), "deleted": deleted,
+            "note": "Ids of the remaining items stay the same; re-read get_draft_info before reusing any."}
+
+
+def _shift(before: tuple | None, after: tuple | None) -> tuple[float, float] | None:
+    if not before or not after:
+        return None
+    return after[0] - before[0], after[1] - before[1]
+
+
+def _move_one(obj: Any, kind: str, dx_m: float, dy_m: float) -> None:
+    if kind in ("callout", "balloon"):   # Move doesn't move a balloon's text: move the last leader vertex
+        n = int(obj.VertexCount)
+        x, y, z = obj.GetVertex(n - 1)[:3]
+        obj.SetVertex(n - 1, x + dx_m, y + dy_m, z)
+        return
+    obj.Move(0.0, 0.0, dx_m, dy_m)
+
+
+def move_items(app: Any, doc: Any, sheet: str | None, refs: list, dx: float, dy: float, units: str = "mm",
+               view: Any = None) -> dict:
+    """Move items by (dx, dy) sheet units (inside a view: on the sheet, converted to the view's scale). Each move
+    is checked by the item's box; one that didn't move is reported in `not_moved`, the others stay moved."""
+    from .draft_views import unit_factor
+    f = unit_factor(units)
+    sh = items_sheet(doc, sheet, view)
+    k = float(view.ScaleFactor) if view is not None else 1.0
+    dx_m, dy_m = float(dx) * f / 1000 / k, float(dy) * f / 1000 / k
+    found = _resolve(sh, item_refs(refs))
+    moved, not_moved = [], []
+    for rid, obj in found:
+        kind = parse_id(rid)[0]
+        before = _box(obj)
+        try:
+            _move_one(obj, kind, dx_m, dy_m)
+        except Exception as e:   # noqa: BLE001 - reported per item
+            not_moved.append({"id": rid, "error": str(e)})
+            continue
+        after = _box(obj)
+        s = _shift(before, after)
+        want = (dx_m * 1000, dy_m * 1000)
+        if s is not None and (abs(s[0] - want[0]) > _MOVE_TOL_MM or abs(s[1] - want[1]) > _MOVE_TOL_MM):
+            not_moved.append({"id": rid, "box_before_mm": list(before), "box_after_mm": list(after),
+                              "note": "the item did not move by the asked amount"})
+            continue
+        moved.append({"id": rid, "fingerprint": fingerprint(kind, after), "box_mm": list(after) if after else None})
+    return {"sheet": safe(lambda: str(sh.Name)), "moved": moved, "not_moved": not_moved, "units": units}

@@ -93,3 +93,67 @@ def test_get_draft_info_tool_takes_include_and_units():
     from solid_edge_mcp.tools import info
     params = inspect.signature(info.get_draft_info).parameters
     assert "include" in params and "units" in params
+
+
+# ---- move / delete (Task 9) ----------------------------------------------------------------------------------
+class _Obj:
+    def __init__(self, key, log):
+        self.Key, self.Name, self.log = str(key), f"Dimension {key}", log
+
+    def Delete(self):
+        self.log.append(int(self.Key))
+
+    def Range(self):
+        return (0.0, 0.0, 0.01, 0.01)
+
+
+class _Coll:
+    def __init__(self, objs):
+        self._o = objs
+
+    @property
+    def Count(self):
+        return len(self._o)
+
+    def Item(self, i):
+        return self._o[i - 1]
+
+
+class _Sheet:
+    def __init__(self, name, section, objs=()):
+        self.Name, self.SectionType = name, section
+        self.Dimensions = _Coll(list(objs))
+
+
+class _Doc:
+    def __init__(self, sheets):
+        self.Sheets = _Coll(sheets)
+        self.ActiveSheet = sheets[0]
+
+
+def test_item_refs_accept_ids_and_dicts_and_refuse_duplicates():
+    assert I.item_refs(["dimension:3", {"id": "text:5", "fingerprint": "ab"}]) == [
+        ("dimension:3", None), ("text:5", "ab")]
+    with pytest.raises(ValueError, match="twice"):
+        I.item_refs(["dimension:3", "Dimension:3"])
+    with pytest.raises(ValueError, match="items"):
+        I.item_refs([])
+
+
+def test_items_sheet_refuses_background():
+    doc = _Doc([_Sheet("Sheet1", 0), _Sheet("Background A", 1)])
+    with pytest.raises(ValueError, match="background"):
+        I.items_sheet(doc, "Background A")
+    assert I.items_sheet(doc, None).Name == "Sheet1"
+
+
+def test_delete_newest_key_first_and_nothing_if_one_is_missing():
+    log = []
+    sh = _Sheet("Sheet1", 0, [_Obj(10, log), _Obj(30, log), _Obj(20, log)])
+    doc = _Doc([sh])
+    with pytest.raises(ValueError, match="dimension:99"):
+        I.delete_items(None, doc, None, ["dimension:10", "dimension:99"])
+    assert log == []
+    out = I.delete_items(None, doc, None, ["dimension:10", "dimension:30", "dimension:20"])
+    assert log == [30, 20, 10]
+    assert out["deleted"] == ["dimension:30", "dimension:20", "dimension:10"]
