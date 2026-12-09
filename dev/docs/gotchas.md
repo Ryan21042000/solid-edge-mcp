@@ -995,3 +995,18 @@ the pending body (G19).
   Update in the target's coordinates). Reading `view.Sheet` back gives the view's INTERNAL sheet (a number name),
   not the working sheet: count the working sheets' DrawingViews instead. A detail of that section via
   `target.DrawingViews.AddDetailView(section, ...)` lands on the target sheet. Spike `explore/views_sheet_spike.py`.
+- BUILD FINDINGS 0.15.0 (live_drawing_views 19/19, 2026-12-09):
+  * `CuttingPlane` has NO Delete: select it alone and `doc.SelectSet.Delete()` (clears the user's selection).
+    Spike cleanups that called `cp.Delete()` in a try/except left 3 orphan cut lines on the user's front view
+    (`cp.SectionView is None`), removed the same way.
+  * Deleting a section view also deletes the detail views taken from it; deleting a view / sheet deletes its
+    internal sheets: re-read `doc.Sheets` / `DrawingViews` after every delete (else "object invoked has
+    disconnected from its clients").
+  * `Sheets.AddSheet(name, 0, None, after)` makes a sheet at a DEFAULT size (594 x 420, option 33) even with
+    `Background` set: copy `SheetSetup.SheetSizeOption / SheetWidth / SheetHeight` from the source sheet.
+  * `ModelMember.GetRange2d()` = (x0, y0, x1, y1) of that body in the view's own 2D space, metres, FULL size;
+    `view.ViewToSheet(x, y)` / `SheetToView` convert. A detail view gives no body ranges: use its Range minus
+    the 6.35 mm border through SheetToView.
+  * A detail of the front view has the front orientation too ("front" would be ambiguous): prefer type 1.
+  * `view.ScaleFactor = s` rescales a view in place; folded views can then be moved one by one (two rounds of
+    SetOrigin keep them where planned).

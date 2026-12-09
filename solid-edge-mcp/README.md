@@ -194,6 +194,10 @@ To let Claude edit one of your own files, Save As a copy into `C:\SE_MCP_Scratch
 | `new_drawing` | a draft for a SAVED part that has none (an open draft linking it or a same-name .dft beside it counts as existing); part linked. Online unsaved, offline in scratch |
 | `add_drawing_views` | top / front / right (third angle) + shaded dimetric, scaled to fit the free area beside the title block and clear of tables, spread evenly; hidden edges off unless `hidden_edges=true`; refuses if views are in the way |
 | `add_drawing_dimensions` | overall width / height (front view) and depth (right or top view) with the given style, text scale and round-off; skips ones already there |
+| `add_section_view` | section through a view (vertical / horizontal cut at a model position, default the middle; flip; same sheet or another sheet); finds room, sliding / shrinking other views if needed |
+| `add_detail_view` | enlarged detail of a circle on a view (centre + radius in model units; default 4x scale); finds room the same way, or another sheet |
+| `set_view_bodies` | show / hide bodies of a multi-body part in ONE view (the part is not changed) |
+| `add_component_views` | new sheet with views of chosen bodies only (a component page), scaled to fit |
 
 Dimensions, sections, details and notes stay manual.
 

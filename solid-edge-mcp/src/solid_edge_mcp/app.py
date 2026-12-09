@@ -84,9 +84,13 @@ come from the user or the client's skills, not from the server.
 - Drawings: new_drawing(document=<saved part>, template) creates a draft for a part that has none (it reports
   an existing one instead), then add_drawing_views(draft) places top / front / right + a shaded dimetric scaled
   to fit the page (hidden edges off unless hidden_edges=true); add_drawing_dimensions(draft, style, text_scale,
-  round_off) adds the overall width / height / depth. Same environment rules as parts (online: the draft stays
-  unsaved; a saved checked-out drawing only after allow_editing). Detail dimensions, sections and notes stay
-  the user's.
+  round_off) adds the overall width / height / depth. add_section_view / add_detail_view add sections and
+  details of a view at MODEL positions (from the left / bottom of the bodies shown in it), on the same or another
+  sheet, finding room by sliding and only then shrinking the other views (moves reported);
+  add_component_views makes a sheet showing chosen bodies only; set_view_bodies shows / hides bodies in one view.
+  get_draft_info lists the views (names, boxes, cutting planes). Same environment rules as parts (online: the
+  draft stays unsaved; a saved checked-out drawing only after allow_editing). Detail dimensions, notes and
+  callouts stay the user's.
 - Parts are SYNCHRONOUS and MULTI-BODY. Workflow (like Add Body, type the name, create geometry):
     new_part(template) -> add_body("A") -> add_panel(x, y, z, width, depth, height)
                        -> add_body("B") -> sketch_* + extrude(mode="add")  (or revolve / loft / sweep / builders)

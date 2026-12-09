@@ -114,3 +114,13 @@ def test_hidden_edges_both_flags_toggled_then_updated():   # G56: stale False fl
     draft.set_hidden_edges(v, show=True)
     assert v.member.ShowHiddenEdges is True and v.member.ShowEdgesHiddenByOtherParts is True and v.updates == 4
 
+
+
+def test_view_info_lists_cutting_planes_and_their_section_views():
+    sec = SimpleNamespace(Name="DrawingView 9")
+    cps = Coll(SimpleNamespace(CaptionDisplayedText="A", SectionView=sec),
+               SimpleNamespace(CaptionDisplayedText="B", SectionView=None))
+    v = SimpleNamespace(Name="DrawingView 1", CuttingPlanes=cps)
+    info = draft._view_info(v)
+    assert info["cutting_planes"] == [{"caption": "A", "section_view": "DrawingView 9"},
+                                      {"caption": "B", "section_view": None}]

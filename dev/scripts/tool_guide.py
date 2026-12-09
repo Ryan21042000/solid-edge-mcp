@@ -79,7 +79,8 @@ KIND = {
     "show_bodies": VIEW, "show_dimensions": VIEW, "show_sketches": VIEW, "rotate_view": VIEW,
     "allow_editing": FILE, "close_scratch": FILE, "export": FILE, "save_scratch": FILE, "set_file_property": FILE,
     "save_hole_setting": SETTINGS, "new_part": PART, "new_drawing": FILE, "add_drawing_views": FILE,
-    "add_drawing_dimensions": FILE,
+    "add_drawing_dimensions": FILE, "add_section_view": FILE, "add_detail_view": FILE, "set_view_bodies": FILE,
+    "add_component_views": FILE,
 }
 WHERE = {
     "rotate_view": "Both - any open part / assembly (camera only)",
@@ -91,6 +92,7 @@ WHERE = {
     "new_drawing": "Both - online: kept unsaved in memory; offline: saved at once in the scratch folder",
     "add_drawing_views": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "add_drawing_dimensions": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
+    "add_section_view": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)", "add_detail_view": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)", "set_view_bodies": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)", "add_component_views": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "list_hole_settings": "Both", "list_surfaces": "Both - curves / surfaces made in this server session",
 }
 
@@ -203,6 +205,36 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "each dimension's value (mm, in), its text, style and text scale; skipped / missing ones",
         "\"Put the overall dimensions on.\"",
         "add_drawing_dimensions(draft=\"Draft3\", style=\"Standard\", text_scale=1.5, round_off=\"1/64\")"),
+    "add_section_view": (
+        "Adds a section view through a drawing view: a vertical or horizontal cut at a position in the part's own "
+        "size (default the middle), looking either way, on the same sheet or another sheet. Finds free room; if "
+        "there is none, slides the other views over and only then shrinks them (gaps kept), and says what moved.",
+        "After the standard views, for a section A-A; put it on a sections sheet with target_sheet.",
+        "the new view, its caption (SECTION A-A), sheet, scale, box, outline size, views moved",
+        "\"Cut a section through the middle of the front view onto the SECTION VIEWS sheet.\"",
+        "add_section_view(draft=\"Draft3\", view=\"front\", target_sheet=\"SECTION VIEWS\")"),
+    "add_detail_view": (
+        "Adds an enlarged detail of a circle on a drawing view (also of a section): centre and radius in the "
+        "part's own size, default 4x the view's scale. Finds room the same way as sections; refuses without "
+        "changing anything when even half-scale views leave no room.",
+        "For a corner, joint or edge profile that is too small in the main views.",
+        "the new view, its caption (DETAIL B), sheet, scale, box, views moved / rescaled",
+        "\"Detail the top corner of section A-A.\"",
+        "add_detail_view(draft=\"Draft3\", view=\"DrawingView 12\", at=[20, 1700], radius=60)"),
+    "set_view_bodies": (
+        "Shows or hides bodies of a multi-body part in ONE drawing view; the part and the other views are not "
+        "changed.",
+        "To show a single component in a view, or hide one that clutters it.",
+        "bodies shown / hidden, the view's new box",
+        "\"Show only the glass in that section.\"",
+        "set_view_bodies(draft=\"Draft3\", view=\"front\", only=[\"GLASS\"])"),
+    "add_component_views": (
+        "Adds a new sheet (a component page) with views of chosen bodies only, laid out and scaled to fit the "
+        "page like add_drawing_views; the other bodies are hidden in those views, the part is not changed.",
+        "For a part that ships as separate components (e.g. a stone top) drawn on its own page.",
+        "the new sheet, scale, each view's box, bodies shown",
+        "\"Make a page for the stone top.\"",
+        "add_component_views(draft=\"Draft3\", bodies=[\"STONE TOP\"])"),
     "list_templates": (
         "Lists Solid Edge template files for the current mode: the Teamcenter-stored templates when online, the "
         "local template folder when offline; filter by part / assembly / draft / sheet metal.",
@@ -716,6 +748,20 @@ P: dict[str, str] = {
     "body": "Name of the design body (as in PathFinder).",
     "name": "Name of the new body.",
     "get_variable.name": "Variable or dimension name.",
+    "add_section_view.cut": "Cut line: vertical or horizontal across the view.",
+    "add_section_view.at": "Cut position in model units from the left (vertical) / bottom (horizontal) of the bodies shown; default the middle.",
+    "add_section_view.flip": "true = look the other way.",
+    "add_section_view.target_sheet": "Put the section on this working sheet (a new name adds one, same paper and background).",
+    "add_section_view.place_mm": "[x, y] centre on the sheet (mm) instead of finding room.",
+    "add_detail_view.at": "[x, y] circle centre in model units from the left / bottom of the bodies shown in the view.",
+    "add_detail_view.target_sheet": "Put the detail on this working sheet (a new name adds one).",
+    "add_detail_view.place_mm": "[x, y] centre on the sheet (mm) instead of finding room.",
+    "set_view_bodies.only": "Show only these bodies, hide the rest.",
+    "set_view_bodies.show": "Bodies to show.",
+    "set_view_bodies.hide": "Bodies to hide.",
+    "add_component_views.bodies": "Design bodies to show on the component page.",
+    "add_component_views.sheet_name": "Name of the new sheet (default: the first body's name).",
+    "add_component_views.background": "Background (title block) sheet by name; default: the active sheet's.",
     "set_variable.name": "Variable or dimension name.",
     "set_file_property.name": "Property name.",
     "new_part.name": "Base name of the new file (offline).",

@@ -214,6 +214,13 @@ Hard bans found in Phase 0:
   stay DRIVEN, G57). add_drawing_views: spare room spread evenly (0.13.1), dimetric nudged halfway to the top-right
   corner, hidden edges OFF by default (hidden_edges option; G56: both member flags toggled, twice). live_drawing
   14/14 ONLINE; unit 124. NOT YET LOADED.**
+  **0.15.0 2026-12-09 (drawing views round 2; spec `docs/specs/2026-12-09-drawing-views-design.md`, plan
+  `docs/plans/2026-12-09-drawing-views.md`, G58): 83 tools = + add_section_view, add_detail_view (finds room:
+  slide, then shrink keeping the gaps; plan first, all or nothing), set_view_bodies (per-view body hide, part
+  untouched), add_component_views (new sheet, chosen bodies). live_drawing_views 19/19 ONLINE on the user's open
+  saved TC drawing (everything deleted again, never saved); unit 164. NOT YET LOADED (/mcp reconnect / new panel
+  chat). Next: sub-project 2 (information: title-block properties, tables, notes, callouts), then 3 (reorganize
+  + DE drawings skill; the user offered to demonstrate how they place / label sections).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12

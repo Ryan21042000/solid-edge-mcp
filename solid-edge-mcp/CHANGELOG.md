@@ -2,6 +2,20 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.15.0 - 2026-12-09
+83 tools (drawing views round 2: `dev/docs/specs/2026-12-09-drawing-views-design.md`, gotchas G58).
+- `add_section_view`: cutting plane across a view (vertical / horizontal, `at` in model units from the left /
+  bottom of the visible bodies, default the middle), `flip`, `target_sheet` (a new name adds a sheet with the
+  source's background AND paper size), `place_mm`, `scale`; bodies hidden in the source stay hidden.
+- `add_detail_view`: circle centre + radius in model units, default scale 4x the source's; room is found
+  automatically: free spot, else the other views slide (layout kept), else the main views shrink (gaps between
+  views kept, never below half scale); all planned before anything moves, put back on a failure, every move
+  reported. Nothing changes when there's no room.
+- `set_view_bodies`, `add_component_views` (bodies hidden per view, part untouched).
+- `get_draft_info`: each view's cutting planes (caption, section view). Cutting planes are deleted through the
+  selection set (no Delete method). Orientation words ("front") prefer the main view over its details.
+- live_drawing_views 19/19 online on a saved Teamcenter drawing (everything added is deleted again).
+
 ## 0.14.0 - 2026-12-08
 79 tools.
 - `add_drawing_dimensions`: overall width + height on the front view, depth on the right view (else the top

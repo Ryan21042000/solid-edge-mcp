@@ -45,6 +45,9 @@ def _view_info(v: Any) -> dict:
                           "max": [round(rng[2] * 1000, 2), round(rng[3] * 1000, 2)]} if rng else None),
         "up_to_date": safe(lambda: bool(v.IsUpToDate)),
         "model": safe(lambda: link.FileName) if link is not None else None,
+        "cutting_planes": [{"caption": safe(lambda: cp.CaptionDisplayedText),
+                            "section_view": safe(lambda: cp.SectionView.Name)}
+                           for cp in (items(v.CuttingPlanes) if safe(lambda: v.CuttingPlanes) is not None else [])],
     }
 
 
