@@ -232,3 +232,98 @@ def avoid(area: Box, obstacles: list[Box], margin: float = 10.0) -> Box:
                       (x0, y0, x1, min(y1, ob[1] - margin)), (x0, max(y0, ob[3] + margin), x1, y1)]
         a = max(candidates, key=lambda b: max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1]))
     return a
+
+
+# ---- placing one more view (sections / details, 2026-12-09) -----------------------------------------------------
+def _clear(box: Box, obstacles: list[Box], gap: float) -> bool:
+    x0, y0, x1, y1 = box
+    grown = (x0 - gap + 1e-9, y0 - gap + 1e-9, x1 + gap - 1e-9, y1 + gap - 1e-9)
+    return not any(boxes_overlap(grown, ob) for ob in obstacles)
+
+
+def find_spot(area: Box, obstacles: list[Box], size: tuple[float, float], near: tuple[float, float],
+              gap: float = GAP) -> tuple[float, float] | None:
+    """Centre of a `size` (w, h) box inside `area`, at least `gap` from every obstacle, nearest to `near`; None if
+    nothing fits. Candidates: the box against the area's edges or `gap` beside an obstacle's edge."""
+    w, h = size
+    ax0, ay0, ax1, ay1 = area
+    xs = {ax0, ax1 - w} | {v for ob in obstacles for v in (ob[2] + gap, ob[0] - gap - w)}
+    ys = {ay0, ay1 - h} | {v for ob in obstacles for v in (ob[3] + gap, ob[1] - gap - h)}
+    best = None
+    for x in xs:
+        for y in ys:
+            if x < ax0 - 1e-9 or y < ay0 - 1e-9 or x + w > ax1 + 1e-9 or y + h > ay1 + 1e-9:
+                continue
+            if not _clear((x, y, x + w, y + h), obstacles, gap):
+                continue
+            c = (x + w / 2, y + h / 2)
+            d = math.hypot(c[0] - near[0], c[1] - near[1])
+            if best is None or d < best[0] - 1e-9:
+                best = (d, c)
+    return best[1] if best else None
+
+
+def _shift(b: Box, dx: float, dy: float) -> Box:
+    return (b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy)
+
+
+def slide_plan(area: Box, group: dict[str, Box], fixed: list[Box], size: tuple[float, float],
+               near: tuple[float, float], gap: float = GAP) -> dict | None:
+    """Move the whole `group` of views (rigid, layout kept) toward an edge / corner of `area` so a `size` box fits.
+    The smallest move that works wins; the group never lands on a `fixed` box. None: sliding can't make room."""
+    boxes = list(group.values())
+    ux0, uy0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    ux1, uy1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    dxs = sorted({area[0] - ux0, 0.0, area[2] - ux1}, key=abs)
+    dys = sorted({area[1] - uy0, 0.0, area[3] - uy1}, key=abs)
+    shifts = sorted(((dx, dy) for dx in dxs for dy in dys if (dx, dy) != (0.0, 0.0)),
+                    key=lambda s: abs(s[0]) + abs(s[1]))
+    for dx, dy in shifts:
+        moved = [_shift(b, dx, dy) for b in boxes]
+        if any(boxes_overlap(m, f) for m in moved for f in fixed):
+            continue
+        c = find_spot(area, moved + list(fixed), size, (near[0] + dx, near[1] + dy), gap)
+        if c is not None:
+            return {"dx": dx, "dy": dy, "center": c}
+    return None
+
+
+def shrink_steps(scale: float, floor: float) -> list[float]:
+    """Smaller readable scales to try, largest first (10 % steps of `scale`), none below `floor`."""
+    out: list[float] = []
+    k = 0.9
+    while k > 0.05:
+        s = fit_scale(scale * k)
+        if s < floor - 1e-12:
+            break
+        if s < scale - 1e-12 and (not out or s < out[-1] - 1e-12):
+            out.append(s)
+        k -= 0.1
+    return out
+
+
+def scale_group(group: dict[str, Box], anchor: tuple[float, float], f: float, border: float = BORDER) -> dict[str, Box]:
+    """Boxes after scaling the drawn geometry by `f` about `anchor` (centres move, the border stays)."""
+    out = {}
+    for n, (x0, y0, x1, y1) in group.items():
+        cx = anchor[0] + ((x0 + x1) / 2 - anchor[0]) * f
+        cy = anchor[1] + ((y0 + y1) / 2 - anchor[1]) * f
+        w = (x1 - x0 - border) * f + border
+        h = (y1 - y0 - border) * f + border
+        out[n] = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+    return out
+
+
+def cut_line(outline: Box, cut: str, at: float | None, overhang: float = 5.0) -> tuple[float, float, float, float]:
+    """Section line across `outline` (sheet mm): 'vertical' at `at` mm from its left, 'horizontal' from its bottom
+    (None = the middle), running `overhang` past both sides."""
+    x0, y0, x1, y1 = outline
+    if cut not in ("vertical", "horizontal"):
+        raise ValueError(f"cut must be 'vertical' or 'horizontal', got {cut!r}.")
+    span = (x1 - x0) if cut == "vertical" else (y1 - y0)
+    pos = span / 2 if at is None else float(at)
+    if not 0 < pos < span:
+        raise ValueError(f"The cut position {pos:g} is outside the outline (0..{span:g} on the sheet).")
+    if cut == "vertical":
+        return (x0 + pos, y0 - overhang, x0 + pos, y1 + overhang)
+    return (x0 - overhang, y0 + pos, x1 + overhang, y0 + pos)

@@ -157,3 +157,63 @@ def test_dimetric_nudged_toward_top_right_corner(size, area):   # user 2026-12-0
     assert not L.overlaps(others + [d])
     assert area[2] - d[2] <= d[0] - max(b[2] for b in others if b[1] < d[3] and d[1] < b[3]) + 0.01
     assert area[3] - d[3] <= (d[1] - area[1]) + 0.01 or area[3] - d[3] < 1   # closer to the top than the bottom
+
+
+# ---- round 2: placement of sections / details (2026-12-09) ----------------------------------------------------
+AREA2 = (0.0, 0.0, 400.0, 200.0)
+
+
+def test_find_spot_beside_obstacle_nearest_point():
+    assert L.find_spot(AREA2, [(0.0, 0.0, 200.0, 200.0)], (100.0, 100.0), (100.0, 0.0)) == (275.0, 50.0)
+
+
+def test_find_spot_none_when_full():
+    assert L.find_spot(AREA2, [(0.0, 0.0, 400.0, 200.0)], (100.0, 100.0), (100.0, 0.0)) is None
+
+
+def test_find_spot_keeps_gap_from_obstacles():
+    c = L.find_spot(AREA2, [(0.0, 0.0, 200.0, 200.0)], (100.0, 100.0), (0.0, 0.0))
+    assert c[0] - 50.0 >= 200.0 + L.GAP - 1e-9
+
+
+GROUP = {"a": (100.0, 50.0, 180.0, 150.0), "b": (205.0, 50.0, 285.0, 150.0)}
+
+
+def test_slide_plan_moves_group_to_nearest_edge():
+    assert L.find_spot(AREA2, list(GROUP.values()), (100.0, 100.0), (0.0, 0.0)) is None
+    p = L.slide_plan(AREA2, GROUP, [], (100.0, 100.0), (0.0, 0.0))
+    assert (p["dx"], p["dy"]) == (-100.0, 0.0)
+    assert p["center"][0] - 50.0 >= 185.0 + L.GAP - 1e-9
+
+
+def test_slide_plan_none_when_even_sliding_leaves_no_room():
+    assert L.slide_plan(AREA2, GROUP, [], (300.0, 100.0), (0.0, 0.0)) is None
+
+
+def test_slide_plan_never_moves_group_onto_fixed():
+    p = L.slide_plan(AREA2, GROUP, [(0.0, 0.0, 60.0, 200.0)], (100.0, 100.0), (0.0, 0.0))
+    assert p["dx"] > 0      # left edge is blocked by the fixed box: slides right instead
+
+
+def test_shrink_steps_decrease_down_to_floor():
+    steps = L.shrink_steps(1 / 11, 1 / 22)
+    assert steps and steps[0] < 1 / 11 and steps[-1] >= 1 / 22 - 1e-12
+    assert all(a > b for a, b in zip(steps, steps[1:]))
+
+
+def test_scale_group_about_anchor_keeps_border():
+    out = L.scale_group({"a": (10.0, 10.0, 122.7, 72.7)}, (10.0, 10.0), 0.5)
+    w, h = out["a"][2] - out["a"][0], out["a"][3] - out["a"][1]
+    assert abs(w - (100 * 0.5 + L.BORDER)) < 1e-9 and abs(h - (50 * 0.5 + L.BORDER)) < 1e-9
+
+
+def test_cut_line_middle_and_offset():
+    assert L.cut_line((0.0, 0.0, 100.0, 200.0), "vertical", None) == (50.0, -5.0, 50.0, 205.0)
+    assert L.cut_line((0.0, 0.0, 100.0, 200.0), "horizontal", 20.0) == (-5.0, 20.0, 105.0, 20.0)
+
+
+def test_cut_line_outside_outline_refused():
+    with pytest.raises(ValueError, match="200"):
+        L.cut_line((0.0, 0.0, 100.0, 200.0), "horizontal", 250.0)
+    with pytest.raises(ValueError, match="vertical"):
+        L.cut_line((0.0, 0.0, 100.0, 200.0), "diagonal", None)
