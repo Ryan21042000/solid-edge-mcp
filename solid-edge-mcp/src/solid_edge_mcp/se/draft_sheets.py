@@ -1,0 +1,244 @@
+"""Sheets, tables, drawing properties and a picture of a sheet (round 3, 2026-12-09). API:
+docs/draft_commands.md section 6, gotchas G59. Background sheets and a table's structure (beyond added rows)
+are never changed (spec R5); properties are set IN MEMORY only, never saved (user decision D1).
+Runs on the COM worker thread; returns plain data."""
+from __future__ import annotations
+
+import datetime as dt
+from pathlib import Path
+from typing import Any
+
+from ..core.safety import DEFAULT_SCRATCH, quiet_alerts
+from ..core.util import enum_name, items, safe
+
+SHEET_ACTIONS = ("add", "rename", "delete", "activate", "move")
+_WORKING = 0
+
+
+def check_sheet_args(action: str, name: str | None, new_name: str | None, number: int | None) -> None:
+    if action not in SHEET_ACTIONS:
+        raise ValueError(f"action {action!r} not known; use {' / '.join(SHEET_ACTIONS)}.")
+    if not (name or "").strip():
+        raise ValueError("name = the sheet (for add: the new sheet's name).")
+    if action == "rename" and not (new_name or "").strip():
+        raise ValueError("rename needs new_name.")
+    if action == "move" and (number is None or int(number) < 1):
+        raise ValueError("move needs number = its new position among the working sheets (1 = first).")
+
+
+def delete_guard(name: str, view_count: int, confirm: bool) -> None:
+    if view_count and not confirm:
+        raise ValueError(f"Sheet '{name}' has {view_count} drawing view(s): pass confirm=true to delete it with them.")
+
+
+def check_cells(cells: list[dict], rows: int, cols: int, add_rows: int) -> None:
+    for c in cells:
+        if not all(k in c for k in ("row", "col", "value")):
+            raise ValueError(f"each cell = {{\"row\": r, \"col\": c, \"value\": text}} (1-based); got {c!r}.")
+        r, k = int(c["row"]), int(c["col"])
+        if not (1 <= r <= rows + add_rows and 1 <= k <= cols):
+            raise ValueError(f"cell ({r}, {k}) is outside the table: {rows} rows x {cols} columns"
+                             f"{f' (+{add_rows} added)' if add_rows else ''}.")
+
+
+def match_properties(wanted: dict[str, Any], have: dict[str, str]) -> dict[str, Any]:
+    """Map the caller's names (any case) to the drawing's property names; unknown names refused with the list."""
+    lower = {n.lower(): n for n in have}
+    unknown = [n for n in wanted if n.lower() not in lower]
+    if unknown:
+        raise ValueError(f"Unknown properties {unknown}. The drawing has: {sorted(have)}")
+    return {lower[n.lower()]: v for n, v in wanted.items()}
+
+
+# ---- COM -----------------------------------------------------------------------------------------------------
+def _section(sh: Any) -> str:
+    return enum_name("SheetSectionTypeConstants", safe(lambda: sh.SectionType)) or ""
+
+
+def _working(doc: Any) -> list[Any]:
+    return [sh for sh in items(doc.Sheets) if safe(lambda: int(sh.SectionType)) == _WORKING]
+
+
+def _find_working(doc: Any, name: str) -> Any:
+    want = name.strip().lower()
+    for sh in items(doc.Sheets):
+        if (safe(lambda: sh.Name) or "").lower() == want:
+            if safe(lambda: int(sh.SectionType)) != _WORKING:
+                raise ValueError(f"'{name}' is a background / internal sheet: those are never changed.")
+            return sh
+    raise ValueError(f"No working sheet '{name}'. Working sheets: {[str(s.Name) for s in _working(doc)]}")
+
+
+def _order(doc: Any) -> list[str]:
+    return [str(s.Name) for s in sorted(_working(doc), key=lambda s: safe(lambda: int(s.Number), 0))]
+
+
+def edit_sheets(app: Any, doc: Any, action: str, name: str, new_name: str | None = None,
+                background: str | None = None, confirm: bool = False, number: int | None = None) -> dict:
+    """add (size + background copied from the active sheet, or background=<name>), rename, delete (views only with
+    confirm), activate, move (new position among the working sheets)."""
+    check_sheet_args(action, name, new_name, number)
+    out: dict = {"action": action}
+    with quiet_alerts(app):
+        if action == "add":
+            if any((safe(lambda: s.Name) or "").lower() == name.strip().lower() for s in items(doc.Sheets)):
+                raise ValueError(f"A sheet named '{name}' already exists.")
+            src = doc.ActiveSheet
+            bg = safe(lambda: src.Background)
+            if background:
+                bg = next((s for s in items(doc.Sheets) if (safe(lambda: s.Name) or "").lower() == background.lower()
+                           and _section(s).endswith("BackgroundSection")), None)
+                if bg is None:
+                    raise ValueError(f"No background sheet named '{background}'.")
+            last = _working(doc)[-1]
+            new = doc.Sheets.AddSheet(name.strip(), _WORKING, None, last)
+            try:
+                su, nu = src.SheetSetup, new.SheetSetup      # new sheets start at a default paper size (G58)
+                nu.SheetSizeOption = su.SheetSizeOption
+                nu.SheetWidth, nu.SheetHeight = su.SheetWidth, su.SheetHeight
+                if bg is not None:
+                    new.Background = bg
+            except Exception:
+                safe(lambda: new.Delete())
+                raise
+            out.update(sheet=str(new.Name), background=safe(lambda: str(new.Background.Name)),
+                       size_mm=[round(new.SheetSetup.SheetWidth * 1000, 1), round(new.SheetSetup.SheetHeight * 1000, 1)])
+        else:
+            sh = _find_working(doc, name)
+            if action == "rename":
+                if any((safe(lambda: s.Name) or "").lower() == new_name.strip().lower() for s in items(doc.Sheets)):
+                    raise ValueError(f"A sheet named '{new_name}' already exists.")
+                sh.Name = new_name.strip()
+                out.update(sheet=str(sh.Name), old_name=name)
+            elif action == "delete":
+                views = int(safe(lambda: sh.DrawingViews.Count, 0) or 0)
+                delete_guard(str(sh.Name), views, confirm)
+                if len(_working(doc)) == 1:
+                    raise ValueError("A drawing keeps at least one working sheet.")
+                sh.Delete()
+                out.update(sheet=name, deleted=True, views_deleted=views)
+            elif action == "activate":
+                sh.Activate()
+                out.update(sheet=str(sh.Name))
+            else:
+                n = min(int(number), len(_working(doc)))
+                sh.Number = n
+                out.update(sheet=str(sh.Name), number=safe(lambda: int(sh.Number)))
+    out.update(sheets=_order(doc), active=safe(lambda: str(doc.ActiveSheet.Name)))
+    return out
+
+
+def _table(doc: Any, table: int | str) -> tuple[int, Any]:
+    tables = list(items(doc.Tables))
+    if isinstance(table, int) or str(table).strip().isdigit():
+        i = int(table)
+        if 1 <= i <= len(tables):
+            return i, tables[i - 1]
+    else:
+        for i, t in enumerate(tables, 1):
+            if (safe(lambda: t.Name) or "").lower() == str(table).strip().lower():
+                return i, t
+    names = [f"{i}: {safe(lambda: t.Name)}" for i, t in enumerate(tables, 1)]
+    raise ValueError(f"No table {table!r}. Tables: {names}")
+
+
+def set_table_cells(app: Any, doc: Any, table: int | str, cells: list[dict], add_rows: int = 0) -> dict:
+    """Write cells of a draft table (1-based row / col); add_rows first adds rows at the end. All or nothing:
+    old values are put back and added rows removed if a write fails."""
+    if add_rows < 0:
+        raise ValueError("add_rows must be 0 or more.")
+    idx, t = _table(doc, table)
+    rows, cols = int(t.Rows.Count), int(t.Columns.Count)
+    check_cells(cells, rows, cols, add_rows)
+    old: list[tuple[int, int, Any]] = []
+    added = 0
+    with quiet_alerts(app):
+        try:
+            for _ in range(add_rows):
+                t.Rows.Add(int(t.Rows.Count), True)
+                added += 1
+            for c in cells:
+                r, k = int(c["row"]), int(c["col"])
+                old.append((r, k, safe(lambda: t.Cell(r, k).value)))
+                t.Cell(r, k).value = str(c["value"])
+        except Exception:
+            for r, k, v in reversed(old):
+                safe(lambda: setattr(t.Cell(r, k), "value", v if v is not None else ""))
+            for _ in range(added):
+                safe(lambda: t.Rows.Item(int(t.Rows.Count)).Delete())
+            raise
+    return {"table": idx, "name": safe(lambda: t.Name), "rows": int(t.Rows.Count), "columns": cols,
+            "rows_added": added, "written": [{"row": int(c["row"]), "col": int(c["col"]),
+                                             "value": safe(lambda: t.Cell(int(c["row"]), int(c["col"])).value)}
+                                            for c in cells]}
+
+
+def _properties(doc: Any) -> dict[str, tuple[str, Any]]:
+    out: dict[str, tuple[str, Any]] = {}
+    for ps in items(doc.Properties):
+        set_name = str(safe(lambda: ps.Name))
+        for p in items(ps):
+            n = safe(lambda: str(p.Name))
+            if n and n not in out:
+                out[n] = (set_name, p)
+    return out
+
+
+def set_properties(app: Any, doc: Any, properties: dict[str, Any]) -> dict:
+    """Set existing properties of the drawing by name, IN MEMORY (never .Save: the user saves the drawing).
+    A title block showing them updates at once."""
+    if not properties:
+        raise ValueError("properties = {name: value, ...} (names from the drawing's property sets).")
+    have = _properties(doc)
+    named = match_properties(properties, {n: s for n, (s, _) in have.items()})
+    done, failed = {}, {}
+    with quiet_alerts(app):
+        for n, v in named.items():
+            p = have[n][1]
+            try:
+                p.Value = v
+                done[n] = {"set": have[n][0], "value": safe(lambda: p.Value)}
+            except Exception as e:   # noqa: BLE001 - e.g. a read-only property: reported, the others still set
+                failed[n] = str(e)
+    return {"set": done, "failed": failed, "saved": False,
+            "note": "Set in memory only; the drawing is not saved."}
+
+
+def capture(doc: Any, sheet: str | None = None, width: int = 1800, height: int = 1100) -> dict:
+    """PNG of a whole sheet (fit + SaveAsImage) in <scratch>\\captures; the user's active sheet and zoom are put
+    back afterwards."""
+    if safe(lambda: doc.Windows.Count, 0) == 0:
+        raise RuntimeError(f"'{doc.Name}' has no open window; open it in Solid Edge to capture it.")
+    sh = _find_working(doc, sheet) if sheet else doc.ActiveSheet
+    win = doc.Windows.Item(1)
+    old_sheet = doc.ActiveSheet
+    zoom, origin = safe(lambda: win.Zoom), safe(lambda: win.GetOrigin())
+    out_dir = DEFAULT_SCRATCH / "captures"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]
+    path = out_dir / f"{stamp}_{Path(str(doc.Name)).stem}_{str(sh.Name).replace(' ', '_')}.png"
+    restored = {"sheet": None, "zoom": None}
+    try:
+        if str(sh.Name) != str(old_sheet.Name):
+            sh.Activate()
+        win.Fit()
+        win.SaveAsImage(str(path), int(width), int(height))
+    finally:
+        try:
+            if str(doc.ActiveSheet.Name) != str(old_sheet.Name):
+                old_sheet.Activate()
+            restored["sheet"] = True
+        except Exception:   # noqa: BLE001 - reported
+            restored["sheet"] = False
+        try:
+            if zoom is not None:
+                win.Zoom = zoom
+            if origin:
+                win.SetOrigin(*origin[:2])
+            restored["zoom"] = zoom is not None and bool(origin)
+        except Exception:   # noqa: BLE001
+            restored["zoom"] = False
+    if not path.exists():
+        raise RuntimeError(f"SaveAsImage returned but no file was written at {path}")
+    return {"path": str(path), "sheet": str(sh.Name), "width": int(width), "height": int(height),
+            "restored": restored}

@@ -3,11 +3,14 @@ properties, moving / deleting items. Same document rules as the other drawing to
 drafts, scratch drafts offline, a saved checked-out Teamcenter drawing after allow_editing; never saved."""
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from ..app import WRITE, _require_type, _scratch_doc, _write, mcp
+from mcp.server.mcpserver import Image
+
+from ..app import READ_ONLY, WRITE, _require_type, _run, _scratch_doc, _write, mcp
 from ..se import draft_views as dv
-from ..se.session import DRAFT_TYPES
+from ..se.session import DRAFT_TYPES, resolve_document
 
 
 def _draft_doc(app: Any, draft: str, tool: str) -> Any:
@@ -185,3 +188,66 @@ async def draw_2d(draft: str, shapes: list[dict], fill: dict | None = None, shee
     def job(app: Any) -> dict:
         return d2.draw_2d(app, _draft_doc(app, draft, "draw_2d"), shapes, fill, sheet, view, units)
     return await _write(job, "draw_2d", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def edit_sheets(draft: str, action: str, name: str, new_name: str | None = None,
+                      background: str | None = None, confirm: bool = False, number: int | None = None) -> dict:
+    """Manage a drawing's WORKING sheets: action = "add" (new sheet `name` at the end, paper size and background
+    copied from the active sheet; background = a background sheet by name instead), "rename" (to new_name),
+    "delete" (a sheet with views only with confirm=true; the last working sheet stays), "activate", "move" (to
+    position `number` among the working sheets, 1 = first). Background sheets are never changed. Returns the
+    sheet order. Same permissions as add_drawing_views; the draft is never saved."""
+    from ..se import draft_sheets as ds
+    args = {"document": draft, "action": action, "name": name, "new_name": new_name, "background": background,
+            "confirm": confirm, "number": number}
+
+    def job(app: Any) -> dict:
+        return ds.edit_sheets(app, _draft_doc(app, draft, "edit_sheets"), action, name, new_name, background,
+                              confirm, number)
+    return await _write(job, "edit_sheets", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def set_table_cells(draft: str, table: int | str, cells: list[dict], add_rows: int = 0) -> dict:
+    """Write cells of a table in a drawing: table = its index or name (get_draft_info(include=["tables"]));
+    cells = [{"row": r, "col": c, "value": text}] 1-based (row 1 = the first row under the header); add_rows =
+    rows to add at the end first. Cells outside the table are refused with its size. All or nothing (old values
+    put back if a write fails). Same permissions as add_drawing_views; the draft is never saved."""
+    from ..se import draft_sheets as ds
+    args = {"document": draft, "table": table, "cells": cells, "add_rows": add_rows}
+
+    def job(app: Any) -> dict:
+        return ds.set_table_cells(app, _draft_doc(app, draft, "set_table_cells"), table, cells, add_rows)
+    return await _write(job, "set_table_cells", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def set_drawing_properties(draft: str, properties: dict[str, str]) -> dict:
+    """Set EXISTING properties of a drawing by name (any property set: summary, project, custom ...), e.g. the
+    values a title block shows - it updates at once. In memory only: never saved (also ONLINE, where the user
+    saves the drawing into Teamcenter). Unknown names are refused with the list of the drawing's properties; a
+    property Solid Edge won't set is reported in `failed`. Same permissions as add_drawing_views."""
+    from ..se import draft_sheets as ds
+    args = {"document": draft, "properties": properties}
+
+    def job(app: Any) -> dict:
+        return ds.set_properties(app, _draft_doc(app, draft, "set_drawing_properties"), properties)
+    return await _write(job, "set_drawing_properties", args)
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def capture_drawing(draft: str | None = None, sheet: str | None = None, width: int = 1800,
+                          height: int = 1100) -> list:
+    """Picture (PNG, saved in the scratch folder) of a WHOLE drawing sheet so you can see the drawing: views,
+    dimensions, notes, title block. draft = an open drawing (default the active document); sheet = a working
+    sheet (default the active one). The user's active sheet and zoom are put back afterwards (reported in
+    `restored`). Works on any open drawing; nothing is changed."""
+    from ..se import draft_sheets as ds
+
+    def job(app: Any) -> dict:
+        doc = resolve_document(app, draft)
+        _require_type(doc, DRAFT_TYPES, "capture_drawing needs a drawing (.dft)")
+        return ds.capture(doc, sheet, width, height)
+    info = await _run(job, "capture_drawing")
+    return [Image(path=info["path"]), json.dumps(info)]
