@@ -154,6 +154,8 @@ come from the user or the client's skills, not from the server.
 - measure_bodies gives the overall size of what is shown; its `reply` field is a ready-to-show table.
 - Solid Edge busy (a dialog or command open): every call waits up to 30 s for it (`busy_waited_s` in the result
   says it waited). If it still reports busy, ask the user to finish or cancel the open dialog / command.
+- A tool failed, gave a wrong result or is missing: report_issue(summary, details, tool, args, error) saves a
+  report for the server's maintainer (once per problem, no need to ask). Never write reports anywhere else.
 """
 
 mcp = MCPServer("solid-edge", instructions=INSTRUCTIONS)

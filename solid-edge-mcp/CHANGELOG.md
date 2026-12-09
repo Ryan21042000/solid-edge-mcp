@@ -2,8 +2,16 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.17.0 - in progress
+84 tools.
+- `report_issue`: saves a problem report (summary, details, failing tool / args / raw error, server + Solid Edge
+  versions, last lines of calls / actions / server logs) as one Markdown file in `<data>eports`. The chat
+  panel's "Report a problem" button zips the reports + logs onto the Desktop. Instructions: report server
+  problems with it, never into other folders (a panel chat had appended its report to the dev gotchas file).
+- `get_session_info`: `server_version`.
+
 ## 0.16.0 - 2026-12-09
-83 tools (gotchas G60).
+83 tools (gotchas G61).
 - `capture_view`: `display` = current / shaded / wireframe / hidden_lines (View.RenderModeType, restored after
   the shot); `hide_bodies` / `show_only` hide bodies for ONE shot (look inside a model), each body's visibility
   restored afterwards; hiding follows the write tools' rules for the part (logged), the display mode alone

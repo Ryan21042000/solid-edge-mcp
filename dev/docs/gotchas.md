@@ -1048,7 +1048,7 @@ sketch_rectangle + 2 sketch_circle + extrude add/cut per oval; the user had also
    freshly built body worked. Possibly the cut region held no material of that body (the user had moved the
    ledge) - if so, catch it and say "the cut touches no material of <body>".
 
-## G60. 3D display mode for captures ([LIVE], 2026-12-09, ONLINE, spike `explore/render_mode_spike.py`)
+## G61. 3D display mode for captures ([LIVE], 2026-12-09, ONLINE, spike `explore/render_mode_spike.py`)
 - `Window.View.RenderModeType` (SeRenderModeType) is read / write: 1 wireframe, 6 visible + hidden lines (VHL),
   8 smooth shaded set, read back and render in `View.SaveAsImage`. 11 (smooth boundary) reads back as 8: not
   offered. The user's own setting seen: 3 (outline) and 10 (smooth VHL). Restore the old value after the shot.

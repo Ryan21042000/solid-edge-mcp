@@ -231,7 +231,7 @@ def _apply_view(doc: Any, v: Any, view: str) -> None:
     v.RotateCamera(180.0, *center, *[c / n for c in ax])
 
 
-# View.RenderModeType (SeRenderModeType). [LIVE] 2026-12-09: 1 / 6 / 8 set and read back and render in
+# View.RenderModeType (SeRenderModeType), gotchas G61. [LIVE] 2026-12-09: 1 / 6 / 8 set and read back and render in
 # SaveAsImage; 11 (smooth boundary) read back as 8, so it is not offered. Display only, restored afterwards.
 DISPLAY_MODES = {"wireframe": 1, "hidden_lines": 6, "shaded": 8}
 

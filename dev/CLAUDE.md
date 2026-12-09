@@ -225,7 +225,7 @@ Hard bans found in Phase 0:
   + DE drawings skill; the user offered to demonstrate how they place / label sections).**
   **0.16.0 2026-12-09 (user: check models in wireframe, hide bodies to see inside): capture_view display
   (shaded / wireframe / hidden_lines; sketches hidden for edge shots) + hide_bodies / show_only for one shot,
-  all restored (G60); live_capture_display 11/11 ONLINE; unit 181. NOT YET LOADED (/mcp reconnect / new panel chat).**
+  all restored (G61); live_capture_display 11/11 ONLINE; unit 181. NOT YET LOADED (/mcp reconnect / new panel chat).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12

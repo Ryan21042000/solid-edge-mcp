@@ -2,6 +2,8 @@
 (pass it to ComWorker.run/submit) and returns plain Python data."""
 from __future__ import annotations
 
+from .. import __version__
+
 import os
 from typing import Any
 
@@ -86,6 +88,7 @@ def session_info(app: Any) -> dict:
     env = environment.from_caption(caption)
     info = {
         "version": app.Version,
+        "server_version": __version__,
         "caption": caption,
         "environment": env,
         "environment_rules": environment.describe(env),
