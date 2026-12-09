@@ -257,6 +257,10 @@ class FakeSelectSet:
         self.deleted += self.items
         self.items = []
 
+    @property
+    def Count(self):
+        return len(self.items)
+
 
 def test_delete_cutting_plane_goes_through_the_selection_set():
     ss, cp = FakeSelectSet(), object()
@@ -303,3 +307,93 @@ def test_find_view_orientation_prefers_the_main_view_over_its_details():
     main.DrawingViewType, det.DrawingViewType = 1, 5
     doc = _doc(_sheet("MAIN", [main, det]))
     assert V.find_view(doc, "front")[1] is main
+
+
+# ---- final review fixes ----------------------------------------------------------------------------------------
+class GreedySelectSet(FakeSelectSet):
+    """Add silently does nothing (the user's own selection would then be deleted)."""
+
+    def __init__(self, users):
+        super().__init__()
+        self.items = list(users)
+
+    def RemoveAll(self):
+        pass
+
+    def Add(self, o):
+        pass
+
+    @property
+    def Count(self):
+        return len(self.items)
+
+
+def test_delete_cutting_plane_refuses_when_the_selection_is_not_just_the_plane():
+    ss = GreedySelectSet(["user's face"])
+    with pytest.raises(RuntimeError, match="selection"):
+        V.delete_cutting_plane(SimpleNamespace(SelectSet=ss), object())
+    assert ss.deleted == []
+
+
+class CPs(Coll):
+    pass
+
+
+def test_remove_new_cutting_planes_rereads_and_checks_the_count():
+    old, new = object(), object()
+    cps = CPs(old, new)
+
+    class SS(FakeSelectSet):
+        @property
+        def Count(self):
+            return len(self.items)
+
+        def Delete(self):
+            for o in self.items:
+                cps._o.remove(o)
+            super().Delete()
+
+    src = SimpleNamespace(CuttingPlanes=cps)
+    assert V.remove_new_cutting_planes(SimpleNamespace(SelectSet=SS()), src, 1) == 1
+    assert cps._o == [old]
+
+
+def test_place_new_view_puts_moved_views_back_when_the_new_view_cannot_be_placed(monkeypatch):
+    from solid_edge_mcp.se import draft
+    monkeypatch.setattr(draft, "sheet_area", lambda sh: (0.0, 0.0, 400.0, 200.0))
+    a = Placed("a", (0.140, 0.100), geo=(0.673, 0.873))
+    b = Placed("b", (0.245, 0.100), geo=(0.673, 0.873))
+    new = Placed("new", (0.0, 0.0), geo=(0.873, 0.873), fail_on=1)
+    sh = SimpleNamespace(Name="S", DrawingViews=Coll(a, b, new), Dimensions=Coll())
+    with pytest.raises(RuntimeError):
+        V.place_new_view(sh, new, (0.0, 0.0))
+    assert a.GetOrigin() == pytest.approx((0.140, 0.100)) and b.GetOrigin() == pytest.approx((0.245, 0.100))
+    assert a.calls > 1            # it had been moved, then put back
+
+
+def test_place_new_view_reports_dimensions_under_the_new_view(monkeypatch):
+    from solid_edge_mcp.se import draft
+    monkeypatch.setattr(draft, "sheet_area", lambda sh: (0.0, 0.0, 400.0, 200.0))
+    new = Placed("new", (0.0, 0.0), geo=(0.373, 0.373))
+    dim = SimpleNamespace(Name="Dim 1", Value=0.5, Range=lambda: (0.0, 0.0, 0.4, 0.2))
+    sh = SimpleNamespace(Name="S", DrawingViews=Coll(new), Dimensions=Coll(dim))
+    out = V.place_new_view(sh, new, (0.0, 0.0))
+    assert out["dimensions_under_new_view"] == ["Dim 1"]
+
+
+def test_place_new_view_reports_views_dragged_by_alignment(monkeypatch):
+    from solid_edge_mcp.se import draft
+    monkeypatch.setattr(draft, "sheet_area", lambda sh: (0.0, 0.0, 400.0, 200.0))
+    src = Placed("src", (0.060, 0.100), geo=(0.673, 0.873))
+
+    class Dragging(Placed):
+        def SetOrigin(self, x, y):           # an aligned section drags its source along y
+            dy = y - self._o[1]
+            super().SetOrigin(x, y)
+            src._o = (src._o[0], src._o[1] + dy)
+
+    new = Dragging("new", (0.300, 0.100), geo=(0.373, 0.373))
+    sh = SimpleNamespace(Name="S", DrawingViews=Coll(src, new), Dimensions=Coll())
+    out = V.place_new_view(sh, new, (300.0, 30.0))
+    dragged = [m for m in out["moved"] if m["view"] == "src"]
+    assert dragged and "aligned" in dragged[0]["note"]

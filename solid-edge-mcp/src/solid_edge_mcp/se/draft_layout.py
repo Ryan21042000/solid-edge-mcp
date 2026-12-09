@@ -242,13 +242,18 @@ def _clear(box: Box, obstacles: list[Box], gap: float) -> bool:
 
 
 def find_spot(area: Box, obstacles: list[Box], size: tuple[float, float], near: tuple[float, float],
-              gap: float = GAP) -> tuple[float, float] | None:
+              gap: float = GAP, lock: tuple[str, float] | None = None) -> tuple[float, float] | None:
     """Centre of a `size` (w, h) box inside `area`, at least `gap` from every obstacle, nearest to `near`; None if
-    nothing fits. Candidates: the box against the area's edges or `gap` beside an obstacle's edge."""
+    nothing fits. Candidates: the box against the area's edges or `gap` beside an obstacle's edge. lock = ("x" or
+    "y", value): the centre must sit on that line (a view aligned to its source)."""
     w, h = size
     ax0, ay0, ax1, ay1 = area
     xs = {ax0, ax1 - w} | {v for ob in obstacles for v in (ob[2] + gap, ob[0] - gap - w)}
     ys = {ay0, ay1 - h} | {v for ob in obstacles for v in (ob[3] + gap, ob[1] - gap - h)}
+    if lock and lock[0] == "x":
+        xs = {lock[1] - w / 2}
+    elif lock and lock[0] == "y":
+        ys = {lock[1] - h / 2}
     best = None
     for x in xs:
         for y in ys:
@@ -267,10 +272,18 @@ def _shift(b: Box, dx: float, dy: float) -> Box:
     return (b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy)
 
 
+def _outside(b: Box, area: Box) -> float:
+    """How far a box sticks out of the area (sum over the four sides, mm)."""
+    return (max(0.0, area[0] - b[0]) + max(0.0, area[1] - b[1]) + max(0.0, b[2] - area[2])
+            + max(0.0, b[3] - area[3]))
+
+
 def slide_plan(area: Box, group: dict[str, Box], fixed: list[Box], size: tuple[float, float],
-               near: tuple[float, float], gap: float = GAP) -> dict | None:
+               near: tuple[float, float], gap: float = GAP, lock: tuple[str, float] | None = None) -> dict | None:
     """Move the whole `group` of views (rigid, layout kept) toward an edge / corner of `area` so a `size` box fits.
-    The smallest move that works wins; the group never lands on a `fixed` box. None: sliding can't make room."""
+    The smallest move that works wins; the group never lands on a `fixed` box and no view ends up further outside
+    the area than it already was (a hand-placed view below / beside the area is never pushed off the paper or onto
+    the title block). None: sliding can't make room."""
     boxes = list(group.values())
     ux0, uy0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
     ux1, uy1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
@@ -282,7 +295,10 @@ def slide_plan(area: Box, group: dict[str, Box], fixed: list[Box], size: tuple[f
         moved = [_shift(b, dx, dy) for b in boxes]
         if any(boxes_overlap(m, f) for m in moved for f in fixed):
             continue
-        c = find_spot(area, moved + list(fixed), size, (near[0] + dx, near[1] + dy), gap)
+        if any(_outside(m, area) > _outside(b, area) + 1e-6 for m, b in zip(moved, boxes)):
+            continue
+        moved_lock = (lock[0], lock[1] + (dx if lock[0] == "x" else dy)) if lock else None
+        c = find_spot(area, moved + list(fixed), size, (near[0] + dx, near[1] + dy), gap, moved_lock)
         if c is not None:
             return {"dx": dx, "dy": dy, "center": c}
     return None
@@ -355,17 +371,25 @@ def cut_line(outline: Box, cut: str, at: float | None, overhang: float = 5.0) ->
 
 
 def plan_room(area: Box, views: dict[str, tuple[Box, bool]], size: tuple[float, float], near: tuple[float, float],
-              scale: float | None = None, gap: float = GAP) -> dict | None:
+              scale: float | None = None, gap: float = GAP, lock: tuple[str, str, float] | None = None) -> dict | None:
     """Where a new `size` view goes, and how existing views move first (user 2026-12-09: slide first, shrink only
     if it still doesn't fit). views = name -> (box, rescalable). Planned in full before anything is touched.
     Returns {"center", "shrink" (factor on the rescalable views' scale, 1.0 = none), "moves": name -> (new box,
-    factor)}, only views that change; None when not even half the scale makes room."""
+    factor)}, only views that change; None when not even half the scale makes room. lock = ("x" / "y", view
+    name, offset): the new view stays aligned with that view (its centre on that view's centre line + offset,
+    wherever that view ends up)."""
     boxes = {n: b for n, (b, _) in views.items()}
-    c = find_spot(area, list(boxes.values()), size, near, gap)
+
+    def lock_at(bx: dict[str, Box]) -> tuple[str, float] | None:
+        if not lock:
+            return None
+        b = bx[lock[1]]
+        return (lock[0], ((b[0] + b[2]) / 2 if lock[0] == "x" else (b[1] + b[3]) / 2) + lock[2])
+    c = find_spot(area, list(boxes.values()), size, near, gap, lock_at(boxes))
     if c is not None:
         return {"center": c, "shrink": 1.0, "moves": {}}
     if boxes:
-        sp = slide_plan(area, boxes, [], size, near, gap)
+        sp = slide_plan(area, boxes, [], size, near, gap, lock_at(boxes))
         if sp is not None:
             return {"center": sp["center"], "shrink": 1.0,
                     "moves": {n: (_shift(b, sp["dx"], sp["dy"]), 1.0) for n, b in boxes.items()}}
@@ -378,12 +402,13 @@ def plan_room(area: Box, views: dict[str, tuple[Box, bool]], size: tuple[float, 
         scaled = scale_group(resc, (min(b[0] for b in resc.values()), min(b[1] for b in resc.values())), f)
         combined = {**boxes, **scaled}
         factor = {n: (f if n in scaled else 1.0) for n in combined}
-        if not overlaps(list(combined.values())):
-            c = find_spot(area, list(combined.values()), size, near, gap)
-            if c is not None:
-                return {"center": c, "shrink": f,
-                        "moves": {n: (b, factor[n]) for n, b in combined.items() if n in scaled}}
-        sp = slide_plan(area, combined, [], size, near, gap)
+        if overlaps(list(combined.values())):   # a shrunk view would land on a fixed one: a slide keeps that
+            continue
+        c = find_spot(area, list(combined.values()), size, near, gap, lock_at(combined))
+        if c is not None:
+            return {"center": c, "shrink": f,
+                    "moves": {n: (b, factor[n]) for n, b in combined.items() if n in scaled}}
+        sp = slide_plan(area, combined, [], size, near, gap, lock_at(combined))
         if sp is not None:
             return {"center": sp["center"], "shrink": f,
                     "moves": {n: (_shift(b, sp["dx"], sp["dy"]), factor[n]) for n, b in combined.items()}}

@@ -189,10 +189,20 @@ def _center_on(v: Any, cx_mm: float, cy_mm: float) -> None:
     v.SetOrigin(ox + cx_mm / 1000 - (r[0] + r[2]) / 2, oy + cy_mm / 1000 - (r[1] + r[3]) / 2)
 
 
-def apply_moves(views: dict[str, Any], moves: dict[str, tuple[Box, float]]) -> list[dict]:
+def _restore(views: dict[str, Any], before: dict) -> None:
+    for _ in range(2):   # twice, like the moves: a parent view can drag its folded views
+        for n, (o, s, _) in before.items():
+            safe(lambda: setattr(views[n], "ScaleFactor", s))
+            safe(lambda: views[n].SetOrigin(*o))
+
+
+def apply_moves(views: dict[str, Any], moves: dict[str, tuple[Box, float]], undo: list | None = None) -> list[dict]:
     """Rescale (factor) and move each view so its box lands on the planned box. All or nothing: if any step fails,
-    every view touched so far gets its old origin and scale back, then the error is raised."""
+    every view touched so far gets its old origin and scale back, then the error is raised. `undo` (a list) gets a
+    callable that puts them back later, for a failure after this step."""
     before = {n: (views[n].GetOrigin(), float(views[n].ScaleFactor), _box(views[n])) for n in moves}
+    if undo is not None:
+        undo.append(lambda: _restore(views, before))
     try:
         for n, (_, f) in moves.items():
             if abs(f - 1.0) > 1e-9:
@@ -201,9 +211,7 @@ def apply_moves(views: dict[str, Any], moves: dict[str, tuple[Box, float]]) -> l
             for n, (b, _) in moves.items():
                 _center_on(views[n], (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
     except Exception:
-        for n, (o, s, _) in before.items():
-            safe(lambda: setattr(views[n], "ScaleFactor", s))
-            safe(lambda: views[n].SetOrigin(*o))
+        _restore(views, before)
         raise
     return [{"view": n, "from_box_mm": [round(x, 1) for x in before[n][2]],
              "to_box_mm": [round(x, 1) for x in _box(views[n])],
@@ -212,39 +220,84 @@ def apply_moves(views: dict[str, Any], moves: dict[str, tuple[Box, float]]) -> l
             for n, (_, f) in moves.items()]
 
 
-def place_new_view(sh: Any, new: Any, near_mm: tuple[float, float], place_mm: list[float] | None = None) -> dict:
+def place_new_view(sh: Any, new: Any, near_mm: tuple[float, float], place_mm: list[float] | None = None,
+                   align_to: Any = None, axis: str | None = None) -> dict:
     """Put a just-created view in free room on its sheet, sliding / shrinking the other views first if needed.
-    Raises ValueError (nothing moved) when there's no room even at half scale."""
+    Raises ValueError (nothing moved) when there's no room even at half scale. align_to / axis: the new view is
+    aligned to that view on that axis ("y" = same height, a section from a vertical cut): it keeps that line,
+    since moving across it drags the source (live 2026-12-09). Any view that still moved unplanned is reported."""
     from .draft import sheet_area
+    others = {str(v.Name): v for v in items(sh.DrawingViews) if str(v.Name) != str(new.Name)}
+    start = {n: _box(v) for n, v in others.items()}
     if place_mm:
         if len(place_mm) != 2:
             raise ValueError("place_mm = [x, y], the view's centre on the sheet in mm.")
         _center_on(new, float(place_mm[0]), float(place_mm[1]))
-        return {"moved": []}
+        return {"moved": _dragged(others, start, [])}
     nb = _box(new)
     size = (nb[2] - nb[0], nb[3] - nb[1])
-    others = {str(v.Name): v for v in items(sh.DrawingViews) if str(v.Name) != str(new.Name)}
+    lock = None
+    if align_to is not None and axis in ("x", "y") and str(align_to.Name) in others:
+        ab = start[str(align_to.Name)]
+        i = 0 if axis == "x" else 1
+        lock = (axis, str(align_to.Name), (nb[i] + nb[i + 2]) / 2 - (ab[i] + ab[i + 2]) / 2)
     area = sheet_area(sh)
     main = [float(v.ScaleFactor) for v in others.values() if rescalable(v)]
-    plan = L.plan_room(area, {n: (_box(v), rescalable(v)) for n, v in others.items()}, size, near_mm,
-                       scale=max(main) if main else None)
+    plan = L.plan_room(area, {n: (start[n], rescalable(v)) for n, v in others.items()}, size, near_mm,
+                       scale=max(main) if main else None, lock=lock)
     if plan is None:
         raise ValueError(f"No room for a {size[0]:.0f} x {size[1]:.0f} mm view on sheet '{sh.Name}', not even with "
                          "the other views moved and shrunk to half scale. Use another sheet (target_sheet) or a "
                          "smaller scale.")
-    moved = apply_moves(others, plan["moves"]) if plan["moves"] else []
-    _center_on(new, *plan["center"])
-    return {"moved": moved, "shrink": plan["shrink"]}
+    undo: list = []
+    moved = apply_moves(others, plan["moves"], undo) if plan["moves"] else []
+    try:
+        _center_on(new, *plan["center"])
+    except Exception:
+        for u in undo:
+            u()
+        raise
+    expected = {**start, **{n: b for n, (b, _) in plan["moves"].items()}}
+    return {"moved": moved + _dragged(others, expected, moved), "shrink": plan["shrink"], "undo": undo,
+            **_dims_under(sh, new)}
+
+
+def _dragged(others: dict[str, Any], expected: dict[str, Box], moved: list[dict]) -> list[dict]:
+    """Views that moved although the plan didn't move them there (e.g. dragged by an aligned view): reported."""
+    out = []
+    for n, v in others.items():
+        b = safe(lambda: _box(v))
+        e = expected.get(n)
+        if b and e and max(abs(p - q) for p, q in zip(b, e)) > 0.5:
+            out.append({"view": n, "from_box_mm": [round(x, 1) for x in e], "to_box_mm": [round(x, 1) for x in b],
+                        "note": "moved with the new view (aligned to it)"})
+    planned = {m["view"] for m in moved}
+    return [m for m in out if m["view"] not in planned]
+
+
+def _dims_under(sh: Any, v: Any) -> dict:
+    """Dimensions on the sheet whose box overlaps the view's box (e.g. a view's dimensions after it shrank / moved
+    next to the new view): reported, never changed."""
+    vb = _box(v)
+    dims = safe(lambda: sh.Dimensions)
+    hits = []
+    for d in items(dims) if dims is not None else []:
+        r = safe(lambda: d.Range())
+        if r and L.boxes_overlap(vb, tuple(x * 1000 for x in r[:4])):
+            hits.append(str(safe(lambda: d.Name) or safe(lambda: d.Value)))
+    return {"dimensions_under_new_view": hits} if hits else {}
 
 
 # ---- results ----------------------------------------------------------------------------------------------------
 def _result(doc: Any, sh: Any, v: Any, placed: dict, **extra: Any) -> dict:
+    placed = {k: v for k, v in placed.items() if k != "undo"}
     return {"draft": str(doc.Name) if not safe(lambda: doc.Path) else doc.FullName, "sheet": str(sh.Name),
             "view": str(v.Name), "caption": safe(lambda: v.CaptionDisplayedTextPrimary) or None,
             "scale": L.scale_text(safe(lambda: float(v.ScaleFactor))),
             "box_mm": [round(x, 1) for x in _box(v)],
             "outline_mm": [round(x, 1) for x in safe(lambda: outline_size_mm(v), (0.0, 0.0))],
-            "moved": placed.get("moved", []), **extra}
+            "moved": placed.get("moved", []), **{k: v for k, v in placed.items() if k == "dimensions_under_new_view"},
+            **extra}
 
 
 def delete_cutting_plane(doc: Any, cp: Any) -> None:
@@ -252,8 +305,26 @@ def delete_cutting_plane(doc: Any, cp: Any) -> None:
     cleared)."""
     ss = doc.SelectSet
     ss.RemoveAll()
-    ss.Add(cp)
+    empty = int(ss.Count) == 0
+    if empty:
+        ss.Add(cp)
+    if not empty or int(ss.Count) != 1:   # never delete anything else the user had selected
+        raise RuntimeError("Could not put the cutting plane alone in the selection; nothing deleted.")
     ss.Delete()
+
+
+def remove_new_cutting_planes(doc: Any, src: Any, keep: int) -> int:
+    """Delete the cutting planes added to `src` after the first `keep` ones (re-read each time: references go
+    stale when their section view is deleted). Raises if one can't be removed, so no orphan cut line goes
+    unnoticed (G58)."""
+    removed = 0
+    while int(src.CuttingPlanes.Count) > keep:
+        n = int(src.CuttingPlanes.Count)
+        delete_cutting_plane(doc, src.CuttingPlanes.Item(n))
+        if int(src.CuttingPlanes.Count) >= n:
+            raise RuntimeError(f"A cut line on view '{getattr(src, 'Name', '?')}' could not be removed.")
+        removed += 1
+    return removed
 
 
 def _check_at(v: Any, at: float | None, axis: int, f: float, units: str, what: str) -> float | None:
@@ -290,6 +361,8 @@ def add_section(app: Any, doc: Any, view: str, cut: str = "vertical", at: float 
     line = L.cut_line(outline, cut, None if at_mm is None else at_mm * k)
     tgt = target_sheet(doc, target_sheet_name, sh)
     shown = [n for n, m in body_members(src).items() if safe(lambda: bool(m.DisplayPart))]
+    keep = int(src.CuttingPlanes.Count)
+    placed: dict = {}
     with quiet_alerts(app):
         cp = src.CuttingPlanes.Add()
         sv = None
@@ -315,14 +388,26 @@ def add_section(app: Any, doc: Any, view: str, cut: str = "vertical", at: float 
                 near = (ob[2] + L.GAP + (sb[2] - sb[0]) / 2, (ob[1] + ob[3]) / 2)
             else:
                 near = ((ob[0] + ob[2]) / 2, ob[3] + L.GAP + (sb[3] - sb[1]) / 2)
-            placed = place_new_view(tgt, sv, near, place_mm)
-        except Exception:
+            same = tgt is sh
+            placed = place_new_view(tgt, sv, near, place_mm, align_to=src if same else None,
+                                    axis=("y" if cut == "vertical" else "x") if same else None)
+            return _result(doc, tgt, sv, placed, source_view=str(src.Name), source_sheet=str(sh.Name), cut=cut,
+                           cut_line_mm=[round(c, 1) for c in line], looking_side=safe(lambda: int(cp.ViewSide)))
+        except Exception as e:
+            _undo(placed)
             if sv is not None:
                 safe(lambda: sv.Delete())
-            safe(lambda: delete_cutting_plane(doc, cp))
+            try:
+                remove_new_cutting_planes(doc, src, keep)
+            except Exception as e2:   # say so: an orphan cut line is left on the user's view
+                raise RuntimeError(f"{e} (and the new cut line could not be removed: {e2})") from e
             raise
-    return _result(doc, tgt, sv, placed, source_view=str(src.Name), source_sheet=str(sh.Name),
-                   cut=cut, cut_line_mm=[round(c, 1) for c in line], looking_side=safe(lambda: int(cp.ViewSide)))
+
+
+def _undo(placed: dict) -> None:
+    """Put back views a placement moved (a failure after place_new_view)."""
+    for u in placed.get("undo", []):
+        safe(u)
 
 
 # ---- add_detail_view --------------------------------------------------------------------------------------------
@@ -354,6 +439,7 @@ def add_detail(app: Any, doc: Any, view: str, at: list[float], radius: float, sc
     cx, cy = model_to_sheet(src, (x_mm, y_mm))
     r = float(radius) * f * k
     tgt = target_sheet(doc, target_sheet_name, sh)
+    placed: dict = {}
     with quiet_alerts(app):
         dv = sh.DrawingViews.AddDetailView(src, cx / 1000, cy / 1000, r / 1000, s, cx / 1000, cy / 1000, False)
         try:
@@ -371,11 +457,12 @@ def add_detail(app: Any, doc: Any, view: str, at: list[float], radius: float, sc
                 c = _box(dv)
                 dv.ScaleFactor = detail_scale(float(src.ScaleFactor), None)
                 _center_on(dv, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2)
+            return _result(doc, tgt, dv, placed, source_view=str(src.Name), source_sheet=str(sh.Name),
+                           circle_on_source_mm={"center": [round(cx, 1), round(cy, 1)], "radius": round(r, 2)})
         except Exception:
+            _undo(placed)
             safe(lambda: dv.Delete())
             raise
-    return _result(doc, tgt, dv, placed, source_view=str(src.Name), source_sheet=str(sh.Name),
-                   circle_on_source_mm={"center": [round(cx, 1), round(cy, 1)], "radius": round(r, 2)})
 
 
 # ---- add_component_views ----------------------------------------------------------------------------------------

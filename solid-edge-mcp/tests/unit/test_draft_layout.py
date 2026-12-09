@@ -257,3 +257,51 @@ def test_plan_room_shrinks_only_rescalable_views_when_sliding_is_not_enough():
 def test_plan_room_gives_up_below_half_scale():
     views = {"main": ((0.0, 0.0, 400.0, 200.0), True)}
     assert L.plan_room(AREA2, views, (390.0, 190.0), (0.0, 0.0), scale=0.1) is None
+
+
+# ---- final review fixes ----------------------------------------------------------------------------------------
+def _final(views, p):
+    return {n: (p["moves"][n][0] if n in p["moves"] else b) for n, (b, _) in views.items()}
+
+
+def _outside(b, a):
+    return max(0.0, a[0] - b[0]) + max(0.0, a[1] - b[1]) + max(0.0, b[2] - a[2]) + max(0.0, b[3] - a[3])
+
+
+def test_plan_room_never_pushes_views_further_out_of_the_area():
+    # 431.8 x 279.4 sheet, title block bottom-right: the area is the strip above it; the user's front view sits
+    # below that strip (a normal hand layout) - sliding must not push the views up off the paper
+    area = L.free_area(431.8, 279.4, [(241.8, 10, 421.8, 70)])
+    views = {"front": ((15, 15, 175, 120), True), "top": ((15, 145, 175, 215), True),
+             "iso": ((300, 150, 420, 265), False)}
+    p = L.plan_room(area, views, (100, 100), (230, 150), scale=0.1)
+    if p is not None:
+        final = _final(views, p)
+        for n, (b, _) in views.items():
+            assert _outside(final[n], area) <= _outside(b, area) + 1e-6, (n, final[n])
+            assert final[n][3] <= 279.4 and final[n][2] <= 431.8
+
+
+def test_plan_room_never_returns_overlapping_views_after_a_shrink():
+    views = {"A": ((0.0, 0.0, 200.0, 290.0), True), "B": ((225.0, 0.0, 300.0, 100.0), True),
+             "D": ((202.0, 30.0, 223.0, 60.0), False)}
+    p = L.plan_room((0.0, 0.0, 400.0, 300.0), views, (95.0, 200.0), (350.0, 150.0), scale=0.1)
+    if p is not None:
+        assert not L.overlaps(list(_final(views, p).values())), _final(views, p)
+
+
+def test_find_spot_with_a_locked_axis_keeps_the_alignment():
+    c = L.find_spot(AREA2, [(0.0, 0.0, 200.0, 200.0)], (100.0, 60.0), (300.0, 0.0), lock=("y", 101.5))
+    assert c is not None and c[1] == 101.5
+
+
+def test_find_spot_locked_axis_none_when_that_line_is_blocked():
+    obstacles = [(0.0, 0.0, 200.0, 200.0), (230.0, 80.0, 400.0, 120.0)]
+    assert L.find_spot(AREA2, obstacles, (100.0, 60.0), (300.0, 0.0), lock=("y", 100.0)) is None
+
+
+def test_plan_room_lock_follows_the_source_when_it_slides():
+    views = {"src": ((100.0, 50.0, 180.0, 150.0), True), "b": ((205.0, 50.0, 285.0, 150.0), True)}
+    p = L.plan_room(AREA2, views, (100.0, 100.0), (0.0, 0.0), lock=("y", "src", 0.0))
+    final_src = p["moves"]["src"][0] if "src" in p["moves"] else views["src"][0]
+    assert p["center"][1] == (final_src[1] + final_src[3]) / 2

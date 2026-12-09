@@ -45,11 +45,22 @@ def _doc(app, name):
 def snapshot(app, name) -> dict:
     doc = _doc(app, name)
     sheets = {str(s.Name): [str(v.Name) for v in items(s.DrawingViews)] for s in items(doc.Sheets)}
-    cps = {}
+    cps, boxes = {}, {}
     for s in items(doc.Sheets):
         for v in items(s.DrawingViews):
             cps[str(v.Name)] = v.CuttingPlanes.Count
-    return {"sheets": sheets, "cps": cps}
+            boxes[str(v.Name)] = [round(x * 1000, 1) for x in v.Range()[:4]]
+    return {"sheets": sheets, "cps": cps, "boxes": boxes}
+
+
+def view_state(app, name, sheet, view) -> dict:
+    sh, v = V.find_view(_doc(app, name), view, sheet)
+    return {"name": str(v.Name), "box": [round(x * 1000, 1) for x in v.Range()[:4]], "cps": v.CuttingPlanes.Count}
+
+
+def dim_values(app, name, sheet) -> list[float]:
+    sh = next(s for s in _sheets(_doc(app, name)) if s.Name == sheet)
+    return sorted(round(d.Value * 1000, 2) for d in items(sh.Dimensions))
 
 
 def _sheets(doc) -> list:
@@ -135,6 +146,12 @@ async def main(draft: str, main_sheet: str, empty_sheet: str) -> None:
               comp)
         ok, msg = await refused("add_component_views", "Bodies", draft=draft, bodies=["NO SUCH BODY"])
         check("component unknown body refused", ok, msg)
+        src0 = await worker.run(lambda app: view_state(app, draft, "ZZ TEST COMPONENT", "front"))
+        cs = await call("add_section_view", draft=draft, view="front", sheet="ZZ TEST COMPONENT")
+        src1 = await worker.run(lambda app: view_state(app, draft, "ZZ TEST COMPONENT", "front"))
+        check("same-sheet section placed beside its source", cs["sheet"] == "ZZ TEST COMPONENT", cs)
+        check("same-sheet section: the source view did not move (or is reported)",
+              src0["box"] == src1["box"] or any(m["view"] == src0["name"] for m in cs["moved"]), (src0, src1, cs["moved"]))
 
         # --- make room on a throwaway sheet full of views
         await worker.run(lambda app: V.target_sheet(_doc(app, draft), "ZZ TEST ROOM",
@@ -142,6 +159,13 @@ async def main(draft: str, main_sheet: str, empty_sheet: str) -> None:
                          retry_busy=False)
         full = await call("add_drawing_views", draft=draft, sheet="ZZ TEST ROOM")
         check("throwaway sheet filled", len(full["views"]) == 4, full)
+        await call("add_drawing_dimensions", draft=draft, sheet="ZZ TEST ROOM")
+        dims0 = await worker.run(lambda app: dim_values(app, draft, "ZZ TEST ROOM"))
+        f0 = await worker.run(lambda app: view_state(app, draft, "ZZ TEST ROOM", "front"))
+        ok, msg = await refused("add_section_view", "No room", draft=draft, view="front", sheet="ZZ TEST ROOM")
+        f1 = await worker.run(lambda app: view_state(app, draft, "ZZ TEST ROOM", "front"))
+        check("section on a full sheet refused", ok, msg)
+        check("refused section left no cut line and moved nothing", f0 == f1, (f0, f1))
         try:
             r = await call("add_detail_view", draft=draft, view="front", sheet="ZZ TEST ROOM", at=[100, 100],
                            radius=60, scale="1:1")
@@ -169,10 +193,15 @@ async def main(draft: str, main_sheet: str, empty_sheet: str) -> None:
                      if p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3]]
             check(f"detail {sc} placed, no views overlap", not clash, clash)
         check("a detail needed the views moved / shrunk", made_room)
+        dims1 = await worker.run(lambda app: dim_values(app, draft, "ZZ TEST ROOM"))
+        check("dimensions keep their values when views slide / shrink", dims0 == dims1 and len(dims0) >= 2,
+              (dims0, dims1))
     finally:
         out = await worker.run(lambda app: cleanup(app, draft, before), retry_busy=False)
         print("cleanup:", out["deleted"])
-        check("cleanup: sheets and views as before", out["after"] == before, out["after"])
+        diff = {k: {n: (before[k].get(n), out["after"][k].get(n)) for n in set(before[k]) | set(out["after"][k])
+                    if before[k].get(n) != out["after"][k].get(n)} for k in before}
+        check("cleanup: sheets and views as before", out["after"] == before, {k: v for k, v in diff.items() if v})
         worker.stop()
     n = sum(ok for _, ok, _ in results)
     print(f"\n{n}/{len(results)} passed")

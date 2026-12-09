@@ -199,7 +199,7 @@ To let Claude edit one of your own files, Save As a copy into `C:\SE_MCP_Scratch
 | `set_view_bodies` | show / hide bodies of a multi-body part in ONE view (the part is not changed) |
 | `add_component_views` | new sheet with views of chosen bodies only (a component page), scaled to fit |
 
-Dimensions, sections, details and notes stay manual.
+Detail dimensions, notes, tables and callouts stay manual. Section and detail views find room themselves: other views slide first and shrink only if needed (gaps kept, never below half scale); every move is reported.
 
 ## Tests
 
