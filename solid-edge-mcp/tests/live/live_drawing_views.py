@@ -75,10 +75,13 @@ def cleanup(app, name, before) -> dict:
             while n0 is not None and v.CuttingPlanes.Count > n0:
                 V.delete_cutting_plane(doc, v.CuttingPlanes.Item(v.CuttingPlanes.Count))
                 gone.append(f"cutting plane on {v.Name}")
-    for s in _sheets(doc):
-        if safe(lambda: int(s.SectionType)) == 0 and str(s.Name) not in before["sheets"]:
-            if safe(lambda: s.Delete() or True):
-                gone.append(f"sheet {s.Name}")
+    for _ in range(50):   # one sheet per round, re-read: a sheet's delete also deletes its views' internal sheets
+        extra = next((s for s in _sheets(doc)
+                      if safe(lambda: int(s.SectionType)) == 0 and str(s.Name) not in before["sheets"]), None)
+        if extra is None:
+            break
+        gone.append(f"sheet {extra.Name}")
+        extra.Delete()
     return {"deleted": gone, "after": snapshot(app, name)}
 
 
@@ -141,13 +144,31 @@ async def main(draft: str, main_sheet: str, empty_sheet: str) -> None:
         check("throwaway sheet filled", len(full["views"]) == 4, full)
         try:
             r = await call("add_detail_view", draft=draft, view="front", sheet="ZZ TEST ROOM", at=[100, 100],
-                           radius=60, scale="1:2")
+                           radius=60, scale="1:1")
             check("detail on a full sheet: views moved to make room", bool(r["moved"]), r)
             print("moved:", json.dumps(r["moved"])[:600])
         except ToolError as e:
             after = await call("get_draft_info", document=draft)
             room = next(s for s in after["sheets"] if s["name"] == "ZZ TEST ROOM")
             check("no room: refused, nothing placed", "No room" in str(e) and len(room["views"]) == 4, str(e))
+        made_room = False
+        for sc in ("1:1.5", "1:2", "1:2.5", "1:3", "1:4"):
+            try:
+                r = await call("add_detail_view", draft=draft, view="front", sheet="ZZ TEST ROOM", at=[100, 100],
+                               radius=60, scale=sc)
+            except ToolError as e:
+                print(sc, "refused:", str(e)[-120:])
+                continue
+            print(sc, "placed", r["box_mm"], "moved:", json.dumps(r["moved"])[:500])
+            made_room = made_room or bool(r["moved"])
+            info = await call("get_draft_info", document=draft)
+            room = next(s for s in info["sheets"] if s["name"] == "ZZ TEST ROOM")
+            bx = [v["sheet_box_mm"] for v in room["views"]]
+            bx = [(b["min"][0], b["min"][1], b["max"][0], b["max"][1]) for b in bx]
+            clash = [(p, q) for i, p in enumerate(bx) for q in bx[i + 1:]
+                     if p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3]]
+            check(f"detail {sc} placed, no views overlap", not clash, clash)
+        check("a detail needed the views moved / shrunk", made_room)
     finally:
         out = await worker.run(lambda app: cleanup(app, draft, before), retry_busy=False)
         print("cleanup:", out["deleted"])

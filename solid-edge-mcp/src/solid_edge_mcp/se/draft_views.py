@@ -17,6 +17,7 @@ Box = L.Box
 _WORKING = 0       # SheetSectionTypeConstants igWorkingSection
 _PART = 1          # ModelMember ComponentType of the part itself
 _BODY = 7          # ModelMember ComponentType of a design body
+_PRINCIPAL = 1     # DrawingViewTypeConstants igPrincipleView
 UNITS = {"mm": 1.0, "in": 25.4}
 
 
@@ -61,6 +62,9 @@ def find_view(doc: Any, view: str, sheet: str | None = None) -> tuple[Any, Any]:
                 return sh, v
     for sh in sheets:
         hits = [v for v in items(sh.DrawingViews) if _orientation_word(v) == want.lower()]
+        main = [v for v in hits if safe(lambda: int(v.DrawingViewType)) == _PRINCIPAL]
+        if len(hits) > 1 and len(main) == 1:   # a detail / section of the front is "front" too: the main view wins
+            hits = main
         if len(hits) == 1:
             return sh, hits[0]
         if len(hits) > 1:
@@ -85,6 +89,9 @@ def target_sheet(doc: Any, name: str | None, source: Any) -> Any:
     bg = safe(lambda: source.Background)
     if bg is not None:
         new.Background = bg
+    su, nu = source.SheetSetup, new.SheetSetup   # a new sheet starts at a default paper size (A2 seen, G58)
+    nu.SheetSizeOption = su.SheetSizeOption
+    nu.SheetWidth, nu.SheetHeight = su.SheetWidth, su.SheetHeight
     return new
 
 
@@ -105,8 +112,11 @@ def visible_outline_view(v: Any) -> Box:
     """Outline of the shown bodies in the view's own 2D space (metres, full size)."""
     boxes = [safe(lambda: m.GetRange2d()) for m in body_members(v).values() if safe(lambda: bool(m.DisplayPart))]
     boxes = [b for b in boxes if b]
-    if not boxes:
-        raise ValueError(f"View '{v.Name}' shows no bodies.")
+    if not boxes:   # no body ranges (e.g. a detail view): the view's sheet box without its border
+        r = v.Range()
+        e = L.BORDER / 2 / 1000
+        p, q = v.SheetToView(r[0] + e, r[1] + e), v.SheetToView(r[2] - e, r[3] - e)
+        return (min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]))
     return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
 
 

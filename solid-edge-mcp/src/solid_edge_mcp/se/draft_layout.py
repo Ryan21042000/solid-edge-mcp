@@ -302,16 +302,41 @@ def shrink_steps(scale: float, floor: float) -> list[float]:
     return out
 
 
-def scale_group(group: dict[str, Box], anchor: tuple[float, float], f: float, border: float = BORDER) -> dict[str, Box]:
-    """Boxes after scaling the drawn geometry by `f` about `anchor` (centres move, the border stays)."""
-    out = {}
-    for n, (x0, y0, x1, y1) in group.items():
-        cx = anchor[0] + ((x0 + x1) / 2 - anchor[0]) * f
-        cy = anchor[1] + ((y0 + y1) / 2 - anchor[1]) * f
-        w = (x1 - x0 - border) * f + border
-        h = (y1 - y0 - border) * f + border
-        out[n] = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+def _bands(spans: dict[str, tuple[float, float]]) -> list[tuple[float, float, list[str]]]:
+    """Views grouped into bands (columns along x / rows along y) whose spans overlap: (lo, hi, names)."""
+    out: list[tuple[float, float, list[str]]] = []
+    for n, (lo, hi) in sorted(spans.items(), key=lambda kv: kv[1][0]):
+        if out and lo < out[-1][1]:
+            blo, bhi, names = out[-1]
+            out[-1] = (blo, max(bhi, hi), names + [n])
+        else:
+            out.append((lo, hi, [n]))
     return out
+
+
+def _scale_axis(spans: dict[str, tuple[float, float]], start: float, f: float, border: float) -> dict[str, tuple[float, float]]:
+    """New spans along one axis: each band (column / row) shrinks, the gaps between bands stay, views keep their
+    place inside their band (aligned views stay aligned); the first band keeps its distance from `start`."""
+    out: dict[str, tuple[float, float]] = {}
+    pos, prev_hi = None, None
+    for lo, hi, names in _bands(spans):
+        new_lo = start + (lo - start) if pos is None else pos + (lo - prev_hi)
+        for n in names:
+            a, b = spans[n]
+            w = (b - a - border) * f + border
+            c = new_lo + border / 2 + ((a + b) / 2 - lo - border / 2) * f
+            out[n] = (c - w / 2, c + w / 2)
+        pos = new_lo + (hi - lo - border) * f + border
+        prev_hi = hi
+    return out
+
+
+def scale_group(group: dict[str, Box], anchor: tuple[float, float], f: float, border: float = BORDER) -> dict[str, Box]:
+    """Boxes after scaling the drawn geometry by `f`: every view shrinks, the GAPS between columns / rows of views
+    stay (room for dimensions), aligned views stay aligned, the group stays put at `anchor` side (its corner)."""
+    xs = _scale_axis({n: (b[0], b[2]) for n, b in group.items()}, anchor[0], f, border)
+    ys = _scale_axis({n: (b[1], b[3]) for n, b in group.items()}, anchor[1], f, border)
+    return {n: (xs[n][0], ys[n][0], xs[n][1], ys[n][1]) for n in group}
 
 
 def cut_line(outline: Box, cut: str, at: float | None, overhang: float = 5.0) -> tuple[float, float, float, float]:
@@ -350,7 +375,7 @@ def plan_room(area: Box, views: dict[str, tuple[Box, bool]], size: tuple[float, 
         return None
     for s in shrink_steps(base, base / 2):
         f = s / base
-        scaled = scale_group(resc, (area[0], area[1]), f)
+        scaled = scale_group(resc, (min(b[0] for b in resc.values()), min(b[1] for b in resc.values())), f)
         combined = {**boxes, **scaled}
         factor = {n: (f if n in scaled else 1.0) for n in combined}
         if not overlaps(list(combined.values())):

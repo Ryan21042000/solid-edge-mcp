@@ -270,3 +270,36 @@ def test_result_reports_the_visible_outline_size():
     v.Range = lambda: (0.0, 0.0, 0.1, 0.1)
     out = V._result(SimpleNamespace(Name="D.dft", Path=""), _sheet("S"), v, {})
     assert out["outline_mm"] == [1000.0, 600.0]
+
+
+def test_outline_falls_back_to_the_view_box_without_body_ranges():
+    v = View(bodies=[])                       # e.g. a detail view: no body ranges readable
+    v.Range = lambda: (0.05, 0.07, 0.15 + 0.0127, 0.13 + 0.0127)    # sheet box incl. the 6.35 mm border
+    v.SheetToView = lambda x, y: ((x - 0.1) / v.ScaleFactor, (y - 0.1) / v.ScaleFactor)
+    assert V.outline_size_mm(v) == pytest.approx((1000.0, 600.0))
+
+
+class Sheets(Coll):
+    def AddSheet(self, name, section, before, after):
+        s = SimpleNamespace(Name=name, SectionType=section, DrawingViews=Coll(), Background=None,
+                            SheetSetup=SimpleNamespace(SheetSizeOption=33, SheetWidth=0.594, SheetHeight=0.42))
+        self._o.append(s)
+        return s
+
+
+def test_new_target_sheet_takes_the_source_sheet_size_and_background():
+    bg = SimpleNamespace(Name="Main Sheet")
+    main = SimpleNamespace(Name="MAIN", SectionType=0, DrawingViews=Coll(), Background=bg,
+                           SheetSetup=SimpleNamespace(SheetSizeOption=15, SheetWidth=0.4318, SheetHeight=0.2794))
+    doc = SimpleNamespace(Name="D.dft", Sheets=Sheets(main), ActiveSheet=main)
+    new = V.target_sheet(doc, "SECTIONS 2", main)
+    u = new.SheetSetup
+    assert (u.SheetSizeOption, u.SheetWidth, u.SheetHeight) == (15, 0.4318, 0.2794)
+    assert new.Background is bg and new.Name == "SECTIONS 2"
+
+
+def test_find_view_orientation_prefers_the_main_view_over_its_details():
+    main, det = View("DrawingView 1", 4), View("DrawingView 2", 4)
+    main.DrawingViewType, det.DrawingViewType = 1, 5
+    doc = _doc(_sheet("MAIN", [main, det]))
+    assert V.find_view(doc, "front")[1] is main

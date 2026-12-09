@@ -201,6 +201,17 @@ def test_shrink_steps_decrease_down_to_floor():
     assert all(a > b for a, b in zip(steps, steps[1:]))
 
 
+def test_scale_group_keeps_the_gaps_between_views_and_their_alignment():
+    front, top, right = (10.0, 10.0, 122.7, 212.7), (10.0, 240.0, 122.7, 282.7), (150.0, 10.0, 192.7, 212.7)
+    out = L.scale_group({"front": front, "top": top, "right": right}, (10.0, 10.0), 0.5)
+    f, t, r = out["front"], out["top"], out["right"]
+    assert abs((r[0] - f[2]) - (150.0 - 122.7)) < 1e-9          # gap front -> right unchanged
+    assert abs((t[1] - f[3]) - (240.0 - 212.7)) < 1e-9          # gap front -> top unchanged
+    assert abs((t[0] + t[2]) - (f[0] + f[2])) < 1e-9            # top still centred over the front
+    assert abs((r[1] + r[3]) - (f[1] + f[3])) < 1e-9            # right still level with the front
+    assert f[:2] == pytest.approx((10.0, 10.0))                 # anchored at the group's corner
+
+
 def test_scale_group_about_anchor_keeps_border():
     out = L.scale_group({"a": (10.0, 10.0, 122.7, 72.7)}, (10.0, 10.0), 0.5)
     w, h = out["a"][2] - out["a"][0], out["a"][3] - out["a"][1]
