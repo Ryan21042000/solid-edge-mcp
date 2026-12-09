@@ -107,3 +107,41 @@ async def edit_dimension(draft: str, item: str, sheet: str | None = None, prefix
         return dd.edit_dimension(app, _draft_doc(app, draft, "edit_dimension"), item, sheet, prefix, suffix,
                                  override, text_scale, round_off, offset, units, style, fingerprint)
     return await _write(job, "edit_dimension", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_annotation(draft: str, kind: str, text: str | None = None, place_mm: list[float] | None = None,
+                         view: str | None = None, edge: dict | None = None, sheet: str | None = None,
+                         text_scale: float | None = None, style: str | None = None, units: str = "mm") -> dict:
+    """Add ONE annotation to a drawing sheet. kind = "text": a text box at place_mm = [x, y] (sheet mm from the
+    lower-left corner; new lines with \n). kind = "callout" (text with a leader), "balloon" (circle with text,
+    e.g. an item number) or "leader" (arrow only): they point at an edge of `view` - edge = {"body": <name>,
+    "side": "left" | "right" | "top" | "bottom"} or {"at": [x, y]} (model position in that view) - with the text
+    at place_mm (default 15 mm right / above the edge). text_scale; style = a text style of the draft (the active
+    one is put back). Texts may use property codes like %{File Name}. Returns its id for move / delete. Same
+    permissions as add_drawing_views; the draft is never saved."""
+    from ..se import draft_annot as da
+    args = {"document": draft, "kind": kind, "text": text, "place_mm": place_mm, "view": view, "edge": edge,
+            "sheet": sheet, "text_scale": text_scale, "style": style, "units": units}
+
+    def job(app: Any) -> dict:
+        return da.add_annotation(app, _draft_doc(app, draft, "add_annotation"), kind, text, place_mm, view, edge,
+                                 sheet, text_scale, style, units)
+    return await _write(job, "add_annotation", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_center_lines(draft: str, view: str, between: list[dict] | None = None, marks: str | None = None,
+                           at: list[float] | None = None, units: str = "mm", sheet: str | None = None) -> dict:
+    """Center lines / marks on a drawing view, exactly one of: between = 2 straight edges (each {"body": <name>,
+    "side": ...} or {"at": [x, y]}) -> a center line between them; marks = "circles" -> a center mark on every
+    circle the view shows; at = [x, y] -> one center mark at that model position (units, from the left / bottom
+    of the bodies shown). Returns the ids made. Same permissions as add_drawing_views; never saved."""
+    from ..se import draft_annot as da
+    args = {"document": draft, "view": view, "between": between, "marks": marks, "at": at, "units": units,
+            "sheet": sheet}
+
+    def job(app: Any) -> dict:
+        return da.add_center_lines(app, _draft_doc(app, draft, "add_center_lines"), view, between, marks, at,
+                                   units, sheet)
+    return await _write(job, "add_center_lines", args)
