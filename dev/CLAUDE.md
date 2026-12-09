@@ -217,8 +217,9 @@ Hard bans found in Phase 0:
   **0.15.0 2026-12-09 (drawing views round 2; spec `docs/specs/2026-12-09-drawing-views-design.md`, plan
   `docs/plans/2026-12-09-drawing-views.md`, G58): 83 tools = + add_section_view, add_detail_view (finds room:
   slide, then shrink keeping the gaps; plan first, all or nothing), set_view_bodies (per-view body hide, part
-  untouched), add_component_views (new sheet, chosen bodies). live_drawing_views 19/19 ONLINE on the user's open
-  saved TC drawing (everything deleted again, never saved); unit 164. NOT YET LOADED (/mcp reconnect / new panel
+  untouched), add_component_views (new sheet, chosen bodies). live_drawing_views 24/24 ONLINE on the user's open
+  saved TC drawing (everything deleted again, user's views unmoved, never saved); unit 174; fresh final review
+  fixed (slide bounds, aligned sections, checked cut-line removal). NOT YET LOADED (/mcp reconnect / new panel
   chat). Next: sub-project 2 (information: title-block properties, tables, notes, callouts), then 3 (reorganize
   + DE drawings skill; the user offered to demonstrate how they place / label sections).**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a

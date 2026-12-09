@@ -1010,3 +1010,7 @@ the pending body (G19).
   * A detail of the front view has the front orientation too ("front" would be ambiguous): prefer type 1.
   * `view.ScaleFactor = s` rescales a view in place; folded views can then be moved one by one (two rounds of
     SetOrigin keep them where planned).
+  * A section on its SOURCE's sheet is ALIGNED to it (vertical cut: same height): moving the section across that
+    line drags the source (1.6 mm seen). Placement keeps the alignment line (`lock`); any unplanned move is
+    reported. A section moved to another sheet (`view.Sheet = ...`) has no such link (live: the user's views
+    stayed put to 0.1 mm).
