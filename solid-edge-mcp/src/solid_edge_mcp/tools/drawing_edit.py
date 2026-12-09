@@ -241,14 +241,21 @@ async def capture_drawing(draft: str | None = None, sheet: str | None = None, wi
                           height: int = 1100) -> list:
     """Picture (PNG, saved in the scratch folder) of a WHOLE drawing sheet so you can see the drawing: views,
     dimensions, notes, title block. draft = an open drawing (default the active document); sheet = a working
-    sheet (default the active one). The user's active sheet and zoom are put back afterwards (reported in
+    sheet (default the active one; another sheet only on a drawing the write tools may change - on other saved
+    drawings the user opens the sheet). The user's active sheet and zoom are put back afterwards (reported in
     `restored`). Works on any open drawing; nothing is changed."""
     from ..se import draft_sheets as ds
 
     def job(app: Any) -> dict:
+        from ..core.safety import WriteRefused, require_scratch
         doc = resolve_document(app, draft)
         _require_type(doc, DRAFT_TYPES, "capture_drawing needs a drawing (.dft)")
-        return ds.capture(doc, sheet, width, height)
+        try:   # switching the active sheet only on a drawing the write tools may change
+            require_scratch(app, doc, "modify", "capture_drawing")
+            may_switch = True
+        except WriteRefused:
+            may_switch = False
+        return ds.capture(doc, sheet, width, height, may_switch)
     info = await _run(job, "capture_drawing")
     return [Image(path=info["path"]), json.dumps(info)]
 

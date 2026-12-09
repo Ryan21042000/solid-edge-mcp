@@ -251,8 +251,8 @@ eports`, never in dev docs: a panel chat had
   add_dimension, edit_dimension, add_annotation, add_center_lines, place_block, draw_2d, edit_sheets,
   set_table_cells, set_drawing_properties, capture_drawing, move_drawing_items, delete_drawing_items;
   get_draft_info include=[...] (item ids "<kind>:<key>"). CORE FIX: the COM worker no longer re-runs a WRITE job
-  after 0x80010108 (it did: a delete ran twice). live_drawing_edit 49/49 ONLINE (own unsaved test draft of the
-  user's saved part, closed unsaved; other drawings checked unchanged); unit 254; stdio 98. NOT YET LOADED (/mcp
+  after 0x80010108 (it did: a delete ran twice). live_drawing_edit 50/50 ONLINE (own unsaved test draft of the
+  user's saved part, closed unsaved; other drawings checked unchanged); unit 264; stdio 98; final review fixed. NOT YET LOADED (/mcp
   reconnect / new panel chat); exe not built.**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**

@@ -87,6 +87,9 @@ def draw_2d(app: Any, doc: Any, shapes: list[dict], fill: dict | None = None, sh
     from .draft import _sheet
     if not shapes:
         raise ValueError("shapes = [{\"type\": \"line\", \"points\": [[x, y], [x, y]]}, ...].")
+    if view is None and (units or "mm").lower() != "mm":
+        raise ValueError("Without a view, positions are sheet mm: pass units='mm', or draw inside a view (model "
+                         "units).")
     prims = [(s, p) for s in shapes for p in primitives(s)]     # validate everything first
     check_fill(fill)
     if view is None:

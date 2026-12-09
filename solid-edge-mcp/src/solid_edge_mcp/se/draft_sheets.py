@@ -207,12 +207,17 @@ def set_properties(app: Any, doc: Any, properties: dict[str, Any]) -> dict:
             "note": "Set in memory only; the drawing is not saved."}
 
 
-def capture(doc: Any, sheet: str | None = None, width: int = 1800, height: int = 1100) -> dict:
+def capture(doc: Any, sheet: str | None = None, width: int = 1800, height: int = 1100,
+            may_switch: bool = True) -> dict:
     """PNG of a whole sheet (fit + SaveAsImage) in <scratch>\\captures; the user's active sheet and zoom are put
     back afterwards."""
+    sh = _find_working(doc, sheet) if sheet else doc.ActiveSheet
+    if not may_switch and str(sh.Name) != str(safe(lambda: doc.ActiveSheet.Name)):
+        raise ValueError(f"Switching sheets could mark this saved drawing as changed: only its active sheet "
+                         f"('{safe(lambda: doc.ActiveSheet.Name)}') is captured. Ask the user to open sheet "
+                         f"'{sh.Name}', or capture without sheet=.")
     if safe(lambda: doc.Windows.Count, 0) == 0:
         raise RuntimeError(f"'{doc.Name}' has no open window; open it in Solid Edge to capture it.")
-    sh = _find_working(doc, sheet) if sheet else doc.ActiveSheet
     win = doc.Windows.Item(1)
     old_sheet = doc.ActiveSheet
     zoom, origin = safe(lambda: win.Zoom), safe(lambda: win.GetOrigin())

@@ -23,8 +23,12 @@ The server is under construction; versions are internal milestones, not releases
 - FIX (core worker): a write job that hit "object disconnected" (0x80010108) was re-run after re-attaching, so a
   partly applied write could run twice (seen: a delete ran again after a fill went with its boundary lines).
   Writes are never re-run now; reads still re-attach once.
-live_drawing_edit 49/49 online (new unsaved test draft of a saved part, closed unsaved; other drawings checked
-unchanged); unit 254; stdio 98 tools.
+live_drawing_edit 50/50 online (new unsaved test draft of a saved part, closed unsaved; other drawings checked
+unchanged); unit 264; stdio 98 tools. Final review fixes: background sheets refused also when active, items inside
+a view listed (view_items), a failed library placement removes the imported blocks, draw_2d on a sheet refuses
+units other than mm, vertical= contradicting parallel edges refused, ambiguous / far "at" picks refused,
+edit_drawing_view(to_sheet) rolled back on failure, capture_drawing switches sheets only on drawings the server
+may change.
 
 ## 0.17.0 - 2026-12-09
 84 tools (gotchas G60).

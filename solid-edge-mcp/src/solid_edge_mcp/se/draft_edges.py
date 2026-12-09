@@ -14,6 +14,7 @@ from . import draft_views as dv
 
 SIDES = ("bottom", "left", "right", "top")
 TIE_MM = 0.05            # two edges this close to the extreme count as a tie -> the longer one wins
+FAR_MM = 25.0            # an `at` position further than this from every edge is refused
 STRAIGHT_TOL = 1e-3      # |dy| (or |dx|) under this share of the length = horizontal (vertical)
 
 
@@ -65,7 +66,17 @@ def choose_edge(edges: list[dict], spec: dict, origin_mm: tuple[float, float], f
         if not edges:
             raise ValueError("The view has no edges to pick.")
         p = (origin_mm[0] + float(at[0]) * f, origin_mm[1] + float(at[1]) * f)
-        return min(range(len(edges)), key=lambda i: (round(_dist(edges[i], p), 6), -_length(edges[i])))
+        order = sorted(range(len(edges)), key=lambda i: _dist(edges[i], p))
+        d0 = _dist(edges[order[0]], p)
+        if d0 > FAR_MM:
+            raise ValueError(f"The nearest edge is {d0 / f:.1f} units from {list(at)}: give a position on the edge "
+                             "(model units from the left / bottom of the bodies shown).")
+        near = [i for i in order if _dist(edges[i], p) - d0 <= TIE_MM]
+        if len(near) > 1:
+            raise ValueError(f"Position {list(at)} is ambiguous: {len(near)} edges are equally near "
+                             f"({[(edges[i].get('body'), edges[i]['kind']) for i in near[:4]]}). Move it onto one edge "
+                             "(e.g. the middle of a line), or pick by body + side.")
+        return order[0]
     body, side = spec.get("body"), str(spec.get("side", "")).lower()
     if not body or side not in SIDES or set(spec) != {"body", "side"}:
         raise ValueError("Edge by body: {\"body\": name, \"side\": one of left, right, top, bottom}.")

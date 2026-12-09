@@ -70,6 +70,17 @@ def length_line_vertical(seg: tuple, vertical: bool | None) -> bool:
     return abs(dy) > abs(dx)
 
 
+def check_vertical(segs: list[tuple], vertical: bool | None) -> None:
+    """Two parallel edges are measured across their gap: a `vertical` that says otherwise is refused."""
+    if vertical is None or len(segs) != 2 or not _parallel(*segs):
+        return
+    natural = measures_vertical(segs, None)
+    if bool(vertical) != natural:
+        raise ValueError(f"These edges are parallel, so the dimension measures the gap between them "
+                         f"({'vertically' if natural else 'horizontally'}): vertical={vertical} doesn't fit. "
+                         "Leave vertical out, or pick edges that aren't parallel.")
+
+
 # ---- COM -----------------------------------------------------------------------------------------------------
 def _seg(edge: Any, info: dict) -> tuple:
     (x1, y1), (x2, y2) = info["sheet_start_mm"], info["sheet_end_mm"]
@@ -156,6 +167,7 @@ def add_dimension(app: Any, doc: Any, view: str, kind: str, edges: list[dict], v
     with quiet_alerts(app), DD._active_style(doc, style), I.created() as made:
         if kind == "distance":
             segs = [_seg(e, i) for e, i in picked]
+            check_vertical(segs, vertical)
             vert = measures_vertical(segs, vertical)
             d = _distance(sh, segs, vert, scale)
             made.append(d)

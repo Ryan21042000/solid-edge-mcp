@@ -230,12 +230,20 @@ def draft_extras(doc: Any, include: list[str], units_factor: float = 1.0) -> dic
             entry: dict = {"sheet": safe(lambda: sh.Name)}
             if kinds:
                 entry["items"] = inventory(sh, kinds, units_factor)
+                inside = {}
+                for v in items(sh.DrawingViews):     # items placed INSIDE a view live on the view's own sheet
+                    vs = safe(lambda: v.Sheet)
+                    found = inventory(vs, kinds, units_factor) if vs is not None else []
+                    if found:
+                        inside[safe(lambda: str(v.Name))] = found
+                entry["view_items"] = inside
             if "edges" in words:
                 entry["edges"] = {safe(lambda: v.Name): edges_info(v) for v in items(sh.DrawingViews)}
             per_sheet.append(entry)
         out["sheet_items"] = per_sheet
         out["items_note"] = ("Ids are '<kind>:<key>' per sheet; pass the fingerprint back to make sure an id still "
-                             "means the same item. Re-read after deletes.")
+                             "means the same item. Re-read after deletes. view_items = items placed inside a "
+                             "view: pass view=<name> to move / delete them.")
     if "tables" in words:
         out["tables"] = tables_info(doc)
     if "sheets" in words:
@@ -270,7 +278,11 @@ def items_sheet(doc: Any, sheet: str | None, view: Any = None) -> Any:
     if view is not None:
         return view.Sheet
     if not sheet:
-        return doc.ActiveSheet
+        sh = doc.ActiveSheet
+        if safe(lambda: int(sh.SectionType), 0) != _WORKING:
+            raise ValueError(f"The active sheet '{safe(lambda: sh.Name)}' is not a working sheet (a background "
+                             "sheet is shown): pass sheet=<name>.")
+        return sh
     for sh in items(doc.Sheets):
         if (safe(lambda: sh.Name) or "").lower() == sheet.strip().lower():
             if safe(lambda: int(sh.SectionType)) != _WORKING:

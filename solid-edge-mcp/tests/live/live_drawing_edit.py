@@ -98,9 +98,22 @@ def edge_facts(app, draft: str, view: str) -> dict:
     """Bodies with straight sides, and whether the view shows circles / arcs."""
     sh, v = V.find_view(_doc(app, Path(draft).name), view)
     found = [e for e, _ in E.list_edges(v)]
-    return {"sides": E.side_edges(found),
-            "round": [(e["body"], e["kind"], [round(c, 3) for c in e["center_mm"]], round(e["radius_mm"], 3))
-                      for e in found if e["kind"] in ("circle", "arc")][:3]}
+    rounds = []
+    for i, e in enumerate(found):
+        if e["kind"] not in ("circle", "arc"):
+            continue
+        cx, cy = e["center_mm"]
+        r = e["radius_mm"]
+        for p in ((cx, cy + r), (cx + r, cy), (cx - r, cy), (cx, cy - r)):   # a point ON it that picks only it
+            try:
+                if E.choose_edge(found, {"at": list(p)}, (0.0, 0.0), 1.0) == i:
+                    rounds.append((e["body"], e["kind"], [round(c, 3) for c in p], round(r, 3)))
+                    break
+            except ValueError:
+                pass
+        if len(rounds) == 3:
+            break
+    return {"sides": E.side_edges(found), "round": rounds}
 
 
 def doc_facts(app, draft: str) -> dict:
@@ -298,6 +311,11 @@ async def run_all(part: str, draft: str, library: str | None) -> None:
                            library=library, place_mm=[300, 90])
         check("library file unchanged", os.path.getmtime(library) == mt, library)
     in_view = [x["id"] for x in ((gv or {}).get("created", []))] + ([bv["id"]] if bv else [])
+    if in_view:
+        inf = await call("get_draft_info", document=draft, include=["blocks"])
+        listed = {x["id"] for si_ in inf["sheet_items"] for items_ in si_.get("view_items", {}).values()
+                  for x in items_}
+        check("in-view items listed under view_items", set(in_view) <= listed, (in_view, listed))
 
     # ---- move / delete ----
     if t:

@@ -56,51 +56,65 @@ def _import(doc: Any, lib: Path) -> list[str]:
     if wrapper:
         safe(lambda: doc.Blocks.Item(wrapper).Delete())
     if os.path.getmtime(lib) != mtime:
+        _remove_blocks(doc, imported)
         raise RuntimeError(f"The block library's modified time changed while importing: {lib}. Stopped.")
     return imported
+
+
+def _remove_blocks(doc: Any, names: list[str]) -> None:
+    """Take imported block definitions out again (a failed placement leaves nothing, R4)."""
+    for n in names:
+        safe(lambda: doc.Blocks.Item(n).Delete())
 
 
 def place_block(app: Any, doc: Any, block: str, library: str | None = None, sheet: str | None = None,
                 place_mm: list[float] | None = None, view: str | None = None, at: list[float] | None = None,
                 scale: float = 1.0, rotation_deg: float = 0.0, units: str = "mm") -> dict:
-    """One block occurrence on a sheet (sheet mm) or inside a view (model position; moves with the view)."""
+    """One block occurrence on a sheet (sheet mm) or inside a view (model position; moves with the view). Blocks
+    imported from `library` are taken out again if the placement fails (R4)."""
     from .draft import _sheet
     check_placement(place_mm, view, at)
     f = unit_factor(units)
     if not scale or float(scale) <= 0:
         raise ValueError(f"scale must be positive, got {scale!r}.")
     lib = check_library(library) if library else None
+    if view is None:                         # where it goes: checked before anything is imported
+        sh = _sheet(doc, sheet)
+        target, x, y, where = sh, place_mm[0] / 1000, place_mm[1] / 1000, {"place_mm": list(place_mm)}
+    else:
+        sh, v = find_view(doc, view, sheet)
+        x0, y0, _, _ = visible_outline_view(v)
+        target = v.Sheet
+        x, y = x0 + float(at[0]) * f / 1000, y0 + float(at[1]) * f / 1000
+        where = {"view": str(v.Name), "at": list(at), "units": units}
+    imported: list[str] = []
     with quiet_alerts(app):
-        imported: list[str] = []
-        if block not in _names(doc):
-            if lib is None:
-                have = sorted(_names(doc))
-                raise ValueError(f"No block '{block}' in this draft (give library=<.dft> to import it). Blocks: "
-                                 f"{have[:60]}{' ...' if len(have) > 60 else ''}")
-            imported = _import(doc, lib)
+        try:
             if block not in _names(doc):
-                raise ValueError(f"The library has no block '{block}'. Imported: {imported}")
-        blk = doc.Blocks.Item(block)
-        bview = safe(lambda: str(blk.DefaultView.Name)) or "View1"
-        rot = math.radians(float(rotation_deg))
-        if view is None:
-            sh = _sheet(doc, sheet)
-            target, x, y, where = sh, place_mm[0] / 1000, place_mm[1] / 1000, {"place_mm": list(place_mm)}
-        else:
-            sh, v = find_view(doc, view, sheet)
-            x0, y0, _, _ = visible_outline_view(v)
-            target = v.Sheet
-            x, y = x0 + float(at[0]) * f / 1000, y0 + float(at[1]) * f / 1000
-            where = {"view": str(v.Name), "at": list(at), "units": units}
-        with I.created() as made:
-            occ = target.BlockOccurrences.Add(block, x, y, bview, float(scale), rot)
-            made.append(occ)
-            ident = {"id": I.make_id("block", I.item_key(occ, int(target.BlockOccurrences.Count))),
-                     "fingerprint": I.fingerprint("block", I._box(occ))}
+                if lib is None:
+                    have = sorted(_names(doc))
+                    raise ValueError(f"No block '{block}' in this draft (give library=<.dft> to import it). "
+                                     f"Blocks: {have[:60]}{' ...' if len(have) > 60 else ''}")
+                imported.extend(_import(doc, lib))
+                if block not in _names(doc):
+                    raise ValueError(f"The library has no block '{block}'. Its blocks: {imported}")
+            blk = doc.Blocks.Item(block)
+            bview = safe(lambda: str(blk.DefaultView.Name)) or "View1"
+            with I.created() as made:
+                occ = target.BlockOccurrences.Add(block, x, y, bview, float(scale), math.radians(float(rotation_deg)))
+                made.append(occ)
+                ident = {"id": I.make_id("block", I.item_key(occ, int(target.BlockOccurrences.Count))),
+                         "fingerprint": I.fingerprint("block", I._box(occ))}
+        except Exception:
+            _remove_blocks(doc, imported)
+            raise
     out = {"block": block, **ident, "sheet": str(sh.Name), **where, "scale": float(scale),
            "rotation_deg": float(rotation_deg), "box_mm": I._box(occ)}
     if lib is not None:
         out.update(library=str(lib), imported=imported, library_unchanged=True)
+        if not imported:
+            out["library_note"] = "The block was already in the draft: the library was not read."
     if view is not None:
-        out["note"] = "Placed inside the view: it moves / scales with the view and is listed with the view's items."
+        out["note"] = ("Placed inside the view: it moves / scales with the view; get_draft_info lists it under "
+                       "view_items (pass view= to move / delete it).")
     return out

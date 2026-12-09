@@ -721,10 +721,19 @@ def edit_view(app: Any, doc: Any, view: str, scale: str | float | None = None, s
             changed["hidden_edges"] = bool(hidden_edges)
         tgt = sh
         if to_sheet is not None:
+            existed = any((safe(lambda: s.Name) or "").lower() == to_sheet.strip().lower() for s in items(doc.Sheets))
+            origin = v.GetOrigin()
             tgt = target_sheet(doc, to_sheet, sh)
             if tgt is not sh:
-                v.Sheet = tgt
-                placed = place_new_view(tgt, v, _area_center(tgt))
+                try:
+                    v.Sheet = tgt
+                    placed = place_new_view(tgt, v, _area_center(tgt))
+                except Exception:   # put the view back; a sheet made for it goes again (R4)
+                    safe(lambda: setattr(v, "Sheet", sh))
+                    safe(lambda: v.SetOrigin(*origin[:2]))
+                    if not existed:
+                        safe(lambda: tgt.Delete())
+                    raise
                 changed["to_sheet"] = str(tgt.Name)
                 changed["moved"] = placed.get("moved", [])
         if flags is not None or caption is not None:

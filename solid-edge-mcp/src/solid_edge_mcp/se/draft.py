@@ -198,10 +198,18 @@ def pick_link(doc: Any, model: str | None) -> Any:
 
 
 def _sheet(doc: Any, name: str | None) -> Any:
+    """A WORKING sheet by name (default the active one). Background / internal sheets are refused: the server
+    never changes them (spec R5)."""
     if not name:
-        return doc.ActiveSheet
+        sh = doc.ActiveSheet
+        if safe(lambda: int(sh.SectionType), 0) != 0:
+            raise ValueError(f"The active sheet '{safe(lambda: sh.Name)}' is not a working sheet (a background "
+                             f"sheet is shown): pass sheet=<name>. Working sheets: {working_sheets(doc)}")
+        return sh
     for sh in items(doc.Sheets):
         if (safe(lambda: sh.Name) or "").lower() == name.strip().lower():
+            if safe(lambda: int(sh.SectionType), 0) != 0:
+                raise ValueError(f"'{name}' is a background / internal sheet: the server never changes those.")
             return sh
     raise ValueError(f"No sheet named '{name}'. Working sheets: {working_sheets(doc)}")
 
