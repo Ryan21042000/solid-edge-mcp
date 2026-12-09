@@ -148,3 +148,23 @@ async def add_detail_view(draft: str, view: str, at: list[float], radius: float,
         return dv.add_detail(app, _draft_doc(app, draft, "add_detail_view"), view, at, radius, scale, target_sheet,
                              place_mm, sheet, units)
     return await _write(job, "add_detail_view", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_component_views(draft: str, bodies: list[str], views: list[str] | None = None,
+                              sheet_name: str | None = None, background: str | None = None,
+                              scale: str | float | None = None, model: str | None = None) -> dict:
+    """A component page: adds a NEW working sheet (sheet_name, default the first body's name; background = a
+    background sheet by name, default the active sheet's) with views of the chosen BODIES only (a multi-body
+    part's other bodies are hidden in these views; the part itself is not changed). views from "top", "front",
+    "right", "dimetric" (default top + front), laid out and scaled to fit like add_drawing_views but sized to
+    those bodies. The linked part must be open; body names are its design bodies (an unknown name is refused
+    before anything is added). Same permissions as add_drawing_views; the draft is never saved. Next:
+    add_section_view on one of these views for a section of the component."""
+    args = {"document": draft, "bodies": bodies, "views": views, "sheet_name": sheet_name,
+            "background": background, "scale": scale, "model": model}
+
+    def job(app: Any) -> dict:
+        return dv.add_component(app, _draft_doc(app, draft, "add_component_views"), bodies, views, sheet_name,
+                                background, scale, model)
+    return await _write(job, "add_component_views", args)

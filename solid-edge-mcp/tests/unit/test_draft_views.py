@@ -222,3 +222,21 @@ def test_detail_default_scale_is_four_times_the_source():
     assert V.detail_scale(0.1, None) == pytest.approx(0.4)
     assert V.detail_scale(1 / 11, None) == pytest.approx(1 / 2.8)
     assert V.detail_scale(0.1, "1:2") == 0.5
+
+
+# ---- add_component: bodies checked before a sheet is added -----------------------------------------------------
+class NoAddSheet(Coll):
+    def AddSheet(self, *a):
+        raise AssertionError("a sheet was added")
+
+
+def test_component_unknown_body_refused_before_a_sheet_is_added(tmp_path):
+    fn = str(tmp_path / "P.par")
+    part = SimpleNamespace(Name="P.par", FullName=fn, Type=1, Models=Coll(
+        SimpleNamespace(Body=object(), BodyName="STONE"), SimpleNamespace(Body=object(), BodyName="CASE")))
+    main = _sheet("MAIN")
+    doc = SimpleNamespace(Name="D.dft", Sheets=NoAddSheet(main), ActiveSheet=main,
+                          ModelLinks=Coll(SimpleNamespace(FileName=fn)))
+    app = SimpleNamespace(Documents=Coll(part))
+    with pytest.raises(ValueError, match=r"\['CASE', 'STONE'\]"):
+        V.add_component(app, doc, ["MARBLE"])

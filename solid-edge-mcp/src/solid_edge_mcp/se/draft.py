@@ -193,15 +193,23 @@ def _sheet(doc: Any, name: str | None) -> Any:
     raise ValueError(f"No sheet named '{name}'. Working sheets: {working_sheets(doc)}")
 
 
-def _model_size_mm(app: Any, link: Any) -> tuple[float, float, float]:
-    """Size (X, Y, Z) of the linked part's design bodies; the part must be open (it's read, never changed)."""
+def _model_size_mm(app: Any, link: Any, bodies: list[str] | None = None) -> tuple[float, float, float]:
+    """Size (X, Y, Z) of the linked part's design bodies (only `bodies` when given); the part must be open (it's
+    read, never changed). An unknown body name is refused with the list of names."""
     from .part import _design_models
     fn = safe(lambda: link.FileName) or ""
     part = next((d for d in items(app.Documents) if fn and _norm(safe(lambda: d.FullName) or "") == _norm(fn)), None)
     if part is None:
         raise ValueError(f"Open the linked part so its size can be read: {fn}")
+    models = _design_models(part)
+    if bodies:
+        names = sorted(str(safe(lambda: m.BodyName)) for m in models)
+        unknown = [b for b in bodies if b not in names]
+        if unknown:
+            raise ValueError(f"Not a design body of {os.path.basename(fn)}: {unknown}. Bodies: {names}")
+        models = [m for m in models if safe(lambda: m.BodyName) in bodies]
     lo, hi = [math.inf] * 3, [-math.inf] * 3
-    for m in _design_models(part):
+    for m in models:
         rng = safe(lambda: m.Body.GetExactRange([0.0] * 3, [0.0] * 3))
         if not rng:
             continue
@@ -274,7 +282,8 @@ def set_hidden_edges(view: Any, show: bool) -> None:
 
 
 def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = None, model: str | None = None,
-              area_mm: list[float] | None = None, sheet: str | None = None, hidden_edges: bool = False) -> dict:
+              area_mm: list[float] | None = None, sheet: str | None = None, hidden_edges: bool = False,
+              bodies: list[str] | None = None, size: tuple[float, float, float] | None = None) -> dict:
     """Place top / front / right (third angle, folded from the front) and a shaded dimetric on a sheet, scaled to
     fit the free area (beside the title block, clear of tables and existing views). Writes only to `doc`, which
     the caller already cleared with the safety rules."""
@@ -289,7 +298,7 @@ def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = 
         area = tuple(float(v) for v in area_mm)
     else:
         area = sheet_area(sh)
-    size = _model_size_mm(app, link)
+    size = size or _model_size_mm(app, link, bodies)
     plan = L.plan_views(size, area, want, L.parse_scale(scale) if scale is not None else None)
     planned = L.view_boxes(size, plan)
     existing = {safe(lambda: v.Name): _box_mm(v) for v in items(sh.DrawingViews)}
@@ -312,6 +321,10 @@ def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = 
         if "dimetric" in c:
             placed["dimetric"] = dvs.AddPartView(link, _DIMETRIC, plan["dimetric_scale"], c["dimetric"][0] / 1000,
                                                  c["dimetric"][1] / 1000, _DESIGNED_VIEW)
+    if bodies:   # component views: only these bodies (per view; the part is not touched)
+        from .draft_views import set_bodies
+        for v in placed.values():
+            set_bodies(v, only=bodies)
     for n, v in placed.items():
         _move_center(v, *c[n])
     shading = None

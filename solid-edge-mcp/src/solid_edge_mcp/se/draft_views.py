@@ -355,3 +355,38 @@ def add_detail(app: Any, doc: Any, view: str, at: list[float], radius: float, sc
             raise
     return _result(doc, tgt, dv, placed, source_view=str(src.Name), source_sheet=str(sh.Name),
                    circle_on_source_mm={"center": [round(cx, 1), round(cy, 1)], "radius": round(r, 2)})
+
+
+# ---- add_component_views ----------------------------------------------------------------------------------------
+def add_component(app: Any, doc: Any, bodies: list[str], views: list[str] | None = None,
+                  sheet_name: str | None = None, background: str | None = None, scale: str | float | None = None,
+                  model: str | None = None) -> dict:
+    """A new working sheet with views of the chosen bodies only, laid out and scaled to fit like add_drawing_views
+    (sized to those bodies). Body names are checked before the sheet is added."""
+    from . import draft
+    if not bodies:
+        raise ValueError("bodies = the design bodies to show, e.g. ['STONE TOP'].")
+    link = draft.pick_link(doc, model)
+    size = draft._model_size_mm(app, link, bodies)          # refuses unknown bodies, nothing added yet
+    bg = None
+    if background:
+        bg = next((s for s in items(doc.Sheets) if (safe(lambda: s.Name) or "").lower() == background.lower()
+                   and safe(lambda: int(s.SectionType)) == 1), None)
+        if bg is None:
+            raise ValueError(f"No background sheet named '{background}'.")
+    name = (sheet_name or bodies[0]).strip()
+    if any((safe(lambda: s.Name) or "").lower() == name.lower() for s in items(doc.Sheets)):
+        raise ValueError(f"A sheet named '{name}' already exists: pass another sheet_name.")
+    new = target_sheet(doc, name, doc.ActiveSheet)
+    if bg is not None:
+        new.Background = bg
+    try:
+        out = draft.add_views(app, doc, views or ["top", "front"], scale, model, None, str(new.Name), False,
+                              bodies=bodies, size=size)
+    except Exception:
+        safe(lambda: new.Delete())
+        raise
+    out.update(new_sheet=str(new.Name), bodies=list(bodies),
+               background=safe(lambda: str(new.Background.Name)),
+               note="Component views placed; title / number / size callouts are the user's.")
+    return out
