@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -168,6 +169,7 @@ namespace SeChatAddIn
                     case "logincancel": S.CancelLogin(); CheckAuth(true); break;
                     case "logout": S.Logout(); CheckAuth(true); break;
                     case "openurl": OpenExternal(Str(m, "url")); break;
+                    case "report": MakeReport(); break;
                     case "theme": S.SetTheme(Str(m, "value")); break;
                     case "skills": SendSkills(null); break;
                     case "skillsopen":
@@ -192,9 +194,51 @@ namespace SeChatAddIn
                 ["models"] = ClaudeSession.Models, ["efforts"] = ClaudeSession.Efforts,
                 ["model"] = S.ModelChoice, ["effort"] = S.EffortChoice, ["theme"] = S.Theme,
                 ["version"] = typeof(AddIn).Assembly.GetName().Version.ToString(3),
+                ["server"] = _serverVersion,
                 ["se"] = _owner.SolidEdgeVersion(), ["tc"] = _owner.TeamcenterOn()
             });
             PushContext(true);
+            RefreshServerVersion();
+        }
+
+        // ---- server version (start screen) + problem report zip ---------------------------------------------------
+        private static string _serverVersion;      // last one found (shown at once, refreshed in the background)
+
+        private void RefreshServerVersion()
+        {
+            var ws = S.WorkingDirectory;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var v = ServerInfo.ServerVersion(ws);
+                if (v == null || v == _serverVersion) return;
+                _serverVersion = v;
+                Ui(() => Post(new Dictionary<string, object> { ["t"] = "server", ["version"] = v }));
+            });
+        }
+
+        private void MakeReport()
+        {
+            var info = new StringBuilder();
+            info.AppendLine($"time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            info.AppendLine($"server: {_serverVersion ?? "unknown"}");
+            info.AppendLine($"chat panel: {typeof(AddIn).Assembly.GetName().Version.ToString(3)}");
+            info.AppendLine($"Solid Edge: {_owner.SolidEdgeVersion()}, Teamcenter: {_owner.TeamcenterOn()?.ToString() ?? "unknown"}");
+            info.AppendLine($"model: {S.Model ?? S.ModelChoice ?? "default"}");
+            info.AppendLine($"Windows: {Environment.OSVersion.VersionString}");
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string text;
+                try
+                {
+                    var zip = ServerInfo.MakeReportZip(info.ToString(), out var n);
+                    Log.Write("report zip " + zip);
+                    try { Process.Start("explorer.exe", "/select,\"" + zip + "\""); } catch { }
+                    text = $"Report saved on your Desktop: {Path.GetFileName(zip)} ({n} problem report" +
+                           (n == 1 ? "" : "s") + " + logs). Send this file to the person who maintains the Solid Edge tools.";
+                }
+                catch (Exception ex) { Log.Error("MakeReport", ex); text = "Could not make the report zip: " + ex.Message; }
+                Ui(() => Post(new Dictionary<string, object> { ["t"] = "line", ["kind"] = "info", ["text"] = text }));
+            });
         }
 
         private void SendSkills(Dictionary<string, object> result)

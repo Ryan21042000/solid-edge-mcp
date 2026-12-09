@@ -238,7 +238,7 @@ textarea::placeholder { color: var(--faint); }
 const $ = id => document.getElementById(id);
 const post = m => window.chrome.webview.postMessage(m);
 const body = $("body"), text = $("text"), send = $("send"), pop = $("pop");
-let busy = false, group = null, stream = null, auth = { state: "unknown" }, ctxInfo = null, actualModel = null, seVer = "", addinVer = "", tcOn = null;
+let busy = false, group = null, stream = null, auth = { state: "unknown" }, ctxInfo = null, actualModel = null, seVer = "", addinVer = "", serverVer = "", tcOn = null;
 const chips = new Map();
 
 // ---- markdown (small, safe: everything is escaped first) ----
@@ -319,7 +319,7 @@ function endStream(finalText) {
 // start screen (user 2026-12-04): only who / version, the model and Teamcenter on / off
 function welcome() {
   const w = el("div", "welcome");
-  w.innerHTML = "<div><b>dev by Ryan</b> (v" + esc(addinVer) + ")</div>" +
+  w.innerHTML = '<div><b>dev by Ryan</b> <span id="wVer"></span></div>' +
     '<div>model: <span id="wModel"></span></div><div>Teamcenter: <span id="wTc"></span></div>';
   body.appendChild(w); renderWelcome();
 }
@@ -330,7 +330,8 @@ function prettyModel(id) {          // "claude-opus-5-5" -> "Claude Opus 5.5"
   return ["Claude", ...words].join(" ") + (nums.length ? " " + nums.join(".") : "");
 }
 function renderWelcome() {
-  const m = $("wModel"), t = $("wTc");
+  const m = $("wModel"), t = $("wTc"), v = $("wVer");
+  if (v) { v.textContent = serverVer ? "(server v" + serverVer + ")" : "(server version unknown)"; v.title = "chat panel v" + addinVer; }
   if (m) {
     const pick = $("model").value;
     m.textContent = actualModel ? prettyModel(actualModel) : pick ? prettyModel(pick) : "Claude (default)";
@@ -590,6 +591,9 @@ function showAccount() {
     pop.appendChild(o);
   }
   pop.appendChild(el("div", "sep"));
+  const rep = el("div", "it", "<span>Report a problem</span><small>Packs the problem reports and logs into a zip on your Desktop to send</small>");
+  rep.onclick = () => { closePop(); post({ t: "report" }); }; pop.appendChild(rep);
+  pop.appendChild(el("div", "sep"));
   const who = auth.state === "in" ? (auth.email || "Signed in") : "Not signed in";
   pop.appendChild(el("div", "hd", esc(who)));
   if (auth.state === "in") {
@@ -666,7 +670,7 @@ window.chrome.webview.addEventListener("message", ev => {
   switch (m.t) {
     case "init":
       body.innerHTML = ""; group = null; stream = null; chips.clear(); dots = null; seVer = m.se || "";
-      addinVer = m.version || ""; tcOn = m.tc == null ? null : m.tc;
+      addinVer = m.version || ""; serverVer = m.server || ""; tcOn = m.tc == null ? null : m.tc;
       applyTheme(m.theme);
       fillSelect($("model"), "model", m.models, m.model); fillSelect($("effort"), "effort", m.efforts, m.effort);
       actualModel = m.actualModel;
@@ -678,6 +682,7 @@ window.chrome.webview.addEventListener("message", ev => {
     case "busy": actualModel = m.actualModel || actualModel; setBusy(m.busy); renderCtx(); break;
     case "choice": $("model").value = m.model || ""; $("effort").value = m.effort || ""; renderWelcome(); break;
     case "theme": applyTheme(m.value); break;
+    case "server": serverVer = m.version || ""; renderWelcome(); break;
     case "ctx": ctxInfo = m; actualModel = m.actualModel || actualModel; if ("tc" in m) tcOn = m.tc; renderCtx(); break;
     case "chats": showChats(m.list); break;
     case "skills": showSkills(m); break;
