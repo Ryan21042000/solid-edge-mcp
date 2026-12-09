@@ -61,7 +61,8 @@ SE MCP/
   https://github.com/Ryan21042000/solid-edge-mcp (first push 2026-12-04, user's request). **Auto-push
   (user 2026-12-06): `.git\hooks\post-commit` pushes every commit on main to origin** (not versioned; a failed push
   keeps the commit, push later). So never commit company data: drawings, part numbers, template / company names
-  (company policy, 2026-12-06); keep the repo private. **History SCRUBBED 2026-12-08 (user request; git-filter-repo,
+  (company policy, 2026-12-06). **The repo is PUBLIC (seen 2026-12-09; user: "public is fine" when publishing
+  0.17.0)** - code, history and release downloads are visible to anyone, so the no-company-data rule matters even more. **History SCRUBBED 2026-12-08 (user request; git-filter-repo,
   force-pushed main + tags; backup bundle in `c:\RYAN\SE MCP backup 2026-12-08 pre-scrub\`, never push it):**
   tracked files use placeholders (CompanyPart / CompanyDraft / CompanyDimStyle, `Template\Company\`, PARTNO,
   MODEL); the real names are in `dev/local/company.md` (gitignored, loaded by the root CLAUDE.md); live tests read
@@ -238,9 +239,9 @@ eports`, never in dev docs: a panel chat had
   selection, stretch, subdivision, surfacing, union, bodies_now all pass; unit 183; stdio OK.
   2026-12-09 after SE closed: panel 0.10.0 INSTALLED (register.ps1); exe 0.17.0 built (38.2 MB) and installed here
   silently with /TASKS=chatpanel (19 s, exit 0; private Python = server 0.17.0; panel lookup reads v0.17.0 from the
-  panel workspace = Documents\Solid Edge Claude, which uses the INSTALLED server). Tag v0.17.0 pushed; GitHub
-  RELEASE NOT CREATED yet (reading the GCM token for the REST API was blocked as credential handling; PowerShell
-  pipes garble `git credential fill` input). Not yet checked inside SE: start-screen version, Report button.**
+  panel workspace = Documents\Solid Edge Claude, which uses the INSTALLED server). GitHub PRE-RELEASE v0.17.0
+  published with `gh` (title, CHANGELOG notes, exe 38.2 MB, sha256 checked). Not yet checked inside SE:
+  start-screen version, Report button.**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
