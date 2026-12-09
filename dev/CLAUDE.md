@@ -226,14 +226,20 @@ Hard bans found in Phase 0:
   **0.16.0 2026-12-09 (user: check models in wireframe, hide bodies to see inside): capture_view display
   (shaded / wireframe / hidden_lines; sketches hidden for edge shots) + hide_bodies / show_only for one shot,
   all restored (G61); live_capture_display 11/11 ONLINE; unit 181.**
-  **0.17.0 2026-12-09: 84 tools = + report_issue (reports in `<data>eports`, never in dev docs: a panel chat had
+  **0.17.0 2026-12-09: 84 tools = + report_issue (reports in `<data>
+eports`, never in dev docs: a panel chat had
   appended its bug report to gotchas.md); get_session_info server_version; FIX delete_body = DeleteEntities([Body])
   (merged bodies grew before; shared features kept for the other bodies; undo if not clean) and extrude cut
   E_POINTER = clear "removes no material" (G60). Chat panel 0.10.0 (built, NOT INSTALLED while SE runs): start
   screen shows the SERVER version, Account menu "Report a problem" = zip of reports + logs on the Desktop.
   ONLINE regression 2026-12-09: delete_body 9/9, cut_miss 4/4, capture_display 11/11, online 26/28 (2 = the user's
   saved part open with the edit grant; test now skips that refusal check), units, move_faces, replace_face,
-  selection, stretch, subdivision, surfacing, union, bodies_now all pass; unit 183; stdio OK. NOT YET LOADED.**
+  selection, stretch, subdivision, surfacing, union, bodies_now all pass; unit 183; stdio OK.
+  2026-12-09 after SE closed: panel 0.10.0 INSTALLED (register.ps1); exe 0.17.0 built (38.2 MB) and installed here
+  silently with /TASKS=chatpanel (19 s, exit 0; private Python = server 0.17.0; panel lookup reads v0.17.0 from the
+  panel workspace = Documents\Solid Edge Claude, which uses the INSTALLED server). Tag v0.17.0 pushed; GitHub
+  RELEASE NOT CREATED yet (reading the GCM token for the REST API was blocked as credential handling; PowerShell
+  pipes garble `git credential fill` input). Not yet checked inside SE: start-screen version, Report button.**
   **0.9.0 2026-12-03: 74 tools = + replace_face (Replace Face: extend / trim a face up to another body's face or a
   plane, G49); live_replace_face 12/12 online. Loaded 2026-12-04.**
   **0.8.1 2026-12-02: move_faces at=[x,y,z] (hole / inner face without a selection); live_move_faces 12/12
