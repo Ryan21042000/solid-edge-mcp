@@ -29,3 +29,6 @@ dev/data/measure_logs/
 dev/local/
 solid-edge-mcp/tests/live/local_templates.json
 dev/explore/step_sections/
+
+# design skills workspace: company data, local-only repo of its own (moved from Design Engineer 2026-12-10)
+skills/

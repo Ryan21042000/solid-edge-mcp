@@ -26,12 +26,15 @@ SE MCP/
   `tests/unit/test_server.py::test_instructions_and_tool_descriptions_are_generic`.
 - The package is installed editable in the venv, so every script just does `from solid_edge_mcp... import ...`
   (no sys.path hacks). New tool = add it to the right `tools/<area>.py`; new module in `core/` or `se/`.
-- **SE MCP = THE SERVER ONLY; the design skills belong to the USER'S workspace** (user decision 2026-11-30: "the
-  server should only contain the tools, and if user want to teach the server anything, they should import their own
-  skills"). The `casegoods` / `seating` skills, the `/measure` command, the design rules and the design learning
-  log MOVED to `C:\RYAN\Design Engineer` (`.claude\skills\`, `.claude\commands\`, CLAUDE.md section "Solid Edge
-  design work", `.knowledge\solid_edge_design_log.md`). Design / modeling sessions run THERE; this workspace is for
-  server development (code, tests, API spikes). Never add domain skills here again.
+- **Design skills = `SE MCP\skills\` (user decision 2026-12-10, replaces the 2026-11-30 "skills in Design
+  Engineer" rule):** casegoods, seating, drawings, `/measure`, render_pages.py, the design log and the modeling
+  rules (its CLAUDE.md) moved from Design Engineer into this subfolder, its OWN workspace (open it in VS Code for
+  design / skill sessions; `.mcp.json` = the dev venv server). Planned: shipped in the installer as pre-built skills
+  (user: "these skills are not used by the dev workspace, they are used by the server"). They hold COMPANY DATA:
+  `skills/` is gitignored here and has its own LOCAL-ONLY git repo (no remote, never add one); generic version
+  (placeholders + a user-supplied standards file) before any shipping. The SERVER code / instructions stay fully
+  generic (guard test unchanged). This dev workspace never loads them (they are in `skills\.claude`). Design
+  Engineer = shop drawings only now (no solid-edge server).
 - **Shareable setup (2026-12-07, for IT):** root `README.md` (front door) + `Install.cmd` (double-click; runs `installer/setup.ps1 -Ask`: workspace folder picker, panel y/N, silent per-user Python 3.11.9 install if missing, signature checked; venv, pip bootstrap via the
   Windows certs, unit tests, writes / merges `.mcp.json`, `-Workspace`, `-AddIn`; tested on a fresh copy). **Installer .exe (2026-12-08, Inno Setup 7.1.1 at `%LOCALAPPDATA%\Programs\Inno Setup 7`):** `installer\build_exe.ps1` -> `dist\SolidEdgeMCP-Setup-<ver>.exe` (21 MB). PRIVATE offline Python (user 2026-12-08): python.org 3.11.9 embeddable zip in `build\bundle\python`, `python311._pth` + `import site` (pywin32 .pth), server + mcp + pywin32 by the venv's `pip --target`; server runs as `python.exe -s -m solid_edge_mcp` (`-s`: the embeddable build would otherwise load the user's `%APPDATA%\Python\Python311` packages). Per user in `%LOCALAPPDATA%\Programs\Solid Edge MCP`; workspace page, chatpanel task (prebuilt panel), `/WORKSPACE=` for silent; setup.ps1 sees `<app>\python` and only self-checks; uninstall unregisters the panel only if it installed it. Tested: silent install 12 s with no Python on PATH, stdio 76 tools, uninstall; wizard clicks, panel task and a PC without Python not yet.
   `.mcp.json` is GENERATED now (untracked, gitignored). Add-in 0.9.1: no personal paths - workspace from env
