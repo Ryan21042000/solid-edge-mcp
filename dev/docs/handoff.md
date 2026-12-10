@@ -1,58 +1,58 @@
-# Handoff: open a Teamcenter document by item ID - spike done, design + plan written (as of 2026-12-09)
+# Handoff: design skills moved into SE MCP\skills; tool guide has Solid Edge commands (as of 2026-12-10)
 
-Company names in this file are placeholders (PARTNO, "Company"); the real names are in `dev/local/company.md`
-(gitignored).
+Company names in this file are placeholders; the real names are in `dev/local/company.md` (gitignored).
 
 ## 1. The goal
-A generic Solid Edge MCP server (tools only; domain rules live in the user's Design Engineer (DE) skills), run from
-the chat panel inside Solid Edge. This session: let the server OPEN a Teamcenter document itself by item ID
-(user: "just open it and nothing else"): READ-ONLY, LATEST revision by default (other revisions optional), always a
-FRESH download (user: "don't use cache, it can be deleted anytime"). Server still under construction: never call it
-done.
+A generic Solid Edge MCP server (tools only), run from VS Code or the chat panel inside Solid Edge, plus design
+skills (casegoods, seating, drawings) that will later ship in the installer as pre-built skills. Server still under
+construction: never call it done.
 
 ## 2. Current state
 - Server code = **0.18.0, 98 tools** (unchanged this session). Not loaded in any chat (needs /mcp reconnect / new
-  panel chat). Installed on this PC: 0.17.0 (exe + panel 0.10.0, GitHub pre-release v0.17.0).
-- open_from_teamcenter: **spike WORKS on a part** (`dev/explore/tc_open_probe.py`): opened the test item's .par
-  read-only (doc.ReadOnly True), latest revision found, fresh copy confirmed. Drafts / assemblies UNTESTED.
-  Design approved; plan written; **no server code yet**.
-- Git: all committed and pushed by the post-commit hook (main == origin/main). The earlier "dont push anything
-  just yet" rule was broken by this session's commits; user 2026-12-09: "leave the pushes, commits are ok now".
-- The user CLEARED their SEEC cache themselves mid-session (confirmed); a Solid Edge crash 21:39 (see 5) lost the
-  session's unsaved work; SE was restarted by the user.
+  panel chat). Installed on this PC: 0.17.0 exe; panel 0.11.0 installed, 0.11.1 built not installed.
+- **Design skills now live in `C:\RYAN\SE MCP\skills\`** = their own workspace (open it in VS Code for design /
+  skill sessions; the solid-edge server must be approved there once - not done yet). Gitignored in SE MCP; its own
+  LOCAL-ONLY git repo (first commit b264f9a, no remote). Not tried in a session yet.
+- Design Engineer = shop drawings only (spec, kh-vibe; no solid-edge server, no permission). Committed in DE's local
+  repo (3354de6). The user's own uncommitted DE changes were left alone (KH_DE_knowledge.md, redline -> skills-off).
+- Panel workspace (`OneDrive\Documents\Solid Edge Claude`, its own older casegoods + spec copies) left as is (user).
+- Git SE MCP: last commits c44429d (tool guide), 08ae6b1 (skills workspace), this handoff; all auto-pushed (repo is
+  PUBLIC). `dev/docs/~$SE MCP Tool Guide.xlsx` = Excel lock file (the user had the guide open), not committed.
+- Open-from-Teamcenter: spike / design / plan from 2026-12-09 still waiting (no server code;
+  `docs/plans/2026-12-09-open-from-teamcenter.md`, notes in gotchas G63).
+- Panel sign-in issue (free accounts) still waiting for the user's OK on `docs/specs/2026-12-10-panel-sign-in-plans.md`.
 
 ## 3. Files involved
-- `dev/explore/tc_open_probe.py` - the spike: steps `query` / `latest` / `open <item> <rev> <file>`.
-- `dev/docs/specs/2026-12-09-open-from-teamcenter-design.md` - approved design (approach A, allowlist, steps 1-8).
-- `dev/docs/plans/2026-12-09-open-from-teamcenter.md` - 5 tasks: (1) ONLINE-only action `open_document` + guard
-  test `tests/unit/test_tc_guard.py`, (2) helpers in `se/tc_open.py`, (3) orchestrator, (4) tool in
-  `tools/files.py` + docs + 0.19.0 (99 tools), (5) live check `tests/live/live_tc_open.py` (item IDs from argv only).
-- `dev/docs/gotchas.md` G63 - every API finding below; line 1033 part number replaced by PARTNO.
+- `skills/CLAUDE.md` - skills workspace guide + the modeling rules moved from DE (templates, dim standard, origin
+  + symmetry, company-data warning). `skills/.claude/skills/{casegoods,seating,drawings}`, `.claude/commands/measure.md`,
+  `.claude/scripts/render_pages.py`, `.design_history/`, `.mcp.json` (dev venv server), `.claude/settings.local.json`.
+- `dev/scripts/tool_guide.py` - new `SE_CMD` dict (closest Solid Edge command per tool); Tools sheet column D.
+- `dev/docs/SE MCP Tool Guide.xlsx` - regenerated (0.18.0, 98 tools, all mapped).
+- `dev/CLAUDE.md` - skills rule replaced (2026-12-10 decision), stale Design Engineer lines updated.
+- `.gitignore` - `skills/`.
 
 ## 4. What changed (this session)
-- Read the SolidEdgeTCE method list from `framewrk.tlb` (static); spike as above; G63; design; plan.
-- Gotchas G60 part number -> PARTNO (history still holds it; user: skip the history scrub).
-- Found: the "unit test greps for SolidEdgeTCE" claimed in gotchas G12 / CLAUDE.md DOES NOT EXIST - plan Task 1
-  adds it.
+- Summaries for the user (project, shapely item, drawing commands not built yet: broken-out section / break
+  lines, draft view, chamfer dim, arrange dims, ordinate dims (spike failed), SectionOnly, table columns, Unblock,
+  polylines, parts list / BOM, assembly drawings).
+- Tool guide: "Solid Edge command (closest)" column (names from memory of the SE 2026 UI, not checked live).
+- Skills moved DE -> `SE MCP\skills` (copy verified with diff, then removed from DE); seating `sections_kit.py`
+  hardcoded DE path -> the skill's Base directory. Memory `server-tools-only-skills-in-workspace` rewritten.
 
 ## 5. What failed and why (don't retry)
-- **`GetAllRevisions(mfk, item_type)` with the tuple from GetMFKAttributesAndItemTypeForGivenFile CRASHED Solid
-  Edge** (heap corruption 0xc0000374). Banned. Latest revision = DoesTeamCenterFileExists on 1, 2, ... / A, B, ...
-- The download's file list comes back None: take GetPDMCachePath() + file name.
-- File mtime is no freshness proof (an up-to-date file is not rewritten); the `<file>.xml` sidecar IS refreshed by
-  every download -> use its mtime.
-- Download vbReadOnly=True does NOT give a read-only open; Documents.Open has no read-only arg. Use global
-  parameter 89 (3D) / 90 (.dft) set True around Open, restored after.
-- CheckOutDocumentsFromTeamCenterServer(bOnlyDownload) ruled out (one wrong flag = real check-out).
-- IsTeamCenterFileCheckedOut returns 1 - meaning unclear, don't rely on it.
-- In-process probes must call `worker.start()` (else they hang silently).
+- A shell `python -` without its heredoc hung on stdin (the system `python` alias); use the full system Python path
+  `%LOCALAPPDATA%\Programs\Python\Python311\python.exe -I` with a script file.
+- `git rm` with several paths aborts entirely if one is untracked (drawings was never committed in DE) - stage the
+  tracked ones with `git add -u <paths>`.
+- Committing the skills to SE MCP is NOT an option: they hold company data and the repo is public + auto-push.
 
 ## 6. Next step
-1. User: pick the execution method for the plan (Claude recommended: in this session + one final review).
-2. Claude: build plan Tasks 1-4 (unit tests first; `.venv\Scripts\python.exe -m pytest tests/unit -q`).
-3. User + Claude: Task 5 live check - the user names a part, a drawing and an assembly item; check read-only and
-   "not checked out" in Solid Edge together.
-4. Still open from 0.18.0: /mcp reconnect to load it; deferred minors list (previous handoff, git 1afe453);
-   exe / release only on request.
+1. User: open `C:\RYAN\SE MCP\skills` in VS Code, approve the solid-edge server, try one casegood build there.
+2. User: decide whether the panel should use the new skills (copy them into the panel workspace, or point
+   `panel_workspace.txt` at `SE MCP\skills`) - Claude does it on request.
+3. Claude (when asked): generic, company-free versions of the skills (placeholders + user-supplied standards file)
+   before the installer packs them; add shapely to the bundle then (seating).
+4. Still waiting on the user: open-from-Teamcenter plan execution method; panel sign-in proposal; /mcp reconnect
+   for 0.18.0; drawing gaps to pick (or the user's section-placement demo).
 
 No extra regression / live test rounds unless the user asks (user 2026-12-09).

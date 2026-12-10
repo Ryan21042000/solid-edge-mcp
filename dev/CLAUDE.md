@@ -46,7 +46,8 @@ SE MCP/
   in DE settings.local.json). Tested with a console harness (scratch `pdftest`) + WebView2 page test. **VERIFIED in
   Solid Edge 2026-12-07 (user: "worked great")**: a 2-page drawing PDF went inline, Claude called allow_editing
   itself, one stretch + check_design, reply in ~43 s, no Allow cards (the 0.9.0 session before had 6 Bash cards).
-- Registration: project `.mcp.json` in BOTH workspaces (SE MCP for live tests, Design Engineer for design work);
+- Registration: project `.mcp.json` in BOTH workspaces (SE MCP for live tests, `SE MCP\skills` for design work;
+  Design Engineer has none since 2026-12-10);
   the user approves each once (writing enabledMcpjsonServers myself was blocked). User-scope registration was
   tried and removed. CLI = the VS Code extension's `resources\native-binary\claude.exe` (not on PATH).
 - OPEN (before any release): (a) 2026-11-30: `sofa_kit.py`, `loft_sections.py`, `cushion_stations.py` are now
@@ -87,7 +88,7 @@ SE MCP/
    "modify" only. The server still never saves, checks in / out or revises.
    **User decision 2026-12-07 (server 0.10.1 / 0.11.0, add-in 0.9.0): "when I ask the server to do something, that means I
    allow it" - the user's request to change a saved part IS the yes**: Claude calls allow_editing itself (no
-   question, no panel card); never on its own initiative. Design Engineer allows all `mcp__solid-edge` tools.
+   question, no panel card); never on its own initiative. The skills workspace allows all `mcp__solid-edge` tools.
    **User decision 2026-12-08 (server 0.13.0, "I grant you the permission to execute on TC saved files"): DRAWINGS
    follow the same rules** - never-saved drafts are writable; saved checked-out Teamcenter drawings under the same
    allow_editing grant (add_drawing_views). Never saved / checked in / revised.
@@ -125,7 +126,7 @@ Hard bans found in Phase 0:
 - The SolidWorks translator is installed (`Program\SW.dll`, `SW2SE.exe`, `SWDataMigration.exe`): SE opens .sldprt /
   .sldasm. The server has NO open/import tool yet (2026-11-28); a designer STEP feeds `seating/scripts` directly.
 - Templates: `C:\Solid Edge 2026\Template\`; company ones are in `Template\Company\` (CompanyPart.par, CompanyAssembly.asm, CompanyDraft.dft). **Default template = CompanyPart** (user rule 2026-12-01; was "user chooses each time"); the rule lives in the
-  user's workspace (DE CLAUDE.md + casegoods skill), never in the server (`new_part` without a template still
+  skills workspace (`skills\CLAUDE.md` + casegoods skill), never in the server (`new_part` without a template still
   returns the list). Live tests here use CompanyPart too.
 - User works interactively in the same SE session (synchronous parts, Teamcenter). Resolve docs by `FullName` per job; never assume the active doc is stable.
 - `SESDK.chm` not available yet (user waiting on Siemens Support Center access). Verify API behavior empirically on scratch docs.
@@ -277,11 +278,11 @@ eports`, never in dev docs: a panel chat had
   INSTALLED. 0.11.1 (sign-in steps on the page) built, NOT INSTALLED (SE open); exe 0.18.0 has 0.11.0, rebuild.
   OPEN ISSUE: free Claude accounts can't use the panel (Claude Code needs a paid plan / API billing); desktop app
   can't be embedded; proposals waiting for OK: `docs/specs/2026-12-10-panel-sign-in-plans.md`.**
-- Design work runs in `C:\RYAN\Design Engineer`: modeling is SELF-CONTAINED in its `casegoods` / `seating` skills
-  (separated from the shop-drawing work 2026-12-01); learning log in `.design_history\solid_edge_design_log.md`.
-  Here: build the tools those sessions ask for (e.g. surfacing tools once the method is accepted).
+- Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
+  SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
+  `skills\.design_history\solid_edge_design_log.md`. Here: build the tools those sessions ask for.
 
-## Standing user rules (server development; the DESIGN rules live in Design Engineer's CLAUDE.md)
+## Standing user rules (server development; the DESIGN rules live in `skills\CLAUDE.md`)
 
 - Scratch files are disposable (the user clears `C:\SE_MCP_Scratch`). SE lags: close scratch docs after tests.
 - Camera: no automatic zoom (AUTO_FIT off) - the user watches builds live.
