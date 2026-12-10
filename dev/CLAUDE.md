@@ -269,6 +269,11 @@ eports`, never in dev docs: a panel chat had
   sketch_from_points / extrude / add_round take `units` with plain arg names (old *_mm names rejected);
   mirror_body / pattern_body settle a volume mismatch with exact shell sums (G47: Body.Volume approximate on
   sweeps / lofts; Shell.Volume 20 s on a loft, so never by default). live_units 3/3.
+  **Panel 0.11.0 2026-12-10 (user: "login with their own account, no need to link with vscode"): own sign-in via
+  CLAUDE_CONFIG_DIR = `<data>\claude` (first use copies user MCP servers + workspace chats, never the sign-in);
+  INSTALLED. 0.11.1 (sign-in steps on the page) built, NOT INSTALLED (SE open); exe 0.18.0 has 0.11.0, rebuild.
+  OPEN ISSUE: free Claude accounts can't use the panel (Claude Code needs a paid plan / API billing); desktop app
+  can't be embedded; proposals waiting for OK: `docs/specs/2026-12-10-panel-sign-in-plans.md`.**
 - Design work runs in `C:\RYAN\Design Engineer`: modeling is SELF-CONTAINED in its `casegoods` / `seating` skills
   (separated from the shop-drawing work 2026-12-01); learning log in `.design_history\solid_edge_design_log.md`.
   Here: build the tools those sessions ask for (e.g. surfacing tools once the method is accepted).
