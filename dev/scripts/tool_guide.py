@@ -126,6 +126,121 @@ WHERE = {
     "list_hole_settings": "Both", "list_surfaces": "Both - curves / surfaces made in this server session",
 }
 
+# ---- the closest Solid Edge command(s) for each tool (what the user would click to do the same by hand) ----------
+SE_CMD: dict[str, str] = {
+    # Read & inspect
+    "get_session_info": "Title bar + View > Switch Windows (open documents)",
+    "get_active_document": "File > Info > Properties",
+    "get_file_properties": "File > Info > Properties (File Properties dialog)",
+    "get_mass_properties": "Inspect > Physical Properties",
+    "list_features": "PathFinder (feature tree)",
+    "list_occurrences": "Assembly PathFinder",
+    "list_variables": "Tools > Variables (Variable Table)",
+    "get_variable": "Tools > Variables (Variable Table)",
+    "list_templates": "File > New (template list)",
+    "get_selection": "What is highlighted (Select tool / PathFinder)",
+    "check_changes": "- (no SE command: compares with the server's last write)",
+    "get_draft_info": "Draft PathFinder + sheet tabs + view / dimension properties",
+    # View & display
+    "capture_view": "File > Save As > Save As Image",
+    "rotate_view": "View > Orient > Rotate (or middle-mouse drag)",
+    "show_bodies": "PathFinder > Design Bodies: Show / Hide (eye icon)",
+    "show_dimensions": "PathFinder > PMI > Dimensions: Show / Hide",
+    "show_sketches": "PathFinder > Sketches: Show / Hide",
+    # Drawings
+    "new_drawing": "File > New > Create Drawing (from the part)",
+    "add_drawing_views": "Home > Drawing Views > View Wizard",
+    "add_drawing_dimensions": "Home > Dimension > Smart Dimension / Distance Between (overall)",
+    "add_section_view": "Home > Drawing Views > Cutting Plane + Section",
+    "add_detail_view": "Home > Drawing Views > Detail",
+    "set_view_bodies": "Drawing View Properties > Display (show / hide bodies)",
+    "add_component_views": "New sheet tab + View Wizard with chosen bodies",
+    # Drawing editing
+    "add_drawing_view": "Home > Drawing Views > Principal / Auxiliary / Detail",
+    "edit_drawing_view": "Drawing View Properties / view command bar (scale, style)",
+    "add_dimension": "Home > Dimension > Smart Dimension / Distance Between / Angle Between",
+    "edit_dimension": "Select dimension > command bar / Properties",
+    "add_annotation": "Home > Annotation > Callout / Balloon / Leader / Text",
+    "add_center_lines": "Home > Annotation > Center Line / Center Mark / Bolt Hole Circle",
+    "place_block": "Library > Blocks: drag a block onto the sheet",
+    "draw_2d": "Sketching > Line / Rectangle / Circle / Fill",
+    "edit_sheets": "Sheet tabs: Insert / Rename / Delete / Reorder; Sheet Setup",
+    "set_table_cells": "Table: edit cells (Table Properties)",
+    "set_drawing_properties": "File > Info > Properties",
+    "capture_drawing": "File > Save As > Save As Image",
+    "move_drawing_items": "Select + drag (Home > Draw > Move)",
+    "delete_drawing_items": "Select + Delete",
+    # Files, variables & permission
+    "allow_editing": "- (server permission; Teamcenter check-out stays yours)",
+    "close_scratch": "File > Close",
+    "save_scratch": "File > Save",
+    "export": "File > Save As (STEP, Parasolid, PDF, ...)",
+    "set_file_property": "File > Info > Properties > Custom",
+    "set_variable": "Tools > Variables: edit Value / Formula",
+    # Bodies
+    "new_part": "File > New > Part template",
+    "add_body": "PathFinder > Design Bodies > Add Body",
+    "add_panel": "Sketch Rectangle + Extrude (Home > Solids)",
+    "add_panels": "Add Body + Rectangle + Extrude, repeated",
+    "add_hollow_profile": "Two rectangles + Extrude (hollow tube)",
+    "check_design": "Inspect > Measure + interference check",
+    "delete_body": "PathFinder > Design Body > Delete",
+    "edit_body": "Steering Wheel / live 3D dimension edit",
+    "list_bodies": "PathFinder > Design Bodies",
+    "measure_bodies": "Inspect > Range Box / Measure Distance",
+    "mirror_body": "Home > Pattern > Mirror (body)",
+    "move_faces": "Steering Wheel (select faces, drag or type)",
+    "pattern_body": "Home > Pattern > Rectangular Pattern (body)",
+    "rename_body": "PathFinder > Design Body > Rename",
+    "replace_face": "Surfacing > Replace Face",
+    "set_length": "Click the live 3D dimension and type a value",
+    "stretch": "Box-select end faces + Steering Wheel drag",
+    "union": "Home > Solids > Boolean > Union",
+    # Shape builders
+    "add_rod": "Sketch Circle + Extrude (or Sweep along a line)",
+    "profile_body": "Sketch Lines + Fillets + Extrude",
+    "profile_loft": "Profiles on planes + Loft",
+    "sketch_profile": "Sketching > Line + Fillet",
+    # Sketches & solid features
+    "add_plane": "Home > Planes > Coincident / Angled Plane",
+    "extrude": "Home > Solids > Extrude",
+    "loft": "Home > Solids > Loft",
+    "revolve": "Home > Solids > Revolve",
+    "sketch_circle": "Sketching > Circle by Center",
+    "sketch_from_points": "Sketching > Line (closed)",
+    "sketch_rectangle": "Sketching > Rectangle by 2 Points",
+    "sweep": "Home > Solids > Sweep",
+    # Finishing
+    "add_chamfer": "Home > Solids > Chamfer (equal / unequal setbacks)",
+    "add_round": "Home > Solids > Round",
+    "thin_wall": "Home > Solids > Thin Wall",
+    # Holes & feature patterns
+    "add_hole_feature": "Home > Solids > Hole",
+    "add_holes": "Sketch Circles + Extrude cut",
+    "list_hole_settings": "Hole Options > saved settings list",
+    "save_hole_setting": "Hole Options > Save settings (server's own file)",
+    "pattern_features": "Home > Pattern > Rectangular / Circular Pattern",
+    # Subdivision
+    "subd_start": "Surfacing > Subdivision (start with a box cage)",
+    "subd_loop_cut": "Subdivision > Insert Loop",
+    "subd_move": "Subdivision > Steering Wheel move on the cage",
+    "subd_crease": "Subdivision > Crease / edge weight",
+    "subd_finish": "Subdivision > Finish (Close)",
+    "soft_block": "Subdivision start + crease + finish in one",
+    # Surfacing
+    "curve_3d": "Surfacing > Keypoint Curve",
+    "cross_curve": "Surfacing > Cross Curve",
+    "surface_patch": "Surfacing > Bounded / BlueSurf",
+    "extrude_surface": "Surfacing > Extruded (surface)",
+    "skin_surface": "Surfacing > BlueSurf",
+    "surfaces_to_solid": "Surfacing > Stitched Surface (create solid)",
+    "cut_with_surface": "Surfacing > Split / Trim with a surface",
+    "list_surfaces": "PathFinder > Constructions",
+    # Batch, support
+    "build_steps": "- (many commands in a row)",
+    "report_issue": "- (server only)",
+}
+
 # ---- plain texts: what it does | when to use it / tips | what you get back | you could say | Claude calls --------
 T: dict[str, tuple[str, str, str, str, str]] = {
     "report_issue": (
@@ -1365,10 +1480,10 @@ def main(out: Path) -> None:
 
     # Tools
     ws = wb.create_sheet("Tools")
-    cols = ["#", "Area", "Tool", "What it changes", "Works where", "What it does (plain words)",
+    cols = ["#", "Area", "Tool", "Solid Edge command (closest)", "What it changes", "Works where", "What it does (plain words)",
             "When to use it / tips", "What you get back", "You could say", "Claude calls (example)",
             "Parameters (name: type = default)", "Full description from the server"]
-    header(ws, 1, cols, [5, 20, 22, 16, 26, 60, 50, 40, 38, 60, 48, 90])
+    header(ws, 1, cols, [5, 20, 22, 42, 16, 26, 60, 50, 40, 38, 60, 48, 90])
     for i, t in enumerate(tools, start=1):
         row = i + 1
         name = t["name"]
@@ -1386,16 +1501,17 @@ def main(out: Path) -> None:
         cell(ws, row, 1, i, fill=fill)
         cell(ws, row, 2, AREA_NAME.get(t["_module"], t["_module"]), fill=fill)
         cell(ws, row, 3, name, Font(name="Consolas", size=10, bold=True), fill)
-        cell(ws, row, 4, kind, fill=PatternFill("solid", start_color=KIND_FILL[kind]))
-        cell(ws, row, 5, where, fill=fill)
-        cell(ws, row, 6, plain, fill=fill)
-        cell(ws, row, 7, when, fill=fill)
-        cell(ws, row, 8, returns, fill=fill)
-        cell(ws, row, 9, say, fill=fill)
-        cell(ws, row, 10, call, MONO, fill)
-        cell(ws, row, 11, "\n".join(params) if params else "(none)", MONO, fill)
-        cell(ws, row, 12, " ".join(t["description"].split()), Font(name=FONT, size=9), fill)
-    ws.freeze_panes = "D2"
+        cell(ws, row, 4, SE_CMD.get(name, "(not mapped yet)"), fill=fill)
+        cell(ws, row, 5, kind, fill=PatternFill("solid", start_color=KIND_FILL[kind]))
+        cell(ws, row, 6, where, fill=fill)
+        cell(ws, row, 7, plain, fill=fill)
+        cell(ws, row, 8, when, fill=fill)
+        cell(ws, row, 9, returns, fill=fill)
+        cell(ws, row, 10, say, fill=fill)
+        cell(ws, row, 11, call, MONO, fill)
+        cell(ws, row, 12, "\n".join(params) if params else "(none)", MONO, fill)
+        cell(ws, row, 13, " ".join(t["description"].split()), Font(name=FONT, size=9), fill)
+    ws.freeze_panes = "E2"
     ws.auto_filter.ref = f"A1:{get_column_letter(len(cols))}{len(tools) + 1}"
 
     # Parameters
