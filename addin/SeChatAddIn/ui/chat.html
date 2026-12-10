@@ -172,6 +172,8 @@ textarea::placeholder { color: var(--faint); }
 .signin .out { text-align: left; font: 11px/1.45 var(--mono); color: var(--muted); background: var(--soft); border-radius: 8px;
                padding: 7px 9px; max-height: 140px; overflow: auto; overflow-wrap: anywhere; }
 .signin .out a { color: var(--link); cursor: pointer; }
+.signin ol.steps { text-align: left; margin: 10px 0 6px; padding-left: 20px; line-height: 1.5; }
+.signin ol.steps li { margin: 4px 0; }
 .signin .code { display: flex; gap: 6px; }
 .signin .code input { flex: 1; min-width: 0; border: 1px solid var(--line2); border-radius: 7px; padding: 5px 8px; }
 .signin .fine { font-size: 11px; color: var(--faint); }
@@ -219,15 +221,18 @@ textarea::placeholder { color: var(--faint); }
   <div id="siChoose" class="alt" hidden>
     <p>Use your own Claude account. Your browser opens to sign in, then come back here.</p>
     <button class="btn pri wide" data-login="claudeai">Sign in with Claude</button>
-    <button class="btn wide" data-login="sso">Single sign-on (SSO)</button>
+    <button class="btn wide" data-login="sso">Company single sign-on (SSO)</button>
     <button class="link" data-login="console">Use an Anthropic Console account (API billing)</button>
     <p class="fine">This sign-in is for the panel only; VS Code's Claude keeps its own.</p>
   </div>
   <div id="siWorking" class="alt" hidden>
     <div class="spinner"></div>
-    <p>Finish signing in in your browser. This page continues by itself.</p>
+    <ol class="steps">
+      <li>Your browser opens the Claude sign-in page.<br><button id="siOpen" class="link" hidden>Didn't open? Open it again</button></li>
+      <li>Sign in and press <b>Authorize</b>.</li>
+      <li>The page shows a <b>code</b>: copy it, paste it below and press Send.</li>
+    </ol>
     <div id="siOut" class="out" hidden></div>
-    <p class="fine">If the browser shows a code, paste it here:</p>
     <div class="code"><input id="siCode" placeholder="Code from the browser" aria-label="Code from the browser"><button id="siCodeBtn" class="btn">Send</button></div>
     <button id="siCancel" class="link">Cancel</button>
   </div>
@@ -640,7 +645,7 @@ function showSignin(state) {
   $("siChecking").hidden = state !== "checking-first";
   $("siChoose").hidden = state !== "out";
   $("siWorking").hidden = state !== "working";
-  if (state === "working") { $("siOut").innerHTML = ""; $("siOut").hidden = true; $("siCode").value = ""; }
+  if (state === "working") { $("siOut").innerHTML = ""; $("siOut").hidden = true; $("siCode").value = ""; $("siOpen").hidden = true; signUrl = null; }
 }
 let firstCheck = true;
 function onAuth(m) {
@@ -654,8 +659,19 @@ function onAuth(m) {
 }
 for (const b of document.querySelectorAll("[data-login]")) b.onclick = () => post({ t: "login", mode: b.dataset.login });
 $("siCancel").onclick = () => post({ t: "logincancel" });
-$("siCodeBtn").onclick = () => { const v = $("siCode").value.trim(); if (v) { post({ t: "logincode", text: v }); $("siCode").value = ""; } };
+let signUrl = null;
+$("siOpen").onclick = () => { if (signUrl) post({ t: "openurl", url: signUrl }); };
+function sendCode() {
+  const v = $("siCode").value.trim(); if (!v) return;
+  post({ t: "logincode", text: v }); $("siCode").value = "";
+  authLine("Code sent - checking it...");
+}
+$("siCodeBtn").onclick = sendCode;
+$("siCode").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sendCode(); } });
 function authLine(t) {
+  const u = /(https?:\/\/[^\s<]+)/.exec(t);
+  if (u && !signUrl) { signUrl = u[1]; $("siOpen").hidden = false; }
+  if (/^(Opening browser|If the browser didn't open|Paste code here)/i.test(t)) return;   // the steps say it
   const o = $("siOut"); o.hidden = false;
   const d = el("div"); d.innerHTML = esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a data-url="$1">$1</a>');
   o.appendChild(d); o.scrollTop = o.scrollHeight;
