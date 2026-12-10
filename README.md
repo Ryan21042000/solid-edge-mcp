@@ -169,6 +169,10 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
 - **How it works:** it finds `claude.exe` (standalone Claude Code, or the VS Code extension's copy) and runs it
   headless with stream-json in the design workspace. That workspace's `.mcp.json` starts this server, and its
   `CLAUDE.md` and `.claude\skills` hold the user's rules and skills.
+- **Sign-in:** the panel has its OWN Claude sign-in (add-in 0.11.0): it runs `claude.exe` with `CLAUDE_CONFIG_DIR`
+  = `%LOCALAPPDATA%\SolidEdgeMCP\claude`, so signing in or out in the panel never touches VS Code's / the CLI's
+  Claude. On first use it copies the user-scope MCP servers and the workspace's chat history from `~\.claude`
+  (never the sign-in).
 - **Permissions:** the panel's Claude runs the solid-edge tools, file reads and searches, skills, and **all Bash /
   PowerShell commands** without asking (the skills' scripts render drawings and read dimensions; one Allow card per
   command was too many). File edits are accepted too (`acceptEdits`). Anything else shows an Allow / Deny card.

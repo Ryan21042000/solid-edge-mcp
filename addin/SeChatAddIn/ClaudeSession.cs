@@ -147,6 +147,70 @@ namespace SeChatAddIn
         private readonly StringBuilder _reply = new StringBuilder();
         private DateTime _turnStart;
 
+        // The panel's OWN Claude Code config folder (CLAUDE_CONFIG_DIR): its own sign-in, chat history and global
+        // config, separate from VS Code's / the CLI's %USERPROFILE%\.claude (user 2026-12-10: "allow user to login
+        // with their own account, no need to link with vscode"). The workspace's .mcp.json, CLAUDE.md and
+        // .claude\skills still load (headless -p runs project MCP servers without the approval prompt).
+        public static string ConfigDir => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SolidEdgeMCP", "claude");
+
+        /// Every claude.exe the panel starts goes through here: it gets the panel's own config folder.
+        private ProcessStartInfo ClaudePsi(string exe, string args)
+        {
+            EnsureConfigDir();
+            var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true };
+            psi.EnvironmentVariables["CLAUDE_CONFIG_DIR"] = ConfigDir;
+            return psi;
+        }
+
+        private static bool _configChecked;
+
+        /// First use: create the folder and copy, once, what the panel used from the shared config - the user-scope
+        /// MCP servers (~\.claude.json "mcpServers") and the workspace's chat history (so the Chats list still
+        /// opens old chats). Never copies the sign-in: the user signs in to the panel separately.
+        private void EnsureConfigDir()
+        {
+            if (_configChecked) return;
+            _configChecked = true;
+            try
+            {
+                var dir = ConfigDir;
+                var marker = Path.Combine(dir, ".panel_migrated");
+                if (File.Exists(marker)) return;
+                Directory.CreateDirectory(dir);
+                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                var newGlobal = Path.Combine(dir, ".claude.json");
+                var oldGlobal = Path.Combine(home, ".claude.json");
+                if (!File.Exists(newGlobal) && File.Exists(oldGlobal))
+                {
+                    var old = _json.DeserializeObject(File.ReadAllText(oldGlobal).TrimStart('\uFEFF')) as Dictionary<string, object>;
+                    if (old != null && old.TryGetValue("mcpServers", out var servers) && servers != null)
+                        File.WriteAllText(newGlobal, _json.Serialize(new Dictionary<string, object> { ["mcpServers"] = servers }),
+                                          new UTF8Encoding(false));
+                }
+                var slug = System.Text.RegularExpressions.Regex.Replace(WorkingDirectory, "[^A-Za-z0-9]", "-");
+                var oldProjects = Path.Combine(home, @".claude\projects");
+                if (Directory.Exists(oldProjects))
+                    foreach (var d in Directory.GetDirectories(oldProjects))
+                        if (string.Equals(Path.GetFileName(d), slug, StringComparison.OrdinalIgnoreCase))
+                            CopyTree(d, Path.Combine(dir, "projects", Path.GetFileName(d)));
+                File.WriteAllText(marker, DateTime.Now.ToString("s"));
+                Log.Write($"panel config folder ready: {dir}");
+            }
+            catch (Exception e) { Log.Error("EnsureConfigDir", e); }
+        }
+
+        private static void CopyTree(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (var f in Directory.GetFiles(from))
+            {
+                var t = Path.Combine(to, Path.GetFileName(f));
+                if (!File.Exists(t)) File.Copy(f, t);
+            }
+            foreach (var d in Directory.GetDirectories(from)) CopyTree(d, Path.Combine(to, Path.GetFileName(d)));
+        }
+
         public static string FindClaude()
         {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -486,11 +550,9 @@ namespace SeChatAddIn
             if (exe == null) return null;
             try
             {
-                var psi = new ProcessStartInfo(exe, "auth status --json")
-                {
-                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
-                    RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8
-                };
+                var psi = ClaudePsi(exe, "auth status --json");
+                psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
+                psi.StandardOutputEncoding = Encoding.UTF8;
                 using (var p = Process.Start(psi))
                 {
                     var text = p.StandardOutput.ReadToEnd();
@@ -508,12 +570,9 @@ namespace SeChatAddIn
             if (exe == null) { AuthOutput?.Invoke("claude.exe not found."); return; }
             try { if (_login != null && !_login.HasExited) _login.Kill(); } catch { }
             var flag = mode == "console" ? "--console" : mode == "sso" ? "--sso" : "--claudeai";
-            var psi = new ProcessStartInfo(exe, "auth login " + flag)
-            {
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
-                RedirectStandardOutput = true, RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
-            };
+            var psi = ClaudePsi(exe, "auth login " + flag);
+            psi.RedirectStandardInput = true; psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8; psi.StandardErrorEncoding = Encoding.UTF8;
             try
             {
                 Kill();   // a chat process signed in with the old login would keep failing
@@ -551,7 +610,7 @@ namespace SeChatAddIn
             try { if (_login != null && !_login.HasExited) _login.Kill(); } catch { }
         }
 
-        /// Sign out of Claude Code on this computer (VS Code's Claude too).
+        /// Sign out of the panel (its own config folder; VS Code's / the CLI's Claude stay signed in).
         public void Logout()
         {
             var exe = FindClaude();
@@ -559,8 +618,7 @@ namespace SeChatAddIn
             Kill();
             try
             {
-                using (var p = Process.Start(new ProcessStartInfo(exe, "auth logout")
-                       { UseShellExecute = false, CreateNoWindow = true }))
+                using (var p = Process.Start(ClaudePsi(exe, "auth logout")))
                     p.WaitForExit(15000);
                 Log.Write("auth logout");
             }
@@ -640,13 +698,10 @@ namespace SeChatAddIn
             if (ModelChoice != null) args.Append(" --model ").Append(ModelChoice);
             if (EffortChoice != null) args.Append(" --effort ").Append(EffortChoice);
             if (SessionId != null) args.Append(" --resume ").Append(SessionId);
-            var psi = new ProcessStartInfo(exe, args.ToString())
-            {
-                WorkingDirectory = WorkingDirectory,
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
-            };
+            var psi = ClaudePsi(exe, args.ToString());
+            psi.WorkingDirectory = WorkingDirectory;
+            psi.RedirectStandardInput = true; psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8; psi.StandardErrorEncoding = Encoding.UTF8;
             try
             {
                 _proc = Process.Start(psi);

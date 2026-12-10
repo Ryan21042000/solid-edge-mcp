@@ -221,7 +221,7 @@ textarea::placeholder { color: var(--faint); }
     <button class="btn pri wide" data-login="claudeai">Sign in with Claude</button>
     <button class="btn wide" data-login="sso">Single sign-on (SSO)</button>
     <button class="link" data-login="console">Use an Anthropic Console account (API billing)</button>
-    <p class="fine">Claude Code on this computer shares the sign-in, so VS Code's Claude uses it too.</p>
+    <p class="fine">This sign-in is for the panel only; VS Code's Claude keeps its own.</p>
   </div>
   <div id="siWorking" class="alt" hidden>
     <div class="spinner"></div>
@@ -599,7 +599,7 @@ function showAccount() {
   if (auth.state === "in") {
     pop.appendChild(el("div", "empty", esc([auth.plan && ("Plan: " + auth.plan), auth.org].filter(Boolean).join(" · ") || "Claude account")));
     pop.appendChild(el("div", "sep"));
-    const o = el("div", "it", "<span>Sign out</span><small>Also signs out Claude in VS Code on this computer</small>");
+    const o = el("div", "it", "<span>Sign out</span><small>Signs out this panel only</small>");
     o.onclick = () => { closePop(); post({ t: "logout" }); }; pop.appendChild(o);
   } else {
     const o = el("div", "it", "<span>Sign in</span>"); o.onclick = () => { closePop(); showSignin("out"); }; pop.appendChild(o);
