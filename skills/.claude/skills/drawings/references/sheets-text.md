@@ -22,6 +22,15 @@
   | COMPONENTS | "COMPONENTS CHART" | MODEL # / MODEL DESCRIPTION / MODEL SIZE | 3 |
   | REVISIONS (title block) | "REVISION CHART" | REV / REVISION DESCRIPTION / ENGINEER / DATE | 1 |
   Indexes can change in other drawings: pick by header + `on_sheet: true`, never by index alone.
+- **Revising a drawing = a new row in the REVISION CHART** (user 2026-12-11). Every revision adds ONE row at the
+  bottom (`set_table_cells(..., add_rows=1)`, then write that row); earlier rows are never changed.
+  | Column | What goes in |
+  |---|---|
+  | REV | the drawing's CURRENT revision. RELEASED file: the user revised it (in Teamcenter), so the rev number went up -> the new number. NOT released: the rev number stays -> the same number as the row above. Don't work it out from the table: take it from the title block REVISION field / the item revision, ask if unclear |
+  | REVISION DESCRIPTION | short, UPPER CASE, what changed (docs-review drafts it from a redline) |
+  | ENGINEER | the user's initials (ask once per chat if not known) |
+  | DATE | the date of this revision, M/D/YY (12/11/26) |
+  The server never revises in Teamcenter: a rev number only goes up because the user revised the released file.
 - **The second COMPONENTS CHART beside the sheet** (in the Additional Resources box, title "MODEL # - LEFT OR
   RIGHT UNIT", `on_sheet: false`, index 2) is the SUB-TABLE for a HANDED product (left and right versions). Fill
   it only when the product has left / right units and the user asks; otherwise leave it as it is.
