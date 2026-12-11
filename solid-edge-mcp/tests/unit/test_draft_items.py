@@ -222,3 +222,12 @@ def test_tables_report_sheet_and_whether_on_the_paper():
     t = I.tables_info(_TpTDoc([_TpTbl("beside", -0.1128, 0.262), _TpTbl("inside", 0.0994, 0.2731)]))
     assert [x["on_sheet"] for x in t] == [False, True]
     assert t[0]["sheet"] == "MAIN" and t[1]["origin_mm"] == [99.4, 273.1]
+
+
+def test_annotation_shows_linked_property_codes():
+    class B:
+        BalloonText, BalloonDisplayedText = "%{Document Number}-B", "--B"
+    class C:
+        BalloonText, BalloonDisplayedText = "ENTER SIZE", "ENTER SIZE"
+    assert I._annotation(B()) == {"text": "--B", "source_text": "%{Document Number}-B"}
+    assert I._annotation(C()) == {"text": "ENTER SIZE"}

@@ -298,6 +298,9 @@ eports`, never in dev docs: a panel chat had
   (test_tc_guard.py). Unit 290. LOADED (/mcp reconnect 2026-12-11); live_tc_open 5/5 on a part item (read-only, 28.6 s); drafts /
   assemblies untried.
   Teamcenter save / close: CANCELLED (user 2026-12-11).**
+  **0.19.1 / 0.20.0 2026-12-11 (drawing tables / stone page with the user): 100 tools = + edit_callout_text;
+  set_table_cells redraws (Table.Update) + \n -> \r\n; tables report sheet / origin_mm / on_sheet; annotations
+  source_text; G64. Unit 297. Live on the user's unsaved test draft (in-process). NOT YET LOADED.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

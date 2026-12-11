@@ -1128,3 +1128,10 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   0..sheet size = beside the paper: get_draft_info reports `on_sheet: false` (0.19.1).
 - Line break inside a cell: `"A\r\nB"` = two lines in one cell (like Alt+Enter in Solid Edge); a bare `"\n"` is
   dropped ("AB"). set_table_cells converts `\n` to `\r\n` (0.19.1).
+- Callout text in place: `Balloon.BalloonText = "..."` (the "Callout text" box) - same spot / style / leader,
+  shows at once (0.20.0 edit_callout_text). The read-back BalloonText keeps property codes
+  (`%{Document Number}-B`); BalloonDisplayedText is what shows ("--B" with an empty number).
+- `TextBox.Text = "..."` works (lines = "\r") but wipes the box's per-paragraph formatting: numbered list,
+  bold, color all go to the first character's format. `TextBox.Edit` (TextEdit: SetSelect(start, end, 0),
+  GetNumberList() -> (on, type, format, align), SetNumberList, Bold, Color, TextSize) could restore it - not
+  built (user: leave NOTES alone).

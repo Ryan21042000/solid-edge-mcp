@@ -21,7 +21,8 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 99
+    assert len(_tools()) == 100
+    assert "edit_callout_text" in _tools()
     assert "open_from_teamcenter" in _tools()
     assert {"new_drawing", "add_drawing_views", "set_view_bodies", "add_section_view", "add_detail_view", "add_component_views"} <= set(_tools())
 

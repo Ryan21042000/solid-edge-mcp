@@ -52,6 +52,15 @@ except the side COMPONENTS CHART for a handed (left / right) product, see refere
   company template's tables: references/sheets-text.md "Tables".
 - A position from `place_mm` / a move must stay within the sheet's `size_mm`; check the picture afterwards.
 
+## Sizes are written W X D X H (user 2026-12-11)
+Every size (components chart MODEL SIZE, title block OVERALL DIMENSIONS, stone size): numbers only, inches,
+width X depth X height, upper-case X, fractions with a space - `24 X 18 X 26`, `20 1/2 X 18 X 3/4`. No inch
+marks ("), no W / D / H / THK letters. (Dimensions in NOTES text follow the shop-drawing skill.)
+
+## Leave the NOTES box alone (user 2026-12-11)
+Never write into a sheet's NOTES text box (main sheet or stone page): the user pastes the notes (the shop-drawing
+skill writes them in the chat). Writing a text box also wipes its numbering / formatting.
+
 ## Naming things
 
 | Thing | How to name it |
@@ -103,7 +112,8 @@ A view box from get_draft_info (`box_mm` = x0, y0, x1, y1 on the sheet) is how t
 ## Not possible yet (say so, offer the workaround)
 
 - **Create a new table**: only existing tables (from the template) can be filled and get rows.
-- **Change the wording of an existing text or callout**: delete it and add it again (the id changes).
+- **Change the wording of an existing TEXT box**: delete it and add it again (the id changes). A CALLOUT's wording:
+  `edit_callout_text` (in place).
 - **Change the style of an existing dimension**: delete it and add it again with `style`.
 - **Dimension a detail view**: the tools' detail views draw the source's geometry and have no edges of their own
   (check with `get_draft_info(include=["edges"])`); dimension the feature in its source view instead.

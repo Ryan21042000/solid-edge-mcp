@@ -200,6 +200,7 @@ To let Claude edit one of your own files, Save As a copy into `C:\SE_MCP_Scratch
 | `set_view_bodies` | show / hide bodies of a multi-body part in ONE view (the part is not changed) |
 | `add_component_views` | new sheet with views of chosen bodies only (a component page), scaled to fit |
 | `add_drawing_view` / `edit_drawing_view` | one more view (part view any orientation, auxiliary from an edge, rectangular detail); change scale / shading / caption / lock / hidden edges, move to a sheet, delete |
+| `edit_callout_text` | change the wording of an existing callout / balloon in place (keeps linked properties) |
 | `add_dimension` / `edit_dimension` | distance / length / angle / radius / diameter on edges picked by body + side or model position; style, text scale, round-off, prefix / suffix / override, offset |
 | `add_annotation` / `add_center_lines` | text, callout, balloon, leader; center lines between edges, center marks |
 | `place_block` / `draw_2d` | blocks of the draft or a block library (.dft, only read); 2D lines / rects / circles / arcs with line style and fill, on the sheet or inside a view |

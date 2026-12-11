@@ -120,6 +120,16 @@ def _text_of(obj: Any) -> str | None:
     return None
 
 
+def _annotation(obj: Any) -> dict:
+    """Text shown; plus source_text when the text links properties (%{...} codes, e.g. "%{Document Number}-B"),
+    so an edit can keep the link."""
+    out: dict = {"text": _text_of(obj)}
+    raw = safe(lambda: obj.BalloonText)
+    if raw and "%{" in str(raw):
+        out["source_text"] = str(raw)
+    return out
+
+
 def _dim_text(d: Any) -> str | None:
     dd = safe(lambda: d.GetDisplayData())
     if dd is None:
@@ -163,7 +173,7 @@ def inventory(sheet: Any, kinds: tuple[str, ...] = KINDS, units_factor: float = 
             if kind == "dimension":
                 e.update(_dimension(obj, units_factor))
             elif kind in _ANNOTATIONS:
-                e["text"] = _text_of(obj)
+                e.update(_annotation(obj))
             elif kind == "block":
                 e.update(_block(obj))
             out.append(e)

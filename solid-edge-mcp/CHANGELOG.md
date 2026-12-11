@@ -2,6 +2,13 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.20.0 - 2026-12-11
+100 tools = + `edit_callout_text(draft, item, text, sheet, fingerprint, replace_links)`: change the wording of
+an existing callout / balloon in place (`Balloon.BalloonText`; same spot, style, leader). Text boxes refused:
+writing `TextBox.Text` drops their numbering / bold / color. A callout showing linked properties (`%{...}`
+codes) keeps them unless replace_links=true. get_draft_info annotations add `source_text` (the %{...} text
+behind the display). G64.
+
 ## 0.19.1 - 2026-12-11
 FIX set_table_cells: the cells held the new text but the sheet still drew the old table; it now calls
 `Table.Update()` after writing (live on an unsaved draft from the company template: material, components and

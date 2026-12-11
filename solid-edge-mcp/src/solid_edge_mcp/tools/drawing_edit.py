@@ -113,6 +113,25 @@ async def edit_dimension(draft: str, item: str, sheet: str | None = None, prefix
 
 
 @mcp.tool(annotations=WRITE)
+async def edit_callout_text(draft: str, item: str, text: str, sheet: str | None = None,
+                            fingerprint: str | None = None, replace_links: bool = False) -> dict:
+    """Change the wording of ONE existing callout or balloon in place (its "Callout text"; same spot, style and
+    leader): item = its id from get_draft_info(include=["annotations"]) ("callout:<n>"; pass its fingerprint),
+    sheet = its sheet (default the active one). A line break in text = a new line. Text boxes are refused (their
+    formatting would be lost). A callout showing a linked property ("%{Document Number}-B") keeps the link: the
+    new text must contain the same %{...} codes, else it is refused unless replace_links=true. Same permissions
+    as add_drawing_views; the draft is never saved."""
+    from ..se import draft_annot as da
+    args = {"document": draft, "item": item, "text": text, "sheet": sheet, "fingerprint": fingerprint,
+            "replace_links": replace_links}
+
+    def job(app: Any) -> dict:
+        return da.edit_callout_text(app, _draft_doc(app, draft, "edit_callout_text"), item, text, sheet,
+                                    fingerprint, replace_links)
+    return await _write(job, "edit_callout_text", args)
+
+
+@mcp.tool(annotations=WRITE)
 async def add_annotation(draft: str, kind: str, text: str | None = None, place_mm: list[float] | None = None,
                          view: str | None = None, edge: dict | None = None, sheet: str | None = None,
                          text_scale: float | None = None, style: str | None = None, units: str = "mm") -> dict:

@@ -3,12 +3,14 @@ view edges picked by body + side or model position (spec R3); center lines and c
 docs/draft_commands.md section 3. Runs on the COM worker thread; returns plain data."""
 from __future__ import annotations
 
+import re
 from contextlib import contextmanager
 from typing import Any, Iterator
 
 from ..core.safety import quiet_alerts
 from ..core.util import items, safe
 from . import draft_items as I
+from .draft_items import find_item, items_sheet, parse_id
 from .draft_edges import list_edges, pick_edge, report
 from .draft_views import find_view, model_to_sheet, unit_factor
 
@@ -165,3 +167,23 @@ def add_center_lines(app: Any, doc: Any, view: str, between: list[dict] | None =
                 created.append({**id_of(sh, "centermark", obj), "at_sheet_mm": [round(x, 2), round(y, 2)]})
             out["created"] = created
     return out
+
+
+def edit_callout_text(app: Any, doc: Any, item: str, text: str, sheet: str | None = None,
+                      fingerprint: str | None = None, replace_links: bool = False) -> dict:
+    """Change the wording of ONE existing callout / balloon in place (its "Callout text"): same spot, style and
+    leader. Text boxes are refused: writing their text drops their formatting (numbering, bold, color; live
+    2026-12-11, G64)."""
+    kind, _ = parse_id(item)
+    if kind not in ("callout", "balloon"):
+        raise ValueError(f"'{item}' is a {kind}: only a callout or balloon's text can be changed in place.")
+    b = find_item(items_sheet(doc, sheet), item, fingerprint)
+    before = safe(lambda: str(b.BalloonText))
+    links = re.findall(r"%\{[^}]*\}", before or "")
+    lost = [k for k in links if k not in str(text)]
+    if lost and not replace_links:
+        raise ValueError(f"'{item}' shows linked properties {lost} (its text is {before!r}): keep them in the new "
+                         "text (e.g. change only the part around them), or pass replace_links=true to replace "
+                         "them with plain text.")
+    b.BalloonText = str(text).replace("\r\n", "\n").replace("\n", "\r\n")
+    return {"item": item, "before": before, "text": safe(lambda: str(b.BalloonDisplayedText))}

@@ -19,7 +19,7 @@
   | Table on the sheet | Also called | Header | Index in the template |
   |---|---|---|---|
   | MATERIAL SPECIFICATIONS | "FINISH CHART" | MATERIAL / KH DESCRIPTION (rows VENEER, HPL, LPL, METAL, STONE, GLASS) | 4 |
-  | COMPONENTS | "COMPONENTS CHART" | MODEL # / MODEL DESCRIPTION / MODEL SIZE | 3 |
+  | COMPONENTS | "COMPONENTS CHART" | MODEL # / MODEL DESCRIPTION / MODEL SIZE (`24 X 18 X 26`) | 3 |
   | REVISIONS (title block) | "REVISION CHART" | REV / REVISION DESCRIPTION / ENGINEER / DATE | 1 |
   Indexes can change in other drawings: pick by header + `on_sheet: true`, never by index alone.
 - **Revising a drawing = a new row in the REVISION CHART** (user 2026-12-11). Every revision adds ONE row at the
@@ -40,6 +40,16 @@
 - Cells are narrow: long text wraps and the row grows taller. Keep cell text short (initials + date in the
   revision table).
 - A NEW table can't be made yet: use a table the template already has.
+
+## Title-block callouts (stone page and others)
+- Some title-block fields are CALLOUTS on the working sheet, not properties: on the STONE sheet `KH MODEL NUMBER`,
+  `OVERALL DIMENSIONS` ("ENTER SIZE") and `DESCRIPTION` ("ENTER DESCRIPTION"). Change them in place with
+  `edit_callout_text(draft, item="callout:<n>", text=..., sheet="STONE")` (ids from
+  get_draft_info include=["annotations"]).
+- `source_text` in the listing = the text behind the display. KH MODEL NUMBER is `%{Document Number}-B`: keep
+  the `%{Document Number}` link and change only the suffix (`%{Document Number}-A`); the tool refuses to drop a
+  link unless replace_links=true (only if the user asks).
+- Sizes: `36 X 22 X 3/4` (SKILL.md "Sizes").
 
 ## Title block and drawing properties
 - The title block shows the drawing's properties (`%{Property}` codes on the background sheet), so filling it =
