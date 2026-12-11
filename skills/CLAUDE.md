@@ -18,7 +18,6 @@ level up (`..\solid-edge-mcp`, developed from the `SE MCP` workspace); this work
   permission, what to do when a call is refused. Read only when a call fails or a tool is missing.
 - `.claude\commands\measure.md` - `/measure`.
 - `.claude\scripts\render_pages.py` - PDF pages -> PNG (+ crop), used by casegoods.
-- `.design_history\` - design learning log (NOT read during modeling).
 - Moved here from `C:\RYAN\Design Engineer` on 2026-12-10 (user). Design Engineer is shop drawings only now.
 
 ## Version control
@@ -28,7 +27,7 @@ confidential anymore). Drawings, PDFs, images and CAD files never go in (skills/
 ## Solid Edge 3D modeling
 Modeling sessions are run ENTIRELY by the design skills: `casegoods` (active), `seating` (active again 12/3/26,
 still learning) + `/measure`. Their process, standards and rules live in the skill files, not here.
-A modeling session reads only its skill + the drawing. Design history (not read during modeling): `.design_history\`.
+A modeling session reads only its skill + the drawing.
 - **Default part template = KH_Part** (user rule 12/1/26): every `new_part` uses KH_Part unless the user names
   another; never ask which template. In the user's open UNSAVED part, build there (no new_part).
 - **Default drawing template = KH_Draft** (user rule 12/8/26): every `new_drawing` uses KH_Draft
