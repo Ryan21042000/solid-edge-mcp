@@ -282,6 +282,11 @@ eports`, never in dev docs: a panel chat had
   WORKSPACE_GUIDE.md).** Panel 0.12.0: Account menu > Workspace > Change folder (panel_workspace.txt, copies the
   solid-edge .mcp.json entry, new chat; chats listed per workspace) + FIX reopened chats read the transcript from
   the panel's config folder. Built, NOT INSTALLED here (SE was open; register.ps1 / the exe after SE closes).
+  **2026-12-11 later: PRE-RELEASE v0.18.1 published** = server 0.18.1 (automatic problem log: every failed /
+  refused call -> `<data>\logs\problems.log`; report_issue appends there, no more reports\*.md) + panel 0.12.1
+  (report counts logged problems; sign-in page points free accounts to the desktop app) + installer option
+  "Use with the Claude desktop app" (setup.ps1 -Desktop / -RemoveDesktop; tested on throwaway config files only).
+  Unit 268. Not installed here yet (SE open).
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `skills\.design_history\solid_edge_design_log.md`. Here: build the tools those sessions ask for.
