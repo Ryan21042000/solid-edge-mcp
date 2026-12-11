@@ -35,5 +35,8 @@
 - Sign-in page: say that a paid plan or a Console account is needed, and point free users to the desktop app.
 
 ## State
+- 2026-12-11 (user: "imply 2 usages of the server"): BUILT the installer desktop option (setup.ps1 -Desktop /
+  -RemoveDesktop, .exe task `desktop`) and the sign-in page note; README / INSTALL "Two ways to use it".
+  NOT built: a panel menu "Open Claude desktop" (no API to drive the app; low value). Installer v0.18.1.
 - Panel 0.11.1 built + committed, NOT INSTALLED (Solid Edge was open); installed one = 0.11.0.
 - Installer exe `dist\SolidEdgeMCP-Setup-0.18.0.exe` was built with panel 0.11.0: rebuild after installing 0.11.1.

@@ -1,7 +1,8 @@
 # Organizing your design workspace
 
 How to set up the folder you design in with Claude, so that every chat knows your rules, finds the right recipe
-for the job, and stays fast. Everything here is plain text files that you write and own. The Solid Edge server
+for the job, and stays fast. The workspace is read by **Claude Code** (the chat panel inside Solid Edge, VS Code,
+the CLI); the Claude desktop app uses the same Solid Edge tools but not these files. Everything here is plain text files that you write and own. The Solid Edge server
 itself stays generic: it brings the tools, and your workspace brings your knowledge.
 
 ---

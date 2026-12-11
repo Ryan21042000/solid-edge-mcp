@@ -36,7 +36,8 @@ UninstallDisplayName=Solid Edge MCP {#AppVersion}
 CloseApplications=yes
 
 [Tasks]
-Name: "chatpanel"; Description: "Install the chat panel inside Solid Edge (close Solid Edge first)"; Flags: unchecked
+Name: "chatpanel"; Description: "Install the chat panel inside Solid Edge (Claude Code; needs a paid Claude plan; close Solid Edge first)"; Flags: unchecked
+Name: "desktop"; Description: "Use with the Claude desktop app (any Claude account, free ones too; restart the app afterwards)"; Flags: unchecked
 
 [InstallDelete]
 ; an update gets a clean private Python (no files left from the old version's packages)
@@ -62,6 +63,8 @@ Source: "..\WORKSPACE_GUIDE.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\addin\unregister.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterChatPanel"; Tasks: chatpanel
+; only the solid-edge entry leaves the desktop app's settings (other servers and settings stay)
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\installer\setup.ps1"" -RemoveDesktop"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterDesktop"; Tasks: desktop
 
 [UninstallDelete]
 ; everything setup.ps1 made inside the program folder (venv, .mcp.json, log, caches)
@@ -154,6 +157,7 @@ begin
   Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\setup.ps1') + '"' +
             ' -Workspace "' + WorkspacePage.Values[0] + '" -LogFile "' + LogFile + '"';
   if WizardIsTaskSelected('chatpanel') then Params := Params + ' -AddIn';
+  if WizardIsTaskSelected('desktop') then Params := Params + ' -Desktop';
   WizardForm.StatusLabel.Caption := 'Checking the server and registering it with Claude...';
   WizardForm.ProgressGauge.Style := npbstMarquee;
   try

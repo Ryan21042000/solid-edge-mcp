@@ -24,7 +24,8 @@ access and no copy of the project. You still need Solid Edge, a Claude account a
 2. **Install folder:** keep the default, `%LOCALAPPDATA%\Programs\Solid Edge MCP`.
 3. **Design workspace:** the folder you work in with Claude (step 2 explains it). Click **Browse** to pick it,
    or keep the default, `Documents\Solid Edge Claude`.
-4. **Chat panel:** tick it to get Claude inside Solid Edge (close Solid Edge first; setup checks).
+4. **Options:** **Chat panel** = Claude inside Solid Edge (Claude Code, paid plan; close Solid Edge first, setup
+   checks). **Use with the Claude desktop app** = adds the server to the desktop app (any account, free ones too).
 5. **Install.** It copies the files, checks that the server starts and registers it in the workspace: about 15
    seconds. The last page says what to do next.
 
@@ -82,7 +83,10 @@ Check each item. "How to check" commands go in a **new** PowerShell window (Star
 | 9 | **WebView2 runtime** | Only the chat panel | Already part of Windows 11 and of Microsoft Edge | developer.microsoft.com/microsoft-edge/webview2 (Evergreen) |
 | 10 | Internet access to **pypi.org**, **files.pythonhosted.org** and (if Python is missing) **python.org** | Only `Install.cmd` (installs Python and its packages; the `.exe` needs none) | Step 3 tells you | A corporate SSL-inspecting proxy is fine: the setup uses the Windows certificate store |
 
-> The Claude desktop app can be used instead of Claude Code (step 4C), but the chat panel always needs Claude Code.
+> **Two ways to use it.** **Claude Code** (VS Code, the CLI or the chat panel inside Solid Edge) needs a paid
+> Claude plan or an Anthropic Console account, and uses your workspace's rules and skills. The **Claude desktop
+> app** works with any Claude account, free ones too, in its own window beside Solid Edge (step 4C). Both can be
+> set up on the same PC; the chat panel always needs Claude Code.
 
 ---
 
@@ -197,16 +201,26 @@ claude
 ```
 Approve the `solid-edge` server when asked (or `/mcp`).
 
-### 4C. Claude desktop app (instead of Claude Code)
+### 4C. Claude desktop app (any Claude account, free ones too)
 
-Add this to `%APPDATA%\Claude\claude_desktop_config.json` (create the file if it doesn't exist; keep other
-entries in `mcpServers`), with your project path and the backslashes doubled:
+**With the installer:** tick **Use with the Claude desktop app** (the `.exe`), or answer **y** to the desktop
+question (`Install.cmd`; scripted: `-Desktop`). It adds the `solid-edge` server to the app's settings
+(`%APPDATA%\Claude\claude_desktop_config.json`, and the Microsoft Store build's copy), keeps every other server
+and setting, and writes a `.bak` first. Uninstalling takes only that entry out. Then quit the app from the system
+tray (closing the window is not enough) and start it again.
+
+The desktop app doesn't read the workspace's `CLAUDE.md` or `.claude\skills`; chat in its window beside Solid
+Edge.
+
+**By hand** instead: add this to `%APPDATA%\Claude\claude_desktop_config.json` (create the file if it doesn't
+exist; keep other entries in `mcpServers`), with your project path and the backslashes doubled (installed with
+the `.exe`: `%LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe`):
 ```json
 {
   "mcpServers": {
     "solid-edge": {
       "command": "C:\\Tools\\solid-edge-mcp\\solid-edge-mcp\\.venv\\Scripts\\python.exe",
-      "args": ["-m", "solid_edge_mcp"]
+      "args": ["-s", "-m", "solid_edge_mcp"]
     }
   }
 }

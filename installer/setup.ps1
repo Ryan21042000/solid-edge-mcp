@@ -13,6 +13,11 @@
   4. Registers the server with Claude Code: writes or merges .mcp.json in this repo and in -Workspace.
   5. -AddIn: builds the chat panel add-in (.NET SDK) and registers it for this user only (no admin rights).
      Solid Edge must be closed for this step.
+  6. -Desktop: adds the server to the Claude desktop app's settings (claude_desktop_config.json; other servers
+     kept, a backup written first). -RemoveDesktop (uninstall) takes only that entry out again.
+  Two ways to use the server: Claude Code (VS Code, the CLI, or the chat panel inside Solid Edge; needs a paid
+  Claude plan or an API account; uses the workspace's rules and skills) or the Claude desktop app (any Claude
+  account, a free one too; chat in its own window beside Solid Edge).
   Safe to run again: it reuses the venv and only adds / updates the "solid-edge" entry in .mcp.json files.
 
 .PARAMETER Workspace
@@ -28,6 +33,8 @@ param(
     [string]$Workspace = "",
     [switch]$AddIn,
     [switch]$SkipTests,
+    [switch]$Desktop,         # also register with the Claude desktop app
+    [switch]$RemoveDesktop,   # uninstall: remove only the solid-edge entry from the desktop app's settings
     [switch]$Ask,   # Install.cmd double-clicked: ask for the workspace and the chat panel
     [string]$LogFile = ""   # the .exe installer: keep a transcript, to show the reason if setup stops
 )
@@ -142,6 +149,52 @@ f.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
     Write-Host "  $file"
 }
 
+function Get-DesktopConfigs {
+    # The desktop app's settings file: %APPDATA%\Claude for the classic installer; the Microsoft Store (MSIX) build
+    # keeps its own copy under its package folder. Every one that exists (or the classic path) is updated.
+    $files = @(Join-Path $env:APPDATA "Claude\claude_desktop_config.json")
+    foreach ($pkg in Get-ChildItem (Join-Path $env:LOCALAPPDATA "Packages") -Filter "Claude_*" -Directory -ErrorAction SilentlyContinue) {
+        $dir = Join-Path $pkg.FullName "LocalCache\Roaming\Claude"
+        if (Test-Path $dir) { $files += Join-Path $dir "claude_desktop_config.json" }
+    }
+    return $files
+}
+
+function Set-DesktopConfig([switch]$Remove) {
+    # Add (or remove) the "solid-edge" server in the desktop app's settings, keeping everything else in the file;
+    # a .bak copy is written before the first change. Python writes the JSON (as in Set-McpJson).
+    $merge = Join-Path $env:TEMP "se_mcp_merge_desktop.py"
+    @'
+import json, pathlib, shutil, sys
+f, exe, remove = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3] == "1"
+if remove and not f.exists():
+    sys.exit(0)
+cfg = json.loads(f.read_text(encoding="utf-8-sig")) if f.exists() and f.read_text(encoding="utf-8-sig").strip() else {}
+servers = cfg.setdefault("mcpServers", {})
+if remove:
+    if "solid-edge" not in servers:
+        sys.exit(0)
+    del servers["solid-edge"]
+else:
+    servers["solid-edge"] = {"command": exe, "args": ["-s", "-m", "solid_edge_mcp"]}
+if f.exists() and not f.with_suffix(".json.bak").exists():
+    shutil.copy2(f, f.with_suffix(".json.bak"))
+f.parent.mkdir(parents=True, exist_ok=True)
+f.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+'@ | Set-Content -Encoding ascii $merge
+    foreach ($file in Get-DesktopConfigs) {
+        & $venvPy $merge $file $venvPy $(if ($Remove) { "1" } else { "0" })
+        if ($LASTEXITCODE -ne 0) {
+            if ($Remove) { Write-Warning "Could not update $file" } else { Stop-Setup "Could not update $file (is it valid JSON? fix or delete it)." }
+        } else { Write-Host "  $file" }
+    }
+}
+
+if ($RemoveDesktop) {   # uninstall step: nothing else
+    Set-DesktopConfig -Remove
+    exit 0
+}
+
 # ---- 0. questions (double-click) -------------------------------------------------------------------------------
 if ($Ask) {
     Write-Host "Solid Edge MCP server - setup" -ForegroundColor Cyan
@@ -161,6 +214,9 @@ if ($Ask) {
     Write-Host ""
     Write-Host "Chat panel inside Solid Edge (optional; needs the .NET SDK and Solid Edge closed)."
     $AddIn = (Read-Host "  Install the chat panel? [y/N]").Trim() -match '^(y|yes)$'
+    Write-Host ""
+    Write-Host "Claude desktop app (optional; works with a free Claude account, chat in its own window)."
+    $Desktop = (Read-Host "  Use the server in the Claude desktop app too? [y/N]").Trim() -match '^(y|yes)$'
 }
 
 # ---- 1. prerequisites ------------------------------------------------------------------------------------------
@@ -259,11 +315,18 @@ if ($AddIn) {
     }
 }
 
+# ---- 6. Claude desktop app -------------------------------------------------------------------------------------
+if ($Desktop) {
+    Write-Step "Registering the server with the Claude desktop app"
+    Set-DesktopConfig
+}
+
 # ---- done ------------------------------------------------------------------------------------------------------
 Write-Step "Done. Next:"
 Write-Host "  - Start Solid Edge (the server attaches to the running session; it never starts Solid Edge)."
 Write-Host "  - Claude Code: open $(if ($Workspace) { $Workspace } else { $root }) and approve the 'solid-edge' server when asked (or run /mcp)."
-Write-Host "  - Claude desktop app: add the same 'solid-edge' entry to %APPDATA%\Claude\claude_desktop_config.json, then quit and restart it."
+if ($Desktop) { Write-Host "  - Claude desktop app: quit it from the tray icon and start it again; 'solid-edge' is then in its tools." }
+else { Write-Host "  - Claude desktop app (free accounts too): run this setup again with the desktop option, then restart the app." }
 if ($AddIn) { Write-Host "  - Chat panel: start Solid Edge, sign in with your Claude login in the panel, ask 'What Solid Edge session is open?'." }
 if ($LogFile) { Stop-Transcript | Out-Null }
 exit 0

@@ -7,13 +7,26 @@ stretch, mirror, pattern, union ...). It never saves and never writes to Teamcen
 
 Two parts:
 
-- **`solid-edge-mcp/`**: the MCP server (Python). 76 tools that drive Solid Edge through its COM automation API.
+- **`solid-edge-mcp/`**: the MCP server (Python). 98 tools that drive Solid Edge through its COM automation API.
   Works with any MCP client: Claude Code, the Claude desktop app, or the chat panel below.
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: under construction.** Version 0.11.1, used day to day by one designer since November 2026. Not
-> packaged (no installer), not reviewed by IT yet. See [Status and known limits](#status-and-known-limits).
+> **Status: under construction.** Server 0.18.1, chat panel 0.12.1, used day to day by one designer since
+> November 2026. Installer `.exe` on the GitHub releases page (pre-releases); not reviewed by IT yet. See
+> [Status and known limits](#status-and-known-limits).
+
+## Two ways to use it
+
+| | **Claude Code** (VS Code, the CLI, or the chat panel inside Solid Edge) | **Claude desktop app** |
+|---|---|---|
+| Claude account | Paid plan (Pro, Max, Team, Enterprise) or an Anthropic Console account (API billing) | Any, **free accounts too** (free usage limits run out fast on long modeling work) |
+| Where you chat | Docked in Solid Edge (chat panel) or in VS Code | The desktop app's own window, beside Solid Edge |
+| Your rules and skills (`CLAUDE.md`, `.claude\skills`) | Used | Not read from the workspace |
+| Attach PDFs / images, current-document context, Report a problem | In the chat panel | PDFs and images in the app; no Solid Edge context or report button |
+| Set up by the installer | Workspace `.mcp.json` (+ the chat panel option) | Option **"Use with the Claude desktop app"** |
+
+Both use the same server, tools and safety rules, and can be set up on the same PC.
 
 ---
 
@@ -35,7 +48,7 @@ Two parts:
 |---|---|
 | Everything | Windows 10 / 11, **Solid Edge 2025 or 2026** (found automatically; tested on 2026 build 226.00.07.004, 2025 not yet) |
 | The server | **Python 3.11+**: installed by `Install.cmd` for the current user if missing. Packages: `mcp>=2.3`, `pywin32>=306` (installed by `Install.cmd`) |
-| Using it | A **Claude account** per user, and one client: **Claude Code** (CLI or VS Code extension) or the Claude desktop app |
+| Using it | A **Claude account** per user, and one client: **Claude Code** (CLI, VS Code extension or the chat panel; paid plan or API account) or the **Claude desktop app** (any account) |
 | The chat panel | A **.NET SDK** (any current one, to build; the add-in targets .NET Framework 4.8), the WebView2 runtime (part of Windows 11 / Edge), Claude Code installed and signed in |
 
 No admin rights are needed for this project: everything installs per user. Some prerequisites may need them
@@ -53,9 +66,11 @@ the prebuilt chat panel, and lists itself in Settings > Apps.
 
 1. Get the project folder (`git clone <this repo> "C:\Tools\solid-edge-mcp"`, or download and unzip it).
 2. **Double-click `Install.cmd`** in it. Pick your design workspace in the folder picker, answer whether to install
-   the chat panel (close Solid Edge first if yes), and wait for **Setup finished**.
+   the chat panel (close Solid Edge first if yes) and whether to use the Claude desktop app, and wait for
+   **Setup finished**.
 
-No questions (IT, scripted installs): `Install.cmd -Workspace "D:\Design Work" -AddIn`.
+No questions (IT, scripted installs): `Install.cmd -Workspace "D:\Design Work" -AddIn -Desktop`. The `.exe`:
+`/VERYSILENT /WORKSPACE="D:\Design Work" /TASKS=chatpanel,desktop`.
 
 `Install.cmd` does the following, and is safe to run again (that is also how you update):
 1. Finds Python 3.11+; if missing, installs Python 3.11.9 for this user, silently (official python.org installer,
@@ -65,17 +80,21 @@ No questions (IT, scripted installs): `Install.cmd -Workspace "D:\Design Work" -
 3. Runs the unit tests.
 4. Writes or merges `.mcp.json` (the Claude Code registration) in the repo and in the workspace.
 5. If you chose the chat panel, builds it and registers it for the current user.
+6. If you chose the desktop app, adds the `solid-edge` server to its settings
+   (`%APPDATA%\Claude\claude_desktop_config.json`, and the Microsoft Store build's copy; other servers kept, a
+   `.bak` written first). Uninstalling takes only that entry out again.
 
 Then:
 1. **Start Solid Edge.** The server attaches to the running session; it never starts Solid Edge.
 2. **Claude Code:** open the workspace folder and approve the `solid-edge` server when asked (or run `/mcp`).
    Try: *"What Solid Edge session is open?"*
-3. **Claude desktop app** (instead of Claude Code): add the same entry to
-   `%APPDATA%\Claude\claude_desktop_config.json`, then quit the app from the tray and start it again:
+3. **Claude desktop app:** quit it from the tray icon and start it again (the installer option added the server).
+   Ask *"What Solid Edge session is open?"* in a new chat. By hand instead: add this entry to
+   `%APPDATA%\Claude\claude_desktop_config.json`:
    ```json
    { "mcpServers": { "solid-edge": {
        "command": "C:\\Tools\\solid-edge-mcp\\solid-edge-mcp\\.venv\\Scripts\\python.exe",
-       "args": ["-m", "solid_edge_mcp"] } } }
+       "args": ["-s", "-m", "solid_edge_mcp"] } } }
    ```
 4. **Chat panel:** start Solid Edge. The panel docks on the side (Add-In Manager lists it). Sign in once with
    the Claude login, then ask *"What Solid Edge session is open?"*

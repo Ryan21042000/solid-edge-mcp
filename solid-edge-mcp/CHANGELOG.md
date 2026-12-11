@@ -2,6 +2,15 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## Installer v0.18.1 - 2026-12-11
+Server 0.18.1 (below) + chat panel 0.12.1. Two ways to use the server (user, plan of 2026-12-10):
+- Installer option **"Use with the Claude desktop app"** (`.exe` task `desktop`, `Install.cmd` question,
+  `setup.ps1 -Desktop`): adds the solid-edge server to `%APPDATA%\Claude\claude_desktop_config.json` and the
+  Microsoft Store build's copy; other servers / settings kept, `.bak` written first. Uninstall
+  (`setup.ps1 -RemoveDesktop`) removes only that entry.
+- Panel sign-in page: Claude Code needs a paid plan or a Console account; free accounts -> the desktop app.
+- README / INSTALL: "Two ways to use it" (Claude Code incl. the chat panel vs the Claude desktop app).
+
 ## 0.18.1 - 2026-12-11
 Problem log (user: "let Claude log every problem during a session automatically; the report button just packs
 the log"):
