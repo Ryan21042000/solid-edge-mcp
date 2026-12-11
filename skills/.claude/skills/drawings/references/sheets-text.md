@@ -15,6 +15,16 @@
 - `set_table_cells(draft, table=<index or name>, cells=[{"row": 1, "col": 2, "value": "..."}], add_rows=0)`:
   1-based, row 1 = first row under the header. `add_rows` adds rows at the end first. Cells outside the table
   are refused with its size. All or nothing. The table redraws right away (server 0.19.1).
+- **The company template's tables** (user 2026-12-11; the user's names in quotes):
+  | Table on the sheet | Also called | Header | Index in the template |
+  |---|---|---|---|
+  | MATERIAL SPECIFICATIONS | "FINISH CHART" | MATERIAL / KH DESCRIPTION (rows VENEER, HPL, LPL, METAL, STONE, GLASS) | 4 |
+  | COMPONENTS | "COMPONENTS CHART" | MODEL # / MODEL DESCRIPTION / MODEL SIZE | 3 |
+  | REVISIONS (title block) | "REVISION CHART" | REV / REVISION DESCRIPTION / ENGINEER / DATE | 1 |
+  Indexes can change in other drawings: pick by header + `on_sheet: true`, never by index alone.
+- **The second COMPONENTS CHART beside the sheet** (in the Additional Resources box, title "MODEL # - LEFT OR
+  RIGHT UNIT", `on_sheet: false`, index 2) is the SUB-TABLE for a HANDED product (left and right versions). Fill
+  it only when the product has left / right units and the user asks; otherwise leave it as it is.
 - Cells are narrow: long text wraps and the row grows taller. Keep cell text short (initials + date in the
   revision table).
 - A NEW table can't be made yet: use a table the template already has.

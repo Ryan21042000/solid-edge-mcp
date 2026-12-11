@@ -47,8 +47,8 @@ default here.
 Everything goes INSIDE the sheet border: views, dimensions, notes, blocks, table text. The template keeps boxes
 BESIDE the paper (an "Additional Resources" box on the left with lookalike tables and view links, the
 "Checklist" box on the right): they are the designer's reference, never write, move or place anything there.
-- Tables: of two with the same header, fill the one with `on_sheet: true` in get_draft_info (in the company
-  template the on-sheet COMPONENTS table is table 3; table 2 is the side copy).
+- Tables: of two with the same header, fill the one with `on_sheet: true` in get_draft_info. Names and the
+  company template's tables: references/sheets-text.md "Tables".
 - A position from `place_mm` / a move must stay within the sheet's `size_mm`; check the picture afterwards.
 
 ## Naming things
