@@ -14,7 +14,7 @@ inside Solid Edge. Each step ends with a **Check** so you know it worked before 
 
 ## The installer: SolidEdgeMCP-Setup.exe
 
-One file, about 21 MB. It contains the server with its **own private Python** (nothing to install separately,
+One file, about 38 MB. It contains the server with its **own private Python** (nothing to install separately,
 nothing downloaded, works offline) and the prebuilt chat panel. The PC needs no Python, no .NET SDK, no internet
 access and no copy of the project. You still need Solid Edge, a Claude account and Claude Code (step 0, items 2,
 6 and 7).

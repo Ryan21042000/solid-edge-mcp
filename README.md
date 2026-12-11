@@ -39,7 +39,8 @@ Both use the same server, tools and safety rules, and can be set up on the same 
 | `installer/` | `setup.ps1` (what `Install.cmd` and the `.exe` run), `SolidEdgeMCP.iss` + `build_exe.ps1` (build the `.exe` installer) |
 | `solid-edge-mcp/` | The server: `src/solid_edge_mcp/`, unit + live tests, its own [README](solid-edge-mcp/README.md) (tool reference) and [CHANGELOG](solid-edge-mcp/CHANGELOG.md) |
 | `addin/` | The chat panel add-in: `SeChatAddIn/` (C# + `ui/chat.html`), `register.ps1` / `unregister.ps1` |
-| `dev/` | Development material, not needed to run anything: docs, API spikes, scripts (details below) |
+| `skills/` | **The design skills** (a design workspace of their own: `CLAUDE.md`, `.claude\skills`, connector notes; see [Rules and skills](#rules-and-skills-teaching-it)) |
+| `dev/` | Development material, not needed to run anything: docs and scripts (details below) |
 | `CLAUDE.md`, `dev/CLAUDE.md` | Working notes and rules for Claude Code when developing in this repo (written for the original laptop; adjust paths) |
 
 ## Requirements
@@ -224,20 +225,32 @@ in each user's **design workspace**:
 | **Skill** | A recipe for one kind of job (process, standards, small scripts); loaded when the job matches or by `/name` | `.claude\skills\<name>\SKILL.md` (+ files) |
 | **Server safety** | In the code, always on | `core/safety.py`, `core/environment.py` |
 
-No skills are included in this repo. The original designer's skills contain company standards and stay in their
-own workspace. How to organize a design workspace (layout, one skill per job, writing SKILL.md, keeping company
-data private): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
+The designer's own skills are in [`skills/`](skills/), a complete design workspace (open that folder in Claude
+Code for design work, or copy skills into the chat panel's workspace):
+
+| Skill | What it does |
+|---|---|
+| `casegoods` | Models case goods (dressers, nightstands, vanities, closets, panels) from drawings |
+| `edit-part` | Changes existing parts: resize, move faces, extend / trim, delete or combine bodies, place standard parts |
+| `drawings` | Makes and edits Solid Edge drawings: views, sections, details, dimensions, notes, title block |
+| `drawing-check` | Checks a finished drawing against the redline, the spec and the company checklist; reports in the chat |
+| `docs-review` | Reads a spec or a redlined drawing and lists what to change, one item at a time |
+| `shop-drawing` | Writes copy-ready drawing notes and power strip notes from the standard note library |
+| `seating` (in `skills-off`) | Seating / upholstery modeling; under construction, switched off |
+
+Their standards are this company's: adapt them to yours. How to organize a design workspace (layout, one skill per
+job, writing SKILL.md): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 
 ## Development
 
-- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 71 tests; run them after
+- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 268 tests; run them after
   every change.
 - **Building the installer:** `powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1` (needs Inno Setup
   6 or 7, the .NET SDK and the project venv). It runs the unit tests, then builds the private Python in
   `build\bundle\python`: the python.org 3.11.9 embeddable zip (downloaded once into `installer\`, `python.exe` /
   `python311.dll` signatures checked), its `python311._pth` set to load `Lib\site-packages`, and the server + `mcp`
   + `pywin32` installed there by the venv's pip (`--target`, same 3.11 ABI). It then self-checks the server with
-  that Python alone, builds the chat panel and writes `dist\SolidEdgeMCP-Setup-<version>.exe` (about 21 MB;
+  that Python alone, builds the chat panel and writes `dist\SolidEdgeMCP-Setup-<version>.exe` (about 38 MB;
   `build\` and `dist\` are not in git). The version comes from `solid-edge-mcp\pyproject.toml`. The installed
   server runs as `python.exe -s -m solid_edge_mcp` (`-s`: ignore the user's own per-user Python packages).
 - **Live tests** (Solid Edge running): `.venv\Scripts\python.exe tests\live\live_<area>.py`. Each one creates its
@@ -249,7 +262,7 @@ data private): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
     auto-zoom check.
 - **Adding a tool:**
   1. Write the Solid Edge code in `se/<module>.py`. It runs on the COM thread and returns plain data.
-  2. Prove any new API on a scratch part first with a spike in `dev/explore/`.
+  2. Prove any new API on a scratch part first with a small spike script (kept out of the repo).
   3. Expose it in `tools/<area>.py` with `@mcp.tool(annotations=WRITE)`, wrapped in
      `_write(lambda app: ...(_scratch_doc(app, document), ...))`. A new kind of write action goes into
      `core/environment.py` POLICY.
@@ -260,14 +273,13 @@ data private): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 
   | File | Contents |
   |---|---|
-  | [`dev/docs/gotchas.md`](dev/docs/gotchas.md) | **The Solid Edge API findings** (G1-G53): what works, what crashes, exact call signatures. The most valuable file here |
+  | [`dev/docs/gotchas.md`](dev/docs/gotchas.md) | **The Solid Edge API findings** (G1-G63): what works, what crashes, exact call signatures. The most valuable file here |
   | [`dev/docs/object_model.md`](dev/docs/object_model.md) | The Solid Edge object model as used here |
   | [`dev/docs/SE MCP Tool Guide.xlsx`](dev/docs/) | Every tool in plain language, with examples |
   | [`dev/docs/history.md`](dev/docs/history.md) | Decisions and their reasons, phase by phase |
   | [`dev/docs/optimization_plan.md`](dev/docs/optimization_plan.md) | Measured build times and what made them fast |
-  | `dev/docs/SE MCP Demo.pptx`, `demo_speech.md`, `demo_runbook.md` | The demonstration deck, script and checklist |
-  | `dev/explore/` | ~200 API spike scripts behind the gotchas (run on scratch parts only) |
-  | `dev/scripts/` | Helpers: runtime statistics, tool guide, demo deck generator, scratch clean-up |
+  | [`dev/docs/specs/`](dev/docs/specs/), [`dev/docs/plans/`](dev/docs/plans/) | Design specs and build plans of the newer tool rounds |
+  | `dev/scripts/` | Helpers: runtime statistics, tool guide, chat measurement, scratch clean-up |
 
 ## Status and known limits
 
