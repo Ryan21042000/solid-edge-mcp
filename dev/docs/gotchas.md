@@ -1112,3 +1112,7 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   parameter 89 seApplicationGlobalOpenAsReadOnly3DFile (90 = .dft) set True around Documents.Open and restored:
   doc.ReadOnly True (14 s open after an SE restart). Without it the doc opened ReadOnly=False.
 - IsTeamCenterFileCheckedOut(path) returns 1 (meaning unclear).
+- **0.19.0 tool, live 2026-12-11 (ONLINE, a saved part item, live_tc_open 5/5):** latest revision by probing,
+  fresh sidecar, opened ReadOnly=True (global 89), second call = already_open, no download. 28.6 s first open
+  (probing + download + open of a 30-body part), 2.5 s for the already-open reply. Drafts (levels 1, keys 90 / 95)
+  and assemblies (level 0) still untried.

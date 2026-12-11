@@ -298,7 +298,8 @@ eports`, never in dev docs: a panel chat had
   Unit 268. Not installed here yet (SE open).
   **0.19.0 2026-12-11: 99 tools = + open_from_teamcenter (read-only open by item ID, latest revision, fresh
   download; plan `docs/plans/2026-12-09-open-from-teamcenter.md`); SolidEdgeTCE allowlist only in se/tc_open.py
-  (test_tc_guard.py). Unit 290. NOT YET LIVE-TESTED (Task 5: user present, items from the user) / NOT YET LOADED.
+  (test_tc_guard.py). Unit 290. LOADED (/mcp reconnect 2026-12-11); live_tc_open 5/5 on a part item (read-only, 28.6 s); drafts /
+  assemblies untried.
   Next (user 2026-12-11): Teamcenter SAVE + CLOSE on finished work - spike on the user's test items first.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
