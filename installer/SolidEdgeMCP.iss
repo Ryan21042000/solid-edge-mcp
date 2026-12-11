@@ -58,6 +58,7 @@ Source: "..\addin\SeChatAddIn\bin\Release\net48\runtimes\win-x64\native\WebView2
 ; docs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\INSTALL.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\WORKSPACE_GUIDE.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\addin\unregister.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterChatPanel"; Tasks: chatpanel

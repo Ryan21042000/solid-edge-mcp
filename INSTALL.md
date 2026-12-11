@@ -295,7 +295,7 @@ the design workspace:
   of job, optionally with scripts and reference files.
 
 No rules or skills come with the project. Copy your team's skills into the workspace (or import them in the
-panel's Skills list).
+panel's Skills list). How to organize the workspace and write skills that work well: `WORKSPACE_GUIDE.md`.
 
 ---
 

@@ -202,7 +202,8 @@ in each user's **design workspace**:
 | **Server safety** | In the code, always on | `core/safety.py`, `core/environment.py` |
 
 No skills are included in this repo. The original designer's skills contain company standards and stay in their
-own workspace.
+own workspace. How to organize a design workspace (layout, one skill per job, writing SKILL.md, keeping company
+data private): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 
 ## Development
 
