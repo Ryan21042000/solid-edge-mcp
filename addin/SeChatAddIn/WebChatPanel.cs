@@ -237,7 +237,7 @@ namespace SeChatAddIn
                     var zip = ServerInfo.MakeReportZip(info.ToString(), out var n);
                     Log.Write("report zip " + zip);
                     try { Process.Start("explorer.exe", "/select,\"" + zip + "\""); } catch { }
-                    text = $"Report saved on your Desktop: {Path.GetFileName(zip)} ({n} problem report" +
+                    text = $"Report saved on your Desktop: {Path.GetFileName(zip)} ({n} logged problem" +
                            (n == 1 ? "" : "s") + " + logs). Send this file to the person who maintains the Solid Edge tools.";
                 }
                 catch (Exception ex) { Log.Error("MakeReport", ex); text = "Could not make the report zip: " + ex.Message; }

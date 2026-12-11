@@ -2,6 +2,17 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.18.1 - 2026-12-11
+Problem log (user: "let Claude log every problem during a session automatically; the report button just packs
+the log"):
+- Every failed or refused tool call is written by the server itself to `<data>\logs\problems.log` (time, tool,
+  arguments, document, raw error / HRESULT; one session line per server process). No tool call or tokens needed.
+- `report_issue` (for problems WITHOUT an error: wrong result, bad model state, missing tool) now adds an entry
+  to the same `problems.log` instead of writing `<data>\reports\*.md`. Instructions: don't report failed calls.
+- Long values are cut at 4000 characters; over 2 MB the log moves to `problems.1.log`. Logging never fails a tool.
+- Chat panel 0.12.1: "Report a problem" counts the logged problems (old `reports\*.md` still packed).
+Unit 268 pass.
+
 ## Installer v0.18.0 - 2026-12-11
 First release of server 0.18.0 (below). Also in the installer:
 - Chat panel 0.12.0: Account menu > Workspace (shows the folder, **Change folder…**, Open in Explorer). Changing

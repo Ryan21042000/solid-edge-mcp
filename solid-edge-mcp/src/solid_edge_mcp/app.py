@@ -18,6 +18,7 @@ from mcp.types import ToolAnnotations
 from .core import environment
 from .core.com_worker import ComWorker, SolidEdgeError
 from .core.paths import LOG_DIR
+from .core.reports import log_problem
 from .core.safety import WriteRefused, log_action, require_scratch
 from .se import document as se_doc  # not `document`: tools use that name for their argument
 from .se import watch
@@ -158,8 +159,9 @@ come from the user or the client's skills, not from the server.
 - measure_bodies gives the overall size of what is shown; its `reply` field is a ready-to-show table.
 - Solid Edge busy (a dialog or command open): every call waits up to 30 s for it (`busy_waited_s` in the result
   says it waited). If it still reports busy, ask the user to finish or cancel the open dialog / command.
-- A tool failed, gave a wrong result or is missing: report_issue(summary, details, tool, args, error) saves a
-  report for the server's maintainer (once per problem, no need to ask). Never write reports anywhere else.
+- Problems are logged for the server's maintainer: every failed or refused call is logged AUTOMATICALLY (don't
+  report those). A wrong result, a model left in a bad state or a missing tool has no error: call
+  report_issue(summary, details, tool, args) once per problem, no need to ask. Never write reports anywhere else.
 """
 
 mcp = MCPServer("solid-edge", instructions=INSTRUCTIONS)
@@ -184,6 +186,13 @@ def _tool_error(e: BaseException, tool: str) -> ToolError:
     return ToolError(f"{type(e).__name__}: {e}")
 
 
+def _log_problem(e: BaseException, tool: str, args: dict | None) -> None:
+    """Every failed / refused tool call goes to <data>/logs/problems.log by itself (core/reports.py)."""
+    kind = "REFUSED" if isinstance(e, WriteRefused) else "FAILED"
+    err = e.to_dict() if isinstance(e, SolidEdgeError) else f"{type(e).__name__}: {e}"
+    log_problem(kind, tool, err, args, (args or {}).get("document"))
+
+
 async def _run(fn: Callable[[Any], Any], tool: str) -> Any:
     """Run a READ job fn(app) on the COM thread (retried while SE is busy). Dict results get `elapsed_s`."""
     t0 = time.perf_counter()
@@ -191,6 +200,7 @@ async def _run(fn: Callable[[Any], Any], tool: str) -> Any:
         result = await worker.run(fn)
     except Exception as e:  # noqa: BLE001
         _log_call(tool, "read", _elapsed(t0)[0], False)
+        _log_problem(e, tool, None)
         raise _tool_error(e, tool) from None
     ms, secs = _elapsed(t0)
     _log_call(tool, "read", ms, True)
@@ -255,6 +265,7 @@ async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
         _log_call(tool, "write", ms, False)
         log_action(tool, args, args.get("document"), "error" if not isinstance(e, WriteRefused) else "refused",
                    e.to_dict() if isinstance(e, SolidEdgeError) else str(e), duration_ms=ms)
+        _log_problem(e, tool, args)
         raise _tool_error(e, tool) from None
     ms, secs = _elapsed(t0)
     _log_call(tool, "write", ms, True)

@@ -604,7 +604,7 @@ function showAccount() {
   const wsOpen = el("div", "it", "<span>Open in Explorer</span>");
   wsOpen.onclick = () => { closePop(); post({ t: "workspaceopen" }); }; pop.appendChild(wsOpen);
   pop.appendChild(el("div", "sep"));
-  const rep = el("div", "it", "<span>Report a problem</span><small>Packs the problem reports and logs into a zip on your Desktop to send</small>");
+  const rep = el("div", "it", "<span>Report a problem</span><small>Problems are logged automatically while you work. This packs the log into a zip on your Desktop to send</small>");
   rep.onclick = () => { closePop(); post({ t: "report" }); }; pop.appendChild(rep);
   pop.appendChild(el("div", "sep"));
   const who = auth.state === "in" ? (auth.email || "Signed in") : "Not signed in";

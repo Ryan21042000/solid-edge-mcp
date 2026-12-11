@@ -16,13 +16,14 @@ REPORT = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempoten
 @mcp.tool(annotations=REPORT)
 async def report_issue(summary: str, details: str = "", tool: str | None = None, document: str | None = None,
                        args: dict | None = None, error: str | None = None) -> dict:
-    """Save a problem report about THIS server for its maintainer: a tool that failed, gave a wrong result,
-    left the model in a bad state, or is missing. Call it whenever you hit such a problem (no need to ask
-    first), once per problem; the user does not have to describe it again. Never write reports anywhere else.
+    """Log a problem about THIS server for its maintainer when there is NO error to log: a tool gave a wrong
+    result, left the model in a bad state, or is missing. Failed and refused calls are logged automatically -
+    don't report those. Call it once per problem, no need to ask; the user does not have to describe it again.
+    Never write reports anywhere else.
     summary: one line. details: what you did, what you expected, what happened, any workaround used.
-    tool / args / error: the failing call, its arguments and the raw error text (HRESULT included).
-    document: the document name or path. The report adds the server and Solid Edge versions and the last
-    lines of the server's logs, and is saved in the server's data folder (reports). Returns its path."""
+    tool / args / error: the call concerned, its arguments and any error text. document: name or path.
+    The entry (with the Solid Edge version and environment) goes to the server's problem log, which the user
+    sends with the chat panel's 'Report a problem' button. Returns the log's path."""
     session = None
     try:
         def ask(app: Any) -> dict:

@@ -63,6 +63,9 @@ namespace SeChatAddIn
             var zipPath = Path.Combine(desk, $"SolidEdgeMCP-report-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
             using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
             {
+                // Server 0.18.1+: every problem of a session is in logs\problems.log (failed / refused calls
+                // automatically, Claude's report_issue entries too). Older servers wrote reports\*.md: still packed.
+                reports = CountProblems(Path.Combine(DataDir, "logs", "problems.log"));
                 var rdir = Path.Combine(DataDir, "reports");
                 if (Directory.Exists(rdir))
                     foreach (var f in Directory.GetFiles(rdir, "*.md"))
@@ -80,6 +83,23 @@ namespace SeChatAddIn
                 using (var w = new StreamWriter(e.Open(), new UTF8Encoding(false))) w.Write(info);
             }
             return zipPath;
+        }
+
+        /// Entries ("=== " lines) in the problem log; 0 when there is none.
+        private static int CountProblems(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return 0;
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var r = new StreamReader(fs, Encoding.UTF8))
+                {
+                    int n = 0; string line;
+                    while ((line = r.ReadLine()) != null) if (line.StartsWith("=== ")) n++;
+                    return n;
+                }
+            }
+            catch (Exception ex) { Log.Error("count problems", ex); return 0; }
         }
 
         // Logs are open in the running server / add-in: read with sharing, only the last MaxLogBytes.

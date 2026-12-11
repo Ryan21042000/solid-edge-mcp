@@ -5,6 +5,8 @@ import re
 import subprocess
 import sys
 
+import pytest
+
 from solid_edge_mcp import server
 
 READ_TOOLS = {"get_session_info", "get_active_document", "list_variables", "get_variable", "get_file_properties",
@@ -75,6 +77,35 @@ def test_timing_in_results_and_logs(tmp_path, monkeypatch):
                                                                 ("add_body", "write", True)]
     action = json.loads((tmp_path / "actions.log").read_text().splitlines()[-1])
     assert action["tool"] == "add_body" and isinstance(action["duration_ms"], int)
+
+
+def test_failed_calls_go_to_problem_log(tmp_path, monkeypatch):
+    """Every failed / refused tool call lands in problems.log by itself (user 2026-12-11)."""
+    from solid_edge_mcp import app
+    from solid_edge_mcp.core import reports, safety
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    class FakeWorker:
+        async def run(self, fn, retry_busy=True):
+            return fn(None)
+
+    def boom(_app):
+        raise RuntimeError("no such body")
+
+    def refuse(_app):
+        raise safety.WriteRefused("saved part")
+
+    monkeypatch.setattr(app, "worker", FakeWorker())
+    monkeypatch.setattr(app, "CALLS_LOG", tmp_path / "calls.log")
+    monkeypatch.setattr(safety, "ACTION_LOG", tmp_path / "actions.log")
+    monkeypatch.setattr(reports, "LOG_DIR", tmp_path)
+    for call in (lambda: app._run(boom, "list_bodies"),
+                 lambda: app._write(refuse, "extrude", {"document": "Part1", "distance": 5})):
+        with pytest.raises(ToolError):
+            asyncio.run(call())
+    text = (tmp_path / "problems.log").read_text(encoding="utf-8")
+    assert "FAILED  list_bodies" in text and "RuntimeError: no such body" in text
+    assert "REFUSED  extrude" in text and "document: Part1" in text and '"distance": 5' in text
 
 
 def test_data_folder_env_override(tmp_path):
