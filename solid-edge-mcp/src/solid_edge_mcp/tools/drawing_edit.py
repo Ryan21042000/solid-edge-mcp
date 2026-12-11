@@ -213,7 +213,8 @@ async def set_table_cells(draft: str, table: int | str, cells: list[dict], add_r
     """Write cells of a table in a drawing: table = its index or name (get_draft_info(include=["tables"]));
     cells = [{"row": r, "col": c, "value": text}] 1-based (row 1 = the first row under the header); add_rows =
     rows to add at the end first. Cells outside the table are refused with its size. All or nothing (old values
-    put back if a write fails). The table is redrawn after the write. Work inside the drawing area: of tables with
+    put back if a write fails). A line break in value ("\\n") = a new line inside the same cell (no new row).
+    The table is redrawn after the write. Work inside the drawing area: of tables with
     the same header, write the one with on_sheet true (a table beside the paper is a template side note).
     Same permissions as add_drawing_views; the draft is never saved."""
     from ..se import draft_sheets as ds

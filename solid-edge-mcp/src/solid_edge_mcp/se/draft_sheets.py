@@ -163,7 +163,8 @@ def set_table_cells(app: Any, doc: Any, table: int | str, cells: list[dict], add
             for c in cells:
                 r, k = int(c["row"]), int(c["col"])
                 old.append((r, k, safe(lambda: t.Cell(r, k).value)))
-                t.Cell(r, k).value = str(c["value"])
+                # a bare "\n" is dropped by Solid Edge; "\r\n" = a line break inside the cell (G64)
+                t.Cell(r, k).value = str(c["value"]).replace("\r\n", "\n").replace("\n", "\r\n")
         except Exception:
             for r, k, v in reversed(old):
                 safe(lambda: setattr(t.Cell(r, k), "value", v if v is not None else ""))

@@ -7,7 +7,8 @@ FIX set_table_cells: the cells held the new text but the sheet still drew the ol
 `Table.Update()` after writing (live on an unsaved draft from the company template: material, components and
 revision tables all redrawn). get_draft_info tables now report `sheet`, `origin_mm` and `on_sheet` (false = a
 table beside the paper, outside the drawing area); set_table_cells' description says to fill the on-sheet one
-(a template had a lookalike side table and it got filled first). G64.
+(a template had a lookalike side table and it got filled first). A line break in a cell value ("\n") is written
+as "\r\n" (Solid Edge drops a bare "\n"): several lines in one cell, no new row. G64.
 
 ## 0.19.0 - 2026-12-11
 99 tools = + `open_from_teamcenter(item_id, revision, file)`: opens a Teamcenter document READ-ONLY by item ID

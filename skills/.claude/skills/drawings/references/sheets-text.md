@@ -27,10 +27,13 @@
   | Column | What goes in |
   |---|---|
   | REV | the drawing's CURRENT revision. RELEASED file: the user revised it (in Teamcenter), so the rev number went up -> the new number. NOT released: the rev number stays -> the same number as the row above. Don't work it out from the table: take it from the title block REVISION field / the item revision, ask if unclear |
-  | REVISION DESCRIPTION | short, UPPER CASE, what changed (docs-review drafts it from a redline) |
-  | ENGINEER | the user's initials (ask once per chat if not known) |
+  | REVISION DESCRIPTION | short, UPPER CASE, what changed (docs-review drafts it from a redline). SEVERAL changes = several LINES in this one cell (a line break in the value, like the user's Alt+Enter), never extra rows |
+  | ENGINEER | the user's initials from `user-info.md` in the workspace root (see below) |
   | DATE | the date of this revision, M/D/YY (12/11/26) |
   The server never revises in Teamcenter: a rev number only goes up because the user revised the released file.
+- **The user's initials (once per user, user 2026-12-11):** read `user-info.md` in the workspace root. If it is
+  missing or has no initials, ask the user once, then write it (`initials: XX`) - every later chat reads it. It
+  is personal: never in git (skills/.gitignore), never shipped.
 - **The second COMPONENTS CHART beside the sheet** (in the Additional Resources box, title "MODEL # - LEFT OR
   RIGHT UNIT", `on_sheet: false`, index 2) is the SUB-TABLE for a HANDED product (left and right versions). Fill
   it only when the product has left / right units and the user asks; otherwise leave it as it is.

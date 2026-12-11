@@ -92,3 +92,10 @@ def test_set_table_cells_updates_the_table_once():
     r = _ds.set_table_cells(_App(), _Doc(t), 1, [{"row": 1, "col": 2, "value": "X"}, {"row": 2, "col": 1, "value": "Y"}])
     assert t.cells[(1, 2)].value == "X" and r["written"][1]["value"] == "Y"
     assert t.updates == 1
+
+
+def test_set_table_cells_line_breaks_become_crlf():
+    # Solid Edge drops a bare "\n" ("AB" on one line); "\r\n" = a line break inside the cell (live 2026-12-11)
+    t = _Table()
+    _ds.set_table_cells(_App(), _Doc(t), 1, [{"row": 1, "col": 1, "value": "A\nB\r\nC"}])
+    assert t.cells[(1, 1)].value == "A\r\nB\r\nC"

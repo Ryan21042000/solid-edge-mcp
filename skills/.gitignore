@@ -12,3 +12,5 @@ __pycache__/
 *.py[cod]
 .claude/settings.local.json
 .mcp.json
+# per-user info (initials etc.), written by the skills on first use
+user-info.md

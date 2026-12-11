@@ -1126,3 +1126,5 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   `Sheet` (comes back as the sheet NAME string). The origin corner follows `Table.AnchorPoint` (0 = top left; the
   revision table had 1 = top center, yet its origin sat near its right edge - not worked out). Origin outside
   0..sheet size = beside the paper: get_draft_info reports `on_sheet: false` (0.19.1).
+- Line break inside a cell: `"A\r\nB"` = two lines in one cell (like Alt+Enter in Solid Edge); a bare `"\n"` is
+  dropped ("AB"). set_table_cells converts `\n` to `\r\n` (0.19.1).
