@@ -290,7 +290,7 @@ eports`, never in dev docs: a panel chat had
   Unit 268. Not installed here yet (SE open).
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
-  `skills\.design_history\solid_edge_design_log.md`. Here: build the tools those sessions ask for.
+  `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
 
 ## Standing user rules (server development; the DESIGN rules live in `skills\CLAUDE.md`)
 
