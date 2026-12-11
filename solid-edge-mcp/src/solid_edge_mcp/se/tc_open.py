@@ -89,3 +89,88 @@ def download_plan(file_name: str) -> tuple[bool, int, list[int]]:
     if ext == _DRAFT:
         return False, 1, [90, 95]
     return False, 2, [89]
+
+
+_LEVEL_NAMES = {2: "top", 1: "first", 0: "all"}
+_FRESH_SLACK_S = 2.0
+
+
+def _file_list(raw: Any) -> list[str]:
+    """GetListOfFilesFromTeamcenterServer -> (names, count); names may be a tuple, a list or one string."""
+    names = raw[0] if isinstance(raw, tuple) and len(raw) == 2 and not isinstance(raw[0], str) else raw
+    if names is None:
+        return []
+    if isinstance(names, str):
+        return [names]
+    return [str(n) for n in names]
+
+
+def _open_doc(app: Any, path: str) -> Any:
+    """An open document whose FullName is `path` (case-insensitive), else None."""
+    want = os.path.normcase(os.path.abspath(path))
+    docs = app.Documents
+    for i in range(1, docs.Count + 1):
+        d = docs.Item(i)
+        try:
+            if os.path.normcase(os.path.abspath(str(d.FullName))) == want:
+                return d
+        except Exception:  # noqa: BLE001  a document without a file name
+            continue
+    return None
+
+
+def open_from_teamcenter(app: Any, item_id: str, revision: str | None = None, file: str | None = None,
+                         now: Callable[[], float] = time.time) -> dict:
+    """Download a fresh copy of an item's document from Teamcenter and open it read-only (COM thread)."""
+    from solid_edge_mcp.core import safety  # here: keeps this module importable without the safety layer
+
+    t_start = now()
+    safety.require_allowed(app, "open_document", "open_from_teamcenter")
+    item = item_id.strip()
+    if not item:
+        raise ValueError("item_id is empty.")
+    tce = app.SolidEdgeTCE
+    if not _out(tce.GetTeamCenterMode()):
+        raise ValueError("Teamcenter is not on in this Solid Edge session.")
+
+    found: list[str] | None
+    if revision is not None and revision.strip():
+        rev = revision.strip()
+        if not tce.DoesTeamCenterFileExists(item, rev):
+            raise ValueError(f"Item '{item}' revision '{rev}' was not found in Teamcenter.")
+        found = None
+    else:
+        rev, found = latest_revision(lambda r: bool(tce.DoesTeamCenterFileExists(item, r)))
+
+    name = choose_file(_file_list(tce.GetListOfFilesFromTeamcenterServer(item, rev)), file)
+    path = os.path.join(str(_out(tce.GetPDMCachePath())), name)
+    all_levels, level, keys = download_plan(name)
+    result = {"item_id": item, "revision": rev, "revisions_found": found, "file": name,
+              "download_level": _LEVEL_NAMES[level]}
+
+    doc = _open_doc(app, path)  # never download over a file an open document uses
+    if doc is not None:
+        result.update(document=str(doc.Name), full_path=str(doc.FullName), read_only=bool(doc.ReadOnly),
+                      already_open=True, note="Already open in Solid Edge: not downloaded or reloaded.")
+    else:
+        t0 = now()
+        tce.DownladDocumentsFromServerWithOptions(item, rev, name, "Latest Working", "", True, all_levels, level, [])
+        meta = path + ".xml"
+        if not (os.path.isfile(path) and os.path.isfile(meta) and os.path.getmtime(meta) >= t0 - _FRESH_SLACK_S):
+            raise ValueError(f"Teamcenter did not confirm a fresh copy of '{name}' in this download: not opened "
+                             "(no cached copy is ever opened).")
+        old = {k: _out(app.GetGlobalParameter(k, None)) for k in keys}
+        try:
+            for k in keys:
+                app.SetGlobalParameter(k, True)
+            doc = app.Documents.Open(path)
+        finally:
+            for k in keys:
+                app.SetGlobalParameter(k, old[k])
+        result.update(document=str(doc.Name), full_path=str(doc.FullName), read_only=bool(doc.ReadOnly),
+                      already_open=False)
+    if not result["read_only"]:
+        result["warning"] = ("The document is open read-WRITE (not read-only). Nothing was saved; treat it as "
+                             "the user's document.")
+    result["elapsed_s"] = round(now() - t_start, 2)
+    return result
