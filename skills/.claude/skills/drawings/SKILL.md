@@ -46,7 +46,8 @@ default here.
 ## Work inside the drawing area (user 2026-12-11)
 Everything goes INSIDE the sheet border: views, dimensions, notes, blocks, table text. The template keeps boxes
 BESIDE the paper (an "Additional Resources" box on the left with lookalike tables and view links, the
-"Checklist" box on the right): they are the designer's reference, never write, move or place anything there.
+"Checklist" box on the right): they are the designer's reference, never write, move or place anything there -
+except the side COMPONENTS CHART for a handed (left / right) product, see references/sheets-text.md "Tables".
 - Tables: of two with the same header, fill the one with `on_sheet: true` in get_draft_info. Names and the
   company template's tables: references/sheets-text.md "Tables".
 - A position from `place_mm` / a move must stay within the sheet's `size_mm`; check the picture afterwards.
