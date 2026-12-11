@@ -30,8 +30,6 @@ dev/local/
 solid-edge-mcp/tests/live/local_templates.json
 dev/explore/step_sections/
 
-# design skills workspace: company data, local-only repo of its own (moved from Design Engineer 2026-12-10)
-skills/
 
 # kept on this PC only (repo cleanup 2026-12-11): spikes, old builders, demo material, old notes, settings backup
 dev/explore/

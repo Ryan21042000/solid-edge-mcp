@@ -1,0 +1,82 @@
+---
+name: edit-part
+description: Change an EXISTING Solid Edge part through the solid-edge MCP server - move, resize, stretch ("make it 64 wide", "2 in taller"), extend a body to another face, tilt / turn, move a hole, place a standard part the user pulled in with Part Copy, remove a piece, or study a finished body (sizes, sections). Works on any part: casegoods, seating, the user's saved Teamcenter parts, library parts. Use it whenever the user asks to change, fix, correct, move, resize or place something in a model that already exists, even if they never say "skill". Building a new piece = casegoods / seating; drawings = drawings.
+---
+
+# Edit an existing part (solid-edge MCP)
+
+Changes to a model that already exists. The rule of this skill: **steer the existing geometry, never rebuild it.**
+Server facts (environments, permission, reconnect, reporting bugs): `<workspace>\connectors\solid-edge.md`, read
+only when a call is refused or a tool is missing. A casegoods piece: also `casegoods\references\fixes.md` for the
+casegoods-only edits (pulls, levelers, pocket floors).
+
+## Keep this skill learning (update it in the same chat, without asking)
+
+When the user corrects an edit method or a method only worked after a failed try: one short rule in the section
+it belongs to, ending "(user YYYY-MM-DD)", replacing any older rule it contradicts. Generic only: no part numbers
+or piece stories. Then one line in the reply: "Skill updated: edit-part - <rule>". File = this skill's Base
+directory (in a git worktree: the same file in the main workspace).
+
+## Before the first edit
+
+- **Saved part:** the user's request to change it IS the permission (user 2026-12-07): call
+  `allow_editing(confirm="EDIT SAVED PARTS", document=<part>)` yourself, no question, then edit. Never on your own
+  initiative. Never save, check in or check out.
+- **"This / the selected one"** -> `get_selection` (body names, face position + normal).
+- **No list_bodies / check_changes before an edit** (2026-12-08): go straight to the edit; every write result
+  carries `bodies_now` (every body's box after the write) and `changed_outside_server`. If that flag is set, the
+  user changed the part: take their change as the new truth, never undo it without asking.
+- Work in the user's units (`units="in"` and every value in inches when they speak inches; never convert by hand).
+
+## Which tool
+
+| The user wants | Tool | Notes |
+|---|---|---|
+| Whole piece wider / taller / deeper | `stretch(document, axis, new_size \| change, units, keep)` | ONE call (user 2026-12-04). `keep="center"` default = half off each end; `"left"` / `"bottom"` ... = that end stays. Everything past each cut moves; members crossing it get shorter; a middle divider stays whole. Refused cut (no open span) -> show the spans it lists, ask where to cut. |
+| One body in the wrong place | `move_faces(body, whole_body=true, ...)` | Steering Wheel FIRST (user 2026-12-02). Plain box: `edit_body` move also fine. |
+| One body the wrong size | `move_faces` on that side / `edit_body` set sides | |
+| Taper, tilt, turn | `move_faces` (angle, axis) | Never rebuild a body for a move, taper or turn. |
+| A hole, notch or inner face | `move_faces(body, at=[x, y, z])` | A point on the hole's axis inside the body / on that face. Don't ask the user to select it (2026-12-02: `side="hole"` failed, then 16 min waiting for a selection). |
+| Grow / trim a body up to another face | `replace_face(body, side \| at, to_body, to_side \| to_at)` or `to_plane` + `to_offset` | User 2026-12-03, instead of computing distances. Angled and smaller targets work; no link stays. Needs check "ok". |
+| Copy a body | `move_faces(..., copy_name=...)` | Then `union` when the copies are one BOM item. |
+| Remove a piece | `delete_body` (dry run first) | Never cut it away. One piece of a multi-piece body: delete that body, rebuild it with the pieces that stay (user 2026-12-01). |
+| Place a standard part | see below | |
+
+**Order when a tool fails:** show the error, then `edit_body`; delete + rebuild only as the LAST resort, and say
+so before doing it. NEVER resize body by body or face by face (2026-12-04: 26 calls, 4 min, a panel blew up to 43"
+tall between face moves). A tool not listed = server not reconnected: say so and ask before falling back.
+
+## Placing a standard part (user 2026-12-04)
+
+The USER pulls it from the Teamcenter library into the model with Solid Edge's Part Copy; then "place it". Never
+search or copy from Teamcenter yourself.
+1. Find the new body: `get_selection` if selected, else `check_changes` / `list_bodies` (a new body, often
+   "Design Body_N" or the library part's first body name; a multi-body library part arrives as ONE body).
+   `rename_body` only to the user's name.
+2. Check its orientation first: `show_bodies` only + a right / iso capture.
+3. Move / turn the WHOLE body: `move_faces(body, whole_body=true, angle=90, axis="z")` turns it about its centre;
+   `edit_body new_min / new_max` puts its box against a face; `edit_body move` shifts it. Never move single faces
+   of it or rebuild it.
+4. A later `stretch` must report it "moved" / "unchanged", never "longer" / "shorter" (else pass `cut=` elsewhere).
+5. `check_design`: an overlap with the panel it fastens into can be intended - say so instead of "fixing" it.
+   One capture at the end.
+
+## Refused edits (2026-12-07)
+
+A refused `move_faces` ROLLED BACK every edit of that turn (18 body moves). After ANY refusal run `check_design` /
+`list_bodies` before going on. An extrude-add whose start face lies ON an existing face fails (0x80004005): start
+the sketch inside the body's own material.
+
+## Studying a finished body (2026-12-07)
+
+E.g. a library drawer = one merged body: `list_bodies` (volume differences between variants show which part
+changed), `show_bodies` only=[one], high-res `capture_view` (3200 x 2000) back / right / bottom, in inches. Then a
+SECTION: `move_faces(whole_body, copy_name="PROBE")` + a cut through_all on the copy only, capture the cut face;
+read edge positions from the PNG with a small PIL script (dark-pixel lines, scale from the body's known box).
+Delete the copy with `delete_body` (if it reports "FAILED, part restored": hide it, ask the user to delete it in
+PathFinder).
+
+## After the edit
+
+`check_design` (overall size, overlaps) - plus `measure_bodies` after a stretch. A capture only when the user asks
+or the change is a shape, not a size. Report in one or two lines: what moved, the new overall `W x D x H`.

@@ -1,0 +1,57 @@
+# Sheets, tables, title block, notes, blocks, 2D
+
+## Sheets
+`edit_sheets(draft, action, name, ...)`, working sheets only (background / title-block sheets are never changed):
+- `"add"`: new sheet `name` at the end, paper size and background copied from the active sheet; `background=` a
+  background sheet by name instead (`get_draft_info(include_background=true)` lists them).
+- `"rename"` (`new_name`), `"activate"`, `"move"` (`number` = position, 1 = first).
+- `"delete"`: a sheet with views needs `confirm=true`; the last working sheet always stays. Confirm with the
+  user before deleting a sheet that has views or items they made.
+- Returns the sheet order: check it.
+
+## Tables
+- `get_draft_info(draft, include=["tables"])`: index, header, cells of each table.
+- `set_table_cells(draft, table=<index or name>, cells=[{"row": 1, "col": 2, "value": "..."}], add_rows=0)`:
+  1-based, row 1 = first row under the header. `add_rows` adds rows at the end first. Cells outside the table
+  are refused with its size. All or nothing.
+- A NEW table can't be made yet: use a table the template already has.
+
+## Title block and drawing properties
+- The title block shows the drawing's properties (`%{Property}` codes on the background sheet), so filling it =
+  `set_drawing_properties(draft, {"Project": "...", "<custom name>": "..."})`. It updates at once.
+- Only EXISTING properties: an unknown name is refused with the full list - pick from it, don't invent names.
+  A property Solid Edge won't set comes back in `failed` (e.g. a document number Teamcenter fills).
+- Check with `capture_drawing` that the title block shows the values.
+
+## Text, callouts, balloons, leaders
+`add_annotation(draft, kind, text, ...)`:
+- `kind="text"`: a text box at `place_mm=[x, y]` (sheet). New lines with `\n`.
+- `kind="callout"` (text + leader), `"balloon"` (circle with text, e.g. an item number), `"leader"` (arrow only):
+  point at an edge of `view` (`edge` = body + side, or `at`); the text goes at `place_mm` (default 15 mm right /
+  above the edge).
+- `text_scale`, `style` (a text style of the draft). Property codes like `%{File Name}` work in the text.
+- Changing existing wording: delete and add again (the id changes).
+
+## Center lines and marks
+`add_center_lines(draft, view, ...)`, exactly one of: `between=[edge, edge]` (a center line between 2 straight
+edges), `marks="circles"` (a mark on every circle in the view), `at=[x, y]` (one mark at a model position).
+
+## Blocks
+- `place_block(draft, block="<name>", place_mm=[x, y])` on the sheet, or `view=` + `at=[x, y]` inside a view (it
+  then moves / scales with the view). `scale` matters: at 1 a label block can be large. `rotation_deg`.
+- `library="<block library .dft>"` imports its blocks into the draft (the library is only read).
+- An unknown name is refused with the draft's block list.
+
+## 2D geometry and fills
+- `draw_2d(draft, shapes=[...])`: `{"type": "line" | "rect" | "polyline", "points": [[x, y], ...]}`,
+  `{"type": "circle", "center", "radius"}`, `{"type": "arc", "center", "start", "end"}` (counter-clockwise);
+  optional `"style"` (a line type of the draft: "Phantom", "Hidden" ...) and `"width"` (mm).
+- Without `view`: sheet mm. With `view`: model units inside that view.
+- `fill={"style": <fill style>, "at": [x, y]}` fills the closed area around that point. All or nothing.
+
+## Moving and deleting items
+- Ids from `get_draft_info(include=["dimensions", "annotations", "blocks"])` or the add_* results; pass
+  `{"id", "fingerprint"}` when the drawing may have changed since you read it.
+- `move_drawing_items(draft, items, dx, dy)` (sheet distance); `delete_drawing_items(draft, items)`.
+- Items placed inside a view need `view=`. Views are moved / deleted with `edit_drawing_view`, not these tools.
+- Re-read ids after a delete.

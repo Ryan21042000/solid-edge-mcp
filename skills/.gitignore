@@ -1,0 +1,14 @@
+# Design skills (part of the main repo since 2026-12-11). Drawings / CAD files never go in.
+*.pdf
+*.png
+*.jpg
+*.par
+*.asm
+*.dft
+*.stp
+*.step
+*.zip
+__pycache__/
+*.py[cod]
+.claude/settings.local.json
+.mcp.json

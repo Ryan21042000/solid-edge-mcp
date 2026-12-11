@@ -30,9 +30,10 @@ SE MCP/
   Engineer" rule):** casegoods, seating, drawings, `/measure`, render_pages.py, the design log and the modeling
   rules (its CLAUDE.md) moved from Design Engineer into this subfolder, its OWN workspace (open it in VS Code for
   design / skill sessions; `.mcp.json` = the dev venv server). Planned: shipped in the installer as pre-built skills
-  (user: "these skills are not used by the dev workspace, they are used by the server"). They hold COMPANY DATA:
-  `skills/` is gitignored here and has its own LOCAL-ONLY git repo (no remote, never add one); generic version
-  (placeholders + a user-supplied standards file) before any shipping. The SERVER code / instructions stay fully
+  (user: "these skills are not used by the dev workspace, they are used by the server"). **Since 2026-12-11 `skills/` is TRACKED in this
+  public repo (user: "just push skills to github. it's nothing confidential anymore")**; its old local git history
+  is in `c:\RYAN\SE MCP backup 2026-12-11 skills-git.zip`. The company-data rule still holds for the rest of
+  the repo (server, tests, dev docs). The SERVER code / instructions stay fully
   generic (guard test unchanged). This dev workspace never loads them (they are in `skills\.claude`). Design
   Engineer = shop drawings only now (no solid-edge server).
 - **Shareable setup (2026-12-07, for IT):** root `README.md` (front door) + `Install.cmd` (double-click; runs `installer/setup.ps1 -Ask`: workspace folder picker, panel y/N, silent per-user Python 3.11.9 install if missing, signature checked; venv, pip bootstrap via the
