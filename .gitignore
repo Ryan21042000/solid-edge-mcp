@@ -32,3 +32,14 @@ dev/explore/step_sections/
 
 # design skills workspace: company data, local-only repo of its own (moved from Design Engineer 2026-12-10)
 skills/
+
+# kept on this PC only (repo cleanup 2026-12-11): spikes, old builders, demo material, old notes, settings backup
+dev/explore/
+dev/archive/
+dev/docs/SE MCP Demo.pptx
+dev/docs/demo_runbook.md
+dev/docs/demo_speech.md
+dev/scripts/demo_deck.py
+dev/docs/claude_project_instructions.txt
+dev/docs/draft_commands.md
+dev/data/
