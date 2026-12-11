@@ -77,6 +77,12 @@ SE MCP/
 ## Safety rules (non-negotiable, from the plan)
 
 1. **Never** call Teamcenter/SEEC write operations: check-in, check-out, revise, save to Teamcenter, delete. Read-only TC queries only later, with user approval.
+   **User decision 2026-12-11 (Teamcenter integration, NOT BUILT YET): "finish work" = save + close into
+   Teamcenter.** When the user says the work is complete, the server may SAVE the document the user was working
+   on (new, new revision or revised) with the information the USER gives (item ID, revision, name, ...; never
+   invented), then CLOSE it. Only on the user's request, only that document, logged. Check-in, check-out, revise
+   and delete stay banned unless the user extends this. The user provides test items for the spike; never test a
+   save on a real item. Calls go on an allowlist (like open_from_teamcenter's), guarded by a unit test.
 2. **Never save over an existing file.** Writes go to the scratch folder (`C:\SE_MCP_Scratch\`, env `SE_MCP_SCRATCH`) or Save As with a new name.
 3. Modeling tools run only on documents the server created, or that the user explicitly marked as scratch.
    **User decision 2026-12-01 (chat panel): also ANY part that has never been saved** (no file: a new part the user
