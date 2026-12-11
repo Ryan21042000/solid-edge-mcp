@@ -2,6 +2,15 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.19.0 - 2026-12-11
+99 tools = + `open_from_teamcenter(item_id, revision, file)`: opens a Teamcenter document READ-ONLY by item ID
+(ONLINE only). Latest revision by probing (the revision-list call crashed Solid Edge, G63); file = the one 3D
+document, else the drawing; always a fresh download (`<file>.xml` sidecar written by this download, else refused;
+never a cached copy); read-only open via Solid Edge's global settings 89 / 90 / 95, restored in `finally`; an
+already-open document is not downloaded or reloaded. New environment action `open_document` (online only).
+`app.SolidEdgeTCE` only in `se/tc_open.py` with a 5-member allowlist, guarded by `tests/unit/test_tc_guard.py`.
+Spec `dev/docs/specs/2026-12-09-open-from-teamcenter-design.md`. Drafts / assemblies not yet tried live.
+
 ## Installer v0.18.1 - 2026-12-11
 Server 0.18.1 (below) + chat panel 0.12.1. Two ways to use the server (user, plan of 2026-12-10):
 - Installer option **"Use with the Claude desktop app"** (`.exe` task `desktop`, `Install.cmd` question,

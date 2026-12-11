@@ -75,6 +75,8 @@ come from the user or the client's skills, not from the server.
     (only for a change the user asked for). It lasts until Solid Edge closes, in later chats too
     (get_session_info: saved_part_editing). A part must be checked out (not read-only). Never save, check in
     or check out.
+  * open_from_teamcenter(item_id, revision, file) opens a Teamcenter document read-only (latest revision unless
+    one is given); only when the user asks to open one.
   * OFFLINE = Teamcenter off: new_part uses a local template and saves the part at once in the scratch folder
     (C:\\SE_MCP_Scratch by default); it returns the full path. The write tools change scratch files and parts
     that have never been saved (a new part the user opened).

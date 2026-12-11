@@ -117,7 +117,9 @@ SE MCP/
   `environment`; refusals name the environment that allows the action. Add a new write action = add it to POLICY.
 
 Hard bans found in Phase 0:
-- Never access `app.SolidEdgeTCE`, `SEECEvents`, any `*BIDM` method, `RunMacro`, `StartCommand`, `Application.Quit`, or `Documents.Close()` (it closes ALL docs).
+- Never access `app.SolidEdgeTCE` (EXCEPT `se/tc_open.py`, 0.19.0: only GetTeamCenterMode, GetPDMCachePath,
+  DoesTeamCenterFileExists, GetListOfFilesFromTeamcenterServer, DownladDocumentsFromServerWithOptions;
+  `tests/unit/test_tc_guard.py`), `SEECEvents`, any `*BIDM` method, `RunMacro`, `StartCommand`, `Application.Quit`, or `Documents.Close()` (it closes ALL docs).
 - **Never call `PartDocument.Recompute()` at all, not even on scratch parts: it wipes synchronous geometry** (gotchas G29).
 - Calls that write even though they sound like reads: `Recompute`, `ComputePhysicalProperties*`, `PhysicalProperties.Update`, `DrawingView.Update/ForceUpdate`, `DraftDocument.UpdateAll`, `PartsList.Update`, `PropertySets/Properties.Save`, `SeekWriteAccess`, `Dirty`/`Status` put. Any of these on a non-scratch doc counts as a write.
 - Teamcenter docs report `ReadOnly=False` when checked out. **`ReadOnly` is not a safety signal.** A doc is Teamcenter-managed if its path is under the SEEC cache (`HKCU\Software\Siemens\Solid Edge\Version 226\General\SEEC cache`, currently `%APPDATA%\Siemens\Solid Edge\SEEC`). See `core/safety.py`.
@@ -294,6 +296,10 @@ eports`, never in dev docs: a panel chat had
   (report counts logged problems; sign-in page points free accounts to the desktop app) + installer option
   "Use with the Claude desktop app" (setup.ps1 -Desktop / -RemoveDesktop; tested on throwaway config files only).
   Unit 268. Not installed here yet (SE open).
+  **0.19.0 2026-12-11: 99 tools = + open_from_teamcenter (read-only open by item ID, latest revision, fresh
+  download; plan `docs/plans/2026-12-09-open-from-teamcenter.md`); SolidEdgeTCE allowlist only in se/tc_open.py
+  (test_tc_guard.py). Unit 290. NOT YET LIVE-TESTED (Task 5: user present, items from the user) / NOT YET LOADED.
+  Next (user 2026-12-11): Teamcenter SAVE + CLOSE on finished work - spike on the user's test items first.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

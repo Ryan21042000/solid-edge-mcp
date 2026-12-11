@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..se import document as se_doc
+from ..se import tc_open
 from ..core import safety
 from ..core.safety import require_not_teamcenter_doc
 from ..se.session import resolve_document
@@ -101,3 +102,15 @@ async def close_scratch(document: str, save: bool = False) -> dict:
     args = {"document": document, "save": save}
     return await _write(lambda app: se_doc.close_document(_scratch_doc(app, document, "close", "close_scratch"),
                                                           save), "close_scratch", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def open_from_teamcenter(item_id: str, revision: str | None = None, file: str | None = None) -> dict:
+    """Open a Teamcenter document READ-ONLY by item ID, from a fresh download (never an old cached copy).
+    revision: default = the latest. file: default = the item's one 3D document (.par / .psm / .asm), else its
+    drawing (.dft); name it when the revision holds several. ONLINE only. Never checks out, saves or changes
+    anything in Teamcenter. A document that is already open is not downloaded or reloaded (already_open). Use it
+    only when the user asks to open a document."""
+    args = {"item_id": item_id, "revision": revision, "file": file}
+    return await _write(lambda app: tc_open.open_from_teamcenter(app, item_id, revision, file),
+                        "open_from_teamcenter", args)

@@ -129,7 +129,7 @@ New doc: `Documents.Add("SolidEdge.PartDocument", template_path)`. **[TLB]**
 
 - `app.SolidEdgeTCE` exposes `CheckInDocumentsToTeamCenterServer`, `CheckOut…`, `SaveAsToTeamCenter`, `ReviseToTeamCenter`,
   `ExecuteWorkflow`, `DeleteProject`, `DeleteFilesFromCache`, `OnUndoCheckOutDocuments`… **[TLB]**
-  **Handling:** `safety.py` never accesses `SolidEdgeTCE`, `SEECEvents` or the `*BIDM` methods. A unit test greps the code to enforce that.
+  **Handling:** `SolidEdgeTCE` is touched only in `se/tc_open.py`, with a 5-member allowlist (0.19.0, G63); `SEECEvents` and the `*BIDM` methods nowhere. `tests/unit/test_tc_guard.py` greps the code to enforce that.
 - Teamcenter docs open as **`ReadOnly=False`** (checked out / in work), **[LIVE]** so `doc.Save()` would write into the SEEC cache
   and get uploaded on the next sync. `ReadOnly` is **not** a safety signal.
 - **TC detection:** the doc's `FullName` is under the SEEC cache `%APPDATA%\Siemens\Solid Edge\SEEC` (from HKCU `SEEC cache`). **[LIVE]**

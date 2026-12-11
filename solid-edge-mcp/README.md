@@ -183,6 +183,7 @@ Parts are **synchronous and multi-body**, built the way you work: Add Body → n
 | `set_variable` / `set_file_property` | edit or create variables and custom properties |
 | `export` | STEP / X_T / STL / IGES (parts, assemblies), PDF / DXF / DWG (drafts) into `scratch\exports` |
 | `save_scratch` / `close_scratch` | save or close a scratch document |
+| `open_from_teamcenter` | open a Teamcenter document read-only by item ID (latest revision by default; online only) |
 
 To let Claude edit one of your own files, Save As a copy into `C:\SE_MCP_Scratch` first.
 
