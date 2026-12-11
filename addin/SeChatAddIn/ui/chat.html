@@ -100,6 +100,9 @@ button { cursor: pointer; }
 .md li { margin: 1px 0; }
 .md h1, .md h2, .md h3 { font-size: 13.5px; margin: 8px 0 4px; }
 .md code { font: 11.5px var(--mono); background: var(--code); padding: 1px 4px; border-radius: 4px; }
+.md .code { position: relative; }
+.md .copy { position: absolute; top: 4px; right: 4px; font-size: 11px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg, #fff); color: inherit; cursor: pointer; opacity: .85; }
+.md .copy:hover { opacity: 1; }
 .md pre { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow-x: auto; margin: 0 0 6px; }
 .md pre code { background: none; padding: 0; white-space: pre; }
 .md blockquote { margin: 0 0 6px; padding-left: 9px; border-left: 3px solid var(--line2); color: var(--muted); }
@@ -272,7 +275,7 @@ function md(src) {
     if (/^```/.test(l)) {
       const buf = []; i++;
       while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
-      i++; out.push("<pre><code>" + esc(buf.join("\n")) + "</code></pre>"); continue;
+      i++; out.push('<div class="code"><button class="copy" type="button">Copy</button><pre><code>' + esc(buf.join("\n")) + "</code></pre></div>"); continue;
     }
     if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
       const row = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
@@ -512,6 +515,15 @@ function fillSelect(sel, label, items, value) {
 }
 function choice() { post({ t: "choice", model: $("model").value || null, effort: $("effort").value || null }); }
 $("model").onchange = choice; $("effort").onchange = choice;
+// Copy button on code blocks: the add-in puts the text on the Windows clipboard (the page is loaded from a string,
+// where the browser clipboard is not dependable).
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest(".md .copy");
+  if (!b) return;
+  const code = b.parentElement.querySelector("code");
+  post({ t: "copy", text: code ? code.textContent : "" });
+  b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 1500);
+});
 $("newBtn").onclick = () => { closePop(); post({ t: "new" }); };
 $("chatsBtn").onclick = e => { e.stopPropagation(); if (!pop.hidden && pop.dataset.kind === "chats") return closePop(); post({ t: "chats" }); };
 $("skillsBtn").onclick = e => { e.stopPropagation(); if (!pop.hidden && pop.dataset.kind === "skills") return closePop(); post({ t: "skills" }); };

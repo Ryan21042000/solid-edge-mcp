@@ -37,8 +37,10 @@ Group the notes reasonably (order inside the block doesn't matter): attachment /
 finish, drawers, doors, hardware and equipment, electrical, glass / mirror / stone / metal, base (levelers /
 glides). Keep related notes together (drawer box + slides; hinges + catches).
 
-**Output:** a numbered block ready to copy (`1.` ...), then a short list of the notes that are NOT standard
-wording or had a `?` filled ("5 - custom pull from the spec image; 8 - hinge count from the elevation").
+**Output:** ONE code block ready to copy (the panel's Copy button takes it whole): one note per line, NO numbers,
+no bullets, related notes next to each other (user 2026-12-11 - the drawing's NOTES box numbers them). Then, outside
+the block, a short list of the notes that are NOT standard wording, had a `?` filled or were a choice ("door pull
+- custom from the spec image; hinges - count from the elevation").
 
 **Updating existing NOTES** (redline / revision): only the changed notes - `NOTE 6: <new text>` + `(WAS: <old
 text>)` - plus added / deleted notes by number; say when the numbering shifts.

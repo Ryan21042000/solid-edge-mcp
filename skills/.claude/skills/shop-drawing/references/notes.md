@@ -3,7 +3,7 @@
 Exact wording from the team workbook `Shop Drawing Notes.xlsm`, sheet "Notes (New Template)" (copied 12/11/26).
 Label (the sheet's column B) before the colon; the note in `code`. `?` = fill in. Typos of the sheet are corrected
 here (RESISANT, TEMEPERED, FASTENERES, CLEARNACE, GLIDESS, MATRESS, REFIGERATOR, AIRLFOW, DESNITY, SEPERATELY,
-CONSTUCTION, "UNDERMOUNT MOUNT"), fractions written with a space (`1 1/2"`), the seat cushion row reads SEAT, and
+CONSTUCTION, "UNDERMOUNT MOUNT", "?W X ?D x ?H" / "?D ?H" in the minibar and microwave sizes), fractions written with a space (`1 1/2"`), the seat cushion row reads SEAT, and
 the glide labels are realigned with their notes. Notes without a label belong to the row above.
 
 ## GENERAL
@@ -200,10 +200,10 @@ the glide labels are realigned with their notes. Notes without a label belong to
 
 ## MINIBAR & MICROWAVE & SAFE
 
-- Minibar: `REFRIGERATOR CAVITY SIZE: ?W X ?D x ?H. C.O.M. REFRIGERATOR SIZE: ?W X ?D ?H.`
+- Minibar: `REFRIGERATOR CAVITY SIZE: ?W X ?D X ?H. C.O.M. REFRIGERATOR SIZE: ?W X ?D X ?H.`
 - `CUSTOMER MUST VERIFY REFRIGERATOR WILL FIT IN CAVITY.`
 - `FACTORY IS TO CAULK AROUND ALL BOTTOM PANEL EDGES AND CORNERS IN REFRIGERATOR CAVITY.`
-- Microwave: `MICROWAVE CAVITY SIZE: ?W X ?D x ?H. C.O.M. MICROWAVE SIZE: ?W X ?D ?H.`
+- Microwave: `MICROWAVE CAVITY SIZE: ?W X ?D X ?H. C.O.M. MICROWAVE SIZE: ?W X ?D X ?H.`
 - Safe: `SAFE CAVITY DIMENSIONS: ?W X ?D X ?H. C.O.M. SAFE SIZE: ?W X ?D X ?H.`
 - `CUSTOMER MUST VERIFY SAFE WILL FIT IN CAVITY.`
 - Warranty: `KIMBALL HOSPITALITY WARRANTY COVERS DEFECTIVE MATERIAL AND WORKMANSHIP. BUT DOES NOT ALLOW FOR DAMAGES SUSTAINED AS A RESULT OF WATER/MOISTURE BEING INTRODUCED TO THE PRODUCT.`

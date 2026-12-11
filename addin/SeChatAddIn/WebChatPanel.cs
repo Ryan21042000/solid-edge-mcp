@@ -172,6 +172,10 @@ namespace SeChatAddIn
                     case "report": MakeReport(); break;
                     case "theme": S.SetTheme(Str(m, "value")); break;
                     case "workspace": ChangeWorkspace(); break;
+                    case "copy":
+                        string ct = Str(m, "text");
+                        if (!string.IsNullOrEmpty(ct)) Clipboard.SetText(ct.Replace("\r\n", "\n").Replace("\n", "\r\n"));
+                        break;
                     case "workspaceopen":
                         Process.Start(new ProcessStartInfo("explorer.exe", "\"" + S.WorkingDirectory + "\"") { UseShellExecute = true });
                         break;

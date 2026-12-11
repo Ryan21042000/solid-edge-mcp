@@ -2,6 +2,10 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## Chat panel 0.12.2 - 2026-12-11 (built, not installed)
+Copy button on every code block (top right); the add-in puts the text on the Windows clipboard (the page is loaded
+from a string, where the browser clipboard is not dependable).
+
 ## 0.20.0 - 2026-12-11
 100 tools = + `edit_callout_text(draft, item, text, sheet, fingerprint, replace_links)`: change the wording of
 an existing callout / balloon in place (`Balloon.BalloonText`; same spot, style, leader). Text boxes refused:
