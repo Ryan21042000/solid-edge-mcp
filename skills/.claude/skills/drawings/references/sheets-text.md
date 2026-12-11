@@ -57,6 +57,12 @@
 - Only EXISTING properties: an unknown name is refused with the full list - pick from it, don't invent names.
   A property Solid Edge won't set comes back in `failed` (e.g. a document number Teamcenter fills).
 - Check with `capture_drawing` that the title block shows the values.
+- **Property Manager fields** (user 2026-12-11; drawing only - never the part's properties): Project Name
+  (ProjectInformation), Revision (ProjectInformation, follows Teamcenter: don't write), and the Custom ones
+  CustomerModel#, UnitSize (`57 X 20 X 30`, W X D X H), REGID, Reference Unit (`-` when none), KH Project.
+  `set_drawing_properties(draft, {"UnitSize": "...", ...})` writes them in memory (a saved Teamcenter drawing
+  needs `allow_editing` first - the user's request is the permission); the user saves. Read back with
+  `get_file_properties`.
 
 ## Text, callouts, balloons, leaders
 `add_annotation(draft, kind, text, ...)`:
