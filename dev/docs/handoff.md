@@ -37,7 +37,7 @@ Server still under construction: never call it done.
 - `skills/.claude/skills/shop-drawing/` - SKILL.md (NOTES block + view notes + new power strip recipe; text the
   user copies); `references/notes.md` + `power-strips.md` = the team workbook's two "(New Template)" sheets, word
   for word (typos fixed, fractions `1 1/2"`, sheet errors fixed: 3T-AEA, USN3, seat cushion, glide labels).
-- `skills/connectors/solid-edge.md`, `kh-vibe.md` - one note per MCP server; `skills/CLAUDE.md` lists everything.
+- `skills/connectors/` - one note per MCP server (solid-edge, design-helper); `skills/CLAUDE.md` lists everything.
 - `addin/SeChatAddIn/ClaudeSession.cs` - `SetWorkspace` + `CopyServerEntry`, `TranscriptPath`, chats.txt 4th column
   (workspace), RecentChats per workspace. `WebChatPanel.cs` - `ChangeWorkspace` (folder picker), init sends
   workspace. `ui/chat.html` - Account menu Workspace section.
