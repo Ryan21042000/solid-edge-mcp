@@ -113,7 +113,8 @@ async def get_draft_info(document: str | None = None, include_background: bool =
     include adds, per working sheet: "dimensions" (id, value in `units` or degrees, text shown, prefix / suffix /
     override, style), "annotations" (texts, callouts, balloons, leaders: id, text, box), "blocks" (block
     occurrences + 2D lines / circles / arcs / fills / center lines: id, name, position), "edges" (per view, per
-    body: edge count and the sides an edge pick can use); and "tables" (index, header, cells), "sheets" (order,
+    body: edge count and the sides an edge pick can use); and "tables" (index, sheet, origin_mm, on_sheet - false = beside the paper, outside
+    the drawing area -, header, cells), "sheets" (order,
     size, background, active). Item ids look like "dimension:20640" - pass them (with their fingerprint) to the
     edit / move / delete tools; re-read after deletes.
     Read-only: never updates views, so it is safe on Teamcenter drawings. Report out-of-date views to

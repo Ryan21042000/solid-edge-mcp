@@ -10,10 +10,13 @@
 - Returns the sheet order: check it.
 
 ## Tables
-- `get_draft_info(draft, include=["tables"])`: index, header, cells of each table.
+- `get_draft_info(draft, include=["tables"])`: index, sheet, origin_mm, on_sheet, header, cells of each table.
+  `on_sheet: false` = a template side table beside the paper: never fill it (user 2026-12-11).
 - `set_table_cells(draft, table=<index or name>, cells=[{"row": 1, "col": 2, "value": "..."}], add_rows=0)`:
   1-based, row 1 = first row under the header. `add_rows` adds rows at the end first. Cells outside the table
-  are refused with its size. All or nothing.
+  are refused with its size. All or nothing. The table redraws right away (server 0.19.1).
+- Cells are narrow: long text wraps and the row grows taller. Keep cell text short (initials + date in the
+  revision table).
 - A NEW table can't be made yet: use a table the template already has.
 
 ## Title block and drawing properties

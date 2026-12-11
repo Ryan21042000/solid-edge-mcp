@@ -5,7 +5,9 @@ The server is under construction; versions are internal milestones, not releases
 ## 0.19.1 - 2026-12-11
 FIX set_table_cells: the cells held the new text but the sheet still drew the old table; it now calls
 `Table.Update()` after writing (live on an unsaved draft from the company template: material, components and
-revision tables all redrawn).
+revision tables all redrawn). get_draft_info tables now report `sheet`, `origin_mm` and `on_sheet` (false = a
+table beside the paper, outside the drawing area); set_table_cells' description says to fill the on-sheet one
+(a template had a lookalike side table and it got filled first). G64.
 
 ## 0.19.0 - 2026-12-11
 99 tools = + `open_from_teamcenter(item_id, revision, file)`: opens a Teamcenter document READ-ONLY by item ID

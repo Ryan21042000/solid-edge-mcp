@@ -1122,4 +1122,7 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   `Table.Update()`. Update redraws at once; long text wraps and the row grows taller.
 - A template can hold tables OUTSIDE the sheet border (an "Additional Resources" box beside the sheet) with the
   same header as the real one: get_draft_info lists both with no position, so Claude may pick the wrong one.
-  Table has no origin property (only SetOrigin; `Pages` may hold the position - not explored).
+  Position: `Table.Pages.Item(1)` = TablePage with `GetOrigin()` (m, pure out-params, no args), `Width`, `Height`,
+  `Sheet` (comes back as the sheet NAME string). The origin corner follows `Table.AnchorPoint` (0 = top left; the
+  revision table had 1 = top center, yet its origin sat near its right edge - not worked out). Origin outside
+  0..sheet size = beside the paper: get_draft_info reports `on_sheet: false` (0.19.1).

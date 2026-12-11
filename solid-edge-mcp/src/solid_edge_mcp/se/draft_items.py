@@ -170,15 +170,44 @@ def inventory(sheet: Any, kinds: tuple[str, ...] = KINDS, units_factor: float = 
     return out
 
 
+def _sheet_sizes(doc: Any) -> dict[str, tuple[float, float]]:
+    """Sheet name -> (width, height) in mm."""
+    sizes: dict[str, tuple[float, float]] = {}
+    for sh in items(safe(lambda: doc.Sheets)) if safe(lambda: doc.Sheets) is not None else []:
+        st = safe(lambda: sh.SheetSetup)
+        w, h = safe(lambda: st.SheetWidth, None), safe(lambda: st.SheetHeight, None)
+        if w and h:
+            sizes[str(safe(lambda: sh.Name))] = (w * 1000, h * 1000)
+    return sizes
+
+
+def _placement(t: Any, sizes: dict[str, tuple[float, float]]) -> dict:
+    """Sheet, origin (mm) and on_sheet of a table's first page. A table whose origin lies outside the paper is a
+    side table beside the drawing area (live 2026-12-11, G64): on_sheet false."""
+    page = safe(lambda: t.Pages.Item(1))
+    if page is None:
+        return {}
+    sheet = safe(lambda: str(page.Sheet))
+    o = safe(lambda: page.GetOrigin())
+    if not o or len(o) < 2:
+        return {"sheet": sheet}
+    x, y = o[0] * 1000, o[1] * 1000
+    size = sizes.get(sheet or "")
+    on = None if size is None else (0 <= x <= size[0] and 0 <= y <= size[1])
+    return {"sheet": sheet, "origin_mm": [round(x, 1), round(y, 1)], "on_sheet": on}
+
+
 def tables_info(doc: Any, max_rows: int = 60) -> list[dict]:
-    """The draft's tables: index (1-based), name, header row, rows x columns, cell values (up to max_rows)."""
+    """The draft's tables: index (1-based), name, sheet, origin_mm, on_sheet (false = beside the paper, outside
+    the drawing area), header row, rows x columns, cell values (up to max_rows)."""
     out = []
+    sizes = _sheet_sizes(doc)
     for i, t in enumerate(items(safe(lambda: doc.Tables)) if safe(lambda: doc.Tables) is not None else [], 1):
         rows, cols = safe(lambda: int(t.Rows.Count), 0), safe(lambda: int(t.Columns.Count), 0)
         header = [safe(lambda: t.Columns.Item(c).HeaderRowValue) for c in range(1, cols + 1)]
         cells = [[safe(lambda: t.Cell(r, c).value) for c in range(1, cols + 1)]
                  for r in range(1, min(rows, max_rows) + 1)]
-        out.append({"index": i, "name": safe(lambda: t.Name), "header": header, "rows": rows, "columns": cols,
+        out.append({"index": i, "name": safe(lambda: t.Name), **_placement(t, sizes), "header": header, "rows": rows, "columns": cols,
                     "cells": cells, "cells_truncated": rows > max_rows})
     return out
 

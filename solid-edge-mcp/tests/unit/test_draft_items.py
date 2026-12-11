@@ -168,3 +168,57 @@ def test_dimension_moves_across_its_line_only():
 def test_delete_order_fills_first_then_highest_key():
     refs = ["line:5", "fill:2", "dimension:9", "text:7"]
     assert I.delete_order(refs) == ["fill:2", "dimension:9", "text:7", "line:5"]
+
+
+# ---- tables report where they sit (2026-12-11: a template keeps a lookalike table beside the paper) ----
+class _TpSetup:
+    SheetWidth, SheetHeight = 0.4318, 0.2794
+
+
+class _TpSheet:
+    def __init__(self, name):
+        self.Name, self.SheetSetup = name, _TpSetup()
+
+
+class _TpColl:
+    def __init__(self, xs):
+        self.xs, self.Count = xs, len(xs)
+
+    def Item(self, i):  # noqa: N802
+        return self.xs[i - 1]
+
+
+class _TpPage:
+    def __init__(self, x, y):
+        self.x, self.y, self.Sheet = x, y, "MAIN"
+
+    def GetOrigin(self):  # noqa: N802
+        return (self.x, self.y)
+
+
+class _TpCol:
+    HeaderRowValue = "H"
+
+
+class _TpCell:
+    value = "v"
+
+
+class _TpTbl:
+    def __init__(self, name, x, y):
+        self.Name, self.Pages = name, _TpColl([_TpPage(x, y)])
+        self.Rows, self.Columns = _TpColl([1]), _TpColl([_TpCol()])
+
+    def Cell(self, r, c):  # noqa: N802
+        return _TpCell()
+
+
+class _TpTDoc:
+    def __init__(self, tables):
+        self.Tables, self.Sheets = _TpColl(tables), _TpColl([_TpSheet("MAIN")])
+
+
+def test_tables_report_sheet_and_whether_on_the_paper():
+    t = I.tables_info(_TpTDoc([_TpTbl("beside", -0.1128, 0.262), _TpTbl("inside", 0.0994, 0.2731)]))
+    assert [x["on_sheet"] for x in t] == [False, True]
+    assert t[0]["sheet"] == "MAIN" and t[1]["origin_mm"] == [99.4, 273.1]
