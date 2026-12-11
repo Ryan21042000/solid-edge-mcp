@@ -278,6 +278,10 @@ eports`, never in dev docs: a panel chat had
   INSTALLED. 0.11.1 (sign-in steps on the page) built, NOT INSTALLED (SE open); exe 0.18.0 has 0.11.0, rebuild.
   OPEN ISSUE: free Claude accounts can't use the panel (Claude Code needs a paid plan / API billing); desktop app
   can't be embedded; proposals waiting for OK: `docs/specs/2026-12-10-panel-sign-in-plans.md`.**
+  **2026-12-11: GitHub PRE-RELEASE v0.18.0 published (exe 38.3 MB = server 0.18.0, 98 tools + panel 0.12.0 +
+  WORKSPACE_GUIDE.md).** Panel 0.12.0: Account menu > Workspace > Change folder (panel_workspace.txt, copies the
+  solid-edge .mcp.json entry, new chat; chats listed per workspace) + FIX reopened chats read the transcript from
+  the panel's config folder. Built, NOT INSTALLED here (SE was open; register.ps1 / the exe after SE closes).
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `skills\.design_history\solid_edge_design_log.md`. Here: build the tools those sessions ask for.
