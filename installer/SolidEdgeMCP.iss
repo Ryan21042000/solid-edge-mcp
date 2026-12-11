@@ -36,8 +36,8 @@ UninstallDisplayName=Solid Edge MCP {#AppVersion}
 CloseApplications=yes
 
 [Tasks]
-Name: "chatpanel"; Description: "Install the chat panel inside Solid Edge (Claude Code; needs a paid Claude plan; close Solid Edge first)"; Flags: unchecked
-Name: "desktop"; Description: "Use with the Claude desktop app (any Claude account, free ones too; restart the app afterwards)"; Flags: unchecked
+Name: "chatpanel"; Description: "Install the chat panel inside Solid Edge"; Flags: unchecked
+Name: "desktop"; Description: "Use with the Claude desktop app"; Flags: unchecked
 
 [InstallDelete]
 ; an update gets a clean private Python (no files left from the old version's packages)
