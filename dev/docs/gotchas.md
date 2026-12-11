@@ -1116,3 +1116,10 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   fresh sidecar, opened ReadOnly=True (global 89), second call = already_open, no download. 28.6 s first open
   (probing + download + open of a 30-body part), 2.5 s for the already-open reply. Drafts (levels 1, keys 90 / 95)
   and assemblies (level 0) still untried.
+
+## G64. Draft table cells need Table.Update() to show ([LIVE], 2026-12-11, ONLINE, unsaved draft)
+- `Table.Cell(r, c).value = text` stores the text (read back fine) but the sheet keeps drawing the old table until
+  `Table.Update()`. Update redraws at once; long text wraps and the row grows taller.
+- A template can hold tables OUTSIDE the sheet border (an "Additional Resources" box beside the sheet) with the
+  same header as the real one: get_draft_info lists both with no position, so Claude may pick the wrong one.
+  Table has no origin property (only SetOrigin; `Pages` may hold the position - not explored).

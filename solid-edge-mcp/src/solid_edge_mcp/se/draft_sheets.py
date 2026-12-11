@@ -170,6 +170,8 @@ def set_table_cells(app: Any, doc: Any, table: int | str, cells: list[dict], add
             for _ in range(added):
                 safe(lambda: t.Rows.Item(int(t.Rows.Count)).Delete())
             raise
+        # Without Update the cells hold the new text but the sheet still draws the old table (live 2026-12-11)
+        t.Update()
     return {"table": idx, "name": safe(lambda: t.Name), "rows": int(t.Rows.Count), "columns": cols,
             "rows_added": added, "written": [{"row": int(c["row"]), "col": int(c["col"]),
                                              "value": safe(lambda: t.Cell(int(c["row"]), int(c["col"])).value)}

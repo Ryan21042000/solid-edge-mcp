@@ -2,6 +2,11 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.19.1 - 2026-12-11
+FIX set_table_cells: the cells held the new text but the sheet still drew the old table; it now calls
+`Table.Update()` after writing (live on an unsaved draft from the company template: material, components and
+revision tables all redrawn).
+
 ## 0.19.0 - 2026-12-11
 99 tools = + `open_from_teamcenter(item_id, revision, file)`: opens a Teamcenter document READ-ONLY by item ID
 (ONLINE only). Latest revision by probing (the revision-list call crashed Solid Edge, G63); file = the one 3D
