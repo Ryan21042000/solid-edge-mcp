@@ -32,6 +32,8 @@ access and no copy of the project. You still need Solid Edge, a Claude account a
 step 4 (connect Claude) and step 5 (first test).
 
 - **Updating:** run the new version's `.exe`. It remembers the workspace.
+- **Another workspace later:** in the chat panel, Account menu > Workspace > **Change folder…**. The
+  panel sets the new folder up for the Solid Edge tools and starts a new chat there.
 - **Uninstalling:** **Settings > Apps > Solid Edge MCP > Uninstall** (close Solid Edge first). It removes the
   program folder (its private Python included) and, if it installed it, the chat panel. It keeps your workspace
   (delete its `.mcp.json` by hand) and `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings).

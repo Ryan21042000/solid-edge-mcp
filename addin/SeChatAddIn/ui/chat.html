@@ -582,6 +582,7 @@ function showChats(list) {
   }
   pop.hidden = false;
 }
+let workspace = "";   // the folder Claude works in (Account menu > Workspace)
 let theme = "";   // "" = follow Windows, "light", "dark"
 function applyTheme(v) {
   theme = v || "";
@@ -595,6 +596,13 @@ function showAccount() {
     if (theme !== v) o.onclick = () => { applyTheme(v); closePop(); post({ t: "theme", value: v || null }); };
     pop.appendChild(o);
   }
+  pop.appendChild(el("div", "sep"));
+  pop.appendChild(el("div", "hd", "Workspace"));
+  const wsPath = el("div", "empty", esc(workspace || "(unknown)")); wsPath.title = workspace; wsPath.style.wordBreak = "break-all"; pop.appendChild(wsPath);
+  const wsChange = el("div", "it", "<span>Change folder…</span><small>Rules (CLAUDE.md) and skills come from this folder. Starts a new chat.</small>");
+  wsChange.onclick = () => { closePop(); post({ t: "workspace" }); }; pop.appendChild(wsChange);
+  const wsOpen = el("div", "it", "<span>Open in Explorer</span>");
+  wsOpen.onclick = () => { closePop(); post({ t: "workspaceopen" }); }; pop.appendChild(wsOpen);
   pop.appendChild(el("div", "sep"));
   const rep = el("div", "it", "<span>Report a problem</span><small>Packs the problem reports and logs into a zip on your Desktop to send</small>");
   rep.onclick = () => { closePop(); post({ t: "report" }); }; pop.appendChild(rep);
@@ -686,7 +694,7 @@ window.chrome.webview.addEventListener("message", ev => {
   switch (m.t) {
     case "init":
       body.innerHTML = ""; group = null; stream = null; chips.clear(); dots = null; seVer = m.se || "";
-      addinVer = m.version || ""; serverVer = m.server || ""; tcOn = m.tc == null ? null : m.tc;
+      addinVer = m.version || ""; serverVer = m.server || ""; tcOn = m.tc == null ? null : m.tc; workspace = m.workspace || "";
       applyTheme(m.theme);
       fillSelect($("model"), "model", m.models, m.model); fillSelect($("effort"), "effort", m.efforts, m.effort);
       actualModel = m.actualModel;

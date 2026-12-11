@@ -171,6 +171,10 @@ namespace SeChatAddIn
                     case "openurl": OpenExternal(Str(m, "url")); break;
                     case "report": MakeReport(); break;
                     case "theme": S.SetTheme(Str(m, "value")); break;
+                    case "workspace": ChangeWorkspace(); break;
+                    case "workspaceopen":
+                        Process.Start(new ProcessStartInfo("explorer.exe", "\"" + S.WorkingDirectory + "\"") { UseShellExecute = true });
+                        break;
                     case "skills": SendSkills(null); break;
                     case "skillsopen":
                         System.IO.Directory.CreateDirectory(SkillStore.Folder);
@@ -194,7 +198,7 @@ namespace SeChatAddIn
                 ["models"] = ClaudeSession.Models, ["efforts"] = ClaudeSession.Efforts,
                 ["model"] = S.ModelChoice, ["effort"] = S.EffortChoice, ["theme"] = S.Theme,
                 ["version"] = typeof(AddIn).Assembly.GetName().Version.ToString(3),
-                ["server"] = _serverVersion,
+                ["server"] = _serverVersion, ["workspace"] = S.WorkingDirectory,
                 ["se"] = _owner.SolidEdgeVersion(), ["tc"] = _owner.TeamcenterOn()
             });
             PushContext(true);
@@ -249,6 +253,27 @@ namespace SeChatAddIn
             var msg = new Dictionary<string, object> { ["t"] = "skills", ["folder"] = SkillStore.Folder, ["list"] = list };
             if (result != null) msg["result"] = result;
             Post(msg);
+        }
+
+        /// Account menu > Workspace > Change folder: pick a folder; the session saves it, sets up its .mcp.json
+        /// and starts a new chat (that Reset re-sends init with the new workspace).
+        private void ChangeWorkspace()
+        {
+            string folder;
+            using (var dlg = new FolderBrowserDialog
+            {
+                Description = "Choose the workspace folder: Claude works in it, and its CLAUDE.md (rules) and .claude\\skills (skills) are used.",
+                ShowNewFolderButton = true, SelectedPath = S.WorkingDirectory
+            })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                folder = dlg.SelectedPath;
+            }
+            var problem = S.SetWorkspace(folder);
+            if (problem != null)
+                Post(new Dictionary<string, object> { ["t"] = "line", ["kind"] = "info", ["text"] = problem });
+            else
+                RefreshServerVersion();
         }
 
         /// kind "folder" / "zip" opens a picker; "again" re-runs `source` (after the user said replace).

@@ -89,7 +89,69 @@ namespace SeChatAddIn
         // The design workspace the panel's Claude runs in: its .mcp.json starts the solid-edge server, its CLAUDE.md
         // holds the user's rules and .claude\skills the skills. Env SE_CHAT_CWD > panel_workspace.txt (written by
         // register.ps1 -Workspace) > Documents\Solid Edge Claude (created if missing).
-        public string WorkingDirectory = ResolveWorkspace();
+        public string WorkingDirectory { get; private set; } = ResolveWorkspace();
+
+        private static string WorkspaceFile => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SolidEdgeMCP", "panel_workspace.txt");
+
+        /// Change the workspace from the panel (user 2026-12-11: "allow user to change workspace location").
+        /// Saved in panel_workspace.txt (SE_CHAT_CWD, if set, still wins at the next start - said in the reply).
+        /// The new folder gets the solid-edge server from the old one's .mcp.json if it has none, and a new chat
+        /// starts (a chat belongs to the folder it ran in). Returns null when done, else why not.
+        public string SetWorkspace(string folder)
+        {
+            if (Busy) return "Wait for the reply to finish, then change the workspace.";
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return "That folder doesn't exist.";
+            folder = Path.GetFullPath(folder).TrimEnd('\\');
+            if (string.Equals(folder, WorkingDirectory?.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                return "That is already the workspace.";
+            string mcpNote;
+            try { mcpNote = CopyServerEntry(WorkingDirectory, folder); }
+            catch (Exception e) { Log.Error("SetWorkspace .mcp.json", e); return "Could not set up .mcp.json there: " + e.Message; }
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(WorkspaceFile));
+                File.WriteAllText(WorkspaceFile, folder, new UTF8Encoding(false));
+            }
+            catch (Exception e) { Log.Error("SetWorkspace save", e); return "Could not save the setting: " + e.Message; }
+            var old = WorkingDirectory;
+            WorkingDirectory = folder;
+            Log.Write($"workspace changed: {old} -> {folder}");
+            New();
+            var env = Environment.GetEnvironmentVariable("SE_CHAT_CWD");
+            Transcript[Transcript.Count - 1] = Tuple.Create("info", "Workspace: " + folder + ". New chat started." +
+                (mcpNote != null ? " " + mcpNote : "") +
+                (string.IsNullOrWhiteSpace(env) ? "" : " Note: the SE_CHAT_CWD setting on this PC picks the workspace again when Solid Edge restarts."));
+            FireReset();
+            return null;
+        }
+
+        /// The new workspace needs the "solid-edge" entry of .mcp.json (that is how the panel's Claude gets the
+        /// Solid Edge tools). Copy it from the old workspace when missing; other entries are kept. Returns a note
+        /// for the user, or null when nothing was needed.
+        private string CopyServerEntry(string fromDir, string toDir)
+        {
+            var from = Path.Combine(fromDir ?? "", ".mcp.json");
+            var to = Path.Combine(toDir, ".mcp.json");
+            Dictionary<string, object> target = null, targetServers = null;
+            if (File.Exists(to))
+            {
+                target = _json.DeserializeObject(File.ReadAllText(to).TrimStart('﻿')) as Dictionary<string, object>;
+                if (target == null) return "Its .mcp.json could not be read: the Solid Edge tools may be missing.";
+                if (target.TryGetValue("mcpServers", out var s)) targetServers = s as Dictionary<string, object>;
+                if (targetServers != null && targetServers.ContainsKey("solid-edge")) return null;
+            }
+            if (!File.Exists(from)) return "No .mcp.json to copy the Solid Edge server from: run the installer's workspace step for this folder.";
+            var src = _json.DeserializeObject(File.ReadAllText(from).TrimStart('﻿')) as Dictionary<string, object>;
+            if (src == null || !src.TryGetValue("mcpServers", out var ss) || !(ss is Dictionary<string, object> srcServers)
+                || !srcServers.TryGetValue("solid-edge", out var entry))
+                return "The old workspace's .mcp.json has no solid-edge server to copy.";
+            if (target == null) target = new Dictionary<string, object>();
+            if (targetServers == null) { targetServers = new Dictionary<string, object>(); target["mcpServers"] = targetServers; }
+            targetServers["solid-edge"] = entry;
+            File.WriteAllText(to, _json.Serialize(target), new UTF8Encoding(false));
+            return "Added the Solid Edge server to its .mcp.json.";
+        }
 
         private static string ResolveWorkspace()
         {
@@ -97,8 +159,7 @@ namespace SeChatAddIn
             if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
             try
             {
-                var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                     "SolidEdgeMCP", "panel_workspace.txt");
+                var f = WorkspaceFile;
                 if (File.Exists(f))
                 {
                     var p = File.ReadAllText(f).Trim();
@@ -135,7 +196,7 @@ namespace SeChatAddIn
         public event Action<string> PermissionDone;                    // request id (answered or dropped)
         private readonly Dictionary<string, Dictionary<string, object>> _asks = new Dictionary<string, Dictionary<string, object>>();                     // the conversation was replaced (New / Open): redraw from Transcript
 
-        internal sealed class ChatInfo { public string Id, Title; public DateTime When; }
+        internal sealed class ChatInfo { public string Id, Title, Workspace; public DateTime When; }   // Workspace null = listed before 0.12.0
         private static string ChatsFile => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SolidEdgeMCP", "chats.txt");
         private string _title;          // first message of the current chat (its name in the Chats list)
@@ -357,12 +418,10 @@ namespace SeChatAddIn
             try { Reset?.Invoke(); } catch (Exception e) { Log.Error("Reset handler", e); }
         }
 
-        /// Claude Code keeps every session in ~/.claude/projects/<cwd with non-alphanumerics as '-'>/<id>.jsonl.
+        /// Read a chat's messages back from Claude Code's transcript (TranscriptPath).
         private void LoadHistory(string id)
         {
-            var dir = System.Text.RegularExpressions.Regex.Replace(WorkingDirectory, "[^A-Za-z0-9]", "-");
-            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                                    ".claude", "projects", dir, id + ".jsonl");
+            var file = TranscriptPath(WorkingDirectory, id);   // panel config folder, else the old place
             if (!File.Exists(file)) { Transcript.Add(Tuple.Create("info", "(earlier messages not found)")); return; }
             foreach (var line in File.ReadLines(file, Encoding.UTF8))
             {
@@ -427,12 +486,31 @@ namespace SeChatAddIn
             }
         }
 
-        /// The add-in's chats, newest first.
+        /// The add-in's chats in the CURRENT workspace, newest first (a chat can only be resumed in the folder it
+        /// ran in). Chats listed before 0.12.0 have no workspace: shown where their transcript file is.
         public static List<ChatInfo> RecentChats(int max = 20)
         {
-            var list = ReadChats();
+            var ws = Shared.WorkingDirectory;
+            var list = ReadChats().FindAll(c => c.Workspace != null
+                ? string.Equals(c.Workspace, ws, StringComparison.OrdinalIgnoreCase)
+                : TranscriptExists(ws, c.Id));
             list.Sort((a, b) => b.When.CompareTo(a.When));
             return list.Count > max ? list.GetRange(0, max) : list;
+        }
+
+        /// Claude Code keeps a session as projects\<cwd with non-alphanumerics as '-'>\<id>.jsonl - in the panel's
+        /// own config folder since 0.11.0, before that in %USERPROFILE%\.claude.
+        private static string TranscriptPath(string workspace, string id)
+        {
+            var dir = System.Text.RegularExpressions.Regex.Replace(workspace ?? "", "[^A-Za-z0-9]", "-");
+            var f = Path.Combine(ConfigDir, "projects", dir, id + ".jsonl");
+            if (File.Exists(f)) return f;
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects", dir, id + ".jsonl");
+        }
+
+        private static bool TranscriptExists(string workspace, string id)
+        {
+            try { return File.Exists(TranscriptPath(workspace, id)); } catch { return false; }
         }
 
         private static List<ChatInfo> ReadChats()
@@ -443,10 +521,11 @@ namespace SeChatAddIn
                 if (!File.Exists(ChatsFile)) return list;
                 foreach (var line in File.ReadAllLines(ChatsFile, Encoding.UTF8))
                 {
-                    var p = line.Split(new[] { '\t' }, 3);
-                    if (p.Length == 3 && DateTime.TryParse(p[1], null,
+                    var p = line.Split(new[] { '\t' }, 4);
+                    if (p.Length >= 3 && DateTime.TryParse(p[1], null,
                             System.Globalization.DateTimeStyles.RoundtripKind, out var when))
-                        list.Add(new ChatInfo { Id = p[0], When = when, Title = p[2] });
+                        list.Add(new ChatInfo { Id = p[0], When = when, Title = p[2],
+                                                Workspace = p.Length == 4 && p[3].Length > 0 ? p[3] : null });
                 }
             }
             catch (Exception e) { Log.Error("ReadChats", e); }
@@ -461,10 +540,10 @@ namespace SeChatAddIn
                 if (SessionId == null) return;
                 var list = ReadChats();
                 list.RemoveAll(x => x.Id == SessionId || (_listedId != null && x.Id == _listedId));
-                list.Add(new ChatInfo { Id = SessionId, When = DateTime.Now, Title = _title ?? "(chat)" });
+                list.Add(new ChatInfo { Id = SessionId, When = DateTime.Now, Title = _title ?? "(chat)", Workspace = WorkingDirectory });
                 _listedId = SessionId;
                 list.Sort((a, b) => b.When.CompareTo(a.When));
-                if (list.Count > 50) list.RemoveRange(50, list.Count - 50);
+                if (list.Count > 100) list.RemoveRange(100, list.Count - 100);
                 WriteChats(list);
             }
             catch (Exception e) { Log.Error("RememberChat", e); }
@@ -474,7 +553,7 @@ namespace SeChatAddIn
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ChatsFile));
             var lines = new List<string>();
-            foreach (var x in list) lines.Add($"{x.Id}\t{x.When:o}\t{x.Title.Replace('\t', ' ')}");
+            foreach (var x in list) lines.Add($"{x.Id}\t{x.When:o}\t{x.Title.Replace('\t', ' ')}\t{x.Workspace ?? ""}");
             File.WriteAllLines(ChatsFile, lines, new UTF8Encoding(false));
         }
 

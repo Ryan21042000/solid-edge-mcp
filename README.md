@@ -187,7 +187,11 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
     pypdfium2 / pypdf, found automatically, or the Read tool when poppler is installed);
   - light and dark theme;
   - a Skills list: import from a folder or `.zip`, and tick each skill on or off (off = moved to
-    `.claude\skills-off`).
+    `.claude\skills-off`);
+  - **workspace folder** (add-in 0.12.0): Account menu > Workspace shows the folder Claude works in, with
+    **Change folder…** (saved in `<data>\panel_workspace.txt`; the new folder gets the solid-edge entry in its
+    `.mcp.json` if it has none, and a new chat starts) and **Open in Explorer**. The Chats list shows the chats of
+    the current workspace (a chat can only be resumed in the folder it ran in).
 
 ## Rules and skills (teaching it)
 

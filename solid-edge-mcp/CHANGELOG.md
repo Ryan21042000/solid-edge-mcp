@@ -2,6 +2,15 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## Installer v0.18.0 - 2026-12-11
+First release of server 0.18.0 (below). Also in the installer:
+- Chat panel 0.12.0: Account menu > Workspace (shows the folder, **Change folder…**, Open in Explorer). Changing
+  it saves `panel_workspace.txt`, copies the solid-edge entry into the new folder's `.mcp.json` when missing and
+  starts a new chat; the Chats list shows the current workspace's chats. FIX: reopening a chat started since panel
+  0.11.0 showed "(earlier messages not found)" - its transcript is now read from the panel's own config folder.
+- Chat panel 0.11.0 / 0.11.1 (own Claude sign-in, sign-in steps on the page).
+- `WORKSPACE_GUIDE.md`: how to organize a design workspace and write skills.
+
 ## 0.18.0 - 2026-12-09
 98 tools (gotchas G62; spec `dev/docs/specs/2026-12-09-drawing-edit-tools-design.md`). Drawing EDITING tools:
 - `get_draft_info(include=[...])`: dimensions (id, value, text, prefix / suffix / override, style), annotations,
