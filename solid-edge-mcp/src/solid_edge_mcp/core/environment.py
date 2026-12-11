@@ -14,7 +14,8 @@ from typing import Any
 ONLINE, OFFLINE = "online", "offline"
 
 # Actions a write tool can need. "modify" = geometry / bodies / variables on an allowed document.
-ACTIONS = ("new_part", "new_drawing", "modify", "save", "close", "file_properties", "export")
+# "open_document" = open a Teamcenter document read-only (open_from_teamcenter; needs Teamcenter on).
+ACTIONS = ("new_part", "new_drawing", "modify", "save", "close", "file_properties", "export", "open_document")
 
 POLICY: dict[str, dict[str, Any]] = {
     ONLINE: {
@@ -26,7 +27,7 @@ POLICY: dict[str, dict[str, Any]] = {
                              "asked to change (allow_editing, once per Solid Edge session)",
         "saving": "the user saves (into Teamcenter) and closes; the server never does",
         "allowed": {"new_part": True, "new_drawing": True, "modify": True, "save": False, "close": False,
-                    "file_properties": False, "export": False},
+                    "file_properties": False, "export": False, "open_document": True},
     },
     OFFLINE: {
         "label": "OFFLINE (Teamcenter off)",
@@ -36,7 +37,7 @@ POLICY: dict[str, dict[str, Any]] = {
                              "been saved",
         "saving": "save_scratch / close_scratch on scratch files",
         "allowed": {"new_part": True, "new_drawing": True, "modify": True, "save": True, "close": True,
-                    "file_properties": True, "export": True},
+                    "file_properties": True, "export": True, "open_document": False},
     },
 }
 
@@ -82,4 +83,6 @@ def refusal(env: str, action: str, tool: str | None = None) -> str:
     if env == ONLINE:
         why = WHY_NOT_ONLINE.get(action, "not available online")
         return f"{what} isn't available {POLICY[ONLINE]['label']}: {why}. It works OFFLINE (turn Teamcenter off)."
+    if action == "open_document":
+        return f"{what} needs Teamcenter on: it opens documents stored in Teamcenter."
     return f"{what} isn't available {POLICY[OFFLINE]['label']}."

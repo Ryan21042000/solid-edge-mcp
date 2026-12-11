@@ -19,7 +19,14 @@ def test_online_refuses_save_close_properties_export():
 
 
 def test_offline_allows_every_action():
-    assert all(env.allowed(env.OFFLINE, a) for a in env.ACTIONS)
+    # except opening from Teamcenter, which needs Teamcenter on
+    assert all(env.allowed(env.OFFLINE, a) for a in env.ACTIONS if a != "open_document")
+
+
+def test_open_document_online_only():
+    assert env.allowed("online", "open_document")
+    assert not env.allowed("offline", "open_document")
+    assert "needs Teamcenter on" in env.refusal("offline", "open_document", "open_from_teamcenter")
 
 
 def test_unknown_action_is_refused():
