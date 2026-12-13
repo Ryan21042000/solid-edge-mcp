@@ -170,6 +170,14 @@ namespace SeChatAddIn
                     case "logout": S.Logout(); CheckAuth(true); break;
                     case "openurl": OpenExternal(Str(m, "url")); break;
                     case "report": MakeReport(); break;
+                    case "usage":
+                        int days = m.TryGetValue("days", out var dv) && dv is int di ? di : 7;
+                        Post(new Dictionary<string, object> { ["t"] = "usage", ["days"] = days, ["rows"] = UsageLog.Read(days) });
+                        break;
+                    case "usageopen":
+                        System.IO.Directory.CreateDirectory(UsageLog.Folder);
+                        Process.Start(new ProcessStartInfo("explorer.exe", "\"" + UsageLog.Folder + "\"") { UseShellExecute = true });
+                        break;
                     case "theme": S.SetTheme(Str(m, "value")); break;
                     case "workspace": ChangeWorkspace(); break;
                     case "copy":

@@ -207,6 +207,10 @@ namespace SeChatAddIn
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         private readonly StringBuilder _reply = new StringBuilder();
         private DateTime _turnStart;
+        // usage of the current turn (UsageLog): counted from the stream, written at "result"
+        private int _uTools, _uSe, _uFailed;
+        private readonly List<string> _uSkills = new List<string>();
+        private double _costSoFar;      // claude.exe's running total_cost_usd for the current process
 
         // The panel's OWN Claude Code config folder (CLAUDE_CONFIG_DIR): its own sign-in, chat history and global
         // config, separate from VS Code's / the CLI's %USERPROFILE%\.claude (user 2026-12-10: "allow user to login
@@ -330,6 +334,7 @@ namespace SeChatAddIn
             if (text.Length == 0) text = docs.Count > 0 ? "(see the attached PDF)" : "(see the image)";
             _reply.Clear();
             _turnStart = DateTime.Now;
+            _uTools = _uSe = _uFailed = 0; _uSkills.Clear();
             SetBusy(true);
             var content = new List<object>();
             if (images != null)
@@ -784,6 +789,7 @@ namespace SeChatAddIn
             try
             {
                 _proc = Process.Start(psi);
+                _costSoFar = 0;   // total_cost_usd restarts with every claude.exe
                 _stdin = new StreamWriter(_proc.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = false };
                 var p = _proc;
                 new Thread(() => ReadLoop(p)) { IsBackground = true, Name = "claude stdout" }.Start();
@@ -851,7 +857,7 @@ namespace SeChatAddIn
                 case "assistant":
                     foreach (var b in Blocks(r))
                     {
-                        if (Str(b, "type") == "tool_use") Emit("tool", ToolLine(b));
+                        if (Str(b, "type") == "tool_use") { CountTool(b); Emit("tool", ToolLine(b)); }
                         else if (Str(b, "type") == "text")
                         {   // a finished text block: the streamed text, or the block itself if nothing streamed
                             var text = _reply.Length > 0 ? _reply.ToString() : Str(b, "text");
@@ -861,6 +867,11 @@ namespace SeChatAddIn
                     }
                     break;
                 case "user":
+                    foreach (var b in Blocks(r))
+                        if (Str(b, "type") == "tool_result")
+                        {
+                            if (b.TryGetValue("is_error", out var te) && te is bool tb && tb) _uFailed++;
+                        }
                     foreach (var b in Blocks(r))
                         if (Str(b, "type") == "tool_result")
                             Emit("toolres", Str(b, "tool_use_id") + "\u0001" +
@@ -902,9 +913,53 @@ namespace SeChatAddIn
                     Emit("info", $"({secs:0} s)");
                     SessionId = Str(r, "session_id") ?? SessionId;
                     RememberChat();
+                    LogUsage(r, secs);
                     SetBusy(false);
                     break;
             }
+        }
+
+        private void CountTool(Dictionary<string, object> b)
+        {
+            _uTools++;
+            var name = Str(b, "name") ?? "";
+            if (name.StartsWith("mcp__solid-edge__")) _uSe++;
+            if (name == "Skill" && b.TryGetValue("input", out var i) && i is Dictionary<string, object> id &&
+                Str(id, "skill") is string sk && sk.Length > 0 && !_uSkills.Contains(sk)) _uSkills.Add(sk);
+        }
+
+        // One line per finished turn: what it cost, how long, which model / skills (UsageLog).
+        private void LogUsage(Dictionary<string, object> r, double wallSeconds)
+        {
+            try
+            {
+                double total = Num(r, "total_cost_usd");
+                double cost = total >= _costSoFar ? total - _costSoFar : total;   // running total per process
+                _costSoFar = total;
+                var u = r.TryGetValue("usage", out var uo) ? uo as Dictionary<string, object> : null;
+                double tin = Num(u, "input_tokens"), tcw = Num(u, "cache_creation_input_tokens"),
+                       tcr = Num(u, "cache_read_input_tokens"), tout = Num(u, "output_tokens");
+                UsageLog.Append(new Dictionary<string, object>
+                {
+                    ["time"] = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"),
+                    ["session"] = SessionId, ["chat"] = _listedId ?? SessionId, ["title"] = _title,
+                    ["workspace"] = WorkingDirectory,
+                    ["model"] = Model, ["model_choice"] = ModelChoice, ["effort"] = EffortChoice,
+                    ["wall_s"] = Math.Round(wallSeconds, 1), ["api_s"] = Math.Round(Num(r, "duration_ms") / 1000.0, 1),
+                    ["cost_usd"] = Math.Round(cost, 5),
+                    ["tokens_in"] = (long)(tin + tcw + tcr), ["tokens_cache_read"] = (long)tcr, ["tokens_out"] = (long)tout,
+                    ["steps"] = (long)Num(r, "num_turns"),
+                    ["tools"] = _uTools, ["se_calls"] = _uSe, ["failed"] = _uFailed, ["skills"] = _uSkills.ToArray(),
+                    ["error"] = Str(r, "subtype") != "success" || (r.TryGetValue("is_error", out var e) && e is bool eb && eb),
+                });
+            }
+            catch (Exception ex) { Log.Error("LogUsage", ex); }
+        }
+
+        private static double Num(Dictionary<string, object> d, string k)
+        {
+            if (d == null || !d.TryGetValue(k, out var v) || v == null) return 0;
+            try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); } catch { return 0; }
         }
 
         private static IEnumerable<Dictionary<string, object>> Blocks(Dictionary<string, object> r)

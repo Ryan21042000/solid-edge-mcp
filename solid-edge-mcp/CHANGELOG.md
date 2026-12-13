@@ -2,6 +2,13 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## Chat panel 0.13.0 - 2026-12-13 (built, not installed)
+- Usage log: every answered message adds one row to `%LOCALAPPDATA%\SolidEdgeMCP\usage\turns.jsonl` (time, chat,
+  title, model, wall / API seconds, cost, tokens, steps, tool calls, Solid Edge calls, failed calls, skills used).
+  Cost per message = change of the CLI's running `total_cost_usd` within one chat process.
+- Account menu > Usage: Today / 7 days / 30 days / All, totals, bar charts (cost per day, cost by task, average
+  cost per chat by model), chat list, Copy as table, Open folder.
+
 ## 0.20.1 - 2026-12-13
 FIX capture_drawing: a sheet with tall template boxes beside the paper (the company STONE sheet's checklist) came
 out cropped - plain `Fit()` zooms to every item; it now uses `FitEx(igFitSheet)` (whole paper), falling back to

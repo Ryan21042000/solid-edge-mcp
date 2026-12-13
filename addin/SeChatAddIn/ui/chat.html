@@ -75,6 +75,30 @@ button { cursor: pointer; }
                 background: transparent; color: var(--faint); font-size: 15px; line-height: 1; cursor: pointer; display: none; }
 .pop .chit:hover .x, .pop .chit .x:focus { display: block; }
 .pop .chit .x:hover { background: var(--line2); color: var(--fg); }
+.pop.usage { max-height: calc(100% - 52px); }
+.pop .uper { display: flex; gap: 4px; padding: 4px 8px 6px; }
+.pop .uper button { flex: 1; border: 1px solid var(--line2); background: var(--bg); color: var(--muted); border-radius: 6px;
+                    font-size: 11.5px; padding: 3px 0; cursor: pointer; }
+.pop .uper button.cur { border-color: var(--accent); color: var(--fg); font-weight: 600; }
+.pop .utot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 8px 6px; }
+.pop .utot div { background: var(--soft); border-radius: 8px; padding: 6px; text-align: center; }
+.pop .utot b { display: block; font-size: 15px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.pop .utot span { font-size: 10.5px; color: var(--muted); }
+.pop .uch { padding: 2px 8px 8px; }
+.pop .uch h4 { margin: 4px 0 2px; font-size: 11.5px; font-weight: 600; color: var(--fg); }
+.pop .uch svg { display: block; overflow: visible; }
+.pop .uch text { fill: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.pop .uch .ax { stroke: var(--line2); stroke-width: 1; }
+.pop .uch .bar { fill: var(--accent); }
+.pop .uch .hit { fill: transparent; cursor: default; }
+.pop .uch .hit:hover + .bar, .pop .uch .bar.on { fill: var(--accent-d); }
+.pop table.ulist { width: calc(100% - 16px); margin: 0 8px 6px; border-collapse: collapse; font-size: 11px; }
+.pop table.ulist th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line2); padding: 3px 2px; }
+.pop table.ulist td { border-bottom: 1px solid var(--line); padding: 3px 2px; font-variant-numeric: tabular-nums; vertical-align: top; }
+.pop table.ulist td.n, .pop table.ulist th.n { text-align: right; white-space: nowrap; }
+.pop table.ulist td.t { overflow-wrap: anywhere; }
+.utip { position: fixed; z-index: 40; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 11px;
+        padding: 4px 7px; border-radius: 6px; white-space: nowrap; box-shadow: 0 4px 12px var(--shadow); }
 
 /* conversation */
 .body { flex: 1; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
@@ -567,7 +591,172 @@ function showSkills(m) {
   pop.hidden = false;
 }
 $("acctBtn").onclick = e => { e.stopPropagation(); if (!pop.hidden && pop.dataset.kind === "acct") return closePop(); showAccount(); };
-function closePop() { pop.hidden = true; pop.dataset.kind = ""; }
+// ---- usage (one row per answered message, from <data>\usage\turns.jsonl) ----
+let usageDays = 7;
+const TASKS = [["casegoods", "Build"], ["seating", "Build"], ["edit-part", "Edit"], ["drawings", "Drawing"],
+  ["docs-review", "Review"], ["shop-drawing", "Notes"], ["drawing-check", "QC"], ["standards", "Standards"]];
+function taskOf(skills) {
+  for (const [k, v] of TASKS) if (skills.has(k)) return v;
+  return "Other";
+}
+function money(v) { return v >= 10 ? "$" + v.toFixed(1) : "$" + v.toFixed(2); }
+function mins(s) { return s >= 600 ? Math.round(s / 60) + " min" : (s / 60).toFixed(1) + " min"; }
+function shortModel(m) { const x = String(m || "").match(/(opus|sonnet|haiku|fable)/i); return x ? x[1][0].toUpperCase() + x[1].slice(1).toLowerCase() : (m || "?"); }
+let tipEl = null;
+function showTip(ev, text) {
+  if (!tipEl) { tipEl = el("div", "utip"); document.body.appendChild(tipEl); }
+  tipEl.textContent = text; tipEl.hidden = false;
+  const w = tipEl.offsetWidth, x = Math.min(ev.clientX + 10, window.innerWidth - w - 4);
+  tipEl.style.left = Math.max(4, x) + "px"; tipEl.style.top = (ev.clientY - 30) + "px";
+}
+function hideTip() { if (tipEl) tipEl.hidden = true; }
+const SVGNS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e); return e;
+}
+// bar path with 4px rounded data end; vertical bars round the top, horizontal bars round the right
+function barPath(x, y, w, h, horiz) {
+  const r = Math.min(4, horiz ? h / 2 : w / 2, horiz ? w : h);
+  if (horiz) return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function hitBar(g, x, y, w, h, path, tip) {
+  const hit = sv("rect", { class: "hit", x, y, width: w, height: h }, g);
+  const bar = sv("path", { class: "bar", d: path }, g);
+  hit.addEventListener("mousemove", ev => { bar.classList.add("on"); showTip(ev, tip); });
+  hit.addEventListener("mouseleave", () => { bar.classList.remove("on"); hideTip(); });
+}
+// vertical bars: items [{label, value, tip}]
+function colChart(title, items) {
+  const box = el("div", "uch"); box.appendChild(el("h4", null, esc(title)));
+  const W = chartW(), H = 110, L = 4, B = 16, top = 12, n = Math.max(items.length, 1);
+  const max = Math.max(...items.map(i => i.value), 0.0001), slot = (W - L) / n, bw = Math.max(2, Math.min(28, slot - 2));
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H }, box);
+  sv("line", { class: "ax", x1: L, x2: W, y1: H - B, y2: H - B }, svg);
+  const every = Math.ceil(n / 8);
+  items.forEach((it, i) => {
+    const h = (H - B - top) * it.value / max, x = L + i * slot + (slot - bw) / 2, y = H - B - h;
+    const g = sv("g", {}, svg);
+    hitBar(g, L + i * slot, top, slot, H - B - top, it.value > 0 ? barPath(x, y, bw, h, false) : "", it.tip);
+    if (i % every === 0) { const t = sv("text", { x: x + bw / 2, y: H - 4, "text-anchor": "middle" }, svg); t.textContent = it.label; }
+  });
+  const mx = items.reduce((a, b) => (b.value > a.value ? b : a), items[0]);
+  if (mx && mx.value > 0) {   // label the highest bar only
+    const i = items.indexOf(mx), x = L + i * slot + slot / 2, y = H - B - (H - B - top);
+    const t = sv("text", { x: Math.min(Math.max(x, 18), W - 18), y: y - 2, "text-anchor": "middle" }, svg); t.textContent = money(mx.value);
+  }
+  return box;
+}
+// horizontal bars: items [{label, value, text, tip}]
+function rowChart(title, items) {
+  const box = el("div", "uch"); box.appendChild(el("h4", null, esc(title)));
+  const W = chartW(), rh = 20, L = 70, R = 52, H = Math.max(items.length, 1) * rh;
+  const max = Math.max(...items.map(i => i.value), 0.0001);
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H }, box);
+  sv("line", { class: "ax", x1: L, x2: L, y1: 0, y2: H }, svg);
+  items.forEach((it, i) => {
+    const y = i * rh, w = (W - L - R) * it.value / max, g = sv("g", {}, svg);
+    hitBar(g, 0, y, W, rh, w > 0 ? barPath(L, y + 4, w, rh - 8, true) : "", it.tip);
+    const a = sv("text", { x: L - 6, y: y + rh / 2 + 4, "text-anchor": "end" }, svg); a.textContent = it.label;
+    const b = sv("text", { x: L + w + 5, y: y + rh / 2 + 4 }, svg); b.textContent = it.text;
+  });
+  return box;
+}
+function chartW() { return Math.max(240, Math.min(560, pop.clientWidth - 26)); }
+function dayKey(t) { return String(t || "").slice(0, 10); }
+function showUsage(m) {
+  usageDays = m.days; hideTip();
+  const rows = (m.rows || []).filter(r => r && r.time);
+  // group turns into chats
+  const chats = new Map();
+  for (const r of rows) {
+    const k = r.chat || r.session || "?";
+    let c = chats.get(k);
+    if (!c) { c = { title: r.title || "(untitled)", first: r.time, last: r.time, model: r.model, turns: 0, cost: 0, wall: 0, se: 0, failed: 0, skills: new Set() }; chats.set(k, c); }
+    c.turns++; c.cost += +r.cost_usd || 0; c.wall += +r.wall_s || 0; c.se += +r.se_calls || 0; c.failed += +r.failed || 0;
+    if (r.time < c.first) c.first = r.time;
+    if (r.time >= c.last) { c.last = r.time; c.model = r.model || c.model; if (r.title) c.title = r.title; }
+    for (const s of (r.skills || [])) c.skills.add(String(s).replace(/^.*:/, ""));
+  }
+  const list = [...chats.values()].sort((a, b) => (a.last < b.last ? 1 : -1));
+  for (const c of list) c.task = taskOf(c.skills);
+  const cost = list.reduce((a, c) => a + c.cost, 0), wall = list.reduce((a, c) => a + c.wall, 0);
+  pop.innerHTML = ""; pop.dataset.kind = "usage"; pop.classList.add("usage"); pop.hidden = false;
+  pop.appendChild(el("div", "hd", "Usage"));
+  const per = el("div", "uper");
+  for (const [d, label] of [[1, "Today"], [7, "7 days"], [30, "30 days"], [0, "All"]]) {
+    const b = el("button", d === usageDays ? "cur" : "", label);
+    b.onclick = () => post({ t: "usage", days: d }); per.appendChild(b);
+  }
+  pop.appendChild(per);
+  const tot = el("div", "utot");
+  for (const [v, l] of [[list.length, "chats"], [rows.length, "messages"], [money(cost), "cost"], [mins(wall).replace(" min", ""), "minutes"]])
+    tot.appendChild(el("div", null, "<b>" + esc(String(v)) + "</b><span>" + l + "</span>"));
+  pop.appendChild(tot);
+  if (!rows.length) {
+    pop.appendChild(el("div", "empty", "No messages in this period yet. Every answered message is logged from panel 0.13.0 on."));
+  } else {
+    // 1. cost over time: per day, or per chat for Today
+    if (usageDays === 1) {
+      const items = list.slice().reverse().map(c => ({ label: c.last.slice(11, 16), value: c.cost,
+        tip: `${c.title.slice(0, 40)} · ${money(c.cost)} · ${c.turns} msg` }));
+      pop.appendChild(colChart("Cost per chat today", items));
+    } else {
+      const byDay = new Map();
+      for (const r of rows) byDay.set(dayKey(r.time), (byDay.get(dayKey(r.time)) || 0) + (+r.cost_usd || 0));
+      const keys = [...byDay.keys()].sort(), items = [];
+      if (keys.length) {   // every day in the range, empty days included
+        const end = new Date(keys[keys.length - 1] + "T12:00:00");
+        const start = usageDays ? new Date(end.getTime() - (usageDays - 1) * 864e5) : new Date(keys[0] + "T12:00:00");
+        for (let d = new Date(start); d <= end; d = new Date(d.getTime() + 864e5)) {
+          const k = d.toISOString().slice(0, 10), v = byDay.get(k) || 0;
+          items.push({ label: (d.getMonth() + 1) + "/" + d.getDate(), value: v, tip: `${k} · ${money(v)}` });
+        }
+      }
+      pop.appendChild(colChart("Cost per day", items));
+    }
+    // 2. cost by task type
+    const byTask = new Map();
+    for (const c of list) { const t = byTask.get(c.task) || { cost: 0, n: 0 }; t.cost += c.cost; t.n++; byTask.set(c.task, t); }
+    pop.appendChild(rowChart("Cost by task", [...byTask].sort((a, b) => b[1].cost - a[1].cost).map(([k, t]) => ({
+      label: k, value: t.cost, text: money(t.cost), tip: `${k}: ${t.n} chat${t.n > 1 ? "s" : ""}, ${money(t.cost)} (avg ${money(t.cost / t.n)})` }))));
+    // 3. average cost per chat by model
+    const byModel = new Map();
+    for (const c of list) { const k = shortModel(c.model), t = byModel.get(k) || { cost: 0, n: 0, wall: 0 }; t.cost += c.cost; t.wall += c.wall; t.n++; byModel.set(k, t); }
+    pop.appendChild(rowChart("Average cost per chat, by model", [...byModel].sort((a, b) => b[1].cost / b[1].n - a[1].cost / a[1].n).map(([k, t]) => ({
+      label: k, value: t.cost / t.n, text: money(t.cost / t.n), tip: `${k}: ${t.n} chat${t.n > 1 ? "s" : ""}, avg ${money(t.cost / t.n)}, avg ${mins(t.wall / t.n)}` }))));
+    // chat list = the table view
+    pop.appendChild(el("div", "hd", "Chats"));
+    const tb = el("table", "ulist");
+    tb.innerHTML = "<tr><th>Chat</th><th>Task</th><th class=n>Min</th><th class=n>Cost</th><th class=n>SE</th></tr>";
+    for (const c of list) {
+      const tr = el("tr");
+      tr.innerHTML = `<td class=t>${esc(c.title.slice(0, 60))}<br><small style="color:var(--faint)">${esc(c.last.slice(5, 16).replace("T", " "))} · ${esc(shortModel(c.model))} · ${c.turns} msg</small></td>` +
+        `<td>${esc(c.task)}</td><td class=n>${(c.wall / 60).toFixed(1)}</td><td class=n>${money(c.cost)}</td>` +
+        `<td class=n>${c.se}${c.failed ? ` <span style="color:var(--err)" title="failed calls">(${c.failed}✕)</span>` : ""}</td>`;
+      tb.appendChild(tr);
+    }
+    pop.appendChild(tb);
+  }
+  const act = el("div", "act");
+  if (list.length) {
+    const cp = el("button", "btn", "Copy as table");
+    cp.onclick = () => {
+      const head = "Chat\tLast\tModel\tTask\tMessages\tMinutes\tCost USD\tSE calls\tFailed";
+      const lines = list.map(c => [c.title.replace(/\s+/g, " "), c.last.slice(0, 16).replace("T", " "), shortModel(c.model), c.task, c.turns,
+        (c.wall / 60).toFixed(1), c.cost.toFixed(3), c.se, c.failed].join("\t"));
+      post({ t: "copy", text: [head, ...lines].join("\n") }); cp.textContent = "Copied";
+    };
+    act.appendChild(cp);
+  }
+  const of = el("button", "btn", "Open folder"); of.onclick = () => post({ t: "usageopen" }); act.appendChild(of);
+  pop.appendChild(act);
+  pop.hidden = false;
+}
+
+function closePop() { pop.hidden = true; pop.dataset.kind = ""; pop.classList.remove("usage"); hideTip(); }
 document.addEventListener("click", e => { if (!pop.hidden && !pop.contains(e.target)) closePop(); });
 function showChats(list) {
   pop.innerHTML = ""; pop.dataset.kind = "chats";
@@ -620,6 +809,8 @@ function showAccount() {
   const wsOpen = el("div", "it", "<span>Open in Explorer</span>");
   wsOpen.onclick = () => { closePop(); post({ t: "workspaceopen" }); }; pop.appendChild(wsOpen);
   pop.appendChild(el("div", "sep"));
+  const use = el("div", "it", "<span>Usage</span><small>Cost, time and tool calls per chat, with charts</small>");
+  use.onclick = () => { post({ t: "usage", days: usageDays }); }; pop.appendChild(use);
   const rep = el("div", "it", "<span>Report a problem</span><small>Problems are logged automatically while you work. This packs the log into a zip on your Desktop to send</small>");
   rep.onclick = () => { closePop(); post({ t: "report" }); }; pop.appendChild(rep);
   pop.appendChild(el("div", "sep"));
@@ -726,6 +917,7 @@ window.chrome.webview.addEventListener("message", ev => {
     case "ctx": ctxInfo = m; actualModel = m.actualModel || actualModel; if ("tc" in m) tcOn = m.tc; renderCtx(); break;
     case "chats": showChats(m.list); break;
     case "skills": showSkills(m); break;
+    case "usage": showUsage(m); break;
     case "ask": ask(m); break;
     case "askdone": askDone(m.id); break;
     case "auth": onAuth(m); break;
