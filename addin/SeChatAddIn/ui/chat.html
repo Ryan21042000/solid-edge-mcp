@@ -102,6 +102,7 @@ button { cursor: pointer; }
 
 /* conversation */
 .body { flex: 1; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.you.q { opacity: .85; border: 1px dashed var(--line3); }
 .you { align-self: flex-end; max-width: 86%; background: var(--you); border-radius: 14px 14px 4px 14px; padding: 7px 11px;
        white-space: pre-wrap; overflow-wrap: anywhere; }
 .claude { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
@@ -376,6 +377,10 @@ function renderWelcome() {
 }
 function line(kind, t, live) {
   switch (kind) {
+    case "youq": {   // sent while Claude was working: Claude reads it at its next step (the current block keeps streaming)
+      group = null; const d = el("div", "you q"); d.textContent = t; d.title = "Sent while Claude was working";
+      body.appendChild(d); keepDotsLast(); scroll(true); return;
+    }
     case "you": { endStream(); group = null; const d = el("div", "you"); d.textContent = t; body.appendChild(d); scroll(true); return; }
     case "claude": {
       if (endStream(t)) { scroll(); return; }
@@ -417,8 +422,6 @@ function delta(t) {
 let dots = null, busySince = 0, timer = null;
 function setBusy(b) {
   busy = b;
-  send.classList.toggle("stop", b); send.title = b ? "Stop" : "Send";
-  $("sendIcon").hidden = b; $("stopIcon").hidden = !b;
   $("model").disabled = $("effort").disabled = b;
   if (b) {
     busySince = Date.now();
@@ -434,9 +437,16 @@ const keepDotsLast = () => { if (dots && dots !== body.lastElementChild) body.ap
 
 // ---- input ----
 function grow() { text.style.height = "auto"; text.style.height = Math.min(text.scrollHeight, 160) + "px"; updateSend(); }
-function updateSend() { send.disabled = !busy && ((!text.value.trim() && !images.length && !pdfs.length) || auth.state !== "in"); }
+// While Claude works: with something typed the button SENDS (Claude reads it at its next step), else it STOPS.
+function updateSend() {
+  const has = !!(text.value.trim() || images.length || pdfs.length), stop = busy && !has;
+  send.classList.toggle("stop", stop);
+  send.title = stop ? "Stop" : busy ? "Send now - Claude reads it at its next step" : "Send";
+  $("sendIcon").hidden = stop; $("stopIcon").hidden = !stop;
+  send.disabled = !stop && (!has || auth.state !== "in");
+}
 function doSend() {
-  if (busy) { post({ t: "stop" }); return; }
+  if (busy && !text.value.trim() && !images.length && !pdfs.length) { post({ t: "stop" }); return; }
   const v = text.value.trim(); if ((!v && !images.length && !pdfs.length) || auth.state !== "in") return;
   const imgs = images.map(i => ({ media: i.media, data: i.data }));
   const docs = pdfs.map(p => ({ name: p.name, data: p.data }));

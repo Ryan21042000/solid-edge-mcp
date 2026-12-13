@@ -311,7 +311,10 @@ namespace SeChatAddIn
         public void Send(string text, string context = null, IList<Tuple<string, string>> images = null,
                          IList<Tuple<string, string>> pdfs = null)
         {
-            if (Busy) { Emit("info", "Still working on the last message - wait or press Stop."); return; }
+            // While Claude works, the message goes straight in: the CLI reads it at its next step and answers it in
+            // the running turn (like Claude Code; checked 2026-12-13). If the turn ends first, the CLI starts a new
+            // turn for it (OnTurnOutput sets Busy again).
+            bool during = Busy;
             text = text ?? "";
             var docs = new List<PdfFile>();
             if (pdfs != null)
@@ -329,13 +332,10 @@ namespace SeChatAddIn
             if (n > 0) tags.Add(n == 1 ? "[1 image]" : $"[{n} images]");
             foreach (var d in docs) tags.Add($"[PDF: {d.Name}]");
             var shown = tags.Count == 0 ? text : (text + (text.Length > 0 ? "\n" : "") + string.Join(" ", tags));
-            Emit("you", shown);
+            Emit(during ? "youq" : "you", shown);
             if (_title == null) _title = shown.Replace('\r', ' ').Replace('\n', ' ');
             if (text.Length == 0) text = docs.Count > 0 ? "(see the attached PDF)" : "(see the image)";
-            _reply.Clear();
-            _turnStart = DateTime.Now;
-            _uTools = _uSe = _uFailed = 0; _uSkills.Clear();
-            SetBusy(true);
+            if (!during) BeginTurn();
             var content = new List<object>();
             if (images != null)
                 foreach (var im in images)
@@ -383,7 +383,15 @@ namespace SeChatAddIn
                 _stdin.WriteLine(_json.Serialize(msg));
                 _stdin.Flush();
             }
-            catch (Exception e) { Emit("error", "Could not send to claude: " + e.Message); SetBusy(false); }
+            catch (Exception e) { Emit("error", "Could not send to claude: " + e.Message); if (!during) SetBusy(false); }
+        }
+
+        private void BeginTurn()
+        {
+            _reply.Clear();
+            _turnStart = DateTime.Now;
+            _uTools = _uSe = _uFailed = 0; _uSkills.Clear();
+            SetBusy(true);
         }
 
         /// Stop the current reply: ends the process; the next message resumes the same conversation.
@@ -845,6 +853,7 @@ namespace SeChatAddIn
                     }
                     break;
                 case "stream_event":
+                    if (!Busy) BeginTurn();   // a message sent at the very end of a turn: the CLI answers it in a new one
                     var ev = r.TryGetValue("event", out var e) ? e as Dictionary<string, object> : null;
                     if (ev != null && Str(ev, "type") == "content_block_delta" &&
                         ev.TryGetValue("delta", out var d) && d is Dictionary<string, object> dd && Str(dd, "type") == "text_delta")
@@ -855,6 +864,7 @@ namespace SeChatAddIn
                     }
                     break;
                 case "assistant":
+                    if (!Busy) BeginTurn();
                     foreach (var b in Blocks(r))
                     {
                         if (Str(b, "type") == "tool_use") { CountTool(b); Emit("tool", ToolLine(b)); }

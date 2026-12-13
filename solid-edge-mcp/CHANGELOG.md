@@ -8,6 +8,10 @@ The server is under construction; versions are internal milestones, not releases
   Cost per message = change of the CLI's running `total_cost_usd` within one chat process.
 - Account menu > Usage: Today / 7 days / 30 days / All, totals, bar charts (cost per day, cost by task, average
   cost per chat by model), chat list, Copy as table, Open folder.
+- Send while Claude works (user: "queue messaging like in here"): with text in the box the button / Enter sends
+  it at once and Claude reads it at its next step, inside the running turn (the CLI's stream-json input does this;
+  checked 2026-12-13); an empty box keeps the Stop button. Shown as a dashed bubble. A message that lands just as
+  a turn ends gets its own turn (the panel turns busy again on the new output).
 
 ## 0.20.1 - 2026-12-13
 FIX capture_drawing: a sheet with tall template boxes beside the paper (the company STONE sheet's checklist) came
