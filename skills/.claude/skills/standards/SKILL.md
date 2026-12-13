@@ -46,6 +46,8 @@ Read only the reference files the piece needs.
 - Values that need the user / project: open items, one line each.
 
 ## Ground rules
+- **Only when asked** (user 2026-12-13): never suggest a tip / stability check or STURDY on your own - not
+  during modeling, spec review or drawings. Design steps stay simple and rapid; the user asks when needed.
 - Standards text is copyrighted (ASTM, CSA): quote section numbers and our summaries, never paste the text.
 - Current US accessibility = 2010 ADA Standards; the 1991 standard and the archived DOJ lodging checklist only
   for buildings under the old rule. State the edition you used.

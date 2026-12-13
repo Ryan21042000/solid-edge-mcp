@@ -59,15 +59,13 @@ Analysis (when asked), in this order:
 3. **From the base model** (spinoff only) - construction worth reusing, AND the base drawing's own errors not to
    copy (old rev material table, removed features still drawn, old hardware colour).
 4. **Structure checks** - what the spec forces and what breaks: fixed geometry (even lines -> panels -> bays),
-   fit of owner items (clear width past hinges, depth, height, venting), tipping (overhang, drawers out,
-   anti-tip), heights add up, shelf spans. Removing an appliance removes its vents, cord path, pull-outs and
+   fit of owner items (clear width past hinges, depth, height, venting), heights add up, shelf spans. Removing an appliance removes its vents, cord path, pull-outs and
    changes hardware / shelf counts. Real decisions: options A / B / C, one marked "(likely)".
-   **Standards flags** (from the `standards` skill's tables; flag only, no calculation unless the user asks):
-   - Dresser / chest / armoire / door chest / wardrobe with drawers or doors: STURDY scope (27 in. tall, 30 lb,
-     3.2 ft3 enclosed - all three) -> tip tests, anti-tip device in the box, permanent warning label.
-   - Other units over 36 in. tall, several drawers, shallow or top-heavy: company anti-tip recommendation.
-   - Pedestal / communal / conference tables, cantilevered or wall-hung pieces: tip / support check (125 lb at
-     1 in. from the edge; two 36 in. apart over 72 in.).
+   **Standards flags** (from the `standards` skill's tables). Tipping / STURDY / anti-tip / table tip: NEVER
+   raised on your own - only when the user asks about stability or tipping (user 2026-12-13: keep the review
+   simple and rapid). Then: STURDY scope (27 in. tall, 30 lb, 3.2 ft3 enclosed - all three) -> tip tests, anti-tip
+   device, warning label; tables 125 lb at 1 in. from the edge.
+   ADA - only when the spec / room says "ADA" or "accessible":
    - "ADA" / accessible room / desk / vanity / closet / wardrobe / safe / bed / bench: heights, knee and toe space,
      reach (34 in. max top - design under it for floor tolerance; knee 30 W x 27 H x 19 D; reach 15-48 in.;
      mattress 20-23 in.). Canada = CSA B651; California = 29 in. knee at the vanity front.
@@ -94,7 +92,7 @@ Full review (when asked), in this order:
 4. **Construction check** - knock-on effects the comment doesn't mention: openings, radii, overall height
    (glides -> levelers), joints, grain, door gaps / hinges, cord paths, parts no longer needed. Add up the chains.
    A change to height, depth, drawers / travel, top material (stone!), base or knee space re-opens the
-   standards flags of SPEC mode step 4 (STURDY / anti-tip / table tip / ADA) - say which, with the new number.
+   ADA flag of SPEC mode step 4 (ADA jobs only; tipping only if the user asks) - say which, with the new number.
 5. **NOTES check** - which notes change and how; hardware quantities match the views ("2 PER DOOR, TOTAL 8").
 6. **Open items by party** - ❓ PM / customer (design intent, approvals) and ⚙️ factory (part numbers, profiles,
    what they can build); numbered, each with a ready-to-paste email line.
