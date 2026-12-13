@@ -301,6 +301,9 @@ eports`, never in dev docs: a panel chat had
   **0.19.1 / 0.20.0 2026-12-11 (drawing tables / stone page with the user): 100 tools = + edit_callout_text;
   set_table_cells redraws (Table.Update) + \n -> \r\n; tables report sheet / origin_mm / on_sheet; annotations
   source_text; G64. Unit 297. Live on the user's unsaved test draft (in-process). NOT YET LOADED.**
+  **0.20.1 2026-12-13: FIX capture_drawing fits the paper (FitEx igFitSheet; STONE sheet was cropped) + block
+  scale = ScaleFactor (Scale() RESIZES), G65; unit 299. GitHub PRE-RELEASE v0.20.1 (exe 38.3 MB); not yet
+  installed here. Week of 12/14: measuring plan `docs/plans/2026-12-14-measuring-plan.md`, version frozen.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

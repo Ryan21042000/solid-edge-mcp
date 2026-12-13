@@ -68,14 +68,16 @@ Next week (user's plan): cost per task / session, model comparison (Opus / Sonne
 - Known small bugs, not fixed: capture_drawing of the template's STONE sheet comes out cropped; get_draft_info
   block `scale` prints a bound method (Scale is a method).
 
-## 6. Next step
-1. User: start Solid Edge, open the panel: check the start screen shows 0.20.0 and the Copy button on a code block.
-2. Claude: /mcp reconnect in VS Code chats to load 0.20.0 there (dev venv).
-3. Claude: fix the two small bugs (STONE capture crop, block scale).
-4. User + Claude: shop-drawing on a real job (spec attached) - fill the `?`s, view notes table, power strip.
-5. Parked until the user's next drawing: views, dimensions, stone edge markers (drawings skill).
-6. Next week: cost per task / session, model comparison plan, weekly record + proposals.
-7. Optional: publish installer 0.20.0 as a GitHub pre-release; scrub old commits (user's call).
+## 6. Next step (updated 2026-12-13)
+Done 12/13: standards skill (STURDY / table tip calc ON REQUEST only, ADA, construction defaults; learned from
+`_Training Material`, gitignored); drawer gaps per Drawers 101; 0.20.1 (STONE capture crop, block ScaleFactor);
+GitHub pre-release v0.20.1 (exe sha256 622328d7...6daa). Installed here: still 0.20.0 - two panel / desktop
+server processes were running; install 0.20.1 after they close (silent, `/WORKSPACE="C:\RYAN\SE MCP\skills"
+/TASKS="chatpanel"` with SE closed). Panel 0.12.2 loads from C:\SE_AddIn (registry text says 0.11.0.0: stale, harmless).
+1. Week of 12/14 = `dev/docs/plans/2026-12-14-measuring-plan.md` (version FROZEN except blocking fixes):
+   Mon panel_usage.py + measure_chat.py (workspace -> SE MCP\skills, --model, T1-T5), user sends a spec PDF +
+   answer key; Tue-Wed 30 comparison runs; Thu blind rating + model pick; Fri first weekly report.
+2. User skipped: Copy button check by eye, tip check on a real piece (never suggest it), drawing views parking.
 
 `skills\.mcp.json` (untracked) for the dev workspace:
 `{"mcpServers": {"solid-edge": {"type": "stdio", "command": "C:\\RYAN\\SE MCP\\solid-edge-mcp\\.venv\\Scripts\\python.exe", "args": ["-m", "solid_edge_mcp"]}}}`
