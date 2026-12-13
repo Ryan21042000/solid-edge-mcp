@@ -12,8 +12,9 @@ Two parts:
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: under construction.** Server 0.20.0, chat panel 0.12.1, used day to day by one designer since
-> November 2026. Installer `.exe` on the GitHub releases page (pre-releases); not reviewed by IT yet. See
+> **Status: 1.0.0, the first official release (2026-12-13).** Server 1.0.0 (125 tools), chat panel 0.13.0, used
+> day to day by one designer since November 2026. Installer `.exe` on the GitHub releases page (Latest); not
+> reviewed by IT yet. See
 > [Status and known limits](#status-and-known-limits).
 
 ## Two ways to use it
@@ -129,7 +130,7 @@ Code map (`solid-edge-mcp/src/solid_edge_mcp/`):
 | Folder | Contents |
 |---|---|
 | `server.py`, `app.py` | Entry point (`python -m solid_edge_mcp`); the MCP app, server instructions, `_run` (reads) / `_write` (writes: logged, change detection) |
-| `tools/` | The MCP tools by area: `info`, `bodies`, `sketches`, `builders`, `holes`, `finishing`, `surfacing`, `subdivision`, `view`, `files`, `batch` |
+| `tools/` | The MCP tools by area: `info`, `bodies`, `sketches`, `builders`, `holes`, `finishing`, `modify` (booleans, face edits, materials, features), `surfacing`, `subdivision`, `view`, `files`, `batch` |
 | `se/` | Solid Edge operations (run on the COM thread): `part`, `design`, `steering`, `shapes`, `surfacing`, `subdivision`, `document`, `session`, ... |
 | `core/` | `com_worker`, `safety` (what may be changed), `environment` (online / offline policy), `units`, `paths`, `message_filter`, `util` |
 
@@ -284,20 +285,23 @@ job, writing SKILL.md): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 ## Status and known limits
 
 - **Stable and used on real work:** building casegoods-style multi-body parts, in-place edits, mirror / pattern,
-  design checks, and reading any open part.
+  design checks, reading any open part, and drawings (views, sections, details, dimensions, tables).
+- **New in 1.0.0, tested on scratch parts only:** subtract / intersect / split, face edits (offset, resize hole and
+  rounds, delete faces, draft, thicken), Face Relate as one-shot moves, materials and colors, measure, coordinate
+  systems, attributes, polygons / ellipses, slot / groove / variable round, revolved and copied surfaces.
 - **Experimental:** surfacing and subdivision for curved and upholstered parts. They pass their tests but are not
   reliable on real seating.
 - **Not covered:**
   - assemblies (read only);
   - saving and Teamcenter operations;
   - ordered / hybrid parts;
-  - threads.
+  - threads;
+  - rib and offset surface (Solid Edge's API fails on them).
 - **Known limits:**
   - Deleting loft and subdivision bodies is unreliable.
   - A Solid Edge session that has been open for a long time can break lofts: restart Solid Edge.
   - Reading a drawing is the slow part of a build.
 - **Not done yet for wider use:**
-  - an installer;
   - a review of the company AI / data policy;
   - per-user Claude accounts;
   - an IT security review.

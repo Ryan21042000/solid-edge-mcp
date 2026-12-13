@@ -1,8 +1,8 @@
 # Measuring plan - week of 2026-12-14
 
 Three goals (user, 2026-12-11): (1) cost per task / session, (2) model comparison Opus / Sonnet / Haiku (no
-Fable), (3) a weekly record with proposed updates. Version under test: **server 0.20.1 + panel 0.12.2**
-(GitHub pre-release v0.20.1). **Freeze for the week:** only blocking bug fixes, so the numbers stay comparable;
+Fable), (3) a weekly record with proposed updates. Version under test: **server 1.0.0 + panel 0.13.0**
+(GitHub release v1.0.0, installed 2026-12-13; was 0.20.1 + panel 0.12.2 until then). **Freeze for the week:** only blocking bug fixes, so the numbers stay comparable;
 skill lessons the panel writes are fine (they are part of what we measure).
 
 ## 1. Cost per task - from your real panel chats (passive, all week)

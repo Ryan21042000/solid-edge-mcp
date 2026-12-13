@@ -26,9 +26,9 @@ call is refused, a tool is missing or something looks wrong; the skills hold the
 |---|---|
 | casegoods | new_part, add_panels, build_steps, check_design, capture_view |
 | seating | build_steps, profile_loft, subd_*, surfacing tools, check_design |
-| edit-part | get_selection, move_faces, stretch, replace_face, edit_body, delete_body, union, allow_editing |
+| edit-part | get_selection, move_faces, stretch, replace_face, edit_body, delete_body, union, scale_body, the 1.0.0 part commands (subtract, split_body, offset_faces, align_faces, ...), allow_editing |
 | drawings | new_drawing, add_drawing_views, add_drawing_dimensions, get_draft_info, the drawing edit tools |
-| /measure | measure_bodies |
+| /measure | measure_bodies, measure (distance / angle / area / length) |
 
 ## When it goes wrong
 - Show the raw error first.

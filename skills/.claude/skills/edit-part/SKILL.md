@@ -41,6 +41,14 @@ directory (in a git worktree: the same file in the main workspace).
 | Copy a body | `move_faces(..., copy_name=...)` | Then `union` when the copies are one BOM item. |
 | Remove a piece | `delete_body` (dry run first) | Never cut it away. One piece of a multi-piece body: delete that body, rebuild it with the pieces that stay (user 2026-12-01). |
 | A body at the wrong SCALE (imported part, inch data read as mm) | `scale_body(body, factor, about)` | One call, also on a CONSTRUCTION body (it becomes a design body, same name). 25.4 = inch-as-mm; `about="center"` default, `"min"` = sits on the floor. Compare the result with the maker's sheet (2026-12-13: a sink came in 19.8 x 15.6 x 6.7 MM). |
+| Cut one body out of another / keep only the overlap | `subtract(targets, tools, keep_tools)` / `intersect` | Real Boolean, e.g. a notch shaped by another body. |
+| Cut a body into pieces | `split_body(body, plane \| surface_id, at, names)` | Pieces named low to high along the cut. |
+| A face or a round bar thicker / thinner | `offset_faces(body, distance, side \| at)` | Moves along the face's own normal (angled and round faces too). A hole: `resize_hole`. |
+| Bigger / smaller rounds, remove rounds or faces | `resize_rounds` / `delete_faces` | The body heals. |
+| Line two faces up (flush, offset, parallel, square, concentric) | `align_faces` | Moves once; no relationship stays. |
+| Draft, thicken a face into a new body | `add_draft` / `thicken` | |
+| Slot, groove, round with two radii | `add_slot` / `add_groove` / `add_variable_round` | |
+| Material, color | `set_material` (`list_materials`) / `set_color` | |
 | Place a standard part | see below | |
 
 **Order when a tool fails:** show the error, then `edit_body`; delete + rebuild only as the LAST resort, and say
