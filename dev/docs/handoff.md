@@ -71,9 +71,9 @@ Next week (user's plan): cost per task / session, model comparison (Opus / Sonne
 ## 6. Next step (updated 2026-12-13)
 Done 12/13: standards skill (STURDY / table tip calc ON REQUEST only, ADA, construction defaults; learned from
 `_Training Material`, gitignored); drawer gaps per Drawers 101; 0.20.1 (STONE capture crop, block ScaleFactor);
-GitHub pre-release v0.20.1 (exe sha256 622328d7...6daa). Installed here: still 0.20.0 - two panel / desktop
-server processes were running; install 0.20.1 after they close (silent, `/WORKSPACE="C:\RYAN\SE MCP\skills"
-/TASKS="chatpanel"` with SE closed). Panel 0.12.2 loads from C:\SE_AddIn (registry text says 0.11.0.0: stale, harmless).
+GitHub pre-release v0.20.1 (exe sha256 622328d7...6daa). INSTALLED here 2026-12-13 (silent, server only `/TASKS=""` - SE was open, panel unchanged at 0.12.2;
+note: uninstall now won't unregister the panel, run addin\unregister.ps1 by hand if ever needed); installed
+server 0.20.1 / 100 tools; `skills\.mcp.json` restored to the dev venv (also 0.20.1). Panel 0.12.2 loads from C:\SE_AddIn (registry text says 0.11.0.0: stale, harmless).
 1. Week of 12/14 = `dev/docs/plans/2026-12-14-measuring-plan.md` (version FROZEN except blocking fixes):
    Mon panel_usage.py + measure_chat.py (workspace -> SE MCP\skills, --model, T1-T5), user sends a spec PDF +
    answer key; Tue-Wed 30 comparison runs; Thu blind rating + model pick; Fri first weekly report.
