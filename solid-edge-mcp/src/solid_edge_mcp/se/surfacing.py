@@ -356,3 +356,39 @@ def cut_with_surface(doc: Any, body: str, sid: str, remove_toward: list[float]) 
     hide_curves(doc)
     return {"body": body, "removed_mm3": round((vol0 - vol1) * 1e9, 1), "volume_after_mm3": round(vol1 * 1e9, 1),
             "surface_normal": nrm, "removed_side": "normal" if side == 1 else "opposite"}
+
+
+# ---------- revolved / copied surfaces (2026-12-13, explore/surf2_spike.py, G73) ----------
+# Constructions.RevolvedSurfaces.AddFinite(1, [open profile with SetAxisOfRevolution], axis, 2, angle rad, False):
+# exact (a 50 mm cone line: area 10995.6 mm2). AddFiniteSync -> E_NOINTERFACE, nothing. CopySurfaces.Add(n, [faces],
+# False, False) copies body faces as a surface. OffsetSurfaces.Add -> E_INVALIDARG with every form tried (not offered).
+def revolve_surface(doc: Any, plane: str, pts_mm: list[list[float]], axis_mm: list[list[float]], angle_deg: float,
+                    offset_mm: float = 0.0) -> dict:
+    if len(pts_mm or []) < 2:
+        raise ValueError("points needs at least 2 [a, b] points (an open polyline).")
+    if len(axis_mm or []) != 2:
+        raise ValueError("axis needs two [a, b] points.")
+    if not 0 < float(angle_deg) <= 360:
+        raise ValueError("angle_deg must be in (0, 360].")
+    rp, _ = part.resolve_plane(doc, plane, offset_mm)
+    prof = doc.ProfileSets.Add().Profiles.Add(rp)
+    k = 1 / 1000
+    lines = [prof.Lines2d.AddBy2Points(a[0] * k, a[1] * k, b[0] * k, b[1] * k) for a, b in zip(pts_mm, pts_mm[1:])]
+    for a, b in zip(lines, lines[1:]):
+        prof.Relations2d.AddKeypoint(a, part.igLineEnd, b, part.igLineStart)
+    (a0, a1) = axis_mm
+    ax = prof.SetAxisOfRevolution(prof.Lines2d.AddBy2Points(a0[0] * k, a0[1] * k, a1[0] * k, a1[1] * k))
+    if prof.End(0) != 0:
+        safe(lambda: setattr(prof, "Visible", False))
+        raise RuntimeError("The revolve profile is not a valid open path.")
+    n0 = doc.Constructions.Count
+    import math
+    feat = _first(doc.Constructions.RevolvedSurfaces.AddFinite(1, [prof], ax, 2, math.radians(float(angle_deg)), False))
+    safe(lambda: setattr(prof, "Visible", False))
+    return _reg_surface(doc, feat, n0, "revolved")
+
+
+def copy_surface(doc: Any, faces: list[Any]) -> dict:
+    n0 = doc.Constructions.Count
+    feat = _first(doc.Constructions.CopySurfaces.Add(len(faces), faces, False, False))
+    return _reg_surface(doc, feat, n0, "copy")

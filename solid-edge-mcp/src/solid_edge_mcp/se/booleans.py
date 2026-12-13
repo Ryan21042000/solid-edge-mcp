@@ -188,7 +188,9 @@ def split_body(doc: Any, body: str, plane: str | None = None, at: float | None =
     final = _all_boxes(doc)
     total = sum(final[w][2] for w in want)
     changed = _others_changed(before, final, {name} | set(want))
-    ok = abs(total - before[name][2]) <= max(0.5, before[name][2] * 1e-6) and not changed
+    # a surface cut leaves curved faces, where Body.Volume is approximate (G47): allow 0.1 %
+    rel = 1e-3 if surface_id else 1e-6
+    ok = abs(total - before[name][2]) <= max(0.5, before[name][2] * rel) and not changed
     return {"document": doc.FullName, "body": name, "cut": desc, "units": units,
             "pieces": [_body_out(w, final[w], f) for w in want],
             "volume_before_mm3": round(before[name][2], 2), "volume_pieces_mm3": round(total, 2),

@@ -131,3 +131,35 @@ async def list_surfaces(document: str | None = None) -> dict:
     """Curves and surfaces made in this server session for a part (ids, ends, areas, normals). Read-only."""
     return await _run(lambda app: {"document": resolve_document(app, document).FullName,
                                    **sf.registry(resolve_document(app, document))}, "list_surfaces")
+
+
+@mcp.tool(annotations=WRITE)
+async def revolve_surface(document: str, plane: str, points: list[list[float]], axis: list[list[float]],
+                          angle_deg: float = 360.0, offset: float = 0.0, units: str = "mm") -> dict:
+    """A REVOLVED SURFACE: an open polyline `points` ([[a, b], ...] in the plane's sketch axes, as for revolve) turned
+    about the axis line through axis[0] -> axis[1] by angle_deg (a lampshade, a dome skin, a cone). plane: top / front
+    / right or a plane_id; offset moves it along its normal. Returns surface_id (for surfaces_to_solid /
+    cut_with_surface / split_body). Solid revolves: revolve."""
+    f = design._factor(units)
+    args = {"document": document, "plane": plane, "points": points, "axis": axis, "angle_deg": angle_deg,
+            "offset": offset, "units": units}
+    pts = [[float(v) * f for v in p] for p in points]
+    ax = [[float(v) * f for v in p] for p in axis]
+    return await _write(_job(document, lambda doc: sf.revolve_surface(doc, plane, pts, ax, angle_deg, offset * f)),
+                        "revolve_surface", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def copy_surface(document: str, body: str, side: str | None = None, at: list | None = None,
+                       units: str = "mm") -> dict:
+    """COPY SURFACE: copy faces of a body as a construction surface (the body is unchanged), e.g. to split /
+    cut another body with exactly that shape. FACE: side ("+x" / "top" ...) or at=[x, y, z] (list = several).
+    Returns surface_id."""
+    from ..se import faces as se_faces, part as se_part
+    f = design._factor(units)
+    args = {"document": document, "body": body, "side": side, "at": at, "units": units}
+
+    def run(doc):
+        m = se_part._model_named(doc, body)
+        return sf.copy_surface(doc, se_faces._faces_for(m, side, at, f, units, "copy_surface"))
+    return await _write(_job(document, run), "copy_surface", args)

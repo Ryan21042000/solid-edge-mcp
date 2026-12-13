@@ -1206,3 +1206,11 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   E_NOINTERFACE, nothing.
 - `Blends.AddVariable(1, [edge], 2, [StartVertex, EndVertex], [r1, r2], False, False, False, False)` works.
 - `Ribs.Add(open line profile, ext 5/6, thickness type 1/3, side 1/2, 3, t, 0)` -> E_FAIL every time (not offered).
+
+## G73. Revolved / copied surfaces; offset surface not working ([LIVE], 2026-12-13, OFFLINE, `explore/surf2_spike.py`)
+- `Constructions.RevolvedSurfaces.AddFinite(1, [open line profile with SetAxisOfRevolution], axis, 2, rad, False)`
+  works (cone area exact); `AddFiniteSync` -> E_NOINTERFACE.
+- `Constructions.CopySurfaces.Add(n, faces, False, False)` = a construction copy of faces (area exact).
+- `OffsetSurfaces.Add*` -> E_INVALIDARG in every form tried (not offered).
+- Split with a surface: pieces' Body.Volume differs ~0.01 % from the body (curved faces, G47): check allows 0.1 %.
+  The surface must pass right through the body, or Split makes nothing.
