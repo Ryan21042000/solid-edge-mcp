@@ -10,6 +10,7 @@ dist/
 # company drawings, designer files and reference material: never in version control
 _reference/
 _sketch/
+_Training Material/
 
 # local / machine-specific
 .claude/settings.local.json

@@ -129,7 +129,8 @@ for hardware. Corrections: edit_body.
 3. Construction the shop needs but nobody showed, decorative fronts, tambours, cuts across bodies, pattern / union
    rules -> **open `references/construction.md`** ("Hidden construction and decorative fronts"); build them as
    defaults and list them.
-4. `check_design(expected_size, pairs=[door/side, door/door, door/top ...])`: envelope, reveals (+0.125),
+4. `check_design(expected_size, pairs=[door/side, door/door, door/top ...])`: envelope, reveals (doors +0.125; drawer
+   fronts +0.09375 to side / divider panels, +0.125 top / bottom / between),
    overlaps. Every overlap with `checked: "solid"` is REAL - fix it (edit_body / a cut); `box_only_pairs` =
    touching / mitered / multi-piece, fine; only `checked: "bounding box"` may be false (confirm by volume).
 5. Capture: iso; add a front view when comparing with a drawing's elevation.
@@ -155,10 +156,10 @@ for hardware. Corrections: edit_body.
   * FRONT 3/4". Box top 1" below the front top, box bottom 3/4" above the front bottom (box H = front H - 1-3/4"),
     centered left/right, fixed to the front's back face.
   * Box W from the opening W: SIDE MOUNT = opening - 1" (1/2" slide each side); UNDER MOUNT = opening - 11/16".
-  * INSET front: **1/8" GAP = KH STANDARD** (user 2026-12-07) to the frame AND between fronts: W = opening W - 1/4,
-    n stacked: H = (opening H - (n+1) x 1/8) / n. EXCEPTION, TOP DRAWER only (user 2026-12-08): 3/32" on all its
-    edges - W = opening W - 3/16, from 3/32 under the case top down to 3/32 above the next front; lower fronts keep
-    1/8. Not a general 3/32 rule.
+  * INSET front GAPS = Drawers 101 (user 2026-12-13, replaces the 1/8 all-round + top-drawer 3/32 rules):
+    3/32" to end / divider panels (left / right; urethane fronts 1/8"), 1/8" between side-by-side drawers with
+    no divider, 1/8" horizontal (top, bottom, between stacked fronts). One drawer between panels: W = opening W -
+    3/16; n stacked: H = (opening H - (n+1) x 1/8) / n. Tolerance +/- 1/32. Doors keep the 1/8 reveal.
   * OVERLAY front = opening + 1-1/2" (3/4" each side). Library check (12" box): SM 14-1/2, UM 14-3/16.
   * Depth = longest standard slide behind the front (library: SIMPLE 16", HOST 16-3/16").
   * SIMPLE box: sides, front, back 7/16" (11.1 mm; sides full depth, front / back between); bottom 5/32" in a

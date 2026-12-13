@@ -14,6 +14,9 @@ level up (`..\solid-edge-mcp`, developed from the `SE MCP` workspace); this work
 - `.claude\skills\drawing-check` - QC of a drawing package (+ redline comparison, company checklist), report in the chat (12/11/26).
 - `.claude\skills\shop-drawing` - NOTES section + view notes in the company wording; references = the workbook's
   "Notes (New Template)" + "POWER STRIPS (New Template)" sheets (12/11/26; in the panel).
+- `.claude\skills\standards` - stability / STURDY tip calc from the model (`scripts\stability_check.py`), ADA /
+  CSA B651 / California dimensions, company construction defaults; learned from `..\_Training Material`
+  (gitignored) on 12/13/26.
 - `connectors\` - one note per MCP server (`solid-edge.md`, `kh-vibe.md`): what it is for, environments /
   permission, what to do when a call is refused. Read only when a call fails or a tool is missing.
 - `.claude\commands\measure.md` - `/measure`.

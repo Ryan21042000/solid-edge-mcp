@@ -33,8 +33,9 @@ wall hanging, tables) or when building hidden construction / decorative fronts.
 
 ## 2. Construction patterns
 
-- Fronts (doors / drawers) 1/8" (named reveal; KH standard gap, user 2026-12-07; TOP DRAWER 3/32" all edges,
-  user 2026-12-08, see SKILL.md Company standards, DRAWERS) from case edges and other fronts ONLY where a moving front is next
+- Fronts: doors 1/8" (named reveal; KH standard, user 2026-12-07); drawers per Drawers 101 - 3/32" to side /
+  divider panels, 1/8" top / bottom / between (user 2026-12-13, see SKILL.md Company standards, DRAWERS) - from
+  case edges and other fronts ONLY where a moving front is next
   to something it could hit; a front covering a panel edge with nothing beyond runs FLUSH (e.g. door bottom over
   a recessed plinth, door under a case top that overhangs it gets 1/8 above).
 - Inset door pairs between exposed members: door width = (opening span - 3 x reveal) / 2, meeting over the
