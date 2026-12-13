@@ -1155,3 +1155,19 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   -> E_INVALIDARG.
 - `Splits.Add(1, [B.Body], 1, [RefPlane], 0, 0)`: the body keeps one piece, the other piece = a NEW design body
   "Design Body_n"; exact volumes; later writes on both pieces work.
+
+## G67. Synchronous face features: deferred, active body, face sets ([LIVE], 2026-12-13, OFFLINE, `explore/faces_spike*.py`, `settle_spike.py`, `draft_out.py`)
+- Resize Rounds, Delete Faces, Delete Rounds (DeleteBlends) and Draft are DEFERRED like Replace Face (G49): the body
+  changes only at the next synchronous edit -> activate the body first (`Model.ActivateBody()`), add the feature,
+  then a zero-distance `SyncLinearMove` of a face of another body applies it. Pumping messages / re-reading the
+  document / DoIdle do NOT apply it. A second feature added while one is pending fails (E_FAIL).
+- `Body.CreateCollection(1, n, [faces])` = the face SET DeleteFaces / DeleteBlends / Drafts take (a list -> "can't
+  convert"). DeleteFaces.Add / DeleteBlends.Add then raise E_NOINTERFACE (0x80004002) although they WORK: judge by
+  the volume.
+- `Drafts.Add(plane, 1, [set], [rad], side)` leans faces INTO the body only (side 1 / 2 the same; a negative angle
+  changes nothing): outward drafts = SyncRotate about the face's line on the hinge plane.
+- `ResizeHoles.Add` -> 0x80010105 (server threw); holes / round bars resize with `SyncRadiate(n, faces, d_radius,
+  False, 0, [], [], [])` (+ = radius grows; immediate). `FaceOffsets.Add / AddEx` -> E_INVALIDARG with every
+  argument tried: flat faces are offset with SyncLinearMove along the normal.
+- `Thickens.Add(side, d, n, faces)`: material goes to the ACTIVE body -> `Models.AddBody` first gives a new body;
+  side 1 = INTO the source body, 2 = outward.
