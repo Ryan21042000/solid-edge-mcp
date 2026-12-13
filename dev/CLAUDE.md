@@ -310,7 +310,8 @@ eports`, never in dev docs: a panel chat had
   pre-release"): 125 tools = + the remaining synchronous Part commands (plan `docs/plans/2026-12-13-part-commands.md`,
   G66-G74; subtract / intersect / split_body, face edits, align_faces, materials / colors, measure, coordinate
   systems / attributes, sketch_shape, slot / groove / variable round, revolve / copy surface) + scale_body fix.
-  All live tests OFFLINE on scratch parts; online not run for these. Unit 299. Earlier pre-releases -> drafts.**
+  All live tests OFFLINE on scratch parts; online not run for these. Unit 299. Earlier pre-releases -> drafts.
+  INSTALLED here 2026-12-13 (silent, server only, exit 0; private Python = 1.0.0, 125 tools).**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
