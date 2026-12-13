@@ -306,6 +306,11 @@ eports`, never in dev docs: a panel chat had
   here 12/13 (server only, panel 0.12.2 kept). Week of 12/14: measuring plan `docs/plans/2026-12-14-measuring-plan.md`, version frozen.**
   **Panel 0.13.0 2026-12-13 (built, NOT INSTALLED: needs SE closed): usage log `<data>\usage\turns.jsonl` + Account >
   Usage page with charts; `scripts/panel_usage.py` (weekly record), `scripts/measure_chat.py --task T0-T5 --model`.**
+  **1.0.0 2026-12-13 = FIRST OFFICIAL RELEASE (user: "release the first official version, hide all the
+  pre-release"): 125 tools = + the remaining synchronous Part commands (plan `docs/plans/2026-12-13-part-commands.md`,
+  G66-G74; subtract / intersect / split_body, face edits, align_faces, materials / colors, measure, coordinate
+  systems / attributes, sketch_shape, slot / groove / variable round, revolve / copy surface) + scale_body fix.
+  All live tests OFFLINE on scratch parts; online not run for these. Unit 299. Earlier pre-releases -> drafts.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

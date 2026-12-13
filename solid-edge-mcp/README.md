@@ -187,6 +187,26 @@ Parts are **synchronous and multi-body**, built the way you work: Add Body → n
 
 To let Claude edit one of your own files, Save As a copy into `C:\SE_MCP_Scratch` first.
 
+## Tools (Part commands, 1.0.0)
+
+Synchronous Part commands added for 1.0.0 (live tests in `tests/live/`: booleans, faces, relate, measure,
+reference, features, surfaces2, scale).
+
+| Tool | Solid Edge command |
+|---|---|
+| `subtract` / `intersect` / `split_body` | Subtract / Intersect bodies, Split a body by a plane or a surface |
+| `scale_body` | Scale Body (uniform or per axis, about a fixed point) |
+| `offset_faces` / `resize_hole` / `resize_rounds` | Offset Face, Resize Hole, Resize Rounds |
+| `delete_faces` / `add_draft` / `thicken` | Delete Faces / Rounds, Draft, Thicken |
+| `align_faces` | Face Relate (coplanar / offset / parallel / perpendicular / concentric), applied once |
+| `toggle_construction` | Toggle Design / Construction body |
+| `list_materials` / `set_material` / `set_color` | Material Table, face / body colors |
+| `measure` | Measure distance / angle / area / length (read-only) |
+| `add_coordinate_system` / `set_attributes` / `get_attributes` | Coordinate System, Attributes |
+| `sketch_shape` | Polygon, ellipse |
+| `add_slot` / `add_groove` / `add_variable_round` | Slot, Lip (groove), Variable Round |
+| `revolve_surface` / `copy_surface` | Revolved Surface, Copy Surface |
+
 ## Tools (drawings)
 
 | Tool | What it does |

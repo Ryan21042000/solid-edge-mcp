@@ -1,8 +1,26 @@
 # Changelog
 
-The server is under construction; versions are internal milestones, not releases.
+1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
-## 0.21.0 - 2026-12-13 (not yet live-tested, not loaded)
+## 1.0.0 - 2026-12-13
+First official release. 125 tools = + the synchronous Part commands that had no tool yet (all learned and
+live-tested on scratch parts, OFFLINE):
+- Booleans: `subtract` (tools kept or removed), `intersect`, `split_body` (at a plane or a surface; pieces named
+  low to high). Volume checks on every result (G66, G73).
+- Face edits: `offset_faces` (flat and cylindrical faces), `resize_hole`, `resize_rounds`, `delete_faces` (faces /
+  rounds, body healed), `add_draft` (in or out from a hinge plane), `thicken` (faces into a new body) (G67).
+- `align_faces` (Face Relate done once: coplanar / offset / parallel / perpendicular / concentric),
+  `toggle_construction`, `list_materials`, `set_material`, `set_color` (body or faces) (G68).
+- `measure` (read-only: distance, angle, area, edge length) (G69).
+- `add_coordinate_system`, `set_attributes`, `get_attributes` (G70).
+- `sketch_shape` (regular polygon, ellipse) (G71).
+- `add_slot` (straight or polyline paths, square or round ends), `add_groove` (Lip), `add_variable_round` (G72).
+- `revolve_surface`, `copy_surface` (G73).
+- FIX `scale_body` (0.21.0): Type mismatch on every call - RefKeyPoint must be passed as None (G74); live 9/9.
+Not offered (the API fails in every form tried): Rib, Offset Surface. Left out on purpose: Family of Parts and
+Feature Library (they write files), Simplify / Detach / Attach, 3D PMI, other environments.
+
+## 0.21.0 - 2026-12-13
 - 101 tools = + scale_body: scale one body uniformly or per axis about its center, its min corner, the origin or
   a point (Model.ScaleBodyFeatures.Add, then moved so that point stays put; box + volume checked). A construction
   body (imported / Part Copy part) is toggled to a design body first and keeps its name. Trigger: a panel chat
