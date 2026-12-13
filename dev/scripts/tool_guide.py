@@ -52,6 +52,9 @@ AREAS = [
     ("bodies", "Bodies: create, edit, check", "New parts and named design bodies, boxes, tubes, in-place edits "
                                               "(Steering Wheel, Replace Face, lengths, stretch), mirror, pattern, rename, "
                                               "delete, measuring and the design check."),
+    ("modify", "Modify: booleans, faces, materials, features", "Subtract / intersect / split bodies, face edits "
+                                       "(offset, resize, delete, draft, thicken, Face Relate), materials and colors, "
+                                       "coordinate systems, attributes, slots, grooves, variable rounds."),
     ("sketches", "Sketches & solid features", "Reference planes, sketch profiles, and the solid features made "
                                               "from them: extrude, loft, revolve, sweep."),
     ("builders", "Shape builders", "One-call builders for traced outlines (corners + radii), profile lofts and "
@@ -95,6 +98,8 @@ KIND = {
     "edit_sheets": FILE,
     "set_table_cells": FILE,
     "set_drawing_properties": FILE,
+    "edit_callout_text": FILE,
+    "open_from_teamcenter": FILE,
     "move_drawing_items": FILE,
     "delete_drawing_items": FILE,
 }
@@ -122,6 +127,8 @@ WHERE = {
     "set_drawing_properties": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "move_drawing_items": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "delete_drawing_items": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
+    "edit_callout_text": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
+    "open_from_teamcenter": "Online only (Teamcenter on) - opens read-only, changes nothing in Teamcenter",
     "capture_drawing": "Both - any open drawing (sheet and zoom put back)",
     "list_hole_settings": "Both", "list_surfaces": "Both - curves / surfaces made in this server session",
 }
@@ -236,6 +243,34 @@ SE_CMD: dict[str, str] = {
     "surfaces_to_solid": "Surfacing > Stitched Surface (create solid)",
     "cut_with_surface": "Surfacing > Split / Trim with a surface",
     "list_surfaces": "PathFinder > Constructions",
+    # 1.0.0 part commands
+    "subtract": "Home > Solids > Boolean > Subtract",
+    "intersect": "Home > Solids > Boolean > Intersect",
+    "split_body": "Home > Solids > Split",
+    "scale_body": "Home > Modify > Scale Body",
+    "offset_faces": "Home > Modify > Offset Face",
+    "resize_hole": "Home > Modify > Resize Hole",
+    "resize_rounds": "Home > Modify > Resize Rounds",
+    "delete_faces": "Home > Modify > Delete Faces / Delete Holes / Delete Rounds",
+    "add_draft": "Home > Solids > Draft",
+    "thicken": "Home > Solids > Thicken",
+    "align_faces": "Home > Modify > Face Relate (coplanar / offset / parallel / perpendicular / concentric)",
+    "toggle_construction": "PathFinder > Toggle Design / Construction",
+    "list_materials": "Home > Style > Material Table (list)",
+    "set_material": "Home > Style > Material Table > Apply to Model",
+    "set_color": "View > Style > Part Painter",
+    "measure": "Inspect > Measure > Distance / Angle / Area / Length",
+    "add_coordinate_system": "Home > Planes > Coordinate System",
+    "set_attributes": "Tools > Attributes (add / edit)",
+    "get_attributes": "Tools > Attributes (view)",
+    "sketch_shape": "Sketching > Polygon / Ellipse",
+    "add_slot": "Home > Solids > Slot",
+    "add_groove": "Home > Solids > Lip (groove)",
+    "add_variable_round": "Home > Solids > Round > Variable Radius",
+    "revolve_surface": "Surfacing > Revolved (surface)",
+    "copy_surface": "Surfacing > Copy Surface",
+    "edit_callout_text": "Double-click a callout > Callout Text",
+    "open_from_teamcenter": "File > Open from Teamcenter (search by item ID)",
     # Batch, support
     "build_steps": "- (many commands in a row)",
     "report_issue": "- (server only)",
@@ -973,6 +1008,185 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "\"Build the whole cabinet from the drawing.\"",
         "build_steps(document=\"Part4\", steps=[{\"tool\": \"add_panels\", \"panels\": [...]}, "
         "{\"tool\": \"mirror_body\", \"body\": \"SIDE L\", \"new_name\": \"SIDE R\"}])"),
+    # ---- 1.0.0 part commands ----
+    "subtract": (
+        "Removes the volume of one or more TOOL bodies from one or more TARGET bodies (Boolean Subtract). The tools "
+        "stay as bodies unless keep_tools=false.",
+        "A shaped cutout made by another body, e.g. one block cutting the same notch through several panels.",
+        "removed volume per target and per pair, result boxes, check, other_bodies_changed",
+        "\"Cut the CUTTER block out of both side panels, then delete it.\"",
+        "subtract(document=\"Part4\", targets=[\"SIDE L\", \"SIDE R\"], tools=[\"CUTTER\"], keep_tools=false)"),
+    "intersect": (
+        "Keeps only the volume the TARGET shares with the TOOL (Boolean Intersect). The tool body is used up.",
+        "A shape cut in two views: a plan-view outline body intersected with a side-view outline body.",
+        "volume before / after, result box, check, other_bodies_changed",
+        "\"Intersect the PLAN body with the SIDE body.\"",
+        "intersect(document=\"Part4\", target=\"PLAN\", tool=\"SIDE\")"),
+    "split_body": (
+        "Cuts one body into separate named bodies at a plane (x / y / z at a position, or a plane_id) or along a "
+        "surface from the surfacing tools.",
+        "One long piece into two parts; a top cut along a curved line (with a surface that passes right through).",
+        "each piece's box and name (low to high along the cut), volume check, other_bodies_changed",
+        "\"Split the TOP at x = 600 into TOP L and TOP R.\"",
+        "split_body(document=\"Part4\", body=\"TOP\", plane=\"x\", at=600, names=[\"TOP L\", \"TOP R\"])"),
+    "scale_body": (
+        "Scales one body uniformly or per axis about a point that stays put (its center, its min corner, the "
+        "origin or a point). Construction bodies (imported / copied parts) become design bodies first, same name.",
+        "An imported part that came in at the wrong scale (25.4 = inch values read as mm).",
+        "box before / after vs expected, volume check, check, other_bodies_changed",
+        "\"The sink came in tiny - scale it by 25.4, sitting on the floor.\"",
+        "scale_body(document=\"Part4\", body=\"SINK\", factor=25.4, about=\"min\")"),
+    "offset_faces": (
+        "Moves faces along their own normal by a distance: flat faces (angled too) and round faces. + = out of the "
+        "material (a bar gets thicker, a hole smaller), - = into it.",
+        "A thicker panel face, a fatter round leg, a slanted face moved square to itself.",
+        "before / after, volume change, check, other_bodies_changed",
+        "\"Make the round leg 2 mm thicker all round.\"",
+        "offset_faces(document=\"Part4\", body=\"LEG\", distance=2, at=[50, 50, 300])"),
+    "resize_hole": (
+        "Gives a hole (or any round face) a new diameter; the axis stays where it is.",
+        "A hole drilled the wrong size; a dowel made thicker.",
+        "diameter before / after, volume change, check, other_bodies_changed",
+        "\"Make that hole 10 mm.\"",
+        "resize_hole(document=\"Part4\", body=\"RAIL\", at=[100, 9, 40], diameter=10)"),
+    "resize_rounds": (
+        "Gives rounds a new radius: the ones at given points, or every round of the body.",
+        "Softer or sharper edges after the part is built.",
+        "radius before / after, volume change, check, other_bodies_changed",
+        "\"Change all the rounds on the TOP to 3 mm.\"",
+        "resize_rounds(document=\"Part4\", body=\"TOP\", radius=3)"),
+    "delete_faces": (
+        "Removes a hole, pocket, notch or boss and heals the body as if it was never there; rounds=true removes "
+        "rounds (the sharp edge comes back).",
+        "Undo a feature you no longer want without rebuilding the body.",
+        "before / after, volume change, check (ok / NO CHANGE), other_bodies_changed",
+        "\"Remove the hole in the shelf.\"",
+        "delete_faces(document=\"Part4\", body=\"SHELF\", at=[200, 150, 9])"),
+    "add_draft": (
+        "Tilts faces by an angle about their line on a hinge plane (a taper), leaning into the body (material off) "
+        "or outward (material on).",
+        "Tapered legs or sides that stay put at the bottom.",
+        "volume change, check, other_bodies_changed",
+        "\"Taper the leg sides 2 degrees, keeping the bottom.\"",
+        "add_draft(document=\"Part4\", body=\"LEG\", angle=2, side=\"+x\", hinge=\"z\", hinge_at=0)"),
+    "thicken": (
+        "Makes a NEW body from faces of a body: a skin of the given thickness that follows the faces (curved ones "
+        "too), outward or inward. The source body is unchanged.",
+        "A veneer or a shell plate that follows a curved face.",
+        "the new body's box, check, other_bodies_changed",
+        "\"Put a 3 mm skin on the front face, called VENEER.\"",
+        "thicken(document=\"Part4\", body=\"FRONT\", thickness=3, new_body=\"VENEER\", side=\"-y\")"),
+    "align_faces": (
+        "Face Relate done once: moves or turns faces so they are coplanar, offset, parallel, perpendicular or "
+        "concentric to a face of another body or a base plane. No relationship stays in the part.",
+        "Make a shelf flush with a side, line a hole up with another, square up a slanted face.",
+        "before / after, check, other_bodies_changed",
+        "\"Make the top of the SHELF flush with the top of the SIDE.\"",
+        "align_faces(document=\"Part4\", body=\"SHELF\", relation=\"coplanar\", side=\"top\", to_body=\"SIDE L\", to_side=\"top\")"),
+    "toggle_construction": (
+        "Turns a design body into a construction body (kept as a reference, not in the solid, mass or parts "
+        "lists), or a construction body back into a design body with the same name.",
+        "Reference geometry you want to keep but not count; an imported part you want to edit.",
+        "the design bodies after",
+        "\"Make the GUIDE body construction.\"",
+        "toggle_construction(document=\"Part4\", body=\"GUIDE\", to=\"construction\")"),
+    "list_materials": (
+        "Lists the material libraries, their materials, and the part's current material. Changes nothing.",
+        "Before set_material, to find the exact name.",
+        "libraries with material names, current material",
+        "\"Which materials can I use?\"",
+        "list_materials(document=\"Part4\")"),
+    "set_material": (
+        "Assigns a material from the Material Table to the part (density and face style come with it). The "
+        "library itself is never changed.",
+        "Right weight in mass properties; the right look.",
+        "material before / after, check",
+        "\"Make the part walnut.\"",
+        "set_material(document=\"Part4\", material=\"Walnut\")"),
+    "set_color": (
+        "Colors a whole body or some of its faces with a face style (by name) or an RGB color.",
+        "Telling pieces apart on screen or in pictures.",
+        "the style used, bodies / faces colored",
+        "\"Color the drawer fronts blue.\"",
+        "set_color(document=\"Part4\", body=\"DRAWER FRONT\", style=\"Blue\")"),
+    "measure": (
+        "Measures the minimum distance (bodies, faces or points), the angle between two flat faces, the area of a "
+        "body or faces, or the length of an edge. Changes nothing.",
+        "Checking a gap, an angle or a size without a drawing.",
+        "the value, closest points / dx dy dz (distance), end points (length)",
+        "\"How far is the shelf from the top?\"",
+        "measure(what=\"distance\", a={\"body\": \"SHELF\"}, b={\"body\": \"TOP\"}, document=\"Part4\")"),
+    "add_coordinate_system": (
+        "Adds a coordinate system at a point, turned by angles about X / Y / Z.",
+        "A reference for mass properties or a customer's datum.",
+        "its name",
+        "\"Add a coordinate system at the back left corner.\"",
+        "add_coordinate_system(document=\"Part4\", origin=[0, 600, 0])"),
+    "set_attributes": (
+        "Stores name -> value attributes (text, number, true / false) on a body, in a named attribute set.",
+        "Tagging bodies with data other tools or scripts read later.",
+        "the set and the values stored",
+        "\"Tag the TOP with finish = oiled.\"",
+        "set_attributes(document=\"Part4\", body=\"TOP\", values={\"finish\": \"oiled\"})"),
+    "get_attributes": (
+        "Lists the attribute sets stored on the part's bodies (all, or one). Changes nothing.",
+        "Reading back what set_attributes stored.",
+        "per body: sets and values",
+        "\"What attributes does the TOP have?\"",
+        "get_attributes(document=\"Part4\", body=\"TOP\")"),
+    "sketch_shape": (
+        "Draws a closed regular polygon (by corner radius or across flats) or an ellipse on a plane; returns a "
+        "profile for extrude / revolve.",
+        "Hex or octagon legs and posts, oval tops and openings.",
+        "profile_id, expected area",
+        "\"An octagon leg 50 across flats.\"",
+        "sketch_shape(document=\"Part4\", plane=\"top\", kind=\"polygon\", center=[25, 25], sides=8, across_flats=50)"),
+    "add_slot": (
+        "Cuts a slot of constant width and depth into a flat face along a straight or bent path; round ends (like "
+        "a router bit) or square.",
+        "Grooves, tracks, keyways, routed channels.",
+        "volume removed vs expected, check, other_bodies_changed",
+        "\"Rout a 6 mm wide, 5 mm deep slot along the top, 20 mm from the front.\"",
+        "add_slot(document=\"Part4\", body=\"TOP\", path=[[20, 20], [580, 20]], width=6, depth=5, plane=\"z\")"),
+    "add_groove": (
+        "Cuts a step around all edges of one flat face (Lip command, groove type): width in from the edges, depth "
+        "down.",
+        "A rabbet all the way round a panel face (e.g. for a glass or a back).",
+        "volume change, check, other_bodies_changed",
+        "\"A 10 x 6 rabbet around the back face.\"",
+        "add_groove(document=\"Part4\", body=\"FRAME\", width=10, depth=6, side=\"+y\")"),
+    "add_variable_round": (
+        "Rounds ONE edge with a radius that changes from the edge's start to its end.",
+        "A sweeping, fading edge; a round that grows along an arm. Constant rounds: add_round.",
+        "volume change, the edge's end points, check, other_bodies_changed",
+        "\"Round that edge from 2 mm at the back to 10 mm at the front.\"",
+        "add_variable_round(document=\"Part4\", body=\"ARM\", at=[30, 300, 600], start_radius=2, end_radius=10)"),
+    "revolve_surface": (
+        "Makes a surface by turning an open line about an axis (a cone, a dome skin, a lampshade).",
+        "A curved cutting surface for split_body / cut_with_surface, or a skin for surfaces_to_solid.",
+        "surface_id, area, box",
+        "\"A cone surface to split the base with.\"",
+        "revolve_surface(document=\"Part4\", plane=\"front\", points=[[200, 0], [230, 40]], axis=[[180, 0], [180, 50]])"),
+    "copy_surface": (
+        "Copies faces of a body as a construction surface; the body is unchanged.",
+        "Cutting or splitting another body with exactly that face's shape.",
+        "surface_id, area, box",
+        "\"Copy the curved front of the TOP as a surface.\"",
+        "copy_surface(document=\"Part4\", body=\"TOP\", side=\"-y\")"),
+    "edit_callout_text": (
+        "Changes the words of one existing callout or balloon in place (same spot, style and leader). Linked "
+        "property codes must stay unless replace_links=true. The draft is never saved.",
+        "Fixing a callout's wording without redrawing it.",
+        "the text before / after",
+        "\"Change that callout to 1/2 GLASS.\"",
+        "edit_callout_text(draft=\"Draft3\", item=\"callout:12\", text=\"1/2 GLASS\")"),
+    "open_from_teamcenter": (
+        "Opens a Teamcenter document READ-ONLY by item ID (latest revision unless one is named), from a fresh "
+        "download. Never checks out, saves or changes anything in Teamcenter.",
+        "Looking at or measuring a part or drawing you have the number of.",
+        "the opened document, revision, already_open",
+        "\"Open item 12345 from Teamcenter.\"",
+        "open_from_teamcenter(item_id=\"12345\")"),
 }
 
 # ---- parameter meanings: "tool.param" first, then "param" ------------------------------------------------------
@@ -1131,6 +1345,58 @@ P: dict[str, str] = {
     "expected_size": "[W, D, H] the overall size should be; the difference is reported.",
     "corner_radius": "Corner radius (0 = sharp).",
     "side": "\"+x\" / \"-z\" / \"top\" / \"front\" ...: that flat OUTER side face of the body.",
+    # ---- 1.0.0 part commands ----
+    "at": "[x, y, z] a point on the face to pick (a hole: a point on its axis inside the body); a list of points = several faces.",
+    "split_body.at": "Model coordinate of the cut along the plane's axis (with a plane_id: an optional offset).",
+    "split_body.surface_id": "A surface from the surfacing tools (S1 ...) that passes right through the body.",
+    "add_slot.at": "Model coordinate of the face along the plane's axis (default: the body's + side, e.g. its top).",
+    "add_variable_round.at": "[x, y, z] a point on the edge to round.",
+    "measure.what": "distance, angle, area or length.",
+    "measure.a": "What to measure: {\"body\": name}, a face {\"body\", \"side\" / \"at\"}, or {\"point\": [x, y, z]}.",
+    "measure.b": "The second item for distance / angle (same forms as a).",
+    "edit_callout_text.item": "The callout's id from get_draft_info(include=[\"annotations\"]), e.g. callout:12.",
+    "edit_callout_text.text": "The new wording; a line break = a new line. Linked %{...} codes must stay.",
+    "edit_callout_text.fingerprint": "The fingerprint get_draft_info gave for the item (guards against a changed sheet).",
+    "edit_callout_text.replace_links": "true = allow the new text to drop linked %{...} property codes.",
+    "open_from_teamcenter.item_id": "The Teamcenter item ID (the part / drawing number).",
+    "open_from_teamcenter.revision": "A revision to open (default: the latest).",
+    "open_from_teamcenter.file": "Which file of the revision (default: its one 3D document, else its drawing).",
+    "scale_body.factor": "One number (uniform, e.g. 25.4) or [sx, sy, sz] along X / Y / Z; all > 0.",
+    "scale_body.about": "The point that stays put: center, min (box min corner), origin, or [x, y, z].",
+    "add_coordinate_system.rotation_deg": "[rx, ry, rz] degrees about model X, Y, Z (default none).",
+    "add_draft.hinge_at": "Model coordinate of the hinge plane along its axis (the faces keep their line there).",
+    "add_draft.outward": "false = lean into the body (material off); true = lean outward (material on).",
+    "add_groove.width": "How far in from the face's edges the step goes.",
+    "add_slot.width": "Slot width.",
+    "add_slot.ends": "round (like a router bit) or square.",
+    "add_variable_round.start_radius": "Radius at the edge's start point (reported back).",
+    "add_variable_round.end_radius": "Radius at the edge's end point.",
+    "align_faces.relation": "coplanar, offset, parallel, perpendicular or concentric.",
+    "delete_faces.rounds": "true = delete rounds (at the points, or every round of the body when at is omitted).",
+    "intersect.target": "The body that keeps only the shared volume (keeps its name).",
+    "intersect.tool": "The body it is intersected with (used up).",
+    "library": "A material library name (only needed when a material name is in several libraries).",
+    "set_attributes.values": "{name: value} - text, number or true / false.",
+    "set_attributes.set_name": "The attribute set to store them in (made if missing).",
+    "set_color.rgb": "[r, g, b] 0..255 (instead of a style name).",
+    "set_material.material": "A material name from list_materials (case ignored).",
+    "subtract.targets": "Bodies to cut.",
+    "subtract.tools": "Bodies whose volume is removed from every target.",
+    "subtract.keep_tools": "true (default) = the tool bodies stay; false = deleted afterwards.",
+    "thicken.thickness": "Thickness of the new skin.",
+    "thicken.new_body": "Name of the new body.",
+    "thicken.inward": "false (default) = outward from the faces; true = inward.",
+    "toggle_construction.to": "construction or design.",
+    "sketch_shape.kind": "polygon or ellipse.",
+    "sketch_shape.center": "[a, b] the center in the plane's sketch axes.",
+    "sketch_shape.sides": "Polygon: number of sides (3 or more).",
+    "sketch_shape.across_flats": "Polygon: flat-to-flat size (instead of radius).",
+    "sketch_shape.width": "Ellipse: full width.",
+    "sketch_shape.height": "Ellipse: full height.",
+    "sketch_shape.rotation_deg": "Turns the shape in the plane.",
+    "revolve_surface.points": "[[a, b], ...] the open line to turn, in the plane's sketch axes.",
+    "revolve_surface.axis": "[[a, b], [a, b]] two points on the axis line.",
+    "revolve_surface.angle_deg": "How far to turn (360 = all the way round).",
     "pattern_body.count": "Total number of bodies incl. the original.",
     "pattern_features.count": "Circular pattern: total instances.",
     "mirror_body.new_name": "Name of the new mirrored body.",
