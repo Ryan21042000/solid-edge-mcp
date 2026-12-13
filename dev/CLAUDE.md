@@ -304,6 +304,8 @@ eports`, never in dev docs: a panel chat had
   **0.20.1 2026-12-13: FIX capture_drawing fits the paper (FitEx igFitSheet; STONE sheet was cropped) + block
   scale = ScaleFactor (Scale() RESIZES), G65; unit 299. GitHub PRE-RELEASE v0.20.1 (exe 38.3 MB); INSTALLED
   here 12/13 (server only, panel 0.12.2 kept). Week of 12/14: measuring plan `docs/plans/2026-12-14-measuring-plan.md`, version frozen.**
+  **Panel 0.13.0 2026-12-13 (built, NOT INSTALLED: needs SE closed): usage log `<data>\usage\turns.jsonl` + Account >
+  Usage page with charts; `scripts/panel_usage.py` (weekly record), `scripts/measure_chat.py --task T0-T5 --model`.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

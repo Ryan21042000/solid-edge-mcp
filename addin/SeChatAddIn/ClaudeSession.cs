@@ -210,7 +210,7 @@ namespace SeChatAddIn
         // usage of the current turn (UsageLog): counted from the stream, written at "result"
         private int _uTools, _uSe, _uFailed;
         private readonly List<string> _uSkills = new List<string>();
-        private double _costSoFar;      // claude.exe's running total_cost_usd for the current process
+        private double _costSoFar;      // claude.exe's running total_cost_usd; -1 = resumed chat, baseline from the usage log
 
         // The panel's OWN Claude Code config folder (CLAUDE_CONFIG_DIR): its own sign-in, chat history and global
         // config, separate from VS Code's / the CLI's %USERPROFILE%\.claude (user 2026-12-10: "allow user to login
@@ -789,7 +789,7 @@ namespace SeChatAddIn
             try
             {
                 _proc = Process.Start(psi);
-                _costSoFar = 0;   // total_cost_usd restarts with every claude.exe
+                _costSoFar = SessionId == null ? 0 : -1;   // --resume restores the chat's running total (checked 2026-12-13)
                 _stdin = new StreamWriter(_proc.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = false };
                 var p = _proc;
                 new Thread(() => ReadLoop(p)) { IsBackground = true, Name = "claude stdout" }.Start();
@@ -934,7 +934,8 @@ namespace SeChatAddIn
             try
             {
                 double total = Num(r, "total_cost_usd");
-                double cost = total >= _costSoFar ? total - _costSoFar : total;   // running total per process
+                double baseline = _costSoFar >= 0 ? _costSoFar : UsageLog.LastTotal(SessionId);   // -1: chat older than the log
+                object cost = baseline < 0 ? null : (object)Math.Round(total >= baseline ? total - baseline : total, 5);
                 _costSoFar = total;
                 var u = r.TryGetValue("usage", out var uo) ? uo as Dictionary<string, object> : null;
                 double tin = Num(u, "input_tokens"), tcw = Num(u, "cache_creation_input_tokens"),
@@ -946,7 +947,7 @@ namespace SeChatAddIn
                     ["workspace"] = WorkingDirectory,
                     ["model"] = Model, ["model_choice"] = ModelChoice, ["effort"] = EffortChoice,
                     ["wall_s"] = Math.Round(wallSeconds, 1), ["api_s"] = Math.Round(Num(r, "duration_ms") / 1000.0, 1),
-                    ["cost_usd"] = Math.Round(cost, 5),
+                    ["cost_usd"] = cost, ["cost_total"] = Math.Round(total, 5),
                     ["tokens_in"] = (long)(tin + tcw + tcr), ["tokens_cache_read"] = (long)tcr, ["tokens_out"] = (long)tout,
                     ["steps"] = (long)Num(r, "num_turns"),
                     ["tools"] = _uTools, ["se_calls"] = _uSe, ["failed"] = _uFailed, ["skills"] = _uSkills.ToArray(),

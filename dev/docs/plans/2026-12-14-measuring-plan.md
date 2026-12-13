@@ -9,13 +9,16 @@ skill lessons the panel writes are fine (they are part of what we measure).
 Every panel chat is already recorded (`%LOCALAPPDATA%\SolidEdgeMCP\claude\projects\C--RYAN-SE-MCP-skills\*.jsonl`),
 and the server logs every call (`calls.log`) and every failure (`problems.log`). Nothing changes in how you work.
 
-New script `dev\scripts\panel_usage.py` (Monday) - one row per chat:
-| date | task (first prompt, short) | type | model | turns | minutes | tokens in / out | cost USD | SE calls | failed calls | skills used |
-- **type** from the skills the chat loaded: build (casegoods / seating), edit (edit-part), drawing, spec review,
-  redline, notes (shop-drawing), QC (drawing-check), other.
-- **cost** = tokens x the price table of each model (taken from the current Anthropic price list when the script
-  is written, kept in the script with its date).
-- Totals per type: average cost and minutes per task, the most expensive chat, cost per day.
+**Done 2026-12-13 (user: "inside of the panel addin"):** chat panel 0.13.0 logs one row per answered message to
+`%LOCALAPPDATA%\SolidEdgeMCP\usage\turns.jsonl` (time, chat, title, model, effort, seconds, cost, tokens, steps,
+tool / SE / failed calls, skills). Cost = the CLI's own `total_cost_usd` (no price table): its change per message;
+a reopened chat continues from its last logged total (`--resume` restores the running total, checked 2026-12-13).
+- Account menu > **Usage**: Today / 7 / 30 days / All, totals, bar charts (cost per day, cost by task, average cost
+  per chat by model), chat list, Copy as table.
+- **Task type** from the skills used: Build (casegoods / seating), Edit (edit-part), Drawing, Review (docs-review),
+  Notes (shop-drawing), QC (drawing-check), Standards, Other.
+- `dev\scripts\panel_usage.py` writes the same numbers as a markdown record (`dev\docs\specs\usage-<date>.md`).
+- Needs panel 0.13.0 INSTALLED before Monday (Solid Edge closed: `addin\register.ps1`); this is the frozen version.
 - Your part: work as usual. If a chat mixes two tasks, start a new chat per task when convenient (cleaner rows).
 
 ## 2. Model comparison (active, Tuesday - Wednesday)
@@ -52,7 +55,7 @@ write `dev\docs\measure\weekly-YYYY-MM-DD.md`:
 ## Week at a glance
 | Day | Who | What |
 |---|---|---|
-| Mon | me | panel_usage.py, measure_chat.py (new workspace, --model, task set T1-T5), one dry run; you send the spec + answer key |
+| Mon | me | DONE 12/13: panel usage log + panel_usage.py; measure_chat.py (`--task T0-T5 --model --run --part --spec`, T0 dry run 1 cent); you send the spec + answer key |
 | Tue - Wed | me (Solid Edge open, ideally while you're away from it) | 30 comparison runs |
 | Thu | you (15 min) + me | blind rating of T4 / T5; model recommendation |
 | Fri | me | first weekly report + proposals |

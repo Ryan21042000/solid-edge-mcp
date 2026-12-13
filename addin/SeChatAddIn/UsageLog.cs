@@ -32,6 +32,18 @@ namespace SeChatAddIn
         }
 
         /// Turns of the last `days` days (0 = all), oldest first. Broken lines are skipped.
+        /// <summary>The chat's last logged running cost (cost_total), or -1 if it has none.</summary>
+        internal static double LastTotal(string session)
+        {
+            double last = -1;
+            if (string.IsNullOrEmpty(session)) return last;
+            foreach (var r in Read(0))
+                if (r.TryGetValue("session", out var s) && s as string == session &&
+                    r.TryGetValue("cost_total", out var t) && t != null)
+                    try { last = Convert.ToDouble(t, System.Globalization.CultureInfo.InvariantCulture); } catch { }
+            return last;
+        }
+
         internal static List<Dictionary<string, object>> Read(int days)
         {
             var list = new List<Dictionary<string, object>>();
