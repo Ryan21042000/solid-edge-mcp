@@ -249,6 +249,21 @@ async def union(document: str, bodies: list[str], new_name: str | None = None, u
                         "union", args)
 
 
+@mcp.tool(annotations=WRITE)
+async def scale_body(document: str, body: str, factor: float | list[float], about: str | list[float] = "center",
+                     units: str = "mm") -> dict:
+    """SCALE one body (Solid Edge Scale Body): factor = one number (uniform, e.g. 25.4 for an imported part whose
+    inch values were read as mm, 1/25.4 the other way) or [sx, sy, sz] along model X / Y / Z. about = the point
+    that stays put: "center" (default, the body's box center), "min" (its box min corner, e.g. a piece sitting on
+    the floor at the back left), "origin", or [x, y, z] in `units`. Works on a design body or a CONSTRUCTION body
+    (an imported / copied part: it becomes a design body with the same name). Holes and cuts scale with it.
+    Returns the box before / after vs the expected one, the volume check, check (ok / MISMATCH) and
+    other_bodies_changed (must be empty)."""
+    args = {"document": document, "body": body, "factor": factor, "about": about, "units": units}
+    return await _write(lambda app: design.scale_body(_scratch_doc(app, document), body, factor, about, units),
+                        "scale_body", args)
+
+
 @mcp.tool(annotations=READ_ONLY)
 async def check_design(document: str | None = None, units: str = "mm", expected_size: list[float] | None = None,
                        pairs: list[list[str]] | None = None) -> dict:

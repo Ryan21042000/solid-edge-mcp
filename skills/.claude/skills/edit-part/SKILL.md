@@ -40,6 +40,7 @@ directory (in a git worktree: the same file in the main workspace).
 | Grow / trim a body up to another face | `replace_face(body, side \| at, to_body, to_side \| to_at)` or `to_plane` + `to_offset` | User 2026-12-03, instead of computing distances. Angled and smaller targets work; no link stays. Needs check "ok". |
 | Copy a body | `move_faces(..., copy_name=...)` | Then `union` when the copies are one BOM item. |
 | Remove a piece | `delete_body` (dry run first) | Never cut it away. One piece of a multi-piece body: delete that body, rebuild it with the pieces that stay (user 2026-12-01). |
+| A body at the wrong SCALE (imported part, inch data read as mm) | `scale_body(body, factor, about)` | One call, also on a CONSTRUCTION body (it becomes a design body, same name). 25.4 = inch-as-mm; `about="center"` default, `"min"` = sits on the floor. Compare the result with the maker's sheet (2026-12-13: a sink came in 19.8 x 15.6 x 6.7 MM). |
 | Place a standard part | see below | |
 
 **Order when a tool fails:** show the error, then `edit_body`; delete + rebuild only as the LAST resort, and say
@@ -53,6 +54,7 @@ search or copy from Teamcenter yourself.
 1. Find the new body: `get_selection` if selected, else `check_changes` / `list_bodies` (a new body, often
    "Design Body_N" or the library part's first body name; a multi-body library part arrives as ONE body).
    `rename_body` only to the user's name.
+   Size far off (about 1/25.4 or 25.4 times the maker's sizes): `scale_body` first.
 2. Check its orientation first: `show_bodies` only + a right / iso capture.
 3. Move / turn the WHOLE body: `move_faces(body, whole_body=true, angle=90, axis="z")` turns it about its centre;
    `edit_body new_min / new_max` puts its box against a face; `edit_body move` shifts it. Never move single faces

@@ -2,6 +2,12 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.21.0 - 2026-12-13 (not yet live-tested, not loaded)
+- 101 tools = + scale_body: scale one body uniformly or per axis about its center, its min corner, the origin or
+  a point (Model.ScaleBodyFeatures.Add, then moved so that point stays put; box + volume checked). A construction
+  body (imported / Part Copy part) is toggled to a design body first and keeps its name. Trigger: a panel chat
+  could not scale an imported sink that came in at 1/25.4 size.
+
 ## Chat panel 0.13.0 - 2026-12-13 (built, not installed)
 - Usage log: every answered message adds one row to `%LOCALAPPDATA%\SolidEdgeMCP\usage\turns.jsonl` (time, chat,
   title, model, wall / API seconds, cost, tokens, steps, tool calls, Solid Edge calls, failed calls, skills used).

@@ -1394,6 +1394,97 @@ def union(doc: Any, bodies: list[str], new_name: str | None = None, units: str =
             "remaining_bodies": sorted(after)}
 
 
+# ---- scale body ------------------------------------------------------------------
+# Model.ScaleBodyFeatures.Add(nBodies, [Body], sx, sy, sz[, RefKeyPoint]) (typelib 2026-12-13; trigger: a panel chat
+# where an imported sink came in 1/25.4 size as a CONSTRUCTION body). Construction models have no ScaleBodyFeatures,
+# so a construction body is first toggled to a design body (Models.ToggleToDesigns, as mirror_body does) and keeps
+# its name. Whatever point Solid Edge keeps fixed, the body is then moved so the caller's point stays put.
+SCALE_ABOUT = ("center", "min", "origin")
+
+
+def _construction_named(doc: Any, name: str) -> Any | None:
+    hits = [c for c in _construction_bodies(doc) if (safe(lambda: c.BodyName) or "").lower() == name.lower()]
+    if len(hits) > 1:
+        raise ValueError(f"Several construction bodies are named '{name}'.")
+    return hits[0] if hits else None
+
+
+def scale_body(doc: Any, body: str, factor: float | list[float], about: str | list[float] = "center",
+               units: str = "mm") -> dict:
+    """Scale ONE body by `factor` (one number = uniform, or [sx, sy, sz] along model X / Y / Z) about a fixed point:
+    "center" (its box center), "min" (its box min corner, e.g. a part sitting on the floor), "origin" (0, 0, 0)
+    or [x, y, z] in `units`. A construction body (e.g. an imported part) becomes a design body first."""
+    part._require_sync(doc)
+    f = _factor(units)
+    fac = [float(factor)] * 3 if isinstance(factor, (int, float)) else [float(v) for v in (factor or [])]
+    if len(fac) != 3 or any(not (v > 0) for v in fac):
+        raise ValueError("factor must be a positive number or [sx, sy, sz] (all > 0), e.g. 25.4 for inch data "
+                         "read as mm.")
+    if all(abs(v - 1) < 1e-12 for v in fac):
+        raise ValueError("factor 1 changes nothing.")
+    if doc.FullName in part._PENDING_BODY:
+        raise ValueError(f"Body '{part._PENDING_BODY[doc.FullName]}' was added but has no geometry yet; "
+                         "create it first.")
+    name = (body or "").strip()
+    was_construction = False
+    try:
+        m = part._model_named(doc, name)
+    except ValueError:
+        con = _construction_named(doc, name)
+        if con is None:
+            raise
+        real = safe(lambda: con.BodyName) or name
+        before_names = set(_all_boxes(doc))
+        with quiet_alerts(doc.Application):
+            doc.Models.ToggleToDesigns.Add(1, [con.Body])
+        new = [n for n in _all_boxes(doc) if n not in before_names]
+        if len(new) != 1:
+            raise RuntimeError(f"Expected one new design body after Toggle Design/Construction, found {new}.")
+        part._model_named(doc, new[0]).BodyName = real
+        m, was_construction = part._model_named(doc, real), True
+    name = safe(lambda: m.BodyName)
+    before = _all_boxes(doc)
+    mn, mx, vol0 = before[name]
+    if isinstance(about, str):
+        key = about.strip().lower()
+        if key not in SCALE_ABOUT:
+            raise ValueError(f"about must be one of {SCALE_ABOUT} or [x, y, z].")
+        fixed = ([(a + b) / 2 for a, b in zip(mn, mx)] if key == "center" else list(mn) if key == "min"
+                 else [0.0, 0.0, 0.0])
+    else:
+        if len(about or []) != 3:
+            raise ValueError("about=[x, y, z] needs 3 numbers.")
+        fixed = [float(v) * f for v in about]
+        key = "point"
+    exp_min = [p + s * (a - p) for p, s, a in zip(fixed, fac, mn)]
+    exp_max = [p + s * (b - p) for p, s, b in zip(fixed, fac, mx)]
+    with quiet_alerts(doc.Application):
+        feat = m.ScaleBodyFeatures.Add(1, [m.Body], fac[0], fac[1], fac[2])
+    m = part._model_named(doc, name)
+    smn, _, _ = _box_mm(m)
+    delta = [e - a for e, a in zip(exp_min, smn)]
+    dist = math.sqrt(sum(v * v for v in delta))
+    if dist > TOL_MM:
+        _move(m, _faces(m), [v / dist for v in delta], dist)
+    after = _all_boxes(doc)
+    amn, amx, vol = after[name]
+    box_ok = all(abs(a - b) < max(TOL_MM, 1e-6 * abs(b)) for a, b in zip(amn + amx, exp_min + exp_max))
+    exp_vol = vol0 * fac[0] * fac[1] * fac[2]
+    vol_ok = abs(vol - exp_vol) <= max(0.5, exp_vol * 1e-4)    # Body.Volume is approximate on curved bodies (G47)
+    changed = [n for n in before if n != name and (n not in after or any(
+        abs(a - b) > TOL_MM for a, b in zip(before[n][0] + before[n][1], after[n][0] + after[n][1]))
+        or abs(before[n][2] - after[n][2]) > 0.01)]
+    return {"document": doc.FullName, "body": name, "units": units, "factor": fac,
+            "about": key, "fixed_point": [_r(v, f) for v in fixed],
+            "was_construction": was_construction, "feature": safe(lambda: feat.Name),
+            "box_before": _body_out(name, before[name], f), "box_after": _body_out(name, after[name], f),
+            "expected_min": [_r(v, f) for v in exp_min], "expected_max": [_r(v, f) for v in exp_max],
+            "moved_back": [_r(v, f) for v in delta] if dist > TOL_MM else None,
+            "volume_expected_mm3": round(exp_vol, 2),
+            "check": "ok" if box_ok and vol_ok and not changed else "MISMATCH",
+            "other_bodies_changed": changed}
+
+
 # ---- hollow profiles -----------------------------------------------------------
 # Generic: wall thickness is whatever the caller passes (standard walls per trade live in the client's skills).
 HOLLOW_KINDS = ("tube", "boards")
