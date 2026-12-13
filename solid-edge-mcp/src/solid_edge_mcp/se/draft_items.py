@@ -158,7 +158,7 @@ def _dimension(d: Any, f: float) -> dict:
 
 def _block(b: Any) -> dict:
     origin = safe(lambda: b.GetOrigin())
-    return {"name": safe(lambda: b.Block.Name), "scale": safe(lambda: b.Scale),
+    return {"name": safe(lambda: b.Block.Name), "scale": safe(lambda: b.ScaleFactor),   # NOT b.Scale: a method that RESIZES the block
             "position_mm": [round(v * 1000, 2) for v in origin[:2]] if origin else None}
 
 

@@ -1135,3 +1135,14 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   bold, color all go to the first character's format. `TextBox.Edit` (TextEdit: SetSelect(start, end, 0),
   GetNumberList() -> (on, type, format, align), SetNumberList, Bold, Color, TextSize) could restore it - not
   built (user: leave NOTES alone).
+
+## G65. Drawing window fit + block scale ([LIVE], 2026-12-13, ONLINE, unsaved draft from the company template, `explore/capture_stone_crop.py`, `capture_zoomarea.py`, `verify_capture_blocks.py`)
+- `SheetWindow.Fit()` zooms to EVERY item, including template boxes placed beside the paper; on the STONE sheet
+  (tall checklist on the right) `SaveAsImage` then cut the paper's left and top. `FitEx(4)` (igFitSheet) shows
+  the whole paper (+ the side boxes) on every sheet. Other options: 0 working graphics, 1 all, 2 working +
+  background, 3 background only.
+- `SheetWindow.ZoomArea` takes WINDOW PIXELS (VT_I4; sheet meters -> 0x80070057 invalid argument);
+  `ZoomAreaEx` takes sheet coordinates (m). SaveAsImage renders what the window shows, so a picture whose
+  aspect differs from the window (1174 x 622 here) gets extra margin, never a crop, once the paper fits.
+- `BlockOccurrence.Scale(Factor)` is a METHOD that RESIZES the occurrence (a write). Read `ScaleFactor`.
+

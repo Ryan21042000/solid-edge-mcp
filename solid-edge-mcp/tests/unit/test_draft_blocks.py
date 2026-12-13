@@ -30,3 +30,28 @@ def test_wrapper_and_imported():
     after = {"A", "lib", "LABEL", "ARROW"}
     assert B.split_import(before, after, "lib") == ("lib", ["ARROW", "LABEL"])
     assert B.split_import(before, {"A", "LABEL"}, "lib") == (None, ["LABEL"])
+
+
+class _Occ:
+    """Fake BlockOccurrence: Scale is a METHOD that resizes, ScaleFactor the read-only value."""
+    def __init__(self):
+        self.ScaleFactor = 2.0
+        self.resized = False
+
+        class _B:
+            Name = "LABEL"
+        self.Block = _B()
+
+    def Scale(self, factor):   # noqa: N802 - COM name
+        self.resized = True
+
+    def GetOrigin(self):   # noqa: N802
+        return (0.1, 0.2)
+
+
+def test_block_listing_reads_scalefactor_never_calls_scale():
+    from solid_edge_mcp.se import draft_items as di
+    occ = _Occ()
+    out = di._block(occ)
+    assert out["scale"] == 2.0 and not occ.resized
+    assert out["position_mm"] == [100.0, 200.0]

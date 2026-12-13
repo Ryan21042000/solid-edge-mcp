@@ -125,3 +125,27 @@ def test_sketches_untouched_by_default(doc):
     out = d.capture_view(doc, view="current", fit=False, display="wireframe")
     shot = [e for e in doc.log if e[0] == "shot"][0]
     assert shot[3] == [True, False, True] and "sketches_hidden_in_capture" not in out
+
+
+def test_drawing_capture_fits_the_paper_not_all_items():
+    from solid_edge_mcp.se import draft_sheets as ds
+    calls = []
+
+    class Win:
+        def FitEx(self, opt):   # noqa: N802
+            calls.append(("FitEx", opt))
+
+        def Fit(self):   # noqa: N802
+            calls.append(("Fit",))
+    ds.fit_sheet(Win())
+    assert calls == [("FitEx", ds.IG_FIT_SHEET)] and ds.IG_FIT_SHEET == 4
+
+    class Old:
+        def FitEx(self, opt):   # noqa: N802
+            raise RuntimeError("no FitEx")
+
+        def Fit(self):   # noqa: N802
+            calls.append(("Fit",))
+    calls.clear()
+    ds.fit_sheet(Old())
+    assert calls == [("Fit",)]

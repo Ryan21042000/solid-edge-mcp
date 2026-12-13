@@ -210,6 +210,18 @@ def set_properties(app: Any, doc: Any, properties: dict[str, Any]) -> dict:
             "note": "Set in memory only; the drawing is not saved."}
 
 
+IG_FIT_SHEET = 4   # SheetFitConstants.igFitSheet
+
+
+def fit_sheet(win: Any) -> None:
+    """Zoom the window to the PAPER. Plain Fit() zooms to every item, incl. template boxes beside the paper, and
+    cropped the sheet in captures (G65); FitEx(igFitSheet) always shows the whole paper."""
+    try:
+        win.FitEx(IG_FIT_SHEET)
+    except Exception:   # noqa: BLE001 - older window object: fall back to the plain fit
+        win.Fit()
+
+
 def capture(doc: Any, sheet: str | None = None, width: int = 1800, height: int = 1100,
             may_switch: bool = True) -> dict:
     """PNG of a whole sheet (fit + SaveAsImage) in <scratch>\\captures; the user's active sheet and zoom are put
@@ -232,7 +244,7 @@ def capture(doc: Any, sheet: str | None = None, width: int = 1800, height: int =
     try:
         if str(sh.Name) != str(old_sheet.Name):
             sh.Activate()
-        win.Fit()
+        fit_sheet(win)
         win.SaveAsImage(str(path), int(width), int(height))
     finally:
         try:

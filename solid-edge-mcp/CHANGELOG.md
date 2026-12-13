@@ -2,6 +2,13 @@
 
 The server is under construction; versions are internal milestones, not releases.
 
+## 0.20.1 - 2026-12-13
+FIX capture_drawing: a sheet with tall template boxes beside the paper (the company STONE sheet's checklist) came
+out cropped - plain `Fit()` zooms to every item; it now uses `FitEx(igFitSheet)` (whole paper), falling back to
+`Fit()`. FIX get_draft_info blocks: `scale` printed a bound method - `BlockOccurrence.Scale` is a METHOD that
+resizes the block; the value is `ScaleFactor` (never call `Scale` to read). Live on an unsaved draft from the
+company template (all sheets captured whole; block scales 1.0 / 1.1 / 0.5 / 0.55). G65. Unit 299.
+
 ## Chat panel 0.12.2 - 2026-12-11 (built, not installed)
 Copy button on every code block (top right); the add-in puts the text on the Windows clipboard (the page is loaded
 from a string, where the browser clipboard is not dependable).
