@@ -45,5 +45,13 @@ FILES = against "never save"); Simplify / Detach / Attach (only for assemblies-f
 3D PMI dims (driving dims need the Live Rules UI); Generative Design, Simulation, Reverse Engineering, Rendering,
 3D Print, Sheet Metal (other environments).
 
-## Status
-(updated as each step lands)
+## Status (2026-12-13, all OFFLINE on scratch parts; 101 -> 125 tools; unit 299)
+- Step 1-2: subtract, intersect, split_body (G66); live_booleans 10/10.
+- Step 2b: offset_faces, resize_hole, resize_rounds, delete_faces, add_draft, thicken (G67); live_faces 13/13.
+- Step 3: align_faces, toggle_construction, list_materials, set_material, set_color (G68); live_relate 12/12.
+- Step 4: measure (G69); live_measure 7/7.  Step 5: add_coordinate_system, set/get_attributes (G70); 4/4.
+- Step 6: sketch_shape polygon / ellipse (G71).  Step 7: add_slot, add_groove, add_variable_round (G72); 5/5.
+- Step 8: revolve_surface, copy_surface, split by surface (G73); live_surfaces2 3/3.
+- NOT built after trying: Rib (E_FAIL every form), Offset surface (E_INVALIDARG), Lip (type 1 E_NOINTERFACE).
+- Left for later (not tried this round): fill / duplicate / along-curve patterns, helix, emboss, web network, vent,
+  swept / trim / intersect surfaces, more add_plane options.

@@ -1,5 +1,5 @@
-"""Live test (0.21.0): scale_body (Model.ScaleBodyFeatures.Add + move back to the fixed point). Online (unsaved new
-part; close it without saving) or offline (scratch). Usage: .venv\\Scripts\\python.exe tests\\live\\live_scale.py"""
+"""Live test (0.21.0): scale_body (Model.ScaleBodyFeatures.Add + move back to the fixed point). OFFLINE (scratch part,
+closed at the end). Usage: .venv\\Scripts\\python.exe tests\\live\\live_scale.py"""
 from __future__ import annotations
 
 import asyncio
@@ -10,7 +10,7 @@ from solid_edge_mcp.app import worker
 from solid_edge_mcp.core.util import safe
 from solid_edge_mcp.se import part
 from solid_edge_mcp.se.session import resolve_document
-from _templates import tc_part_template  # noqa: E402
+from _templates import local_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 
@@ -44,7 +44,8 @@ def to_construction(doc_name: str, body: str):
 
 
 async def main() -> None:
-    r = await call("new_part", template=tc_part_template(), name="scale_test")
+    worker.start()
+    r = await call("new_part", template=local_part_template(), name="scale_test")
     doc = r["document"]
     print("part:", doc, r.get("environment"))
     await call("add_panels", document=doc, panels=[
@@ -82,7 +83,8 @@ async def main() -> None:
         msg = await refused("scale_body", document=doc, **kw)
         check(label + " refused", want in msg, msg[:150])
 
-    print(f"\n{sum(ok for _, ok, _ in results)}/{len(results)} passed. Close {doc} without saving.")
+    await call("close_scratch", document=doc)
+    print(f"\n{sum(ok for _, ok, _ in results)}/{len(results)} passed.")
 
 
 asyncio.run(main())

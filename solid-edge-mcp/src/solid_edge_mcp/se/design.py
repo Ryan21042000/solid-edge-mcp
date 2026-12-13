@@ -1459,7 +1459,7 @@ def scale_body(doc: Any, body: str, factor: float | list[float], about: str | li
     exp_min = [p + s * (a - p) for p, s, a in zip(fixed, fac, mn)]
     exp_max = [p + s * (b - p) for p, s, b in zip(fixed, fac, mx)]
     with quiet_alerts(doc.Application):
-        feat = m.ScaleBodyFeatures.Add(1, [m.Body], fac[0], fac[1], fac[2])
+        feat = m.ScaleBodyFeatures.Add(1, [m.Body], fac[0], fac[1], fac[2], None)   # omitted -> Type mismatch (G74)
     m = part._model_named(doc, name)
     smn, _, _ = _box_mm(m)
     delta = [e - a for e, a in zip(exp_min, smn)]

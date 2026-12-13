@@ -1214,3 +1214,8 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `OffsetSurfaces.Add*` -> E_INVALIDARG in every form tried (not offered).
 - Split with a surface: pieces' Body.Volume differs ~0.01 % from the body (curved faces, G47): check allows 0.1 %.
   The surface must pass right through the body, or Split makes nothing.
+
+## G74. Scale body: RefKeyPoint must be passed ([LIVE], 2026-12-13, OFFLINE, `explore/scale2_spike.py`)
+- `Model.ScaleBodyFeatures.Add(1, [Body], sx, sy, sz)` -> 0x80020005 Type mismatch (the optional IDispatch
+  RefKeyPoint goes out as VT_EMPTY / Missing). Pass `None`: works, scales about the MODEL ORIGIN; scale_body then
+  moves the body so the caller's fixed point stays put. Construction bodies: toggle to design first.
