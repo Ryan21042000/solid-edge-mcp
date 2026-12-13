@@ -1182,3 +1182,8 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   does the same move once with SyncLinearMove / SyncRotate. A moved hole keeps box and volume: compare face prints.
 - Toggle: `doc.Constructions.ToggleToConstructions.Add(1, [Body])` / `doc.Models.ToggleToDesigns.Add(1, [Body])`
   (the name comes back as-is or is reset when toggled back to design: rename if needed).
+
+## G69. Measure ([LIVE], 2026-12-13, read-only, `explore/measure_spike.py`)
+- `PartDocument.MinimumDistance(e1, e2, Point1=[0]*3, Point2=[0]*3)` -> (m, p1, p2) for bodies or faces; the
+  out-params must be passed by KEYWORD (positional lists -> TypeError). `MeasureDistance` -> E_INVALIDARG.
+- `Face.Area` (m2); `Edge.GetParamExtents()` + `Edge.GetLengthAtParam(t0, t1)` = edge length (m).

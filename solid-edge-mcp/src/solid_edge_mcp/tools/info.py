@@ -181,3 +181,22 @@ async def check_changes(document: str, accept: bool = False) -> dict:
             out["accepted"] = True
         return out
     return await _run(job, "check_changes")
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def measure(what: str, a: dict, b: dict | None = None, document: str | None = None, units: str = "mm") -> dict:
+    """MEASURE (Inspect > Measure, read-only, any part). what:
+    "distance": minimum distance between a and b (+ the closest points and dx/dy/dz); a / b = {"body": NAME},
+      {"body": NAME, "side": "+x"} / {"body": NAME, "at": [x, y, z]} (a face), or both {"point": [x, y, z]};
+    "angle": between two flat faces a and b (between the normals and between the planes);
+    "area": a = {"body": NAME} (whole surface) or a face / faces ({"body", "side" / "at"}; at = list of points ok);
+    "length": a = {"body": NAME, "at": [x, y, z]} (a point on the edge) -> edge length + end points.
+    units: "mm" / "in" (inputs and results; area in units2). Overall sizes: measure_bodies; overlaps / gaps:
+    check_design."""
+    from ..se import measure as se_measure
+
+    def job(app: Any) -> dict:
+        doc = resolve_document(app, document)
+        _require_type(doc, PART_TYPES, "measure works on parts")
+        return se_measure.measure(doc, what, a, b, units)
+    return await _run(job, "measure")
