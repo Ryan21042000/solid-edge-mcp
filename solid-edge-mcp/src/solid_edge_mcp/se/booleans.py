@@ -1,0 +1,195 @@
+"""Body booleans besides union (2026-12-13): subtract, intersect, split_body. Synchronous parts.
+
+[LIVE] 2026-12-13 (explore/bool2_spike.py, bool3_spike.py, offline scratch part; G66):
+- Subtracts.Add(1, [target.Body], 1, [tool.Body], [0], 1, 0) on the TARGET model: exact (box 100x50x20 minus the
+  12000 mm3 overlap = 88000); the TOOL BODY STAYS. Direction [1] / [2] (surface tools, G36) fail with E_FAIL on a
+  body tool; option 2 -> E_INVALIDARG.
+- Intersects.Add(1, [target.Body], 1, [tool.Body], 1, 0): the target becomes the common volume (exact); the TOOL
+  BODY IS CONSUMED (gone from the design bodies). Option 2 -> E_INVALIDARG.
+- Splits.Add(1, [body.Body], 1, [RefPlane], 0, 0): the body keeps one piece, every other piece becomes a NEW
+  design body ("Design Body_n"); exact volumes; no construction body left.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from . import part
+from .design import AXES, TOL_MM, _all_boxes, _body_out, _changed_bodies, _delete_entities, _factor, _r
+from ..core.safety import quiet_alerts
+from ..core.util import safe
+
+SUBTRACT_BODY_TOOL = 1   # TargetDesignBodyOption that works with a BODY tool (G36 / G66)
+INTERSECT_OPTION = 1
+
+
+def _names(doc: Any, names: list[str] | str | None, what: str, minimum: int = 1) -> list[Any]:
+    lst = [names] if isinstance(names, str) else list(names or [])
+    lst = [str(n).strip() for n in lst if str(n).strip()]
+    if len(lst) < minimum:
+        raise ValueError(f"{what}: give at least {minimum} body name(s).")
+    if len({n.lower() for n in lst}) != len(lst):
+        raise ValueError(f"{what}: a body is listed twice: {lst}")
+    return [part._model_named(doc, n) for n in lst]
+
+
+def _pending_check(doc: Any) -> None:
+    if doc.FullName in part._PENDING_BODY:
+        raise ValueError(f"Body '{part._PENDING_BODY[doc.FullName]}' was added but has no geometry yet; "
+                         "create it first.")
+
+
+def _others_changed(before: dict, after: dict, touched: set[str]) -> list[str]:
+    return [n for n in _changed_bodies(before, after, "") if n not in touched]
+
+
+def subtract(doc: Any, targets: list[str] | str, tools: list[str] | str, keep_tools: bool = True,
+             units: str = "mm") -> dict:
+    """Remove the volume of every tool body from every target body. Tools stay unless keep_tools=False (then they
+    are deleted afterwards, like a cutter used once)."""
+    part._require_sync(doc)
+    _pending_check(doc)
+    f = _factor(units)
+    tms = _names(doc, targets, "targets")
+    kms = _names(doc, tools, "tools")
+    tnames = [safe(lambda m=m: m.BodyName) for m in tms]
+    knames = [safe(lambda m=m: m.BodyName) for m in kms]
+    if {n.lower() for n in tnames} & {n.lower() for n in knames}:
+        raise ValueError("A body can't be both a target and a tool.")
+    before = _all_boxes(doc)
+    per = {}
+    with quiet_alerts(doc.Application):
+        for t in tnames:
+            for k in knames:
+                tm, km = part._model_named(doc, t), part._model_named(doc, k)
+                v0 = _all_boxes(doc)[t][2]
+                try:
+                    tm.Subtracts.Add(1, [tm.Body], 1, [km.Body], [0], SUBTRACT_BODY_TOOL, 0)
+                    per[f"{t} - {k}"] = round(v0 - _all_boxes(doc)[t][2], 2)
+                except Exception as e:  # noqa: BLE001 - a tool that misses the target errors; report, go on
+                    per[f"{t} - {k}"] = ("no change: the tool does not reach the target" if "-2147467259" in str(e)
+                                         else f"no change: {str(e)[:120]}")
+    deleted = []
+    if not keep_tools:
+        for k in knames:
+            _delete_entities(doc, [part._model_named(doc, k).Body])
+            deleted.append(k)
+    after = _all_boxes(doc)
+    removed = {t: round(before[t][2] - after[t][2], 2) + 0.0 for t in tnames if t in after}
+    changed = _others_changed(before, after, set(tnames) | set(deleted))
+    tools_gone = [k for k in knames if k not in after]
+    ok = all(v > 0 for v in removed.values()) and not changed and (keep_tools or len(tools_gone) == len(knames))
+    out = {"document": doc.FullName, "targets": tnames, "tools": knames, "units": units,
+           "removed_mm3": removed, "per_pair_mm3": per,
+           "result": {t: _body_out(t, after[t], f) for t in tnames if t in after},
+           "tools_kept": keep_tools, "tools_deleted": deleted,
+           "check": "ok" if ok else "MISMATCH" if changed else "NO CHANGE for some target (tool does not reach it)",
+           "other_bodies_changed": changed}
+    if not keep_tools and len(tools_gone) != len(knames):
+        out["tools_not_deleted"] = [k for k in knames if k in after]
+    return out
+
+
+def intersect(doc: Any, target: str, tool: str, units: str = "mm") -> dict:
+    """Keep only the volume the target and the tool have in common (Solid Edge Intersect). The tool body is used
+    up (it disappears); the target keeps its name."""
+    part._require_sync(doc)
+    _pending_check(doc)
+    f = _factor(units)
+    tm, km = _names(doc, [target, tool], "intersect", 2)
+    t, k = safe(lambda: tm.BodyName), safe(lambda: km.BodyName)
+    before = _all_boxes(doc)
+    tmn, tmx, _ = before[t]
+    kmn, kmx, _ = before[k]
+    exp_min = [max(a, b) for a, b in zip(tmn, kmn)]
+    exp_max = [min(a, b) for a, b in zip(tmx, kmx)]
+    if any(hi - lo <= TOL_MM for lo, hi in zip(exp_min, exp_max)):
+        raise ValueError(f"'{t}' and '{k}' do not overlap (their boxes don't share any volume): nothing would be "
+                         "left.")
+    with quiet_alerts(doc.Application):
+        tm.Intersects.Add(1, [tm.Body], 1, [km.Body], INTERSECT_OPTION, 0)
+    after = _all_boxes(doc)
+    if t not in after:
+        raise RuntimeError(f"Intersect ran but '{t}' is gone; bodies now: {sorted(after)}.")
+    mn, mx, vol = after[t]
+    inside = all(a >= b - TOL_MM for a, b in zip(mn, exp_min)) and all(a <= b + TOL_MM for a, b in zip(mx, exp_max))
+    changed = _others_changed(before, after, {t, k})
+    ok = inside and 0 < vol <= min(before[t][2], before[k][2]) + 0.5 and not changed
+    return {"document": doc.FullName, "body": t, "tool": k, "tool_consumed": k not in after, "units": units,
+            "volume_before_mm3": round(before[t][2], 2), "volume_after_mm3": round(vol, 2),
+            "result_box": _body_out(t, after[t], f),
+            "common_box_max": {"min": [_r(v, f) for v in exp_min], "max": [_r(v, f) for v in exp_max]},
+            "check": "ok" if ok else "MISMATCH", "other_bodies_changed": changed}
+
+
+def _split_tool(doc: Any, plane: str | None, at: float | None, surface_id: str | None, f: float) -> tuple[Any, str, int | None]:
+    """(tool entity, description, normal axis or None)."""
+    if surface_id:
+        from . import surfacing
+        feat, cm, _ = surfacing.surface(doc, surface_id)
+        if cm is None:
+            raise ValueError(f"surface {surface_id} has no construction body")
+        return cm.Body, f"surface {surface_id}", None
+    key = (plane or "").strip().lower()
+    by_axis = {"x": 0, "y": 1, "z": 2, "right": 0, "front": 1, "top": 2}
+    if key in by_axis:
+        ax = by_axis[key]
+        c = float(at or 0.0) * f
+        return part._plane_at_world(doc, ax, c), f"plane {AXES[ax]} = {_r(c, f)}", ax
+    if plane:
+        rp, desc = part.resolve_plane(doc, plane, float(at or 0.0) * f)
+        return rp, desc, None
+    raise ValueError("Give the cut: axis + at (plane='x' / 'y' / 'z' at a model coordinate), a plane_id from "
+                     "add_plane, or surface_id.")
+
+
+def split_body(doc: Any, body: str, plane: str | None = None, at: float | None = None,
+               surface_id: str | None = None, names: list[str] | None = None, units: str = "mm") -> dict:
+    """Split ONE design body into separate design bodies at a plane or a surface. names: names for the pieces in
+    order from the low side to the high side along the plane's axis (default: the body keeps its name for the first
+    piece, the others get "<body> 2", "<body> 3" ...)."""
+    part._require_sync(doc)
+    _pending_check(doc)
+    f = _factor(units)
+    m = part._model_named(doc, body)
+    name = safe(lambda: m.BodyName)
+    before = _all_boxes(doc)
+    tool, desc, ax = _split_tool(doc, plane, at, surface_id, f)
+    if ax is not None:
+        c = float(at or 0.0) * f
+        lo, hi = before[name][0][ax], before[name][1][ax]
+        if not lo + TOL_MM < c < hi - TOL_MM:
+            raise ValueError(f"The cut at {AXES[ax]} = {_r(c, f)} {units} does not cross '{name}' "
+                             f"({AXES[ax]} {_r(lo, f)} .. {_r(hi, f)}).")
+    with quiet_alerts(doc.Application):
+        m.Splits.Add(1, [m.Body], 1, [tool], 0, 0)
+    after = _all_boxes(doc)
+    new = [n for n in after if n not in before]
+    pieces = ([name] if name in after else []) + new
+    if len(pieces) < 2:
+        raise RuntimeError(f"Split ran but made no new body (the cut may miss '{name}'); bodies now: {sorted(after)}.")
+    sort_ax = ax if ax is not None else max(range(3), key=lambda i: before[name][1][i] - before[name][0][i])
+    pieces.sort(key=lambda n: (after[n][0][sort_ax] + after[n][1][sort_ax]) / 2)
+    want = [str(n).strip() for n in (names or []) if str(n).strip()]
+    if want and len(want) != len(pieces):
+        raise ValueError(f"The split made {len(pieces)} pieces but {len(want)} names were given; the pieces exist "
+                         f"now as {pieces} - rename them with rename_body.")
+    if not want:
+        want = [name] + [f"{name} {i}" for i in range(2, len(pieces) + 1)]
+    taken = {n.lower() for n in after if n not in pieces}
+    clash = [w for w in want if w.lower() in taken]
+    if clash:
+        raise ValueError(f"Names already used by other bodies: {clash}; the pieces exist now as {pieces}.")
+    # rename through temporary names so a swap (piece 2 wants the original name) never collides
+    models = {n: part._model_named(doc, n) for n in pieces}
+    for i, n in enumerate(pieces):
+        models[n].BodyName = f"__split_tmp_{i}"
+    for i, n in enumerate(pieces):
+        models[n].BodyName = want[i]
+    final = _all_boxes(doc)
+    total = sum(final[w][2] for w in want)
+    changed = _others_changed(before, final, {name} | set(want))
+    ok = abs(total - before[name][2]) <= max(0.5, before[name][2] * 1e-6) and not changed
+    return {"document": doc.FullName, "body": name, "cut": desc, "units": units,
+            "pieces": [_body_out(w, final[w], f) for w in want],
+            "volume_before_mm3": round(before[name][2], 2), "volume_pieces_mm3": round(total, 2),
+            "check": "ok" if ok else "MISMATCH", "other_bodies_changed": changed}

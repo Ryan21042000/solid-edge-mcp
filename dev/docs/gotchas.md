@@ -1146,3 +1146,12 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   aspect differs from the window (1174 x 622 here) gets extra margin, never a crop, once the paper fits.
 - `BlockOccurrence.Scale(Factor)` is a METHOD that RESIZES the occurrence (a write). Read `ScaleFactor`.
 
+
+## G66. Subtract / Intersect / Split with BODY tools ([LIVE], 2026-12-13, OFFLINE scratch, `explore/bool2_spike.py`, `bool3_spike.py`)
+- `Subtracts.Add(1, [T.Body], 1, [K.Body], [0], 1, 0)` on the TARGET model: exact; the tool body STAYS. Direction
+  [1] / [2] (the surface-tool sides, G36) -> E_FAIL with a body tool; option 2 -> E_INVALIDARG. A tool that does
+  not reach the target -> E_FAIL (0x80004005), nothing changed.
+- `Intersects.Add(1, [T.Body], 1, [K.Body], 1, 0)`: target = common volume (exact); the TOOL is CONSUMED. Option 2
+  -> E_INVALIDARG.
+- `Splits.Add(1, [B.Body], 1, [RefPlane], 0, 0)`: the body keeps one piece, the other piece = a NEW design body
+  "Design Body_n"; exact volumes; later writes on both pieces work.
