@@ -1,0 +1,59 @@
+# Measuring plan - week of 2026-12-14
+
+Three goals (user, 2026-12-11): (1) cost per task / session, (2) model comparison Opus / Sonnet / Haiku (no
+Fable), (3) a weekly record with proposed updates. Version under test: **server 0.20.1 + panel 0.12.2**
+(GitHub pre-release v0.20.1). **Freeze for the week:** only blocking bug fixes, so the numbers stay comparable;
+skill lessons the panel writes are fine (they are part of what we measure).
+
+## 1. Cost per task - from your real panel chats (passive, all week)
+Every panel chat is already recorded (`%LOCALAPPDATA%\SolidEdgeMCP\claude\projects\C--RYAN-SE-MCP-skills\*.jsonl`),
+and the server logs every call (`calls.log`) and every failure (`problems.log`). Nothing changes in how you work.
+
+New script `dev\scripts\panel_usage.py` (Monday) - one row per chat:
+| date | task (first prompt, short) | type | model | turns | minutes | tokens in / out | cost USD | SE calls | failed calls | skills used |
+- **type** from the skills the chat loaded: build (casegoods / seating), edit (edit-part), drawing, spec review,
+  redline, notes (shop-drawing), QC (drawing-check), other.
+- **cost** = tokens x the price table of each model (taken from the current Anthropic price list when the script
+  is written, kept in the script with its date).
+- Totals per type: average cost and minutes per task, the most expensive chat, cost per day.
+- Your part: work as usual. If a chat mixes two tasks, start a new chat per task when convenient (cleaner rows).
+
+## 2. Model comparison (active, Tuesday - Wednesday)
+`dev\scripts\measure_chat.py` runs the CLI exactly like the panel (same flags, cwd = `SE MCP\skills`), now with
+`--model opus|sonnet|haiku` and a fixed task set. Each task x 3 models x 2 runs (runs vary +-5 s) = 30 runs,
+about 2-3 hours in total, Solid Edge open, only NEW unsaved parts / drawings (closed unsaved after).
+
+| # | Task (fixed prompt) | Pass checklist (scored by script + me) |
+|---|---|---|
+| T1 | Build a casegood from words (nightstand 24 W x 20 D x 27 H, 2 drawers, plinth) | envelope exact, drawer gaps per Drawers 101, no real overlaps, body names |
+| T2 | Edit it: "make it 30 wide" | stretch used, all bodies follow, envelope exact, calls <= 3 |
+| T3 | Drawing of a saved test part: views + overall dimensions | 4 views on the page, KH dim style, W / D / H correct |
+| T4 | Spec review of one sample spec PDF | requirements complete (vs your answer key), no invented values, open items sensible |
+| T5 | NOTES block for the same spec | company wording, right notes present, no wrong hardware |
+- Measured per run: pass items, total seconds, seconds to first Solid Edge action, cost, calls, errors.
+- **Quality of T4 / T5:** you rate 1-5 without knowing which model wrote it (I shuffle and hide the model).
+- **Needed from you (Monday):** one sample spec PDF (a finished job you know well) + its key requirements as an
+  answer key (5-10 lines), and one saved test part for T3 (or I use the mirror-panel test part).
+
+**Decision rule (Thursday):** per task type, the cheapest model whose checklist score equals Opus and whose
+blind rating is within 0.5 of Opus. Any dimension error = fail, whatever the price. Result = a recommendation
+"panel default model + when to switch", for your OK.
+
+## 3. Weekly record + proposals (Friday, then every week)
+You say "weekly report" in a dev chat. I run panel_usage + runtime_stats + problems.log since the last report and
+write `dev\docs\measure\weekly-YYYY-MM-DD.md`:
+1. Week in numbers: tasks per type, cost and minutes per task, total cost, trend vs last week.
+2. Where time and money went: the 3 slowest / most expensive steps, with the chat they came from.
+3. Failures: every logged problem, grouped (same bug = one line), fixed or open.
+4. What the skills learned: the panel's own rule updates this week (git log of `skills\`).
+5. **Proposals (max 5)**, each with the evidence and the expected saving: skill rule, server fix, new tool,
+   model choice. You pick; nothing changes without your OK.
+
+## Week at a glance
+| Day | Who | What |
+|---|---|---|
+| Mon | me | panel_usage.py, measure_chat.py (new workspace, --model, task set T1-T5), one dry run; you send the spec + answer key |
+| Tue - Wed | me (Solid Edge open, ideally while you're away from it) | 30 comparison runs |
+| Thu | you (15 min) + me | blind rating of T4 / T5; model recommendation |
+| Fri | me | first weekly report + proposals |
+| all week | you | normal work in the panel (that is the real-use data) |
