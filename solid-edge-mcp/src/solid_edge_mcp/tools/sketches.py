@@ -107,6 +107,26 @@ async def sketch_rectangle(document: str, plane: str, x: float, y: float, width:
 
 
 @mcp.tool(annotations=WRITE)
+async def sketch_shape(document: str, plane: str, kind: str, center: list[float], sides: int | None = None,
+                       radius: float | None = None, across_flats: float | None = None, width: float | None = None,
+                       height: float | None = None, rotation_deg: float = 0.0, offset: float = 0.0,
+                       units: str = "mm") -> dict:
+    """Closed REGULAR POLYGON or ELLIPSE profile centred at center=[a, b] in the sketch plane's 2D axes; returns
+    `profile_id` for extrude / revolve. kind="polygon": sides (>= 3) + radius (centre to corner) or across_flats
+    (flat to flat, e.g. a hex); kind="ellipse": width + height (full sizes). rotation_deg turns it in the plane.
+    Plane, offset and axis mapping as in sketch_rectangle (slots = sketch_rectangle with corner_radius = half the
+    width). units: "mm" or "in". Returns expected_area_mm2 to check the extruded volume."""
+    from ..se import sketch_shapes
+    f = design._factor(units)
+    args = {"document": document, "plane": plane, "kind": kind, "center": center, "sides": sides, "radius": radius,
+            "across_flats": across_flats, "width": width, "height": height, "rotation_deg": rotation_deg,
+            "offset": offset, "units": units}
+    return await _write(lambda app: sketch_shapes.sketch_shape(_scratch_doc(app, document), plane, kind, center, sides,
+                                                               radius, across_flats, width, height, rotation_deg,
+                                                               offset, f), "sketch_shape", args)
+
+
+@mcp.tool(annotations=WRITE)
 async def sketch_circle(document: str, plane: str, cx: float, cy: float, diameter: float,
                         offset: float = 0.0, units: str = "mm") -> dict:
     """Closed circle profile (a round bar, pin or hole) centred at (cx, cy) in the sketch plane's

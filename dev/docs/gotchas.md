@@ -1192,3 +1192,8 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `doc.CoordinateSystems.Add(x, y, z, rx, ry, rz, False)` (m, rad) -> "CoordinateSystem_n" (item 1 = base).
 - `Model.AttributeSets.Add(set).Add(name, type)` then `.Value`: type 64 unicode string, 5 double, 3 long,
   11 boolean; 12 (variant) -> "Type mismatch".
+
+## G71. Ellipse profile ([LIVE], 2026-12-13, OFFLINE, `explore/shape_check.py`)
+- `Profile.Ellipses2d.AddByCenter(xc, yc, xMajor, yMajor, ratio, 1)`: (xMajor, yMajor) = the half major axis as a
+  vector from the centre (m), ratio = minor / major. Extruded boxes exact (rotated too); Body.Volume reads ~0.26 %
+  high on the ellipse (approximate on curved bodies, G47).
