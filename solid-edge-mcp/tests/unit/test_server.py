@@ -12,7 +12,7 @@ from solid_edge_mcp import server
 READ_TOOLS = {"get_session_info", "get_active_document", "list_variables", "get_variable", "get_file_properties",
               "get_mass_properties", "list_features", "list_occurrences", "get_draft_info", "list_templates",
               "capture_view", "capture_drawing", "list_hole_settings", "check_design", "measure_bodies", "list_bodies",
-              "list_surfaces", "get_selection", "check_changes"}
+              "list_surfaces", "get_selection", "check_changes", "list_materials"}
 NEVER_A_TOOL = {"run_python", "run_com", "recompute", "check_in", "check_out", "run_macro", "start_command"}
 
 
@@ -21,7 +21,7 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 110
+    assert len(_tools()) == 115
     assert "edit_callout_text" in _tools()
     assert "open_from_teamcenter" in _tools()
     assert {"new_drawing", "add_drawing_views", "set_view_bodies", "add_section_view", "add_detail_view", "add_component_views"} <= set(_tools())

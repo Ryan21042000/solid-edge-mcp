@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ..se import booleans
-from ..app import WRITE, _scratch_doc, _write, mcp
+from ..app import READ_ONLY, WRITE, _run, _scratch_doc, _write, mcp
 
 
 @mcp.tool(annotations=WRITE)
@@ -126,3 +126,74 @@ async def thicken(document: str, body: str, thickness: float, new_body: str, sid
             "inward": inward, "units": units}
     return await _write(lambda app: faces.thicken(_scratch_doc(app, document), body, thickness, new_body, side, at,
                                                   inward, units), "thicken", args)
+
+
+# ---- Face Relate (one-shot), design / construction, material, colors -------------------------
+@mcp.tool(annotations=WRITE)
+async def align_faces(document: str, body: str, relation: str, side: str | None = None, at: list | None = None,
+                      to_body: str | None = None, to_side: str | None = None, to_at: list | None = None,
+                      to_plane: str | None = None, offset: float = 0.0, units: str = "mm") -> dict:
+    """FACE RELATE, applied once: move / turn face(s) of `body` so they are coplanar / offset / parallel /
+    perpendicular / concentric to a TARGET. relation: "coplanar" (flat face onto the target's plane), "offset"
+    (coplanar + `offset`, + = out of the body), "parallel" / "perpendicular" (turn the face; neighbours follow),
+    "concentric" (a hole / round moves so its axis lines up with the target's). FACE: side ("+x" / "top" ...) or
+    at=[x, y, z] (a hole: a point on its axis inside the body). TARGET: to_body + to_side / to_at (a face of another or
+    the same body), or to_plane ("top" / "front" / "right" or a plane_id). No relationship is stored (moving the
+    target later does not move the face). Extend a face UP TO an angled face = replace_face. units: "mm" / "in".
+    Returns what moved / turned, before / after, check and other_bodies_changed."""
+    from ..se import relate
+    args = {"document": document, "body": body, "relation": relation, "side": side, "at": at, "to_body": to_body,
+            "to_side": to_side, "to_at": to_at, "to_plane": to_plane, "offset": offset, "units": units}
+    return await _write(lambda app: relate.align_faces(_scratch_doc(app, document), body, relation, side, at, to_body,
+                                                       to_side, to_at, to_plane, offset, units), "align_faces", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def toggle_construction(document: str, body: str, to: str = "construction") -> dict:
+    """Toggle Design / Construction: to="construction" turns a design body into a CONSTRUCTION body (kept as a
+    reference: not part of the solid, mass or drawings' parts lists); to="design" turns a construction body (e.g. an
+    imported or copied part) back into a design body with the same name. Returns the design bodies after."""
+    from ..se import relate
+    args = {"document": document, "body": body, "to": to}
+    return await _write(lambda app: relate.toggle_construction(_scratch_doc(app, document), body, to),
+                        "toggle_construction", args)
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def list_materials(document: str | None = None, library: str | None = None) -> dict:
+    """Material libraries and their materials (Solid Edge Material Table), and the part's current material.
+    library: only that library. Read-only. Assign one with set_material."""
+    from ..se import appearance
+    from ..se.session import resolve_document
+
+    def job(app):
+        doc = None
+        try:
+            doc = resolve_document(app, document)
+        except Exception:  # noqa: BLE001 - no document open is fine for the library list
+            doc = None
+        return appearance.list_materials(app, doc, library)
+    return await _run(job, "list_materials")
+
+
+@mcp.tool(annotations=WRITE)
+async def set_material(document: str, material: str, library: str | None = None) -> dict:
+    """Assign a MATERIAL to the part (Solid Edge Material Table: the part's density and face style come with it).
+    material: a name from list_materials (case ignored); library: needed only when the name is in several
+    libraries. The material library itself is never changed. Returns material_before / material and check."""
+    from ..se import appearance
+    args = {"document": document, "material": material, "library": library}
+    return await _write(lambda app: appearance.set_material(_scratch_doc(app, document), material, library),
+                        "set_material", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def set_color(document: str, body: str, style: str | None = None, rgb: list[float] | None = None,
+                    side: str | None = None, at: list | None = None, units: str = "mm") -> dict:
+    """COLOR a body or some of its faces (Part Painter): style = a face style of the part ("Red", "Blue (clear)",
+    "Chrome" ...; an unknown name lists them) or rgb=[r, g, b] (0..255; a style "RGB r g b" is made in the part).
+    Whole body by default; only some faces with side ("+x" / "top" ...) or at=[x, y, z] (list = several)."""
+    from ..se import appearance
+    args = {"document": document, "body": body, "style": style, "rgb": rgb, "side": side, "at": at, "units": units}
+    return await _write(lambda app: appearance.set_color(_scratch_doc(app, document), body, style, rgb, side, at,
+                                                         units), "set_color", args)

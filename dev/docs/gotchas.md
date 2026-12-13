@@ -1171,3 +1171,14 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   argument tried: flat faces are offset with SyncLinearMove along the normal.
 - `Thickens.Add(side, d, n, faces)`: material goes to the ACTIVE body -> `Models.AddBody` first gives a new body;
   side 1 = INTO the source body, 2 = outward.
+
+## G68. Material, face styles, Face Relate ([LIVE], 2026-12-13, OFFLINE, `explore/style_spike.py`, `tests/live/live_relate.py`)
+- `app.GetMaterialTable()`: `GetMaterialLibraryList()` -> ((names), n); `GetMaterialListFromLibrary(lib)` -> (n,
+  names); `ApplyMaterialToDoc(doc, name, lib)` sets the part's material; `GetCurrentMaterialName(doc)` ('' = none).
+  Never call the table's Add / Delete / Set* / Rename methods: they write the user's material LIBRARY.
+- `doc.FaceStyles.Add(name, "")` + `DiffuseRed/Green/Blue` (0..1) = a style in the part; `Body.Style = st` and
+  `Face.Style = st` color a body / a face (read back by `.Style.StyleName`).
+- Persistent Face Relate relationships (coplanar, concentric ...) have NO add method in any typelib: align_faces
+  does the same move once with SyncLinearMove / SyncRotate. A moved hole keeps box and volume: compare face prints.
+- Toggle: `doc.Constructions.ToggleToConstructions.Add(1, [Body])` / `doc.Models.ToggleToDesigns.Add(1, [Body])`
+  (the name comes back as-is or is reset when toggled back to design: rename if needed).
