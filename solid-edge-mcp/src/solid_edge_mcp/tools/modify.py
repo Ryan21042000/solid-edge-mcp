@@ -197,3 +197,39 @@ async def set_color(document: str, body: str, style: str | None = None, rgb: lis
     args = {"document": document, "body": body, "style": style, "rgb": rgb, "side": side, "at": at, "units": units}
     return await _write(lambda app: appearance.set_color(_scratch_doc(app, document), body, style, rgb, side, at,
                                                          units), "set_color", args)
+
+
+# ---- reference geometry and attributes ------------------------------------------------
+@mcp.tool(annotations=WRITE)
+async def add_coordinate_system(document: str, origin: list[float], rotation_deg: list[float] | None = None,
+                                units: str = "mm") -> dict:
+    """Add a COORDINATE SYSTEM to the part at `origin` [x, y, z], turned by rotation_deg [rx, ry, rz] (degrees about
+    model X, Y, Z). Used as a reference (e.g. for mass properties or a customer's datum). Returns its name."""
+    from ..se import reference
+    args = {"document": document, "origin": origin, "rotation_deg": rotation_deg, "units": units}
+    return await _write(lambda app: reference.add_coordinate_system(_scratch_doc(app, document), origin, rotation_deg,
+                                                                    units), "add_coordinate_system", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def set_attributes(document: str, body: str, values: dict, set_name: str = "Attributes") -> dict:
+    """Store ATTRIBUTES (name -> value: text, number or true / false) on a body, in an attribute set `set_name`
+    (made if missing; a name already in the set is overwritten). Read them back with get_attributes."""
+    from ..se import reference
+    args = {"document": document, "body": body, "values": values, "set_name": set_name}
+    return await _write(lambda app: reference.set_attributes(_scratch_doc(app, document), body, values, set_name),
+                        "set_attributes", args)
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def get_attributes(document: str | None = None, body: str | None = None) -> dict:
+    """Attribute sets stored on the part's bodies (all bodies, or one). Read-only; any part."""
+    from ..se import reference
+    from ..se.session import PART_TYPES, resolve_document
+    from ..app import _require_type
+
+    def job(app):
+        doc = resolve_document(app, document)
+        _require_type(doc, PART_TYPES, "get_attributes works on parts")
+        return reference.get_attributes(doc, body)
+    return await _run(job, "get_attributes")

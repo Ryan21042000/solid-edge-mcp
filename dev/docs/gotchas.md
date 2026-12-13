@@ -1187,3 +1187,8 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `PartDocument.MinimumDistance(e1, e2, Point1=[0]*3, Point2=[0]*3)` -> (m, p1, p2) for bodies or faces; the
   out-params must be passed by KEYWORD (positional lists -> TypeError). `MeasureDistance` -> E_INVALIDARG.
 - `Face.Area` (m2); `Edge.GetParamExtents()` + `Edge.GetLengthAtParam(t0, t1)` = edge length (m).
+
+## G70. Coordinate systems, attributes ([LIVE], 2026-12-13, OFFLINE, `explore/csys_attr_spike.py`)
+- `doc.CoordinateSystems.Add(x, y, z, rx, ry, rz, False)` (m, rad) -> "CoordinateSystem_n" (item 1 = base).
+- `Model.AttributeSets.Add(set).Add(name, type)` then `.Value`: type 64 unicode string, 5 double, 3 long,
+  11 boolean; 12 (variant) -> "Type mismatch".
