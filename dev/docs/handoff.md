@@ -24,6 +24,9 @@ Version under test for that week = 1.0.0 + panel 0.13.0 (blocking fixes only). N
 - Skills updated: edit-part tool table, connectors/solid-edge.md. The USER's own uncommitted change in
   `skills/.claude/skills/casegoods/SKILL.md` is left alone.
 - **Untested inside Solid Edge:** panel start screen showing 1.0.0, Account > Usage, sending while Claude works.
+- **Loaded:** VS Code chats need a /mcp reconnect for the 1.0.0 tools; new panel chats load them (skills `.mcp.json`
+  = dev venv).
+- Git: last commit df0072b (docs for 1.0.0) + this handoff, pushed (auto-push hook; main = origin/main).
 
 ## 3. Files involved
 - `solid-edge-mcp/src/solid_edge_mcp/tools/modify.py` - most new tools; `se/booleans.py`, `se/faces.py`,
@@ -32,7 +35,13 @@ Version under test for that week = 1.0.0 + panel 0.13.0 (blocking fixes only). N
 - `tests/live/live_{booleans,faces,relate,measure,reference,features,surfaces2,scale}.py` (all offline, close their part).
 - `CHANGELOG.md` 1.0.0, both READMEs, `dev/docs/SE MCP Tool Guide.xlsx` (new tools have no hand-written text yet).
 
-## 4. What failed and why (ruled out)
+## 4. What changed (this session, 12/13 afternoon / evening)
+- Built the remaining Part commands in 8 steps (commits 0bcd2f2 .. 58d48f8), one spike per API in `dev/explore`.
+- Fixed scale_body (0.21.0 had never worked: Type mismatch) and its live test (worker.start, offline template).
+- Released 1.0.0: version bump, CHANGELOG, READMEs, tool guide, exe, GitHub release, pre-releases -> drafts.
+- Installed 1.0.0 + chat panel 0.13.0 on this PC; updated handoff, measuring plan, edit-part skill, connector page.
+
+## 5. What failed and why (ruled out)
 - Rib (`Ribs.Add`, every form E_FAIL), Offset Surface (E_INVALIDARG), Lip type 1 (E_NOINTERFACE): not offered.
 - Deferred face features need ActivateBody + a zero move of another body to apply (G67); E_NOINTERFACE can be
   raised although the feature worked - judge by volume.
@@ -40,7 +49,7 @@ Version under test for that week = 1.0.0 + panel 0.13.0 (blocking fixes only). N
 - A live test that never calls `worker.start()` hangs silently.
 - Split by a surface: the surface must pass right through; volumes differ ~0.01 % (tolerance 0.1 %).
 
-## 5. Next step
+## 6. Next step
 1. **User:** open Solid Edge; check the panel start screen (1.0.0), Account > Usage, a message while Claude works.
 2. **User (Mon):** sample spec PDF + 5-10 line answer key; a saved test part for T3 (else the mirror-panel part).
 3. **Claude (Tue-Wed):** comparison runs with `measure_chat.py` (T1-T5 x 3 models x 2), new unsaved docs only.
