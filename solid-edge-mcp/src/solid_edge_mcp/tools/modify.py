@@ -233,3 +233,45 @@ async def get_attributes(document: str | None = None, body: str | None = None) -
         _require_type(doc, PART_TYPES, "get_attributes works on parts")
         return reference.get_attributes(doc, body)
     return await _run(job, "get_attributes")
+
+
+# ---- solid features: slot, groove, variable round (se/features.py) -------------------------
+@mcp.tool(annotations=WRITE)
+async def add_slot(document: str, body: str, path: list[list[float]], width: float, depth: float, plane: str = "z",
+                   at: float | None = None, ends: str = "round", units: str = "mm") -> dict:
+    """SLOT: cut a slot of constant `width` and `depth` into a flat face along a polyline `path` (a groove, a track,
+    a keyway). plane = "x" / "y" / "z": the face is square to that axis at model coordinate `at` (default: the
+    body's +side, e.g. its top for "z"); path = [[a, b], ...] in that plane's model axes (z: [x, y]; x: [y, z];
+    y: [x, z]). ends: "round" (default, like a router bit) or "square". units: "mm" / "in". Returns
+    volume_change_mm3 vs expected_removed_mm3, check and other_bodies_changed."""
+    from ..se import features
+    args = {"document": document, "body": body, "path": path, "width": width, "depth": depth, "plane": plane,
+            "at": at, "ends": ends, "units": units}
+    return await _write(lambda app: features.add_slot(_scratch_doc(app, document), body, path, width, depth, plane, at,
+                                                      ends, units), "add_slot", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_groove(document: str, body: str, width: float, depth: float, side: str | None = None,
+                     at: list | None = None, units: str = "mm") -> dict:
+    """GROOVE (Lip command, groove type) around ALL edges of one flat face: a rabbet-like step `width` in from the
+    edges and `depth` down. FACE: side ("top" / "+x" ...) or at=[x, y, z]. units: "mm" / "in". Returns
+    volume_change_mm3, check and other_bodies_changed."""
+    from ..se import features
+    args = {"document": document, "body": body, "width": width, "depth": depth, "side": side, "at": at,
+            "units": units}
+    return await _write(lambda app: features.add_groove(_scratch_doc(app, document), body, width, depth, side, at,
+                                                        units), "add_groove", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_variable_round(document: str, body: str, at: list[float], start_radius: float, end_radius: float,
+                             units: str = "mm") -> dict:
+    """VARIABLE ROUND on ONE edge picked by at=[x, y, z] (a point on the edge): the radius goes from start_radius
+    at the edge's start point to end_radius at its end point (both reported). Constant rounds: add_round.
+    units: "mm" / "in". Returns volume_change_mm3, the edge's end points, check and other_bodies_changed."""
+    from ..se import features
+    args = {"document": document, "body": body, "at": at, "start_radius": start_radius, "end_radius": end_radius,
+            "units": units}
+    return await _write(lambda app: features.add_variable_round(_scratch_doc(app, document), body, at, start_radius,
+                                                                end_radius, units), "add_variable_round", args)

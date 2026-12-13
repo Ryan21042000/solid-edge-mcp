@@ -1197,3 +1197,12 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `Profile.Ellipses2d.AddByCenter(xc, yc, xMajor, yMajor, ratio, 1)`: (xMajor, yMajor) = the half major axis as a
   vector from the centre (m), ratio = minor / major. Extruded boxes exact (rotated too); Body.Volume reads ~0.26 %
   high on the ellipse (approximate on curved bodies, G47).
+
+## G72. Slot, groove, variable round; Rib not working ([LIVE], 2026-12-13, OFFLINE, `explore/feat_spike.py`, `slot_probe.py`)
+- `Slots.AddSync(1, [one-line open profile on the face's plane], 235, 0, w, 0, 0, 13, 1, depth, 0, None, None, 0, 0,
+  None, 0, 0)` = square-ended slot, exact; the end-condition value changes nothing; multi-line paths cut NOTHING
+  (E_NOINTERFACE) -> one slot per segment. Deferred (G67).
+- `Lips.Add(n, [cap face edges], side face, cap face, w, h, 2)` = groove around the cap face; type 1 (lip) ->
+  E_NOINTERFACE, nothing.
+- `Blends.AddVariable(1, [edge], 2, [StartVertex, EndVertex], [r1, r2], False, False, False, False)` works.
+- `Ribs.Add(open line profile, ext 5/6, thickness type 1/3, side 1/2, 3, t, 0)` -> E_FAIL every time (not offered).
