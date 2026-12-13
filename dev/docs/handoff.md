@@ -33,7 +33,7 @@ Version under test for that week = 1.0.0 + panel 0.13.0 (blocking fixes only). N
   `se/relate.py`, `se/appearance.py`, `se/measure.py`, `se/reference.py`, `se/features.py`, `se/sketch_shapes.py`,
   `se/surfacing.py` (revolve / copy surface), `se/design.py` (scale_body).
 - `tests/live/live_{booleans,faces,relate,measure,reference,features,surfaces2,scale}.py` (all offline, close their part).
-- `CHANGELOG.md` 1.0.0, both READMEs, `dev/docs/SE MCP Tool Guide.xlsx` (new tools have no hand-written text yet).
+- `CHANGELOG.md` 1.0.0, both READMEs, `dev/docs/SE MCP Tool Guide.xlsx` (all 125 tools + every parameter explained; script `dev/scripts/tool_guide.py`).
 
 ## 4. What changed (this session, 12/13 afternoon / evening)
 - Built the remaining Part commands in 8 steps (commits 0bcd2f2 .. 58d48f8), one spike per API in `dev/explore`.
@@ -55,7 +55,7 @@ Version under test for that week = 1.0.0 + panel 0.13.0 (blocking fixes only). N
 3. **Claude (Tue-Wed):** comparison runs with `measure_chat.py` (T1-T5 x 3 models x 2), new unsaved docs only.
 4. **User (Thu):** blind rating T4 / T5; **Claude (Fri):** weekly report via `panel_usage.py` + up to 5 proposals.
 5. Possible later round (not tried): fill / duplicate / curve patterns, helix, emboss, web network, vent, swept /
-   trim / intersect surfaces; hand-written tool-guide text for the 1.0.0 tools.
+   trim / intersect surfaces.
 - Skipped by the user (don't propose): Copy button check by eye, tip check on a real piece, extra regression tests.
 
 `skills\.mcp.json` (untracked): `{"mcpServers": {"solid-edge": {"type": "stdio", "command":
