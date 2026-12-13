@@ -60,6 +60,9 @@ text>)` - plus added / deleted notes by number; say when the numbering shifts.
 
 ## 4. Notes on the views
 
+**Not for now:** don't generate view notes unless the user asks for them by name; give only the NOTES block
+(user 2026-12-11).
+
 Short labels with a leader, where the part shows. Usual kinds (wording as on company drawings):
 - **Material / finish:** the code (`WD-201`, `HPL TO MATCH WD-203`, `BLACK HPL`, `VENEER SHELF`, `STONE TOP`,
   `COM FABRIC FB-202`, `METAL EDGE KH-00446-1 FINISH`).

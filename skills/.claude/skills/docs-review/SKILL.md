@@ -62,6 +62,17 @@ Analysis (when asked), in this order:
    fit of owner items (clear width past hinges, depth, height, venting), tipping (overhang, drawers out,
    anti-tip), heights add up, shelf spans. Removing an appliance removes its vents, cord path, pull-outs and
    changes hardware / shelf counts. Real decisions: options A / B / C, one marked "(likely)".
+   **Standards flags** (from the `standards` skill's tables; flag only, no calculation unless the user asks):
+   - Dresser / chest / armoire / door chest / wardrobe with drawers or doors: STURDY scope (27 in. tall, 30 lb,
+     3.2 ft3 enclosed - all three) -> tip tests, anti-tip device in the box, permanent warning label.
+   - Other units over 36 in. tall, several drawers, shallow or top-heavy: company anti-tip recommendation.
+   - Pedestal / communal / conference tables, cantilevered or wall-hung pieces: tip / support check (125 lb at
+     1 in. from the edge; two 36 in. apart over 72 in.).
+   - "ADA" / accessible room / desk / vanity / closet / wardrobe / safe / bed / bench: heights, knee and toe space,
+     reach (34 in. max top - design under it for floor tolerance; knee 30 W x 27 H x 19 D; reach 15-48 in.;
+     mattress 20-23 in.). Canada = CSA B651; California = 29 in. knee at the vanity front.
+   Each flag = one line in ⚙️ open items with the number that matters ("spec top 34" = ADA max, design
+   33-1/2""). For the values or a tip calculation: the `standards` skill.
 5. **Materials, finish, hardware** - table part | material | finish (standard panels first: MDF / plywood; solid
    wood only where needed; veneer by default), then hardware that follows from the construction, with counts.
 6. **Open items** - ❓ designer (real gaps only, ready-to-paste wording with the numbers that matter) and
@@ -82,6 +93,8 @@ Full review (when asked), in this order:
    usually pick the simplest.
 4. **Construction check** - knock-on effects the comment doesn't mention: openings, radii, overall height
    (glides -> levelers), joints, grain, door gaps / hinges, cord paths, parts no longer needed. Add up the chains.
+   A change to height, depth, drawers / travel, top material (stone!), base or knee space re-opens the
+   standards flags of SPEC mode step 4 (STURDY / anti-tip / table tip / ADA) - say which, with the new number.
 5. **NOTES check** - which notes change and how; hardware quantities match the views ("2 PER DOOR, TOTAL 8").
 6. **Open items by party** - ❓ PM / customer (design intent, approvals) and ⚙️ factory (part numbers, profiles,
    what they can build); numbered, each with a ready-to-paste email line.
