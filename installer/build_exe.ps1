@@ -60,7 +60,11 @@ if ($LASTEXITCODE -ne 0) { throw "Installing the server into the private Python 
 # server never imports them; they ride along so every PC has one Python that can read drawings:
 # %LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I <script>. Pinned to the versions tested here.
 $DrawingLibs = "pypdfium2==5.15.0", "pillow==12.2.0", "numpy==2.4.6"
-& $devPy -m pip install --quiet --target (Join-Path $py "Lib\site-packages") @DrawingLibs
+# pip warns on stderr that site-packages\bin already exists (from the first install): harmless, but Windows
+# PowerShell 5.1 turns native stderr into a terminating error under "Stop" - judge pip by its exit code only.
+$eap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+& $devPy -m pip install --quiet --target (Join-Path $py "Lib\site-packages") @DrawingLibs 2>&1 | Out-Host
+$ErrorActionPreference = $eap
 if ($LASTEXITCODE -ne 0) { throw "Installing the drawing libraries into the private Python failed." }
 # pywin32 parts the server never uses: the help file, the Pythonwin IDE, demos and tests
 $site = Join-Path $py "Lib\site-packages"
