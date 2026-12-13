@@ -12,7 +12,7 @@ Version under test for that week = 1.0.0 + panel 0.13.0 (blocking fixes only). N
 ## 2. Current state
 - **Server 1.0.0 = first official release** (user 2026-12-13: build the remaining Part commands, "release the first
   official version, hide all the pre-release"). 125 tools; unit 299 pass. GitHub release v1.0.0 = Latest (exe 38.4
-  MB, sha256 038c57b7...); v0.11.1 .. v0.20.1 converted to DRAFTS (hidden, reversible).
+  MB, sha256 e41b988a..., rebuilt 12/13 evening; tag v1.0.0 moved to 23435ba); v0.11.1 .. v0.20.1 converted to DRAFTS (hidden, reversible).
 - **Installed here 2026-12-13** (silent, `/TASKS="chatpanel"`, `/WORKSPACE="C:\RYAN\SE MCP\skills"`): private Python
   = 1.0.0 / 125 tools; `C:\SE_AddIn\SeChatAddIn.dll` 0.13.0. Panel workspace unchanged (`C:\RYAN\SE MCP\skills`).
 - New tools (plan `dev/docs/plans/2026-12-13-part-commands.md`, gotchas G66-G74): subtract, intersect, split_body,
