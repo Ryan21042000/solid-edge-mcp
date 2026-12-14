@@ -24,6 +24,11 @@ mesh_to_design(document, bodies=None, scale=None, copy_to_scratch=False)
 - description must say: it stays a TRIANGLE mesh (no exact faces); exact faces = Reverse Engineering
   (Identify Regions, Extract / Fit), not in the API (Part.tlb has no region / fit methods).
 
+- MOVE: FOUND 2026-12-14 on the user's vanity part: edit_body(move) and move_faces(whole_body) run without error
+  but a design MESH body does not move (1 "face", box unchanged). The user moves it with the Steering Wheel by
+  hand. Spike: another API route to move mesh bodies (e.g. a transform on the body); else an optional
+  `move` / `place_at` in mesh_to_design is not possible and the tool says so.
+
 ## Test
 The towel bar copy (`C:\SE_MCP_Scratch\Towel Bar mesh copy.par` source in Downloads) + one more mesh file.
 Unit tests; tool guide (`scripts\tool_guide.py`) update.
