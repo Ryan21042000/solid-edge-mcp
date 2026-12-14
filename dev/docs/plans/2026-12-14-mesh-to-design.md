@@ -1,0 +1,26 @@
+# mesh_to_design (planned for the NEXT update; user OK 2026-12-14, "do it later on the next update")
+
+## Why
+A downloaded towel bar (.obj, inches read as mm) came in as 3 "Surface Mesh Body_n" CONSTRUCTION bodies.
+The user wanted them as design bodies. Done by hand 2026-12-14 on a scratch copy:
+copy the .par to `C:\SE_MCP_Scratch`, open it (shell open, same SE instance), then
+`toggle_construction(to="design")` per body. Solid Edge names them "Design Mesh Body_n" itself and refuses the
+rename back (0x80004005) - fixed in toggle_construction (commit e0480c6: keeps SE's name + note).
+
+## Tool
+```
+mesh_to_design(document, bodies=None, scale=None, copy_to_scratch=False)
+```
+- bodies: mesh construction bodies to switch; None = all of them, one call (Models.ToggleToDesigns).
+- scale: optional factor (25.4 = inch mesh read as mm), after the toggle (scale_body path).
+- copy_to_scratch: for a saved user file - copy into the scratch folder (new name, never overwrite), open the
+  copy (Documents.Open on the COPY only), work there; the original is never touched. Needs a policy entry in
+  core/environment.py (open a scratch copy) - check online vs offline rules.
+- returns: per body name / box before -> after, document worked on, warning when the mesh is not a closed shell
+  (Body.Volume far above the box volume, e.g. 37 735 mm3 for a 16.5 x 0.5 x 0.8 mm bar).
+- description must say: it stays a TRIANGLE mesh (no exact faces); exact faces = Reverse Engineering
+  (Identify Regions, Extract / Fit), not in the API (Part.tlb has no region / fit methods).
+
+## Test
+The towel bar copy (`C:\SE_MCP_Scratch\Towel Bar mesh copy.par` source in Downloads) + one more mesh file.
+Unit tests; tool guide (`scripts\tool_guide.py`) update.
