@@ -13,6 +13,9 @@ mesh_to_design(document, bodies=None, scale=None, copy_to_scratch=False)
 ```
 - bodies: mesh construction bodies to switch; None = all of them, one call (Models.ToggleToDesigns).
 - scale: optional factor (25.4 = inch mesh read as mm), after the toggle (scale_body path).
+  FOUND 2026-12-14: Model.ScaleBodyFeatures.Add REFUSES a design MESH body (0x80004005, nothing changed; towel bar
+  copy, factor 25.3944 = 18" c-c). Spike first: other API routes for mesh scale; else scale is not offered for
+  meshes and the tool says "re-import with the right units" (OBJ import units option).
 - copy_to_scratch: for a saved user file - copy into the scratch folder (new name, never overwrite), open the
   copy (Documents.Open on the COPY only), work there; the original is never touched. Needs a policy entry in
   core/environment.py (open a scratch copy) - check online vs offline rules.
