@@ -53,6 +53,53 @@ TYPELIBS = [
 ]
 
 
+SE_APP_CLSID = "{DED89DB0-45B6-11CE-B307-0800363A1E02}"  # SolidEdge.Application
+
+
+def _alive(app: Any) -> bool:
+    """True if the Solid Edge object answers (a dead ROT entry raises RPC_S_SERVER_UNAVAILABLE)."""
+    try:
+        _ = app.Caption
+        return True
+    except pywintypes.com_error as e:
+        return e.hresult not in GONE_HRESULTS
+
+
+SE_DOC_EXTENSIONS = (".par", ".psm", ".asm", ".dft", ".pwd")
+
+
+def _live_app_from_rot() -> Any | None:
+    """A live Solid Edge application found in the Running Object Table, or None. Attach only.
+
+    Tries the application entries first, then the open Solid Edge documents' file entries (doc.Application):
+    seen 2026-12-14, after a Solid Edge restart BOTH application entries were dead while the open part's
+    entry answered.
+    """
+    rot = pythoncom.GetRunningObjectTable()
+    ctx = pythoncom.CreateBindCtx(0)
+    apps, docs = [], []
+    for moniker in rot:
+        try:
+            name = moniker.GetDisplayName(ctx, None)
+        except pywintypes.com_error:
+            continue
+        if name.upper() == "!" + SE_APP_CLSID:
+            apps.append(moniker)
+        elif name.lower().endswith(SE_DOC_EXTENSIONS):
+            docs.append(moniker)
+    for moniker, via_doc in [(m, False) for m in apps] + [(m, True) for m in docs]:
+        try:
+            obj = win32com.client.Dispatch(rot.GetObject(moniker).QueryInterface(pythoncom.IID_IDispatch))
+            app = obj.Application if via_doc else obj
+            if via_doc and "Solid Edge" not in str(app.Caption):
+                continue
+        except (pywintypes.com_error, AttributeError):
+            continue
+        if _alive(app):
+            return app
+    return None
+
+
 class SolidEdgeError(RuntimeError):
     """A COM failure, carrying the raw HRESULT so tools can report it verbatim."""
 
@@ -174,12 +221,28 @@ class ComWorker:
                 log.warning("makepy wrapper for %s unavailable: %s", guid, e)
 
     def _get_app(self) -> Any:
-        """Attach to the running Solid Edge. Never starts a new instance."""
+        """Attach to the running Solid Edge. Never starts a new instance.
+
+        After Solid Edge crashes or is killed, its Running Object Table entry can stay behind next to the new
+        instance's, and GetActiveObject may hand back the dead one (0x800706BA on every call, even from a fresh
+        server). So the attached object is probed, and if it is dead every Solid Edge entry in the ROT is tried.
+        """
         if self._app is None:
             try:
-                self._app = win32com.client.GetActiveObject("SolidEdge.Application")
+                app = win32com.client.GetActiveObject("SolidEdge.Application")
             except pywintypes.com_error as e:
-                raise describe_com_error(e) from None
+                if e.hresult not in GONE_HRESULTS:
+                    raise describe_com_error(e) from None
+                app = _live_app_from_rot()
+                if app is None:
+                    raise describe_com_error(e) from None
+                log.info("GetActiveObject hit a dead Solid Edge entry; attached to a live one from the ROT")
+            if not _alive(app):
+                live = _live_app_from_rot()
+                if live is not None:
+                    log.info("GetActiveObject returned a dead Solid Edge entry; attached to a live one from the ROT")
+                    app = live
+            self._app = app
         return self._app
 
     def _execute(self, job: _Job) -> None:

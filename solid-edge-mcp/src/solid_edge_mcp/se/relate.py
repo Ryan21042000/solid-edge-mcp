@@ -175,8 +175,16 @@ def toggle_construction(doc: Any, body: str, to: str = "construction") -> dict:
     before = set(_all_boxes(doc))
     doc.Models.ToggleToDesigns.Add(1, [con.Body])
     new = [n for n in _all_boxes(doc) if n not in before]
+    note = None
     if len(new) == 1 and new[0] != name:
-        part._model_named(doc, new[0]).BodyName = name
+        try:
+            part._model_named(doc, new[0]).BodyName = name
+        except Exception:  # noqa: BLE001 - mesh bodies refuse the rename (0x80004005); the toggle itself worked
+            note = f"Solid Edge kept its own name '{new[0]}' (it refuses renaming this body, e.g. a mesh body)."
+            name = new[0]
     ok = name in _all_boxes(doc)
-    return {"document": doc.FullName, "body": name, "now": "design", "check": "ok" if ok else "MISMATCH",
-            "design_bodies": sorted(_all_boxes(doc))}
+    out = {"document": doc.FullName, "body": name, "now": "design", "check": "ok" if ok else "MISMATCH",
+           "design_bodies": sorted(_all_boxes(doc))}
+    if note:
+        out["note"] = note
+    return out
