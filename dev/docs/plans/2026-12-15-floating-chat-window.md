@@ -21,9 +21,11 @@ The chat panel is an EdgeBar page per document (`AddIn.AddPage`), so on the Soli
    so the macro stays the default.
 2. Owner = `Application.hWnd` main window; WinForms Form with `Owner` set via NativeWindow; WebView2 user data
    folder shared with the docked pages (one browser process).
-3. Same session in two views (floating + docked): decide whether both show the same chat (one view at a time
-   is simpler: opening a document while floating keeps the floating view, docked page shows "chat is open in the
-   floating window" + a button to move it back).
+3. DECIDED (user 2026-12-15): the floating window lives ONLY on the main SE window (no document open). When a
+   file opens, it hides and the chat continues in the docked EdgeBar panel as usual - the SAME conversation
+   (shared session), including a reply still streaming (e.g. the chat that just ran open_from_teamcenter).
+   Added: when the last document closes, the floating window comes back by itself if it was showing when the
+   first document opened (the macro button still hides / shows it by hand).
 4. Installer: copy SeChatToggle.exe next to SeChatAddIn.dll; WORKSPACE_GUIDE / README: how to add the macro to
    the Quick Access Toolbar (professional short text in the installer, steps in the docs).
 
