@@ -1,4 +1,4 @@
-# Handoff: chat panel 0.14.0 installed (floating window + Usage fixes) (as of 2026-12-15 afternoon)
+# Handoff: 1.0.1 released (panel 0.14.0: floating window + Usage fixes) (as of 2026-12-15 afternoon)
 
 Company names in tracked files are placeholders; the real names are in `dev/local/company.md` (gitignored). User
 2026-12-13: nothing is confidential - commit / push without asking (memory `no-confidentiality-checks`).
@@ -10,8 +10,9 @@ documentation skills in `SE MCP\skills`. **Week of 12/14: measure** - cost per t
 User 12/15: installing panel 0.14.0 this week "would not affect my testing record". Never call the server done / ready.
 
 ## 2. Current state
-- **Server 1.0.0** = GitHub release v1.0.0 (Latest, 125 tools); installed private Python = 1.0.0. Since then, in
-  the repo only (CHANGELOG "Unreleased", no version bump): attach survives dead ROT entries, toggle_construction
+- **1.0.1 RELEASED 2026-12-15** = GitHub release v1.0.1 (Latest; exe 38.4 MB, sha256 50a185d3...; v1.0.0 kept as an
+  older release). Installed private Python here still = 1.0.0 (the exe was not run here). 1.0.1 =
+  attach survives dead ROT entries, toggle_construction
   keeps mesh names, **capture_drawing captures another sheet of a saved drawing that is already Dirty** (switch +
   put back). Panel chats use the dev venv (`skills\.mcp.json`), so a NEW panel chat has these; unit 299 pass.
 - **Chat panel 0.14.0 INSTALLED 2026-12-15** (`register.ps1`; `C:\SE_AddIn`: SeChatAddIn.dll 0.14.0 +
@@ -25,7 +26,7 @@ User 12/15: installing panel 0.14.0 this week "would not affect my testing recor
   (no screenshot of the Usage page).
 - Today's panel log (`C:\SE_AddIn\addin.log`): no errors. Today's chats: one failure = capture_drawing sheet refusal
   (now fixed above).
-- Git: last commit 72c0bbd + this handoff, pushed (auto-push hook). Left alone: the user's uncommitted skill edits
+- Git: last commit 5225d0b (1.0.1) + this handoff, pushed (auto-push hook). Left alone: the user's uncommitted skill edits
   (8 files under `skills/.claude/skills/`), `skills/.reference docs/`, `RENOVATION PLAN.md` (root, untracked).
 
 ## 3. Files involved
