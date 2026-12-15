@@ -41,3 +41,4 @@ brings the docked panel to the front (SetActivePage). register.ps1 + SolidEdgeMC
 Tested: build; SeChatToggle.exe -> a stand-in listener window, 2 / 2 toggles received. NOT INSTALLED (Solid Edge
 was open); not yet tried inside Solid Edge; the Quick Access Toolbar > Customize > Macros steps (README) are
 still to confirm.
+User 2026-12-15: install it NEXT WEEK (week of 12/21), after the measuring week; this week stays on panel 0.13.0.
