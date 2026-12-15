@@ -2,7 +2,7 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
-## Unreleased
+## 1.0.1 - 2026-12-15
 - `capture_drawing` captures another sheet of a saved drawing that already has unsaved changes (sheet switched
   and put back). It used to refuse: a panel drawing check could only picture the active sheet. Clean saved
   drawings still capture only their active sheet.

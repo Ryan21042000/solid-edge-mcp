@@ -3,7 +3,7 @@
 Lets Claude (desktop app or Claude Code) read and carefully edit a **running** Siemens Solid Edge 2025 or 2026 session
 through COM. Local stdio MCP server, Python 3.11, `pywin32`, `mcp` 2.x (`MCPServer`). Windows only.
 
-> **Status: 1.0.0, the first official release (2026-12-13); not reviewed by IT yet.** See `CHANGELOG.md`.
+> **Status: 1.0.1 (2026-12-15; 1.0.0 = the first official release, 2026-12-13); not reviewed by IT yet.** See `CHANGELOG.md`.
 
 > Safety: the server only **attaches** to a running Solid Edge, never starts one, never calls Teamcenter/SEEC write
 > APIs, never saves, checks in or checks out, changes a Teamcenter file only after you allow it
