@@ -1,0 +1,32 @@
+# Floating chat window on the start screen (planned for the NEXT update; user 2026-12-15)
+
+## Why
+The chat panel is an EdgeBar page per document (`AddIn.AddPage`), so on the Solid Edge main / start screen
+(no document open, e.g. the Teamcenter home page) there is no chat. The user wants to chat from there too
+(e.g. "open item X from Teamcenter", then work in it).
+
+## What
+- A FLOATING chat window (top-level, owned by the Solid Edge main window so it stays above it and minimizes with
+  it; not always-on-top over other apps). Same WebView2 panel (`PanelFactory.Create`), same shared Claude session
+  (`ClaudeSession.Shared`), so the chat carries on when a document opens.
+- TOGGLED by a macro button: the user adds a macro to the Quick Access Toolbar (Customize > Macros) that shows /
+  hides the window. First click = show, second = hide; size and position remembered in `<data>\panel_window.json`.
+- Works with and without a document open; with a document open the docked EdgeBar page stays as it is.
+
+## How (spike first)
+1. Toggle signal: the macro is a tiny exe shipped with the add-in (`SeChatToggle.exe`, no window) that signals
+   the running add-in - a named event / registered window message to a hidden message window the add-in creates
+   in OnConnection. Alternative to check: an add-in command button in the start-screen environment
+   (`OnConnectToEnvironment` + command bar), if Solid Edge offers one there - the user asked for a macro button,
+   so the macro stays the default.
+2. Owner = `Application.hWnd` main window; WinForms Form with `Owner` set via NativeWindow; WebView2 user data
+   folder shared with the docked pages (one browser process).
+3. Same session in two views (floating + docked): decide whether both show the same chat (one view at a time
+   is simpler: opening a document while floating keeps the floating view, docked page shows "chat is open in the
+   floating window" + a button to move it back).
+4. Installer: copy SeChatToggle.exe next to SeChatAddIn.dll; WORKSPACE_GUIDE / README: how to add the macro to
+   the Quick Access Toolbar (professional short text in the installer, steps in the docs).
+
+## Test
+Solid Edge closed for install (register.ps1 / the exe). Inside Solid Edge: toggle on the start screen,
+Teamcenter home page, with a part open, after the part closes; position remembered after a restart.
