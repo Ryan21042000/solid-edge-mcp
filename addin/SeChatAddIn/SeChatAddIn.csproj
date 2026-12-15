@@ -8,7 +8,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>SeChatAddIn</AssemblyName>
     <RootNamespace>SeChatAddIn</RootNamespace>
-    <Version>0.13.0</Version>
+    <Version>0.14.0</Version>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <ComVisible>false</ComVisible>
   </PropertyGroup>
@@ -23,4 +23,9 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <EmbeddedResource Include="ui\chat.html" LogicalName="chat.html" />
   </ItemGroup>
+  <!-- 0.14.0: the macro for the floating window toggle, built with the panel and put next to SeChatAddIn.dll -->
+  <Target Name="BuildToggleMacro" AfterTargets="Build">
+    <MSBuild Projects="..\SeChatToggle\SeChatToggle.csproj" Targets="Restore;Build" Properties="Configuration=$(Configuration)" />
+    <Copy SourceFiles="..\SeChatToggle\bin\$(Configuration)\net48\SeChatToggle.exe" DestinationFolder="$(OutDir)" />
+  </Target>
 </Project>

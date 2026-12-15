@@ -1,6 +1,7 @@
-// Solid Edge add-in (0.5.0): Claude DOCKED in every document's EdgeBar - the only place it lives (user 2026-12-01:
-// "remove floating chat window ... chat window now only work in active document"). Every page shows the same
-// conversation (ClaudeSession.Shared). No document open = no chat.
+// Solid Edge add-in: Claude DOCKED in every document's EdgeBar (0.5.0) + since 0.14.0 (user 2026-12-15) a floating
+// window for the Solid Edge MAIN window only (no document open), shown / hidden by the user's macro button
+// (SeChatToggle.exe). When a file opens the floating window hides and the chat goes on in the docked panel; when the
+// last file closes it comes back if it was showing. Every view shows the same conversation (ClaudeSession.Shared).
 // Rule: NOTHING may throw into Solid Edge - every entry point catches and logs (C:\SE_AddIn\addin.log).
 using System;
 using System.Collections.Generic;
@@ -40,6 +41,9 @@ namespace SeChatAddIn
         private IConnectionPoint _edgeBarCp;
         private int _edgeBarCookie;
         private readonly List<Page> _pages = new List<Page>();
+        private FloatingWindow _floating;
+        private ToggleWindow _toggle;
+        private bool _restoreFloating;     // the floating window was showing when the first file opened
 
         private class Page
         {
@@ -55,6 +59,14 @@ namespace SeChatAddIn
             {
                 Log.Write($"OnConnection mode={ConnectMode} pid={System.Diagnostics.Process.GetCurrentProcess().Id}");
                 _app = Application;
+                try
+                {
+                    var seHwnd = new IntPtr((int)((dynamic)Application).hWnd);
+                    _floating = new FloatingWindow(this, seHwnd);
+                    _toggle = new ToggleWindow(Toggle);
+                    Log.Write($"floating window ready (owner hWnd={seHwnd}); toggle window {_toggle.Handle}");
+                }
+                catch (Exception e) { Log.Error("floating window setup", e); }
                 try
                 {
                     _edgeBar = (ISolidEdgeBarEx2)AddInInstance;
@@ -82,6 +94,8 @@ namespace SeChatAddIn
                 Log.Write($"OnDisconnection mode={DisconnectMode}");
                 ClaudeSession.Shared.Shutdown();
                 foreach (var p in _pages.ToArray()) Remove(p);
+                _toggle?.Dispose(); _toggle = null;
+                _floating?.CloseForGood(); _floating = null;
                 if (_edgeBarCp != null && _edgeBarCookie != 0) _edgeBarCp.Unadvise(_edgeBarCookie);
                 _edgeBarCp = null; _edgeBar = null;
                 _app = null;
@@ -107,6 +121,11 @@ namespace SeChatAddIn
                 host.Fit();
                 panel.Show();
                 _pages.Add(new Page { Document = theDocument, HWnd = hWnd, Panel = panel, Host = host });
+                if (_floating != null && _floating.Visible)   // a file opened: the chat goes on in the docked panel
+                {
+                    _floating.HideFloating();
+                    _restoreFloating = true;
+                }
             }
             catch (Exception e) { Log.Error("AddPage", e); }
         }
@@ -117,6 +136,11 @@ namespace SeChatAddIn
             {
                 var p = _pages.Find(x => ReferenceEquals(x.Document, theDocument));
                 if (p != null) Remove(p);
+                if (_pages.Count == 0 && _restoreFloating)   // the last file closed: back to the main window
+                {
+                    _restoreFloating = false;
+                    _floating?.ShowFloating();
+                }
             }
             catch (Exception e) { Log.Error("RemovePage", e); }
         }
@@ -137,6 +161,25 @@ namespace SeChatAddIn
             }
             catch (Exception e) { Log.Error("Remove", e); }
             _pages.Remove(p);
+        }
+
+        /// The macro button: on the main window (no file open) show / hide the floating window; with a file open,
+        /// bring its docked panel to the front.
+        private void Toggle()
+        {
+            if (_pages.Count > 0)
+            {
+                object active = null;
+                try { active = ((dynamic)_app).ActiveDocument; } catch { }
+                var p = _pages.Find(x => ReferenceEquals(x.Document, active)) ?? _pages[_pages.Count - 1];
+                try { _edgeBar?.SetActivePage(p.Document, p.HWnd, 0); Log.Write($"toggle: docked page '{DocName(p.Document)}' to front"); }
+                catch (Exception e) { Log.Error("SetActivePage", e); }
+                return;
+            }
+            if (_floating == null) return;
+            if (_floating.Visible) { _floating.HideFloating(); Log.Write("toggle: floating window hidden"); }
+            else { _floating.ShowFloating(); Log.Write("toggle: floating window shown"); }
+            _restoreFloating = false;
         }
 
         private static string DocName(object doc)

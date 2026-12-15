@@ -312,6 +312,9 @@ eports`, never in dev docs: a panel chat had
   systems / attributes, sketch_shape, slot / groove / variable round, revolve / copy surface) + scale_body fix.
   All live tests OFFLINE on scratch parts; online not run for these. Unit 299. Earlier pre-releases -> drafts.
   INSTALLED here 2026-12-13 (silent, exit 0; private Python = 1.0.0, 125 tools) + chat panel 0.13.0 (/TASKS=chatpanel).**
+  **Panel 0.14.0 2026-12-15 (user: build it before the other updates): floating chat window on the MAIN window only,
+  toggled by a macro button (SeChatToggle.exe in C:\SE_AddIn); hides when a file opens (chat goes on docked), back
+  when the last file closes; plan `docs/plans/2026-12-15-floating-chat-window.md`. Built, NOT INSTALLED (SE open).**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

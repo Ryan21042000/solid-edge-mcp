@@ -12,7 +12,7 @@ Two parts:
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: 1.0.0, the first official release (2026-12-13).** Server 1.0.0 (125 tools), chat panel 0.13.0, used
+> **Status: 1.0.0, the first official release (2026-12-13).** Server 1.0.0 (125 tools), chat panel 0.14.0 (0.13.0 in the 1.0.0 installer), used
 > day to day by one designer since November 2026. Installer `.exe` on the GitHub releases page (Latest); not
 > reviewed by IT yet. See
 > [Status and known limits](#status-and-known-limits).
@@ -213,6 +213,11 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
     **Change folder…** (saved in `<data>\panel_workspace.txt`; the new folder gets the solid-edge entry in its
     `.mcp.json` if it has none, and a new chat starts) and **Open in Explorer**. The Chats list shows the chats of
     the current workspace (a chat can only be resumed in the folder it ran in).
+  - **floating window on the main screen** (add-in 0.14.0): with no file open (start screen, Teamcenter home
+    page) a macro button shows / hides a chat window over Solid Edge. When a file opens it hides and the chat goes
+    on in the docked panel; when the last file closes it comes back. With a file open, the button brings the
+    docked panel to the front. Setup, once: Quick Access Toolbar > Customize > commands from **Macros** > browse
+    to `C:\SE_AddIn\SeChatToggle.exe` > Add. The window remembers its place (`<data>\panel_window.txt`).
 
 ## Rules and skills (teaching it)
 

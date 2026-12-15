@@ -213,6 +213,11 @@ namespace SeChatAddIn
                 ["server"] = _serverVersion, ["workspace"] = S.WorkingDirectory,
                 ["se"] = _owner.SolidEdgeVersion(), ["tc"] = _owner.TeamcenterOn()
             });
+            if (S.Busy)   // opened mid-reply (e.g. the file the floating chat just opened): show the text so far
+            {
+                var part = S.PartialReply;
+                if (part.Length > 0) Post(new Dictionary<string, object> { ["t"] = "delta", ["text"] = part });
+            }
             PushContext(true);
             RefreshServerVersion();
         }

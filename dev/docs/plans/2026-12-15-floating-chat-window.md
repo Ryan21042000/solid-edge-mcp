@@ -32,3 +32,12 @@ The chat panel is an EdgeBar page per document (`AddIn.AddPage`), so on the Soli
 ## Test
 Solid Edge closed for install (register.ps1 / the exe). Inside Solid Edge: toggle on the start screen,
 Teamcenter home page, with a part open, after the part closes; position remembered after a restart.
+
+## Status 2026-12-15 (user: "execute this update first")
+BUILT as panel 0.14.0: `FloatingWindow.cs` (window + ToggleWindow, a message-only window "SeChatAddIn.Toggle"),
+`addin/SeChatToggle/` (the macro exe, built by SeChatAddIn.csproj into its bin folder), AddIn.cs hand-over rules,
+ClaudeSession.PartialReply (a panel opened mid-reply shows the streamed text so far). With a file open the button
+brings the docked panel to the front (SetActivePage). register.ps1 + SolidEdgeMCP.iss ship SeChatToggle.exe.
+Tested: build; SeChatToggle.exe -> a stand-in listener window, 2 / 2 toggles received. NOT INSTALLED (Solid Edge
+was open); not yet tried inside Solid Edge; the Quick Access Toolbar > Customize > Macros steps (README) are
+still to confirm.

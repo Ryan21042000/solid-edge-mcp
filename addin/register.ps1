@@ -36,6 +36,7 @@ if (Test-Path $target) {   # loaded by a running Solid Edge = locked: close Soli
     catch { throw "C:\SE_AddIn\SeChatAddIn.dll is in use (Solid Edge has it loaded): close Solid Edge first." }
 }
 Copy-Item $src $dest -Force
+Copy-Item (Join-Path (Split-Path $src) "SeChatToggle.exe") $dest -Force   # 0.14.0: macro for the floating window
 # 0.6.0 web panel: the WebView2 dlls next to ours (resolved by AddIn.AssemblyResolve) + the native loader
 $bin = Split-Path $src
 foreach ($f in "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll") { Copy-Item (Join-Path $bin $f) $dest -Force }

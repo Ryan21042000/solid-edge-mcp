@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The macro behind the user's Quick Access Toolbar button: shows / hides the chat panel's floating window
+       in the Solid Edge it was started from. Built by SeChatAddIn.csproj (copied next to SeChatAddIn.dll). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>SeChatToggle</AssemblyName>
+    <RootNamespace>SeChatToggle</RootNamespace>
+    <Version>0.14.0</Version>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

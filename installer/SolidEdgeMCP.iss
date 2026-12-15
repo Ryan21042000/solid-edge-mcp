@@ -53,6 +53,7 @@ Source: "..\solid-edge-mcp\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\addin\register.ps1"; DestDir: "{app}\addin"; Flags: ignoreversion
 Source: "..\addin\unregister.ps1"; DestDir: "{app}\addin"; Flags: ignoreversion
 Source: "..\addin\SeChatAddIn\bin\Release\net48\SeChatAddIn.dll"; DestDir: "{app}\addin\SeChatAddIn\bin\Release\net48"; Flags: ignoreversion
+Source: "..\addin\SeChatAddIn\bin\Release\net48\SeChatToggle.exe"; DestDir: "{app}\addin\SeChatAddIn\bin\Release\net48"; Flags: ignoreversion
 Source: "..\addin\SeChatAddIn\bin\Release\net48\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}\addin\SeChatAddIn\bin\Release\net48"; Flags: ignoreversion
 Source: "..\addin\SeChatAddIn\bin\Release\net48\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}\addin\SeChatAddIn\bin\Release\net48"; Flags: ignoreversion
 Source: "..\addin\SeChatAddIn\bin\Release\net48\runtimes\win-x64\native\WebView2Loader.dll"; DestDir: "{app}\addin\SeChatAddIn\bin\Release\net48\runtimes\win-x64\native"; Flags: ignoreversion

@@ -206,6 +206,8 @@ namespace SeChatAddIn
         private StreamWriter _stdin;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         private readonly StringBuilder _reply = new StringBuilder();
+        /// The streamed text of the reply still being written (a panel opened mid-reply shows it first).
+        public string PartialReply { get { lock (_reply) return _reply.ToString(); } }
         private DateTime _turnStart;
         // usage of the current turn (UsageLog): counted from the stream, written at "result"
         private int _uTools, _uSe, _uFailed;
@@ -388,7 +390,7 @@ namespace SeChatAddIn
 
         private void BeginTurn()
         {
-            _reply.Clear();
+            lock (_reply) _reply.Clear();
             _turnStart = DateTime.Now;
             _uTools = _uSe = _uFailed = 0; _uSkills.Clear();
             SetBusy(true);
@@ -859,7 +861,7 @@ namespace SeChatAddIn
                         ev.TryGetValue("delta", out var d) && d is Dictionary<string, object> dd && Str(dd, "type") == "text_delta")
                     {
                         var t = Str(dd, "text");
-                        _reply.Append(t);
+                        lock (_reply) _reply.Append(t);
                         Delta?.Invoke(t);
                     }
                     break;
@@ -870,8 +872,7 @@ namespace SeChatAddIn
                         if (Str(b, "type") == "tool_use") { CountTool(b); Emit("tool", ToolLine(b)); }
                         else if (Str(b, "type") == "text")
                         {   // a finished text block: the streamed text, or the block itself if nothing streamed
-                            var text = _reply.Length > 0 ? _reply.ToString() : Str(b, "text");
-                            _reply.Clear();
+                            string text; lock (_reply) { text = _reply.Length > 0 ? _reply.ToString() : Str(b, "text"); _reply.Clear(); }
                             if (!string.IsNullOrEmpty(text)) Emit("claude", text);
                         }
                     }
@@ -912,7 +913,8 @@ namespace SeChatAddIn
                                                          ["error"] = "not supported by the Solid Edge panel" } });
                     break;
                 case "result":
-                    if (_reply.Length > 0) { Emit("claude", _reply.ToString()); _reply.Clear(); }
+                    string rest; lock (_reply) { rest = _reply.ToString(); _reply.Clear(); }
+                    if (rest.Length > 0) Emit("claude", rest);
                     var secs = (DateTime.Now - _turnStart).TotalSeconds;
                     if (Str(r, "subtype") != "success" || (r.TryGetValue("is_error", out var re) && re is bool rb && rb))
                     {
