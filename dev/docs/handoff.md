@@ -10,7 +10,7 @@ documentation skills in `SE MCP\skills`. **Week of 12/14: measure** - cost per t
 User 12/15: installing panel 0.14.0 this week "would not affect my testing record". Never call the server done / ready.
 
 ## 2. Current state
-- **1.0.1 RELEASED 2026-12-15** = GitHub release v1.0.1 (Latest; exe 38.4 MB, sha256 50a185d3...; v1.0.0 kept as an
+- **1.0.1 RELEASED 2026-12-15** = GitHub release v1.0.1 (Latest; exe 38.4 MB, sha256 4bb604d6..., rebuilt with qat_button.ps1, tag moved to 1331926; v1.0.0 kept as an
   older release). Installed private Python here still = 1.0.0 (the exe was not run here). 1.0.1 =
   attach survives dead ROT entries, toggle_construction
   keeps mesh names, **capture_drawing captures another sheet of a saved drawing that is already Dirty** (switch +
@@ -56,7 +56,7 @@ User 12/15: installing panel 0.14.0 this week "would not affect my testing recor
 - A "UnicodeEncodeError" seen while reading today's transcript was my own console script (cp1252), not the chat.
 
 - 2026-12-15 later: `addin/qat_button.ps1` = the installer adds the start-screen toolbar button (run by
-  register.ps1, removed by unregister.ps1); tested on copies of the theme files only; NOT in the 1.0.1 exe.
+  register.ps1, removed by unregister.ps1); tested on copies of the theme files only; IN the rebuilt 1.0.1 exe.
 
 ## 6. Next step
 1. **User:** open Solid Edge; add the button (Quick Access Toolbar > Customize > Macros >

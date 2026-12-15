@@ -315,7 +315,7 @@ eports`, never in dev docs: a panel chat had
   **Panel 0.14.0 2026-12-15 (user: build it before the other updates): floating chat window on the MAIN window only,
   toggled by a macro button (SeChatToggle.exe in C:\SE_AddIn); hides when a file opens (chat goes on docked), back
   when the last file closes; plan `docs/plans/2026-12-15-floating-chat-window.md`. + Usage page totals / hover / tokens. INSTALLED here 2026-12-15 (register.ps1); not yet tried inside SE.**
-  **1.0.1 2026-12-15: GitHub release v1.0.1 = Latest (exe 38.4 MB, sha256 50a185d3...) = capture_drawing sheet on a
+  **1.0.1 2026-12-15: GitHub release v1.0.1 = Latest (exe 38.4 MB, sha256 4bb604d6..., rebuilt with qat_button.ps1, tag moved to 1331926) = capture_drawing sheet on a
   Dirty saved drawing + attach / toggle_construction fixes + chat panel 0.14.0. Installed here: panel only.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
