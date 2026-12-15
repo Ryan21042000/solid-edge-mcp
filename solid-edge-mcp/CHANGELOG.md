@@ -10,6 +10,8 @@
   own name (Solid Edge refuses the rename back).
 - Chat panel 0.14.0: floating chat window on the Solid Edge main window (macro button `SeChatToggle.exe`); Usage
   page: the total above every bar, instant hover tips, token counts (totals, tips, chat list, copied table).
+  The installer puts the button on the start screen's Quick Access Toolbar when that toolbar is already customized
+  in the active theme (else: add it once by hand, see the README).
 
 ## 1.0.0 - 2026-12-13
 First official release. 125 tools = + the synchronous Part commands that had no tool yet (all learned and
