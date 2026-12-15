@@ -1,4 +1,4 @@
-# Handoff: 1.0.0 released + installed (125 tools, panel 0.13.0) (as of 2026-12-13 evening)
+# Handoff: chat panel 0.14.0 installed (floating window + Usage fixes) (as of 2026-12-15 afternoon)
 
 Company names in tracked files are placeholders; the real names are in `dev/local/company.md` (gitignored). User
 2026-12-13: nothing is confidential - commit / push without asking (memory `no-confidentiality-checks`).
@@ -6,57 +6,63 @@ Company names in tracked files are placeholders; the real names are in `dev/loca
 ## 1. The goal
 A generic Solid Edge MCP server (tools only), run from VS Code or the chat panel inside Solid Edge, plus the design /
 documentation skills in `SE MCP\skills`. **Week of 12/14: measure** - cost per task / session, model comparison
-(Opus / Sonnet / Haiku - no Fable), weekly record + proposed updates (`dev/docs/plans/2026-12-14-measuring-plan.md`).
-Version under test for that week = 1.0.0 + panel 0.13.0 (blocking fixes only). Never call the server done / ready.
+(Opus / Sonnet / Haiku - no Fable), weekly record + proposals (`dev/docs/plans/2026-12-14-measuring-plan.md`).
+User 12/15: installing panel 0.14.0 this week "would not affect my testing record". Never call the server done / ready.
 
 ## 2. Current state
-- **Server 1.0.0 = first official release** (user 2026-12-13: build the remaining Part commands, "release the first
-  official version, hide all the pre-release"). 125 tools; unit 299 pass. GitHub release v1.0.0 = Latest (exe 38.4
-  MB, sha256 e41b988a..., rebuilt 12/13 evening; tag v1.0.0 moved to 23435ba); v0.11.1 .. v0.20.1 converted to DRAFTS (hidden, reversible).
-- **Installed here 2026-12-13** (silent, `/TASKS="chatpanel"`, `/WORKSPACE="C:\RYAN\SE MCP\skills"`): private Python
-  = 1.0.0 / 125 tools; `C:\SE_AddIn\SeChatAddIn.dll` 0.13.0. Panel workspace unchanged (`C:\RYAN\SE MCP\skills`).
-- New tools (plan `dev/docs/plans/2026-12-13-part-commands.md`, gotchas G66-G74): subtract, intersect, split_body,
-  scale_body (fixed: RefKeyPoint=None), offset_faces, resize_hole, resize_rounds, delete_faces, add_draft, thicken,
-  align_faces, toggle_construction, list_materials, set_material, set_color, measure, add_coordinate_system,
-  set_attributes, get_attributes, sketch_shape, add_slot, add_groove, add_variable_round, revolve_surface,
-  copy_surface. Live-tested OFFLINE on scratch parts only (booleans 10/10, faces 13/13, relate 12/12, measure 7/7,
-  reference 4/4, features 5/5, surfaces2 3/3, scale 9/9). Online not run.
-- Skills updated: edit-part tool table, connectors/solid-edge.md. The USER's own uncommitted change in
-  `skills/.claude/skills/casegoods/SKILL.md` is left alone.
-- **Untested inside Solid Edge:** panel start screen showing 1.0.0, Account > Usage, sending while Claude works.
-- **Loaded:** VS Code chats need a /mcp reconnect for the 1.0.0 tools; new panel chats load them (skills `.mcp.json`
-  = dev venv).
-- Git: last commit df0072b (docs for 1.0.0) + this handoff, pushed (auto-push hook; main = origin/main).
+- **Server 1.0.0** = GitHub release v1.0.0 (Latest, 125 tools); installed private Python = 1.0.0. Since then, in
+  the repo only (CHANGELOG "Unreleased", no version bump): attach survives dead ROT entries, toggle_construction
+  keeps mesh names, **capture_drawing captures another sheet of a saved drawing that is already Dirty** (switch +
+  put back). Panel chats use the dev venv (`skills\.mcp.json`), so a NEW panel chat has these; unit 299 pass.
+- **Chat panel 0.14.0 INSTALLED 2026-12-15** (`register.ps1`; `C:\SE_AddIn`: SeChatAddIn.dll 0.14.0 +
+  SeChatToggle.exe), Solid Edge was closed. NOT yet tried inside Solid Edge:
+  - floating chat window on the MAIN window only (no file open), toggled by the macro button; hides when a file
+    opens (chat goes on docked, a reply in progress shown via PartialReply), back when the last file closes if it
+    was showing; with a file open the button brings the docked page to the front (SetActivePage);
+  - Usage page: total above every bar (all bars when slot >= 30 px, else the highest only), hover fix (bars and
+    labels `pointer-events: none`, tip on mouseenter), token counts (totals tile, tips, Tokens column, copied table).
+- Tested: build; SeChatToggle.exe -> stand-in listener window 2/2; page JS parses. Headless Edge crashes on this PC
+  (no screenshot of the Usage page).
+- Today's panel log (`C:\SE_AddIn\addin.log`): no errors. Today's chats: one failure = capture_drawing sheet refusal
+  (now fixed above).
+- Git: last commit 72c0bbd + this handoff, pushed (auto-push hook). Left alone: the user's uncommitted skill edits
+  (8 files under `skills/.claude/skills/`), `skills/.reference docs/`, `RENOVATION PLAN.md` (root, untracked).
 
 ## 3. Files involved
-- `solid-edge-mcp/src/solid_edge_mcp/tools/modify.py` - most new tools; `se/booleans.py`, `se/faces.py`,
-  `se/relate.py`, `se/appearance.py`, `se/measure.py`, `se/reference.py`, `se/features.py`, `se/sketch_shapes.py`,
-  `se/surfacing.py` (revolve / copy surface), `se/design.py` (scale_body).
-- `tests/live/live_{booleans,faces,relate,measure,reference,features,surfaces2,scale}.py` (all offline, close their part).
-- `CHANGELOG.md` 1.0.0, both READMEs, `dev/docs/SE MCP Tool Guide.xlsx` (all 125 tools + every parameter explained; script `dev/scripts/tool_guide.py`).
+- `addin/SeChatAddIn/FloatingWindow.cs` - FloatingWindow (owned by SE main window, place in `<data>\panel_window.txt`)
+  + ToggleWindow (message-only window "SeChatAddIn.Toggle", WM_APP+0x51).
+- `addin/SeChatAddIn/AddIn.cs` - hand-over rules (AddPage / RemovePage / Toggle, `_restoreFloating`).
+- `addin/SeChatToggle/` - the macro exe (finds the toggle window of the foreground SE process); built by
+  `SeChatAddIn.csproj` target BuildToggleMacro into its bin folder; shipped by `register.ps1` + `installer/SolidEdgeMCP.iss`.
+- `addin/SeChatAddIn/ClaudeSession.cs` (`_reply` locked, `PartialReply`), `WebChatPanel.cs` (SendInit posts it).
+- `addin/SeChatAddIn/ui/chat.html` - Usage page (`colChart`, `hitBar`, `toks`, `rowToks`, `showUsage`).
+- `solid-edge-mcp/src/solid_edge_mcp/tools/drawing_edit.py` - capture_drawing `may_switch` (Dirty check);
+  `se/draft_sheets.py` capture().
+- Plans: `dev/docs/plans/2026-12-15-floating-chat-window.md` (done + status), `2026-12-14-mesh-to-design.md` (next).
+- README (panel features bullet + Quick Access Toolbar steps), `solid-edge-mcp/CHANGELOG.md` Unreleased.
 
-## 4. What changed (this session, 12/13 afternoon / evening)
-- Built the remaining Part commands in 8 steps (commits 0bcd2f2 .. 58d48f8), one spike per API in `dev/explore`.
-- Fixed scale_body (0.21.0 had never worked: Type mismatch) and its live test (worker.start, offline template).
-- Released 1.0.0: version bump, CHANGELOG, READMEs, tool guide, exe, GitHub release, pre-releases -> drafts.
-- Installed 1.0.0 + chat panel 0.13.0 on this PC; updated handoff, measuring plan, edit-part skill, connector page.
+## 4. What changed (this session, 12/15)
+- Planned + built the floating chat window (user's design: start screen only, docked panel once a file opens;
+  my addition: comes back when the last file closes). User: build it before other updates.
+- Usage page fixes from the user's screenshot (totals on every bar, hover delay, tokens).
+- Read today's panel log + chats; fixed the capture_drawing refusal on an already-changed saved drawing.
+- Installed panel 0.14.0 here (user changed "next week" to "today").
 
 ## 5. What failed and why (ruled out)
-- Rib (`Ribs.Add`, every form E_FAIL), Offset Surface (E_INVALIDARG), Lip type 1 (E_NOINTERFACE): not offered.
-- Deferred face features need ActivateBody + a zero move of another body to apply (G67); E_NOINTERFACE can be
-  raised although the feature worked - judge by volume.
-- `ScaleBodyFeatures.Add` without RefKeyPoint = Type mismatch; pass None (G74).
-- A live test that never calls `worker.start()` hangs silently.
-- Split by a surface: the surface must pass right through; volumes differ ~0.01 % (tolerance 0.1 %).
+- Headless Edge screenshots (`msedge --headless --screenshot`) crash here (GPU / network service); check pages in SE.
+- The old 0.4.0 floating window (auto-shown, Ctrl+Alt+C keyboard hook) was removed by the user on 12-01; the new one
+  starts hidden and only the macro button toggles it - don't bring the hook back.
+- A "UnicodeEncodeError" seen while reading today's transcript was my own console script (cp1252), not the chat.
 
 ## 6. Next step
-1. **User:** open Solid Edge; check the panel start screen (1.0.0), Account > Usage, a message while Claude works.
-2. **User (Mon):** sample spec PDF + 5-10 line answer key; a saved test part for T3 (else the mirror-panel part).
-3. **Claude (Tue-Wed):** comparison runs with `measure_chat.py` (T1-T5 x 3 models x 2), new unsaved docs only.
-4. **User (Thu):** blind rating T4 / T5; **Claude (Fri):** weekly report via `panel_usage.py` + up to 5 proposals.
-5. Possible later round (not tried): fill / duplicate / curve patterns, helix, emboss, web network, vent, swept /
-   trim / intersect surfaces.
-- Skipped by the user (don't propose): Copy button check by eye, tip check on a real piece, extra regression tests.
+1. **User:** open Solid Edge; add the button (Quick Access Toolbar > Customize > Macros >
+   `C:\SE_AddIn\SeChatToggle.exe`; menu names not yet confirmed); click it on the start screen; open / close a part
+   (hand-over both ways); Account > Usage by eye (labels, hover, tokens). Report what differs.
+2. **Claude:** fix whatever step 1 finds (`C:\SE_AddIn\addin.log` lines "toggle:", "floating window").
+3. **Measuring week:** user sample spec PDF + answer key, test part for T3; Claude comparison runs
+   (`measure_chat.py`, T1-T5 x 3 models x 2); user blind rating Thu; Claude weekly report Fri (`panel_usage.py`).
+4. **Next update (Claude):** `mesh_to_design` (plan `2026-12-14-mesh-to-design.md`, spikes first: mesh scale, mesh move).
+- Skipped by the user (don't propose): Copy button check by eye, tip checks, extra regression tests.
 
 `skills\.mcp.json` (untracked): `{"mcpServers": {"solid-edge": {"type": "stdio", "command":
 "C:\\RYAN\\SE MCP\\solid-edge-mcp\\.venv\\Scripts\\python.exe", "args": ["-m", "solid_edge_mcp"]}}}`
