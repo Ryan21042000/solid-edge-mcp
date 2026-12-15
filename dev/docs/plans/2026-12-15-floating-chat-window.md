@@ -47,3 +47,8 @@ Later 2026-12-15: user changed it - install TODAY (it does not affect the week's
 (total above every bar while labels fit ~30 px, hover fix = bars let the mouse through, token counts) + server
 capture_drawing other sheet on a saved drawing that is already Dirty (from today's drawing-check chat).
 INSTALLED 2026-12-15 14:2x (register.ps1, C:\SE_AddIn: dll 0.14.0 + SeChatToggle.exe). Not yet tried inside Solid Edge.
+
+2026-12-15 later: the installer adds the toolbar button itself = addin/qat_button.ps1 (run by register.ps1, -Remove by
+unregister.ps1). Theme from HKCU ...\Version 226\PrefSets\CustomizationOptions "Active Theme"; file
+%APPDATA%\Siemens\Solid Edge\Version 226\Customization\<theme>\<theme>-QATCustom.xml, Environment "Application".
+Not customized start-screen toolbar = left alone (by hand). Tested on copies only; not yet in an exe (1.0.1 lacks it).

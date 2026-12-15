@@ -55,6 +55,9 @@ User 12/15: installing panel 0.14.0 this week "would not affect my testing recor
   starts hidden and only the macro button toggles it - don't bring the hook back.
 - A "UnicodeEncodeError" seen while reading today's transcript was my own console script (cp1252), not the chat.
 
+- 2026-12-15 later: `addin/qat_button.ps1` = the installer adds the start-screen toolbar button (run by
+  register.ps1, removed by unregister.ps1); tested on copies of the theme files only; NOT in the 1.0.1 exe.
+
 ## 6. Next step
 1. **User:** open Solid Edge; add the button (Quick Access Toolbar > Customize > Macros >
    `C:\SE_AddIn\SeChatToggle.exe`; menu names not yet confirmed); click it on the start screen; open / close a part
