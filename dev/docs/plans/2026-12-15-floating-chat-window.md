@@ -46,3 +46,4 @@ User 2026-12-15: install it NEXT WEEK (week of 12/21), after the measuring week;
 Later 2026-12-15: user changed it - install TODAY (it does not affect the week's record). Added to 0.14.0: Usage page
 (total above every bar while labels fit ~30 px, hover fix = bars let the mouse through, token counts) + server
 capture_drawing other sheet on a saved drawing that is already Dirty (from today's drawing-check chat).
+INSTALLED 2026-12-15 14:2x (register.ps1, C:\SE_AddIn: dll 0.14.0 + SeChatToggle.exe). Not yet tried inside Solid Edge.
