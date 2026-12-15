@@ -216,8 +216,11 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
   - **floating window on the main screen** (add-in 0.14.0): with no file open (start screen, Teamcenter home
     page) a macro button shows / hides a chat window over Solid Edge. When a file opens it hides and the chat goes
     on in the docked panel; when the last file closes it comes back. With a file open, the button brings the
-    docked panel to the front. Setup, once: Quick Access Toolbar > Customize > commands from **Macros** > browse
-    to `C:\SE_AddIn\SeChatToggle.exe` > Add. The window remembers its place (`<data>\panel_window.txt`).
+    docked panel to the front. The installer puts the button on the start screen's Quick Access Toolbar of the
+    active theme (`addin\qat_button.ps1`, Solid Edge closed; uninstall removes it). If the theme's start-screen
+    toolbar was never customized it leaves it alone; then add it once by hand: Quick Access Toolbar > Customize >
+    commands from **Macros** > `C:\SE_AddIn\SeChatToggle.exe` > Add. The window remembers its place
+    (`<data>\panel_window.txt`).
 
 ## Rules and skills (teaching it)
 

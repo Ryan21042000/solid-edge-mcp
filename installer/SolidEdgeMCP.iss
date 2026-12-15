@@ -52,6 +52,7 @@ Source: "..\solid-edge-mcp\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 ; chat panel, prebuilt (setup.ps1 registers it only when the task is ticked)
 Source: "..\addin\register.ps1"; DestDir: "{app}\addin"; Flags: ignoreversion
 Source: "..\addin\unregister.ps1"; DestDir: "{app}\addin"; Flags: ignoreversion
+Source: "..\addin\qat_button.ps1"; DestDir: "{app}\addin"; Flags: ignoreversion
 Source: "..\addin\SeChatAddIn\bin\Release\net48\SeChatAddIn.dll"; DestDir: "{app}\addin\SeChatAddIn\bin\Release\net48"; Flags: ignoreversion
 Source: "..\addin\SeChatAddIn\bin\Release\net48\SeChatToggle.exe"; DestDir: "{app}\addin\SeChatAddIn\bin\Release\net48"; Flags: ignoreversion
 Source: "..\addin\SeChatAddIn\bin\Release\net48\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}\addin\SeChatAddIn\bin\Release\net48"; Flags: ignoreversion

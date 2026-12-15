@@ -73,3 +73,5 @@ foreach ($env in "{26618395-09D6-11D1-BA07-080036230602}", "{26618396-09D6-11D1-
 New-Item -Force "HKCU:\Software\Classes\$progId\CLSID" | Out-Null
 Set-ItemProperty "HKCU:\Software\Classes\$progId\CLSID" "(default)" $clsid
 "Registered $progId $clsid -> $dll ($asm)"
+# 0.14.0: the floating-window button on the start screen Quick Access Toolbar (skipped while Solid Edge runs)
+try { & (Join-Path $PSScriptRoot "qat_button.ps1") } catch { Write-Warning "Toolbar button not added: $_" }
