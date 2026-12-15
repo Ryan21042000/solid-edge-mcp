@@ -2,6 +2,15 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
+## Unreleased
+- `capture_drawing` captures another sheet of a saved drawing that already has unsaved changes (sheet switched
+  and put back). It used to refuse: a panel drawing check could only picture the active sheet. Clean saved
+  drawings still capture only their active sheet.
+- Attach survives dead Solid Edge entries in the running-object table; `toggle_construction` keeps a mesh body's
+  own name (Solid Edge refuses the rename back).
+- Chat panel 0.14.0: floating chat window on the Solid Edge main window (macro button `SeChatToggle.exe`); Usage
+  page: the total above every bar, instant hover tips, token counts (totals, tips, chat list, copied table).
+
 ## 1.0.0 - 2026-12-13
 First official release. 125 tools = + the synchronous Part commands that had no tool yet (all learned and
 live-tested on scratch parts, OFFLINE):

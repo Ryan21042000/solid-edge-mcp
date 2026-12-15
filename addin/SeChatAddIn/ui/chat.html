@@ -80,7 +80,7 @@ button { cursor: pointer; }
 .pop .uper button { flex: 1; border: 1px solid var(--line2); background: var(--bg); color: var(--muted); border-radius: 6px;
                     font-size: 11.5px; padding: 3px 0; cursor: pointer; }
 .pop .uper button.cur { border-color: var(--accent); color: var(--fg); font-weight: 600; }
-.pop .utot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 8px 6px; }
+.pop .utot { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 0 8px 6px; }
 .pop .utot div { background: var(--soft); border-radius: 8px; padding: 6px; text-align: center; }
 .pop .utot b { display: block; font-size: 15px; color: var(--fg); font-variant-numeric: tabular-nums; }
 .pop .utot span { font-size: 10.5px; color: var(--muted); }
@@ -89,9 +89,10 @@ button { cursor: pointer; }
 .pop .uch svg { display: block; overflow: visible; }
 .pop .uch text { fill: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .pop .uch .ax { stroke: var(--line2); stroke-width: 1; }
-.pop .uch .bar { fill: var(--accent); }
+.pop .uch .bar { fill: var(--accent); pointer-events: none; }
 .pop .uch .hit { fill: transparent; cursor: default; }
 .pop .uch .hit:hover + .bar, .pop .uch .bar.on { fill: var(--accent-d); }
+.pop .uch text { pointer-events: none; }
 .pop table.ulist { width: calc(100% - 16px); margin: 0 8px 6px; border-collapse: collapse; font-size: 11px; }
 .pop table.ulist th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line2); padding: 3px 2px; }
 .pop table.ulist td { border-bottom: 1px solid var(--line); padding: 3px 2px; font-variant-numeric: tabular-nums; vertical-align: top; }
@@ -610,6 +611,9 @@ function taskOf(skills) {
   return "Other";
 }
 function money(v) { return v >= 10 ? "$" + v.toFixed(1) : "$" + v.toFixed(2); }
+// tokens = all input (cache reads and writes included) + output, as Claude Code reports them per message
+function toks(n) { n = +n || 0; return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(Math.round(n)); }
+function rowToks(r) { return (+r.tokens_in || 0) + (+r.tokens_out || 0); }
 function mins(s) { return s >= 600 ? Math.round(s / 60) + " min" : (s / 60).toFixed(1) + " min"; }
 function shortModel(m) { const x = String(m || "").match(/(opus|sonnet|haiku|fable)/i); return x ? x[1][0].toUpperCase() + x[1].slice(1).toLowerCase() : (m || "?"); }
 let tipEl = null;
@@ -635,7 +639,8 @@ function barPath(x, y, w, h, horiz) {
 function hitBar(g, x, y, w, h, path, tip) {
   const hit = sv("rect", { class: "hit", x, y, width: w, height: h }, g);
   const bar = sv("path", { class: "bar", d: path }, g);
-  hit.addEventListener("mousemove", ev => { bar.classList.add("on"); showTip(ev, tip); });
+  const on = ev => { bar.classList.add("on"); showTip(ev, tip); };   // the bar itself lets the mouse through (CSS)
+  hit.addEventListener("mouseenter", on); hit.addEventListener("mousemove", on);
   hit.addEventListener("mouseleave", () => { bar.classList.remove("on"); hideTip(); });
 }
 // vertical bars: items [{label, value, tip}]
@@ -652,11 +657,13 @@ function colChart(title, items) {
     hitBar(g, L + i * slot, top, slot, H - B - top, it.value > 0 ? barPath(x, y, bw, h, false) : "", it.tip);
     if (i % every === 0) { const t = sv("text", { x: x + bw / 2, y: H - 4, "text-anchor": "middle" }, svg); t.textContent = it.label; }
   });
+  // the total above every bar while the labels fit (about 30 px each); else the highest bar only
   const mx = items.reduce((a, b) => (b.value > a.value ? b : a), items[0]);
-  if (mx && mx.value > 0) {   // label the highest bar only
-    const i = items.indexOf(mx), x = L + i * slot + slot / 2, y = H - B - (H - B - top);
-    const t = sv("text", { x: Math.min(Math.max(x, 18), W - 18), y: y - 2, "text-anchor": "middle" }, svg); t.textContent = money(mx.value);
-  }
+  items.forEach((it, i) => {
+    if (!(it.value > 0) || (slot < 30 && it !== mx)) return;
+    const x = L + i * slot + slot / 2, y = H - B - (H - B - top) * it.value / max;
+    const t = sv("text", { x: Math.min(Math.max(x, 18), W - 18), y: y - 2, "text-anchor": "middle" }, svg); t.textContent = money(it.value);
+  });
   return box;
 }
 // horizontal bars: items [{label, value, text, tip}]
@@ -684,15 +691,15 @@ function showUsage(m) {
   for (const r of rows) {
     const k = r.chat || r.session || "?";
     let c = chats.get(k);
-    if (!c) { c = { title: r.title || "(untitled)", first: r.time, last: r.time, model: r.model, turns: 0, cost: 0, wall: 0, se: 0, failed: 0, skills: new Set() }; chats.set(k, c); }
-    c.turns++; c.cost += +r.cost_usd || 0; c.wall += +r.wall_s || 0; c.se += +r.se_calls || 0; c.failed += +r.failed || 0;
+    if (!c) { c = { title: r.title || "(untitled)", first: r.time, last: r.time, model: r.model, turns: 0, cost: 0, tok: 0, wall: 0, se: 0, failed: 0, skills: new Set() }; chats.set(k, c); }
+    c.turns++; c.cost += +r.cost_usd || 0; c.tok += rowToks(r); c.wall += +r.wall_s || 0; c.se += +r.se_calls || 0; c.failed += +r.failed || 0;
     if (r.time < c.first) c.first = r.time;
     if (r.time >= c.last) { c.last = r.time; c.model = r.model || c.model; if (r.title) c.title = r.title; }
     for (const s of (r.skills || [])) c.skills.add(String(s).replace(/^.*:/, ""));
   }
   const list = [...chats.values()].sort((a, b) => (a.last < b.last ? 1 : -1));
   for (const c of list) c.task = taskOf(c.skills);
-  const cost = list.reduce((a, c) => a + c.cost, 0), wall = list.reduce((a, c) => a + c.wall, 0);
+  const cost = list.reduce((a, c) => a + c.cost, 0), tok = list.reduce((a, c) => a + c.tok, 0), wall = list.reduce((a, c) => a + c.wall, 0);
   pop.innerHTML = ""; pop.dataset.kind = "usage"; pop.classList.add("usage"); pop.hidden = false;
   pop.appendChild(el("div", "hd", "Usage"));
   const per = el("div", "uper");
@@ -702,7 +709,7 @@ function showUsage(m) {
   }
   pop.appendChild(per);
   const tot = el("div", "utot");
-  for (const [v, l] of [[list.length, "chats"], [rows.length, "messages"], [money(cost), "cost"], [mins(wall).replace(" min", ""), "minutes"]])
+  for (const [v, l] of [[list.length, "chats"], [rows.length, "messages"], [money(cost), "cost"], [toks(tok), "tokens"], [mins(wall).replace(" min", ""), "minutes"]])
     tot.appendChild(el("div", null, "<b>" + esc(String(v)) + "</b><span>" + l + "</span>"));
   pop.appendChild(tot);
   if (!rows.length) {
@@ -711,18 +718,21 @@ function showUsage(m) {
     // 1. cost over time: per day, or per chat for Today
     if (usageDays === 1) {
       const items = list.slice().reverse().map(c => ({ label: c.last.slice(11, 16), value: c.cost,
-        tip: `${c.title.slice(0, 40)} · ${money(c.cost)} · ${c.turns} msg` }));
+        tip: `${c.title.slice(0, 40)} · ${money(c.cost)} · ${toks(c.tok)} tokens · ${c.turns} msg` }));
       pop.appendChild(colChart("Cost per chat today", items));
     } else {
-      const byDay = new Map();
-      for (const r of rows) byDay.set(dayKey(r.time), (byDay.get(dayKey(r.time)) || 0) + (+r.cost_usd || 0));
+      const byDay = new Map(), tokDay = new Map();
+      for (const r of rows) {
+        byDay.set(dayKey(r.time), (byDay.get(dayKey(r.time)) || 0) + (+r.cost_usd || 0));
+        tokDay.set(dayKey(r.time), (tokDay.get(dayKey(r.time)) || 0) + rowToks(r));
+      }
       const keys = [...byDay.keys()].sort(), items = [];
       if (keys.length) {   // every day in the range, empty days included
         const end = new Date(keys[keys.length - 1] + "T12:00:00");
         const start = usageDays ? new Date(end.getTime() - (usageDays - 1) * 864e5) : new Date(keys[0] + "T12:00:00");
         for (let d = new Date(start); d <= end; d = new Date(d.getTime() + 864e5)) {
           const k = d.toISOString().slice(0, 10), v = byDay.get(k) || 0;
-          items.push({ label: (d.getMonth() + 1) + "/" + d.getDate(), value: v, tip: `${k} · ${money(v)}` });
+          items.push({ label: (d.getMonth() + 1) + "/" + d.getDate(), value: v, tip: `${k} · ${money(v)} · ${toks(tokDay.get(k) || 0)} tokens` });
         }
       }
       pop.appendChild(colChart("Cost per day", items));
@@ -740,11 +750,11 @@ function showUsage(m) {
     // chat list = the table view
     pop.appendChild(el("div", "hd", "Chats"));
     const tb = el("table", "ulist");
-    tb.innerHTML = "<tr><th>Chat</th><th>Task</th><th class=n>Min</th><th class=n>Cost</th><th class=n>SE</th></tr>";
+    tb.innerHTML = "<tr><th>Chat</th><th>Task</th><th class=n>Min</th><th class=n>Cost</th><th class=n>Tokens</th><th class=n>SE</th></tr>";
     for (const c of list) {
       const tr = el("tr");
       tr.innerHTML = `<td class=t>${esc(c.title.slice(0, 60))}<br><small style="color:var(--faint)">${esc(c.last.slice(5, 16).replace("T", " "))} · ${esc(shortModel(c.model))} · ${c.turns} msg</small></td>` +
-        `<td>${esc(c.task)}</td><td class=n>${(c.wall / 60).toFixed(1)}</td><td class=n>${money(c.cost)}</td>` +
+        `<td>${esc(c.task)}</td><td class=n>${(c.wall / 60).toFixed(1)}</td><td class=n>${money(c.cost)}</td><td class=n>${toks(c.tok)}</td>` +
         `<td class=n>${c.se}${c.failed ? ` <span style="color:var(--err)" title="failed calls">(${c.failed}✕)</span>` : ""}</td>`;
       tb.appendChild(tr);
     }
@@ -754,9 +764,9 @@ function showUsage(m) {
   if (list.length) {
     const cp = el("button", "btn", "Copy as table");
     cp.onclick = () => {
-      const head = "Chat\tLast\tModel\tTask\tMessages\tMinutes\tCost USD\tSE calls\tFailed";
+      const head = "Chat\tLast\tModel\tTask\tMessages\tMinutes\tCost USD\tTokens\tSE calls\tFailed";
       const lines = list.map(c => [c.title.replace(/\s+/g, " "), c.last.slice(0, 16).replace("T", " "), shortModel(c.model), c.task, c.turns,
-        (c.wall / 60).toFixed(1), c.cost.toFixed(3), c.se, c.failed].join("\t"));
+        (c.wall / 60).toFixed(1), c.cost.toFixed(3), c.tok, c.se, c.failed].join("\t"));
       post({ t: "copy", text: [head, ...lines].join("\n") }); cp.textContent = "Copied";
     };
     act.appendChild(cp);

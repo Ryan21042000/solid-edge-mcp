@@ -42,3 +42,7 @@ Tested: build; SeChatToggle.exe -> a stand-in listener window, 2 / 2 toggles rec
 was open); not yet tried inside Solid Edge; the Quick Access Toolbar > Customize > Macros steps (README) are
 still to confirm.
 User 2026-12-15: install it NEXT WEEK (week of 12/21), after the measuring week; this week stays on panel 0.13.0.
+
+Later 2026-12-15: user changed it - install TODAY (it does not affect the week's record). Added to 0.14.0: Usage page
+(total above every bar while labels fit ~30 px, hover fix = bars let the mouse through, token counts) + server
+capture_drawing other sheet on a saved drawing that is already Dirty (from today's drawing-check chat).
