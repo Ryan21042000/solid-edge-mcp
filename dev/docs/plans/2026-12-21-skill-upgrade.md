@@ -50,5 +50,16 @@ shop-drawing 6.9 KB (+2), drawing-check 6.3 KB, standards 5.3 KB (+4), skills\CL
 - Compare steps, seconds and cost per task type with the measuring-week baseline; keep what helps, revert what
   doesn't. Report in the weekly record.
 
+## Step 6 - Share the format with other users (only if step 5 wins)
+User 2026-12-16: if the recipe format clearly wins, make it usable by others. Options to decide then:
+- **Skill-writing helper**: a skill that turns a user's notes / existing skill into the recipe format
+  (request -> tool calls table, defaults instead of "consider", one place per rule) and checks it (size, repeated
+  rules, references every task needs).
+- **Claude Code plugin**: the helper + a generic starter skill set (no company rules or names), installable with
+  `claude plugin install`; the installer could offer it too.
+- Keep the server generic as today: the format and the helper live in skills / the plugin, never in the server.
+- Decide scope with the user after step 5's numbers (what counts as a "win": e.g. clearly fewer steps and lower
+  cost per task at the same pass rate).
+
 ## Not in this plan
 C# / hybrid core (dropped 2026-12-16). Skill content changes beyond shape (domain rules stay the user's call).
