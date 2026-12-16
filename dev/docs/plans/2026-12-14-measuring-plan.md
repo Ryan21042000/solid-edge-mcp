@@ -60,3 +60,6 @@ write `dev\docs\measure\weekly-YYYY-MM-DD.md`:
 | Thu | you (15 min) + me | blind rating of T4 / T5; model recommendation |
 | Fri | me | first weekly report + proposals |
 | all week | you | normal work in the panel (that is the real-use data) |
+
+## Next
+After this week: `2026-12-21-skill-upgrade.md` (skills as recipes, effort / model per task, fewer steps).
