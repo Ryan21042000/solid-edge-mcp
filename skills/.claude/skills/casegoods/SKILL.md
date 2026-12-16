@@ -52,6 +52,8 @@ or per-piece scripts are kept here (user 2026-11-28).
 - With a drawing: model only what the views show, account for every outline, read sections for how parts meet.
   Without one: what the user describes + standard construction (`references/construction.md`, Company standards).
 - Hardware (hinges, latches, slides, levelers) is NOT modeled - keep its space.
+  Hinge space on the hinge side of a door bay: inset 47 mm, full overlay 29 mm, half overlay 32 mm. Size an
+  appliance bay (minibar, safe, microwave) so the appliance passes bay width - hinge space (user 2026-12-16).
 - Thicknesses / reveals / plinth heights are named parameters: I propose, the user adjusts.
 - 2D drawings are the user's job - don't offer drafting. Never polish hidden / tangent edges.
 - Method is my choice (add_panels for boxes, sketch + extrude for shaped parts, combine commands). No per-piece
@@ -96,6 +98,10 @@ stone top"; a drawing is optional.
 - Units as the user writes them (inch when unstated and the numbers look like inches).
 - A photo / sketch: proportions from the image, sizes from the user's words.
 
+0. **Job named, not attached** ("model the DR-17683 - 5147A07DXX.pdf", a DR number, a model number): the file is
+   in the KH Vibe app - `pm_get_task(task="DR-17683")`, take the file named after " - "; never search the disk
+   (`kh-vibe` skill has the full recipe). In the SAME turn call `new_part` (KH_Part) when no unsaved part is open,
+   so the blank part appears at once (user 2026-12-16).
 1. **Drawing given:** open `references/reading-drawings.md`, run `drawing_read.py` (title-block overall =
    `expected_size`), glance once at each `pageN.png` to see how parts meet. Numbers come from the table, not the
    image (crop only for "direction unclear"). Where a chain doesn't add up, pick and note it.
@@ -117,6 +123,8 @@ Combine commands, don't just extrude (user 2026-11-29). Order = assembly order: 
 fronts -> construction. mirror_body for left/right pairs (or both boxes in the add_panels), pattern_body for equal
 doors / dividers / braces, thin_wall for shells (stone top aprons), add_round / add_chamfer for eased edges, holes
 for hardware. Corrections: edit_body.
+- **Stone edges stay square** unless the user asks for an edge profile, even when the spec says "eased edge"; plan
+  corner radii the drawing dimensions are still modeled (user 2026-12-13).
 1. **Inch work: units="in" and EVERY value in inches** (add_panels, sketch_*, extrude, add_round take `units`).
    NEVER convert to mm by hand (2026-12-01: a 0.02 mm slip cost a rebuild).
 2. Shaped details = sketch + extrude CUT on the named bodies only: miters (triangle on the front plane, through
@@ -159,8 +167,7 @@ for hardware. Corrections: edit_body.
   * INSET front GAPS = Drawers 101 (user 2026-12-13, replaces the 1/8 all-round + top-drawer 3/32 rules):
     3/32" to end / divider panels (left / right; urethane fronts 1/8"), 1/8" between side-by-side drawers with
     no divider, 1/8" horizontal (top, bottom, between stacked fronts). One drawer between panels: W = opening W -
-    3/16; n stacked: H = (opening H - (n+1) x 1/8) / n. Tolerance +/- 1/32. Doors keep the 1/8 reveal.
-  * OVERLAY front = opening + 1-1/2" (3/4" each side). Library check (12" box): SM 14-1/2, UM 14-3/16.
+    3/16; n stacked: H = (opening H - (n+1) x 1/8) / n. Tolerance +/- 1/32. Doors keep the 1/8 reveal.  * OVERLAY front = opening + 1-1/2" (3/4" each side). Library check (12" box): SM 14-1/2, UM 14-3/16.
   * Depth = longest standard slide behind the front (library: SIMPLE 16", HOST 16-3/16").
   * SIMPLE box: sides, front, back 7/16" (11.1 mm; sides full depth, front / back between); bottom 5/32" in a
     1/4" deep groove all round, its underside 1/2" above the box bottom edge. Library: 6-3/4" front, 12 x 16 x 5"
@@ -182,6 +189,8 @@ for hardware. Corrections: edit_body.
   * Bodies: DRAWER FRONT, DRAWER BOX SIDE (both, one body), DRAWER BOX FRONT, DRAWER BOX BACK, DRAWER BOX BOTTOM;
     HOST adds DRAWER RUNNER (3, one body) + DRAWER CORNER BLOCK (4, one body: sketch_from_points triangle on the
     top plane + extrude 3/8"). No slides, pulls or joinery.
+  * **ALWAYS UNITE each drawer** (user 2026-12-13): after the bottom panel gap, `union` the front + every box body
+    into ONE body per drawer named DRAWER (DRAWER 1, 2 ... when several), like the library drawers.
   * Teamcenter library versions exist (one body each): if the user Part Copies one in, place it
     (`edit-part` skill, "Placing a standard part") instead of building.
 - Drawer fronts in a frame: recessed overlay = 1/4"-3/8" behind the frame face (true inset only when the drawing
@@ -217,3 +226,4 @@ for hardware. Corrections: edit_body.
 
 New company standards learned while modeling, waiting to be copied into `.knowledge\KH_DE_knowledge.md` by a
 shop-drawing session (one dated line each; the copying session removes them). Empty = nothing waiting.
+- Hinge opening takes up space: inset door = 47 mm, full overlay = 29 mm, half overlay = 32 mm (2026-12-16).

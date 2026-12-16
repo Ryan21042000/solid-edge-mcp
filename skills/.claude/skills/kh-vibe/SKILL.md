@@ -1,0 +1,48 @@
+---
+name: kh-vibe
+description: Find a job's files and specs in the user's KH Vibe app (kh-vibe MCP tools) - task folders DR-xxxxx, "<task> - <file name>" lines copied from the app, RegIDs, model numbers (e.g. 5147A07DXX), job notes and status. Use it whenever the user names a task, a DR number, a job file or a model number instead of attaching the file ("model the DR-17683 - 5147A07DXX.pdf", "review DR-17175", "notes for 5176A23"), and when they ask to add a note, set a status or update the Model Log at the end of a job - even if they never say "KH Vibe". Never search the disk for job files: the app knows where they are.
+---
+
+# KH Vibe: job files in 1-2 calls
+
+The app knows every job folder. A named job = ask the app, never Glob / Bash / dir the disk (user 2026-12-16: a
+chat searched the disk for minutes before trying the app).
+
+If the `mcp__kh-vibe__*` tools are missing (another PC), say so in one line and ask for the file path.
+
+## Recipe: the user names a job
+
+| The user wrote | Call (load the tools with ONE ToolSearch first, see below) |
+|---|---|
+| `DR-17683 - 5147A07DXX.pdf` (app's "Copy Task - Name": task, then a file / folder in it) | `pm_get_task(task="DR-17683")` -> take the file whose name matches the part after " - " -> its full path |
+| `DR-17683` only | `pm_get_task(task="DR-17683")` -> pick the drawing / spec PDF by name; several candidates = take the newest drawing, say which |
+| a project name, RegID or other text | `pm_find_tasks(query=...)` -> `pm_get_task` on the match |
+| a model number (`5147A07DXX`) | `ml_find_models(query=...)` -> size L x D x H (inches) + tags; `ml_get_model` for accessories, only if needed |
+
+- **One ToolSearch** for everything the task needs, e.g. for a build from a job drawing:
+  `select:mcp__kh-vibe__pm_get_task,mcp__kh-vibe__ml_find_models,mcp__solid-edge__get_session_info,mcp__solid-edge__new_part,mcp__solid-edge__add_panels,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__capture_view`
+- Call `pm_get_task` and `ml_find_models` (model number in the name) in the SAME turn, in parallel.
+- The task's note may hold the user's instructions (finishes, changes): read it in the `pm_get_task` result, no
+  extra call.
+
+## Then hand over to the task's skill
+- **Model it** (casegoods / seating): in the same turn as the lookup, if no unsaved part is open, call
+  `new_part` (template KH_Part) so the user sees the blank part at once; then read the PDF with the casegoods
+  reader (`scripts/drawing_read.py`), NOT `pdf_page_images` (that is for pages the reader can't read: no text
+  layer). Model Log size = check against the title block; the drawing wins, note a mismatch.
+- **Review / notes / QC** (docs-review, shop-drawing, drawing-check): `pdf_page_images(source_path=<path>)` ->
+  Read the pages (those skills read pages as pictures).
+- **Drawing work** (.dft named in the task): open it with the drawings skill's steps.
+
+## End of a job (only when the user asks, or proposes it and they say yes)
+- `pm_append_note`: one short dated line (what was done, what is left). `pm_set_note` only to rewrite on request.
+- `pm_set_status` when the user says the state changed ("on hold" = None, "active" = In progress).
+- Model Log: `ml_set_model` / `ml_set_accessory` / `ml_add_tag` / `ml_add_image` when the built model's specs
+  differ or the user asks.
+
+## The app's rules (keep them)
+- One item per call, named exactly as the lookup returned it.
+- Deletes are soft and need the confirm string `DELETE <name>`, only when the user asks; `dry_run` first on move /
+  rename / delete, say what will change.
+- `pdf_` tools only make new files; never save into the skills folder. Job data (PDFs, notes, model numbers)
+  never goes into this repo.

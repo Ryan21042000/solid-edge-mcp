@@ -17,6 +17,9 @@ level up (`..\solid-edge-mcp`, developed from the `SE MCP` workspace); this work
 - `.claude\skills\standards` - stability / STURDY tip calc from the model (`scripts\stability_check.py`), ADA /
   CSA B651 / California dimensions, company construction defaults; learned from `..\_Training Material`
   (gitignored) on 12/13/26.
+- `.claude\skills\kh-vibe` - find a job's files / specs in the KH Vibe app from a DR number, a "<task> - <file>"
+  line or a model number (never search the disk), end-of-job notes / status / Model Log (12/16/26; was
+  `connectors\kh-vibe.md`).
 - `connectors\` - one note per MCP server (`solid-edge.md`, `kh-vibe.md`): what it is for, environments /
   permission, what to do when a call is refused. Read only when a call fails or a tool is missing.
 - `.claude\commands\measure.md` - `/measure`.
@@ -38,7 +41,8 @@ A modeling session reads only its skill + the drawing.
   another; never ask. Then `add_drawing_views` (top / front / right + shaded dimetric, fit to page, no hidden
   edges), then `add_drawing_dimensions` with the company DIMENSION STANDARD (user rule 12/8/26): style
   `KH_Design`, text_scale 1.5, round_off "1/64" (Smart Dimension: driving - Solid Edge keeps dimensions on model
-  views driven, nothing to set). Any other drawing work (views, sections, details, dimensions, notes, sheets,
+  views driven, nothing to set), THEN the standard layout from the drawings skill ("Standard view dimensions":
+  height on the LEFT to the base bottom not the glides, round top = Ø on the top view). Any other drawing work (views, sections, details, dimensions, notes, sheets,
   tables, title block) = the `drawings` skill.
 - **Origin + symmetry, EVERY design (user rule 12/6/26):** the FIRST body is centered on the origin (X = 0 across
   its width, Y = 0 / Z = 0 on default planes), so the piece is symmetric about the default planes and later
