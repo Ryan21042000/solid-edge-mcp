@@ -10,9 +10,9 @@ Week of 12/14: measuring (`dev/docs/plans/2026-12-14-measuring-plan.md`). Never 
 
 ## 2. Current state
 - **1.0.2 = GitHub release v1.0.2, Latest** (`dist\SolidEdgeMCP-Setup-1.0.2.exe`, 38.4 MB, sha256 7375ba53...,
-  125 tools, chat panel 0.14.1). A v1.0.1-style v1.1.0 was published and DELETED the same day (user: "we are not
+  125 tools, chat panel 0.14.1). A v1.1.0 release was published and DELETED the same day (user: "we are not
   hitting the 1.1.0 yet") - keep version bumps small.
-- **NOT installed here: the user installs it himself** (user 2026-12-17). Installed private Python is still 1.0.0;
+- **NOT installed here: the user installs it** (user 2026-12-17). Installed private Python is still 1.0.0;
   the panel chats run THAT server (3 `python.exe -s -m solid_edge_mcp` processes from
   `%LOCALAPPDATA%\Programs\Solid Edge MCP` were running) - so the panel only gets the new tools after the install.
 - Live-tested ONLINE on my own unsaved test parts / drafts (closed unsaved; the user's 5147A15DXX.par / .dft untouched):
