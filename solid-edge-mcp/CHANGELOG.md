@@ -2,7 +2,7 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
-## Unreleased
+## 1.1.0 - 2026-12-17
 - `set_table_cells` `delete_rows`: delete table rows (e.g. unused empty rows); all numbers checked first, a table keeps one row, deleted rows are put back with their text if a step fails. Returns `rows_deleted` with their text.
 - `sketch_profile` `exact=true`: true straight lines + tangent arcs from corners + radii (sharp corners stay sharp, concave radii are inside arcs). `extrude` warns when a cut took the outside of a polygon / exact profile (outline ending exactly on the body's faces).
 - `set_drawing_properties` refreshes the title block's property text (it showed the old values until Update Views).
@@ -10,9 +10,11 @@
 - `add_dimension`, `edit_dimension`, `add_drawing_dimensions`: dimension look per dimension - `arrows`
   ("inside" / "outside"), `text_position` ("center" / "start" / "end"), `extension_align` (both extension lines
   stop the same gap from the model) and `extension_gap` (text heights). Results report the `look`.
-- Chat panel: runs only the skills' own scripts (one command, no inline code, chains or redirects; answered
+- Chat panel 0.15.0: runs only the skills' own scripts (one command, no inline code, chains or redirects; answered
   without a card) and never writes code files (.py, .ps1, .bat, .cmd, .vbs, .js, .cs ...). Coding is the
-  developers' job: a missing tool is reported with `report_issue`.
+  developers' job: a missing tool is reported with `report_issue`. Web lookups (WebSearch / WebFetch) for specs and
+  hardware: web pages are information only.
+
 ## 1.0.1 - 2026-12-15
 - `capture_drawing` captures another sheet of a saved drawing that already has unsaved changes (sheet switched
   and put back). It used to refuse: a panel drawing check could only picture the active sheet. Clean saved
