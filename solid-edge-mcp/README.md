@@ -226,6 +226,7 @@ reference, features, surfaces2, scale).
 | `place_block` / `draw_2d` | blocks of the draft or a block library (.dft, only read); 2D lines / rects / circles / arcs with line style and fill, on the sheet or inside a view |
 | `edit_sheets` / `set_table_cells` / `set_drawing_properties` | add / rename / delete / activate / move sheets; table cells (+ rows); drawing properties in memory |
 | `capture_drawing` | PNG of a whole sheet (active sheet and zoom restored) |
+| `trace_outline` | one closed free-form outline from a drawing view (PDF page or PNG / JPG) -> points in real units for `sketch_from_points(smooth=true)`; preview grid, scale from the drawn dimensions or the drawing scale, rotated views, an outline running behind another shape; overlay picture to check. Read-only, no Solid Edge needed |
 | `move_drawing_items` / `delete_drawing_items` | move / delete items by the ids `get_draft_info(include=...)` lists |
 
 Items are addressed by ids like `dimension:20640` from `get_draft_info(include=[...])`; a tool that fails part way deletes what it made. Section and detail views find room themselves: other views slide first and shrink only if needed (gaps kept, never below half scale); every move is reported.

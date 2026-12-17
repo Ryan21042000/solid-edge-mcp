@@ -59,6 +59,8 @@ AREAS = [
                                               "from them: extrude, loft, revolve, sweep."),
     ("builders", "Shape builders", "One-call builders for traced outlines (corners + radii), profile lofts and "
                                    "round rods."),
+    ("trace", "Drawing tracing", "Read a free-form outline off a drawing picture (PDF page or image) into points "
+                                 "for a smooth sketch. Works without Solid Edge."),
     ("finishing", "Finishing", "Rounds, chamfers and thin walls (shells)."),
     ("holes", "Holes & feature patterns", "Plain holes, real Hole features (counterbore, countersink), hole "
                                           "presets, patterns of features."),
@@ -130,6 +132,7 @@ WHERE = {
     "edit_callout_text": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "open_from_teamcenter": "Online only (Teamcenter on) - opens read-only, changes nothing in Teamcenter",
     "capture_drawing": "Both - any open drawing (sheet and zoom put back)",
+    "trace_outline": "Both - reads a PDF / image file only; Solid Edge not needed (pictures in <scratch>\\traces)",
     "list_hole_settings": "Both", "list_surfaces": "Both - curves / surfaces made in this server session",
 }
 
@@ -175,6 +178,7 @@ SE_CMD: dict[str, str] = {
     "set_table_cells": "Table: edit cells (Table Properties)",
     "set_drawing_properties": "File > Info > Properties",
     "capture_drawing": "File > Save As > Save As Image",
+    "trace_outline": "(none: tracing a picture by hand with sketch splines)",
     "move_drawing_items": "Select + drag (Home > Draw > Move)",
     "delete_drawing_items": "Select + Delete",
     # Files, variables & permission
@@ -278,6 +282,15 @@ SE_CMD: dict[str, str] = {
 
 # ---- plain texts: what it does | when to use it / tips | what you get back | you could say | Claude calls --------
 T: dict[str, tuple[str, str, str, str, str]] = {
+    "trace_outline": (
+        "Traces ONE closed free-form outline in a drawing (PDF page, vector or scanned, or a PNG / JPG) and returns "
+        "points in inches or mm, scaled from the drawn overall dimensions, plus a picture of the trace on the "
+        "drawing. Without a region it shows the page with a grid to pick the region from.",
+        "Organic / curved outlines (pebble, kidney or stone shapes, curved panels) that corners + radii can't "
+        "describe. Rotated views, two touching shapes and an outline running behind another shape (dashed) work too.",
+        "points, size, area, fit error, warnings, the overlay picture",
+        "\"Trace the top outline on page 2 of this spec; it's 64 3/4 x 36.\"",
+        "trace_outline(source=\"C:\\\\Specs\\\\spec.pdf\", page=2, region=[0.04, 0.06, 0.33, 0.38], width=64.75, height=36)"),
     "report_issue": (
         "Saves a problem report (what went wrong, the failing tool, its arguments and raw error, versions, recent "
         "log lines) as one file in the server's reports folder.",
@@ -1191,6 +1204,20 @@ T: dict[str, tuple[str, str, str, str, str]] = {
 
 # ---- parameter meanings: "tool.param" first, then "param" ------------------------------------------------------
 P: dict[str, str] = {
+    "trace_outline.source": "Full path of the drawing: a PDF or a PNG / JPG picture.",
+    "trace_outline.page": "PDF page number, from 1.",
+    "trace_outline.region": "Box around the outline as page fractions [left, top, right, bottom]; omit it for the grid preview.",
+    "trace_outline.width": "Overall width of the shape as drawn (along the view's horizontal after the drawn angle).",
+    "trace_outline.height": "Overall height of the shape as drawn; give both and the x / y scales are checked.",
+    "trace_outline.scale": "Drawing scale instead of width / height (PDF only), e.g. 1:16 or 3/4\"=1'-0\".",
+    "trace_outline.seed": "A page point inside the wanted shape (two touching shapes, mode enclosed).",
+    "trace_outline.mode": "outer = outside edge of everything inside the outline; enclosed = the area around seed.",
+    "trace_outline.lines": "all, or bold = ignore thin (dashed / centre) lines.",
+    "trace_outline.drawn_angle": "Degrees the shape is drawn rotated (counter-clockwise +), or auto.",
+    "trace_outline.axis": "Two page points on the width dimension line: the exact angle (tapered shapes).",
+    "trace_outline.hidden": "behind = a point in the covering shape, through = 1-3 rough points on the hidden dashed line.",
+    "trace_outline.points": "How many points to return (20-200, default 60; denser where the outline turns).",
+    "trace_outline.preview": "true with a region: that box zoomed with a finer grid, to place seed / axis / hidden points.",
     "get_draft_info.include": "Extra lists: dimensions, annotations, blocks, tables, sheets, edges (item ids for the edit tools).",
     "capture_view.display": "current, shaded, wireframe (all edges) or hidden_lines; restored afterwards.",
     "capture_view.hide_bodies": "Bodies to hide for this picture only (to look inside).",

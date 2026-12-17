@@ -2,6 +2,17 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
+## 1.0.3 - 2026-12-17
+- `trace_outline` (126 tools): one closed free-form outline from a drawing view - a PDF page (vector or scanned) or
+  a PNG / JPG - into points in real units for `sketch_from_points(smooth=true)`. Without a region it returns the
+  page with a grid (page fractions) to read the region off; `preview=true` zooms a region. Scale from the drawn
+  overall width / height (x / y checked against each other) or a drawing scale ("1:16", `3/4"=1'-0"`). Coloured
+  lines are ignored, gaps where other lines cross are closed, lines running out of the shape are dropped; `mode`
+  outer / enclosed (+ `seed`) for touching shapes, `lines="bold"` past thin dashed lines, `drawn_angle` / `"auto"` /
+  `axis` (two points on the width dimension line) for rotated views, `hidden` for an outline that runs behind
+  another shape as a dashed line. Returns points, size, area, fit error, warnings and an overlay picture
+  (`<scratch>\traces`). Read-only, no Solid Edge needed. Needs numpy, pillow and pypdfium2 (bundled).
+
 ## 1.0.2 - 2026-12-17
 - `set_table_cells` `delete_rows`: delete table rows (e.g. unused empty rows); all numbers checked first, a table keeps one row, deleted rows are put back with their text if a step fails. Returns `rows_deleted` with their text.
 - `sketch_profile` `exact=true`: true straight lines + tangent arcs from corners + radii (sharp corners stay sharp, concave radii are inside arcs). `extrude` warns when a cut took the outside of a polygon / exact profile (outline ending exactly on the body's faces).

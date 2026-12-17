@@ -1,5 +1,7 @@
 # trace_outline - design (2026-12-17)
 
+Approved by the user 2026-12-17; built in server 1.0.3 (plan `dev/docs/plans/2026-12-17-trace-outline.md`).
+
 ## Intent
 Designers send drawings with free-form ("organic") outlines: stone tops, kidney and pebble tables, curved panels.
 Today Claude models them by guessing corners + radii off the picture. The user wants something so that "in the
