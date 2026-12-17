@@ -3,6 +3,8 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Unreleased
+- `set_drawing_properties` refreshes the title block's property text (it showed the old values until Update Views).
+- `add_drawing_views`: the default area keeps `dimension_room_mm` (20) inside the border on every side; `model=` links the part again when a draft has no link (deleting all its views drops it).
 - `add_dimension`, `edit_dimension`, `add_drawing_dimensions`: dimension look per dimension - `arrows`
   ("inside" / "outside"), `text_position` ("center" / "start" / "end"), `extension_align` (both extension lines
   stop the same gap from the model) and `extension_gap` (text heights). Results report the `look`.
@@ -112,7 +114,7 @@ Unit 268 pass.
 
 ## Installer v0.18.0 - 2026-12-11
 First release of server 0.18.0 (below). Also in the installer:
-- Chat panel 0.12.0: Account menu > Workspace (shows the folder, **Change folderâ€¦**, Open in Explorer). Changing
+- Chat panel 0.12.0: Account menu > Workspace (shows the folder, **Change folderÃ¢â‚¬Â¦**, Open in Explorer). Changing
   it saves `panel_workspace.txt`, copies the solid-edge entry into the new folder's `.mcp.json` when missing and
   starts a new chat; the Chats list shows the current workspace's chats. FIX: reopening a chat started since panel
   0.11.0 showed "(earlier messages not found)" - its transcript is now read from the panel's own config folder.

@@ -474,7 +474,7 @@ def add_component(app: Any, doc: Any, bodies: list[str], views: list[str] | None
     from . import draft
     if not bodies:
         raise ValueError("bodies = the design bodies to show, e.g. ['STONE TOP'].")
-    link = draft.pick_link(doc, model)
+    link = draft.pick_link(doc, model, app)
     size = draft._model_size_mm(app, link, bodies)          # refuses unknown bodies, nothing added yet
     bg = None
     if background:
@@ -570,7 +570,7 @@ def _add_part_view(app: Any, doc: Any, orientation: str, scale: Any, model: str 
     k = L.parse_scale(scale) if scale is not None else _main_scale(sh)
     if k is None:
         raise ValueError(f"Sheet '{sh.Name}' has no views to take a scale from: pass scale (e.g. '1:10').")
-    link = draft.pick_link(doc, model)
+    link = draft.pick_link(doc, model, app)
     cx, cy = _area_center(sh)
     placed: dict = {}
     with quiet_alerts(app):

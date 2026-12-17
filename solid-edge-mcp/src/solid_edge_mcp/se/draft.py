@@ -179,11 +179,31 @@ _FOLD_UP, _FOLD_RIGHT = 1, 3        # igFoldUp (top view, third angle), igFoldRi
 _DESIGNED_VIEW = 0                  # sePartDesignedView
 
 
-def pick_link(doc: Any, model: str | None) -> Any:
-    """The draft's model link: its only one, or the one whose file name / path matches `model`."""
+def relink(app: Any, doc: Any, model: str) -> Any:
+    """Link `model` (an OPEN, saved part) to a draft that has no model link any more: deleting every view of a
+    draft drops its link (panel report 2026-12-17). Only the draft gets the link; the part is only read."""
+    want = model.strip().strip('"')
+    part = next((d for d in items(app.Documents)
+                 if safe(lambda: int(d.Type)) in PART_TYPES
+                 and (str(d.Name).lower() == os.path.basename(want).lower()
+                      or _norm(safe(lambda: d.FullName) or "") == _norm(want))), None)
+    if part is None:
+        raise ValueError(f"'{doc.Name}' has no linked model and '{model}' is not an open part: open the part, then "
+                         "pass model=<its file name>.")
+    if not safe(lambda: part.Path):
+        raise ValueError(f"'{part.Name}' has never been saved: a drawing links to a file. Save the part first.")
+    return doc.ModelLinks.Add(part.FullName)
+
+
+def pick_link(doc: Any, model: str | None, app: Any = None) -> Any:
+    """The draft's model link: its only one, or the one whose file name / path matches `model`. A draft with no
+    link gets `model` linked (relink), when the caller passes app."""
     links = list(items(doc.ModelLinks))
     if not links:
-        raise ValueError(f"'{doc.Name}' has no linked model. Use new_drawing to create a drawing linked to a part.")
+        if model and app is not None:
+            return relink(app, doc, model)
+        raise ValueError(f"'{doc.Name}' has no linked model (deleting all its views drops the link): pass "
+                         "model=<the open part's file name> to link it again, or use new_drawing.")
     names = [os.path.basename(safe(lambda: ml.FileName) or "") for ml in links]
     if model:
         want = model.strip().strip('"')
@@ -304,12 +324,13 @@ def set_hidden_edges(view: Any, show: bool) -> None:
 
 def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = None, model: str | None = None,
               area_mm: list[float] | None = None, sheet: str | None = None, hidden_edges: bool = False,
-              bodies: list[str] | None = None, size: tuple[float, float, float] | None = None) -> dict:
+              bodies: list[str] | None = None, size: tuple[float, float, float] | None = None,
+              dimension_room_mm: float = 20.0) -> dict:
     """Place top / front / right (third angle, folded from the front) and a shaded dimetric on a sheet, scaled to
     fit the free area (beside the title block, clear of tables and existing views). Writes only to `doc`, which
     the caller already cleared with the safety rules."""
     want = [v.lower().strip() for v in views]
-    link = pick_link(doc, model)
+    link = pick_link(doc, model, app)
     sh = _sheet(doc, sheet)
     setup = sh.SheetSetup
     sw, shh = setup.SheetWidth * 1000, setup.SheetHeight * 1000
@@ -317,8 +338,8 @@ def add_views(app: Any, doc: Any, views: list[str], scale: str | float | None = 
         if len(area_mm) != 4:
             raise ValueError("area_mm = [x0, y0, x1, y1] in sheet mm.")
         area = tuple(float(v) for v in area_mm)
-    else:
-        area = sheet_area(sh)
+    else:   # the default area keeps room for dimensions on every side (panel report 2026-12-17: on the border)
+        area = L.inset(sheet_area(sh), dimension_room_mm)
     size = size or _model_size_mm(app, link, bodies)
     plan = L.plan_views(size, area, want, L.parse_scale(scale) if scale is not None else None)
     planned = L.view_boxes(size, plan)

@@ -79,3 +79,10 @@ def test_level_picks_horizontal_lines_use_right_end():
     pa, pb, dist = D.level_picks(a, b)
     assert pa == pytest.approx((125.22, 20.36)) and pb == pytest.approx((125.22, 172.76))
     assert dist == pytest.approx(152.4)
+
+
+def test_inset_keeps_room_and_never_collapses():
+    from solid_edge_mcp.se import draft_layout as L
+    assert L.inset((10, 10, 410, 270), 20) == (30, 30, 390, 250)
+    x0, y0, x1, y1 = L.inset((0, 0, 40, 40), 30)
+    assert x1 - x0 > 0 and y1 - y0 > 0

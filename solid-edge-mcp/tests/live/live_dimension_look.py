@@ -60,9 +60,32 @@ async def run_all(draft: str) -> None:
                       properties={"Title": "LOOK TEST"})
     check("title block refreshed", p and p.get("title_block_refreshed") is True, p)
 
+    # deleting every view drops the model link; add_drawing_views(model=...) links the part again
+    def drop_views(app):
+        doc = _doc(app, Path(draft).name)
+        for v in list(items(doc.ActiveSheet.DrawingViews)):
+            v.Delete()
+        return int(doc.ModelLinks.Count)
+    links = await worker.run(drop_views, retry_busy=False)
+    print("links after deleting the views:", links)
+    if links == 0:
+        try:
+            await call("add_drawing_views", draft=draft)
+            check("no link: refusal names model=", False, "not refused")
+        except Exception as ex:   # noqa: BLE001
+            check("no link: refusal names model=", "model=" in str(ex), ex)
+    again = await attempt("relink via model=", "add_drawing_views", draft=draft, model=PART)
+    check("views placed again", bool(again), again)
+
+
+def area_of(app, draft: str) -> list:
+    from solid_edge_mcp.se import draft as SD
+    return [round(c, 1) for c in SD.sheet_area(_doc(app, Path(draft).name).ActiveSheet)]
+
 
 async def main(part: str) -> None:
-    global BODY
+    global BODY, PART
+    PART = part
     worker.start()
     before = await worker.run(lambda app: other_drafts(app, None))
     draft = await worker.run(lambda app: make_draft(app, part), retry_busy=False)
@@ -93,5 +116,6 @@ async def main(part: str) -> None:
 
 
 BODY: str | None = None
+PART = ""
 if __name__ == "__main__":
     asyncio.run(main(sys.argv[1]))

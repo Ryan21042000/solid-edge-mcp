@@ -64,6 +64,14 @@ def scale_text(s: float | None) -> str | None:
 Box = tuple[float, float, float, float]
 
 
+def inset(area: Box, room: float) -> Box:
+    """`area` shrunk by `room` on every side (never below a 10 % strip of it)."""
+    x0, y0, x1, y1 = area
+    rx = min(max(0.0, room), (x1 - x0) * 0.45)
+    ry = min(max(0.0, room), (y1 - y0) * 0.45)
+    return (x0 + rx, y0 + ry, x1 - rx, y1 - ry)
+
+
 def free_area(sheet_w: float, sheet_h: float, title_boxes: list[Box], margin: float = 10.0) -> Box:
     """The sheet minus a margin, minus the title block (union of `title_boxes`): the largest strip beside it."""
     x0, y0, x1, y1 = margin, margin, sheet_w - margin, sheet_h - margin
