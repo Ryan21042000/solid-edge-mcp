@@ -37,6 +37,10 @@ shop-drawing 6.9 KB (+2), drawing-check 6.3 KB, standards 5.3 KB (+4), skills\CL
   Sonnet; build from spec / drawing check = Opus medium), user can override. Panel change, needs Solid Edge
   closed to install.
 - Panel hint to start a new chat per task (long chats make every step cost more).
+- FIX in the same panel build (found 2026-12-17, checking a PC without Python): for a PDF not sent inline
+  (> 5 MB / 30 pages) the panel's read hint (`Attachments.cs` `FindPdfPython`) searches only the usual Python
+  folders + PATH, not the installer's private Python `%LOCALAPPDATA%\Programs\Solid Edge MCP\python` (has
+  pypdfium2): search it first. Then a new exe (1.0.4).
 
 ## Step 4 - Fewer exploring steps (server, only where the breakdown shows it)
 - Candidates, decided from the breakdown: a "current state" in the first result (document, bodies,
@@ -58,6 +62,10 @@ User 2026-12-16: if the recipe format clearly wins, make it usable by others. Op
 - **Claude Code plugin**: the helper + a generic starter skill set (no company rules or names), installable with
   `claude plugin install`; the installer could offer it too.
 - Keep the server generic as today: the format and the helper live in skills / the plugin, never in the server.
+- Sharing today (checked 2026-12-17): the 1.0.3 exe runs on a PC without Python, but the skills are copied by
+  hand (`skills\CLAUDE.md` + `skills\.claude` into the workspace), `.reference docs` is not in the repo, and the
+  exe is unsigned (SmartScreen "More info > Run anyway"). Shipping the skills in the installer = the planned
+  pre-built skills.
 - Decide scope with the user after step 5's numbers (what counts as a "win": e.g. clearly fewer steps and lower
   cost per task at the same pass rate).
 
