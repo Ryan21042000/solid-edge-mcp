@@ -218,7 +218,7 @@ Hard bans found in Phase 0:
   too). LATER (user 2026-12-08, "when we work on it"): seating skill still names the system Python and needs
   shapely - add shapely to the bundle then.**
   **0.13.0 2026-12-08 (drawing tools; spec `docs/specs/2026-12-08-drawing-tools-design.md`, plan
-  `docs/plans/2026-12-08-drawing-tools.md`): 78 tools = + new_drawing (draft for a saved part that has none, part
+  `archive/plans/2026-12-08-drawing-tools.md`): 78 tools = + new_drawing (draft for a saved part that has none, part
   linked) + add_drawing_views (top / front / right + shaded dimetric, scaled to FIT THE PAGE - user: no standard
   scales; free area beside the title block and clear of tables, G55). Default template CompanyDraft = the user's
   workspace rule (DE), not the server. live_drawing 8/8 ONLINE; unit 108; stdio 78. NOT YET: grant path on a
@@ -230,7 +230,7 @@ Hard bans found in Phase 0:
   corner, hidden edges OFF by default (hidden_edges option; G56: both member flags toggled, twice). live_drawing
   14/14 ONLINE; unit 124. NOT YET LOADED.**
   **0.15.0 2026-12-09 (drawing views round 2; spec `docs/specs/2026-12-09-drawing-views-design.md`, plan
-  `docs/plans/2026-12-09-drawing-views.md`, G58): 83 tools = + add_section_view, add_detail_view (finds room:
+  `archive/plans/2026-12-09-drawing-views.md`, G58): 83 tools = + add_section_view, add_detail_view (finds room:
   slide, then shrink keeping the gaps; plan first, all or nothing), set_view_bodies (per-view body hide, part
   untouched), add_component_views (new sheet, chosen bodies). live_drawing_views 24/24 ONLINE on the user's open
   saved TC drawing (everything deleted again, user's views unmoved, never saved); unit 174; fresh final review
@@ -257,7 +257,7 @@ eports`, never in dev docs: a panel chat had
   published with `gh` (title, CHANGELOG notes, exe 38.2 MB, sha256 checked). Not yet checked inside SE:
   start-screen version, Report button.**
   **0.18.0 2026-12-09 (drawing tools round 3 = EDITING; spec `docs/specs/2026-12-09-drawing-edit-tools-design.md`,
-  plan `docs/plans/2026-12-09-drawing-edit-tools.md`, G62): 98 tools = + add_drawing_view, edit_drawing_view,
+  plan `archive/plans/2026-12-09-drawing-edit-tools.md`, G62): 98 tools = + add_drawing_view, edit_drawing_view,
   add_dimension, edit_dimension, add_annotation, add_center_lines, place_block, draw_2d, edit_sheets,
   set_table_cells, set_drawing_properties, capture_drawing, move_drawing_items, delete_drawing_items;
   get_draft_info include=[...] (item ids "<kind>:<key>"). CORE FIX: the COM worker no longer re-runs a WRITE job
@@ -294,7 +294,7 @@ eports`, never in dev docs: a panel chat had
   "Use with the Claude desktop app" (setup.ps1 -Desktop / -RemoveDesktop; tested on throwaway config files only).
   Unit 268. Not installed here yet (SE open).
   **0.19.0 2026-12-11: 99 tools = + open_from_teamcenter (read-only open by item ID, latest revision, fresh
-  download; plan `docs/plans/2026-12-09-open-from-teamcenter.md`); SolidEdgeTCE allowlist only in se/tc_open.py
+  download; plan `archive/plans/2026-12-09-open-from-teamcenter.md`); SolidEdgeTCE allowlist only in se/tc_open.py
   (test_tc_guard.py). Unit 290. LOADED (/mcp reconnect 2026-12-11); live_tc_open 5/5 on a part item (read-only, 28.6 s); drafts /
   assemblies untried.
   Teamcenter save / close: CANCELLED (user 2026-12-11).**
@@ -307,14 +307,14 @@ eports`, never in dev docs: a panel chat had
   **Panel 0.13.0 2026-12-13 (built, NOT INSTALLED: needs SE closed): usage log `<data>\usage\turns.jsonl` + Account >
   Usage page with charts; `scripts/panel_usage.py` (weekly record), `scripts/measure_chat.py --task T0-T5 --model`.**
   **1.0.0 2026-12-13 = FIRST OFFICIAL RELEASE (user: "release the first official version, hide all the
-  pre-release"): 125 tools = + the remaining synchronous Part commands (plan `docs/plans/2026-12-13-part-commands.md`,
+  pre-release"): 125 tools = + the remaining synchronous Part commands (plan `archive/plans/2026-12-13-part-commands.md`,
   G66-G74; subtract / intersect / split_body, face edits, align_faces, materials / colors, measure, coordinate
   systems / attributes, sketch_shape, slot / groove / variable round, revolve / copy surface) + scale_body fix.
   All live tests OFFLINE on scratch parts; online not run for these. Unit 299. Earlier pre-releases -> drafts.
   INSTALLED here 2026-12-13 (silent, exit 0; private Python = 1.0.0, 125 tools) + chat panel 0.13.0 (/TASKS=chatpanel).**
   **Panel 0.14.0 2026-12-15 (user: build it before the other updates): floating chat window on the MAIN window only,
   toggled by a macro button (SeChatToggle.exe in C:\SE_AddIn); hides when a file opens (chat goes on docked), back
-  when the last file closes; plan `docs/plans/2026-12-15-floating-chat-window.md`. + Usage page totals / hover / tokens. INSTALLED here 2026-12-15 (register.ps1); not yet tried inside SE.**
+  when the last file closes; plan `archive/plans/2026-12-15-floating-chat-window.md`. + Usage page totals / hover / tokens. INSTALLED here 2026-12-15 (register.ps1); not yet tried inside SE.**
   **1.0.1 2026-12-15: GitHub release v1.0.1 = Latest (exe 38.4 MB, sha256 4bb604d6..., rebuilt with qat_button.ps1, tag moved to 1331926) = capture_drawing sheet on a
   Dirty saved drawing + attach / toggle_construction fixes + chat panel 0.14.0. Installed here: panel only.**
   **1.0.2 2026-12-17: GitHub release v1.0.2 = Latest (exe 38.4 MB, sha256 7375ba53...; a v1.1.0 release was published and deleted the same day, user: "we are not hitting the 1.1.0 yet") = dimension look options (arrows / text_position / extension_align / extension_gap, G75), title block refresh (G76), add_drawing_views dimension_room_mm + model= relink, sketch_profile exact=true + wrong-side cut warning (G77), set_table_cells delete_rows; chat panel 0.14.1 = CommandPolicy (only the skills' own scripts, no code files; user: "all the coding things should be done by the author/developer team") + web lookups. Live tests online on own test parts / drafts. NOT INSTALLED here (the user installs it); panel policy not yet tried inside SE.**
