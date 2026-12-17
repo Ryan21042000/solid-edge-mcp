@@ -3,6 +3,7 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Unreleased
+- `set_table_cells` `delete_rows`: delete table rows (e.g. unused empty rows); all numbers checked first, a table keeps one row, deleted rows are put back with their text if a step fails. Returns `rows_deleted` with their text.
 - `sketch_profile` `exact=true`: true straight lines + tangent arcs from corners + radii (sharp corners stay sharp, concave radii are inside arcs). `extrude` warns when a cut took the outside of a polygon / exact profile (outline ending exactly on the body's faces).
 - `set_drawing_properties` refreshes the title block's property text (it showed the old values until Update Views).
 - `add_drawing_views`: the default area keeps `dimension_room_mm` (20) inside the border on every side; `model=` links the part again when a draft has no link (deleting all its views drops it).

@@ -41,6 +41,22 @@ def check_cells(cells: list[dict], rows: int, cols: int, add_rows: int) -> None:
                              f"{f' (+{add_rows} added)' if add_rows else ''}.")
 
 
+def check_delete_rows(delete_rows: list[int] | None, rows: int) -> list[int]:
+    """Rows to delete (1-based, the table's numbering before the delete), highest first. Every number is checked
+    first; a table keeps at least one row (user 2026-12-17: delete unused rows of a table)."""
+    if not delete_rows:
+        return []
+    want = [int(r) for r in delete_rows]
+    bad = [r for r in want if not 1 <= r <= rows]
+    if bad:
+        raise ValueError(f"delete_rows {bad} outside the table: rows 1 ... {rows}.")
+    if len(set(want)) != len(want):
+        raise ValueError(f"delete_rows lists a row twice: {want}.")
+    if len(want) >= rows:
+        raise ValueError(f"A table keeps at least one row: it has {rows}, delete_rows names {len(want)}.")
+    return sorted(want, reverse=True)
+
+
 def match_properties(wanted: dict[str, Any], have: dict[str, str]) -> dict[str, Any]:
     """Map the caller's names (any case) to the drawing's property names; unknown names refused with the list."""
     lower = {n.lower(): n for n in have}
@@ -145,16 +161,33 @@ def _table(doc: Any, table: int | str) -> tuple[int, Any]:
     raise ValueError(f"No table {table!r}. Tables: {names}")
 
 
-def set_table_cells(app: Any, doc: Any, table: int | str, cells: list[dict], add_rows: int = 0) -> dict:
-    """Write cells of a draft table (1-based row / col); add_rows first adds rows at the end. All or nothing:
-    old values are put back and added rows removed if a write fails."""
+def _restore_row(t: Any, r: int, texts: list[Any]) -> None:
+    """Insert an empty row at position r and write `texts` into it. Rows.Add(i, True) inserts AFTER row i,
+    Rows.Add(i, False) BEFORE it (live 2026-12-17, explore/table_rows_spike.py)."""
+    n = int(t.Rows.Count)
+    ok = safe(lambda: t.Rows.Add(r, False) or True) if r <= n else safe(lambda: t.Rows.Add(n, True) or True)
+    if ok:
+        for k, v in enumerate(texts, 1):
+            safe(lambda: setattr(t.Cell(r, k), "value", v if v is not None else ""))
+
+
+def set_table_cells(app: Any, doc: Any, table: int | str, cells: list[dict], add_rows: int = 0,
+                    delete_rows: list[int] | None = None) -> dict:
+    """Write cells of a draft table (1-based row / col); add_rows first adds rows at the end; delete_rows last
+    deletes rows (numbers as before the delete). All or nothing: old values are put back, added rows removed and
+    deleted rows put back with their text if a step fails."""
     if add_rows < 0:
         raise ValueError("add_rows must be 0 or more.")
     idx, t = _table(doc, table)
     rows, cols = int(t.Rows.Count), int(t.Columns.Count)
-    check_cells(cells, rows, cols, add_rows)
+    check_cells(cells or [], rows, cols, add_rows)
+    drop = check_delete_rows(delete_rows, rows + add_rows)
+    if not cells and not add_rows and not drop:
+        raise ValueError("nothing to do: give cells, add_rows or delete_rows.")
+    cells = cells or []
     old: list[tuple[int, int, Any]] = []
     added = 0
+    removed: list[tuple[int, list[Any]]] = []   # (row, its cell texts), in delete order (highest first)
     with quiet_alerts(app):
         try:
             for _ in range(add_rows):
@@ -165,7 +198,13 @@ def set_table_cells(app: Any, doc: Any, table: int | str, cells: list[dict], add
                 old.append((r, k, safe(lambda: t.Cell(r, k).value)))
                 # a bare "\n" is dropped by Solid Edge; "\r\n" = a line break inside the cell (G64)
                 t.Cell(r, k).value = str(c["value"]).replace("\r\n", "\n").replace("\n", "\r\n")
+            for r in drop:
+                texts = [safe(lambda: t.Cell(r, k).value) for k in range(1, cols + 1)]
+                t.Rows.Item(r).Delete()
+                removed.append((r, texts))
         except Exception:
+            for r, texts in reversed(removed):   # put deleted rows back where they were, with their text
+                _restore_row(t, r, texts)
             for r, k, v in reversed(old):
                 safe(lambda: setattr(t.Cell(r, k), "value", v if v is not None else ""))
             for _ in range(added):
@@ -174,7 +213,9 @@ def set_table_cells(app: Any, doc: Any, table: int | str, cells: list[dict], add
         # Without Update the cells hold the new text but the sheet still draws the old table (live 2026-12-11)
         t.Update()
     return {"table": idx, "name": safe(lambda: t.Name), "rows": int(t.Rows.Count), "columns": cols,
-            "rows_added": added, "written": [{"row": int(c["row"]), "col": int(c["col"]),
+            "rows_added": added, "rows_deleted": [{"row": r, "text": [v for v in texts if v]}
+                                                  for r, texts in sorted(removed)],
+            "written": [{"row": int(c["row"]), "col": int(c["col"]),
                                              "value": safe(lambda: t.Cell(int(c["row"]), int(c["col"])).value)}
                                             for c in cells]}
 

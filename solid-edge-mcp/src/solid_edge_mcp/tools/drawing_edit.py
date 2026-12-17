@@ -244,19 +244,23 @@ async def edit_sheets(draft: str, action: str, name: str, new_name: str | None =
 
 
 @mcp.tool(annotations=WRITE)
-async def set_table_cells(draft: str, table: int | str, cells: list[dict], add_rows: int = 0) -> dict:
+async def set_table_cells(draft: str, table: int | str, cells: list[dict] | None = None, add_rows: int = 0,
+                          delete_rows: list[int] | None = None) -> dict:
     """Write cells of a table in a drawing: table = its index or name (get_draft_info(include=["tables"]));
     cells = [{"row": r, "col": c, "value": text}] 1-based (row 1 = the first row under the header); add_rows =
-    rows to add at the end first. Cells outside the table are refused with its size. All or nothing (old values
-    put back if a write fails). A line break in value ("\\n") = a new line inside the same cell (no new row).
+    rows to add at the end first; delete_rows = row numbers to delete (same numbering, as before the delete;
+    done last, e.g. unused empty rows; the header is not a row; a table keeps one row). Returns rows_deleted with
+    their text. Cells outside the table are refused with its size. All or nothing (old values put back, deleted
+    rows restored if a step fails). A line break in value ("\\n") = a new line inside the same cell (no new row).
     The table is redrawn after the write. Work inside the drawing area: of tables with
     the same header, write the one with on_sheet true (a table beside the paper is a template side note).
     Same permissions as add_drawing_views; the draft is never saved."""
     from ..se import draft_sheets as ds
-    args = {"document": draft, "table": table, "cells": cells, "add_rows": add_rows}
+    args = {"document": draft, "table": table, "cells": cells, "add_rows": add_rows, "delete_rows": delete_rows}
 
     def job(app: Any) -> dict:
-        return ds.set_table_cells(app, _draft_doc(app, draft, "set_table_cells"), table, cells, add_rows)
+        return ds.set_table_cells(app, _draft_doc(app, draft, "set_table_cells"), table, cells, add_rows,
+                                  delete_rows)
     return await _write(job, "set_table_cells", args)
 
 

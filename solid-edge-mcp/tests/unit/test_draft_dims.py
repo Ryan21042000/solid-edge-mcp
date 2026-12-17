@@ -86,3 +86,12 @@ def test_inset_keeps_room_and_never_collapses():
     assert L.inset((10, 10, 410, 270), 20) == (30, 30, 390, 250)
     x0, y0, x1, y1 = L.inset((0, 0, 40, 40), 30)
     assert x1 - x0 > 0 and y1 - y0 > 0
+
+
+def test_check_delete_rows():
+    from solid_edge_mcp.se.draft_sheets import check_delete_rows
+    assert check_delete_rows([2, 5, 3], 6) == [5, 3, 2]
+    assert check_delete_rows(None, 3) == []
+    for bad in ([0], [7], [2, 2], [1, 2, 3]):
+        with pytest.raises(ValueError):
+            check_delete_rows(bad, 3 if bad == [1, 2, 3] else 6)
