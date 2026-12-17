@@ -321,7 +321,9 @@ eports`, never in dev docs: a panel chat had
   **1.0.3 2026-12-17: 126 tools = + trace_outline (spec `docs/specs/2026-12-17-trace-outline-design.md`): a closed
   free-form outline from a drawing (PDF vector / scanned, PNG / JPG) -> points for sketch_from_points(smooth=true);
   package `trace/` (numpy / pillow / pypdfium2, no COM, in a thread). Unit 332; the six spike drawings re-run
-  through it (pebbles, kidney, rotated metal top, stone scan, leather top with its hidden dashed end).**
+  through it (pebbles, kidney, rotated metal top, stone scan, leather top with its hidden dashed end). Exe 1.0.3
+  built (38.4 MB, not released on GitHub); INSTALLED here 2026-12-17 (silent, /TASKS=desktop: server + desktop app;
+  panel 0.14.1 kept; the desktop app's leftover processes ended first, user OK).**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
