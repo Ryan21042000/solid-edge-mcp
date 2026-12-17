@@ -317,6 +317,7 @@ eports`, never in dev docs: a panel chat had
   when the last file closes; plan `docs/plans/2026-12-15-floating-chat-window.md`. + Usage page totals / hover / tokens. INSTALLED here 2026-12-15 (register.ps1); not yet tried inside SE.**
   **1.0.1 2026-12-15: GitHub release v1.0.1 = Latest (exe 38.4 MB, sha256 4bb604d6..., rebuilt with qat_button.ps1, tag moved to 1331926) = capture_drawing sheet on a
   Dirty saved drawing + attach / toggle_construction fixes + chat panel 0.14.0. Installed here: panel only.**
+  **1.0.2 2026-12-17: GitHub release v1.0.2 = Latest (exe 38.4 MB, sha256 7375ba53...; a v1.1.0 release was published and deleted the same day, user: "we are not hitting the 1.1.0 yet") = dimension look options (arrows / text_position / extension_align / extension_gap, G75), title block refresh (G76), add_drawing_views dimension_room_mm + model= relink, sketch_profile exact=true + wrong-side cut warning (G77), set_table_cells delete_rows; chat panel 0.14.1 = CommandPolicy (only the skills' own scripts, no code files; user: "all the coding things should be done by the author/developer team") + web lookups. Live tests online on own test parts / drafts. NOT INSTALLED here (the user installs it); panel policy not yet tried inside SE.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
