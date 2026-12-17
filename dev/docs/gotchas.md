@@ -1236,3 +1236,14 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   `DraftDocument.UpdatePropertyTextCacheAndDisplay()` (fallback `UpdatePropertyTextDisplay()`) refreshes it;
   set_drawing_properties calls it and reports `title_block_refreshed`. Call runs without error on a test draft;
   the visible refresh on the company title block is not yet seen by eye.
+
+## G77. Exact line + arc profiles; cut side on face-tangent outlines ([LIVE], 2026-12-17, ONLINE, unsaved test parts, `explore/exact_cut_side.py`, `explore/exact_tangent_cut.py`)
+- sketch_profile exact=true: Lines2d.AddBy2Points + Arcs2d.AddByCenterStartEnd (counter-clockwise start -> end;
+  a concave corner's arc is drawn reversed and joined end-to-start) + Relations2d.AddKeypoint; outline turned CCW.
+  Cuts of polygon / convex-arc / concave-arc L profiles inside a block remove exactly area x depth.
+- An outline whose ends sit EXACTLY on the body's faces (R20 corner arc tangent to both faces) cuts the WRONG side:
+  through-all igLeft keeps the profile's material (240000 -> 3433.6 mm3); igRight / direct calls raise 0x80004005 /
+  0x80004003 (the panel's failed corner cut). The same outline pushed 0.5 mm past the faces cuts right (-2917.8).
+- `ExtrudedCutout.Delete()` on a synchronous part does NOT bring the material back (3433.6 before and after):
+  no automatic redo. extrude reports `warning: WRONG SIDE ...` when a known-area profile removes more than
+  area x depth (polygons + exact profiles keep their area in part._PROFILE_AREA).

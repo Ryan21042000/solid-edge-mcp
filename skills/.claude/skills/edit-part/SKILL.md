@@ -44,12 +44,18 @@ directory (in a git worktree: the same file in the main workspace).
 | Cut one body out of another / keep only the overlap | `subtract(targets, tools, keep_tools)` / `intersect` | Real Boolean, e.g. a notch shaped by another body. |
 | Cut a body into pieces | `split_body(body, plane \| surface_id, at, names)` | Pieces named low to high along the cut. |
 | A face or a round bar thicker / thinner | `offset_faces(body, distance, side \| at)` | Moves along the face's own normal (angled and round faces too). A hole: `resize_hole`. |
-| Bigger / smaller rounds, remove rounds or faces | `resize_rounds` / `delete_faces` | The body heals. |
+| Bigger / smaller rounds, remove rounds or faces | `resize_rounds` / `delete_faces` | The body heals. Removing HOLES: ONE hole per call with every face of it (counterbore: points on the bore axis, the pilot axis, the shoulder and the bottom); many holes in one call fails (2026-12-13). |
 | Line two faces up (flush, offset, parallel, square, concentric) | `align_faces` | Moves once; no relationship stays. |
 | Draft, thicken a face into a new body | `add_draft` / `thicken` | |
 | Slot, groove, round with two radii | `add_slot` / `add_groove` / `add_variable_round` | |
+| Cut with a profile of lines + true arcs (rounded corner cut, notch with radii) | `sketch_profile(corners=[[a, b, r], ...], exact=true)` then `extrude(mode="cut", cut_bodies=[...])` | Run the outline ~0.5 mm PAST the body's faces, never ending exactly on them (tangent ends cut the wrong side; extrude then warns "WRONG SIDE": tell the user to press Undo once). |
 | Material, color | `set_material` (`list_materials`) / `set_color` | |
 | Place a standard part | see below | |
+
+**Stretch on a body with a cutout / hole inside (top with a sink cutout):** the default cut can fall INSIDE the
+cutout, which then slides or grows with the edge. Look at the body first (top capture) and pass `cut=` in the
+solid strip between the cutout and that edge; if the edge's corner rounds leave no open span there, move only the
+edge face (`move_faces side=...`). Undo a wrong stretch with the SAME cut values (2026-12-13).
 
 **Order when a tool fails:** show the error, then `edit_body`; delete + rebuild only as the LAST resort, and say
 so before doing it. NEVER resize body by body or face by face (2026-12-04: 26 calls, 4 min, a panel blew up to 43"
@@ -61,12 +67,25 @@ The USER pulls it from the Teamcenter library into the model with Solid Edge's P
 search or copy from Teamcenter yourself.
 1. Find the new body: `get_selection` if selected, else `check_changes` / `list_bodies` (a new body, often
    "Design Body_N" or the library part's first body name; a multi-body library part arrives as ONE body).
-   `rename_body` only to the user's name.
+   `rename_body` only to the user's name. Arrived as a CONSTRUCTION body ("Solid Body_N", only in
+   list_bodies include_construction): `toggle_construction(to="design")` first - rename / move refuse it
+   until then (user 2026-12-17).
    Size far off (about 1/25.4 or 25.4 times the maker's sizes): `scale_body` first.
 2. Check its orientation first: `show_bodies` only + a right / iso capture.
 3. Move / turn the WHOLE body: `move_faces(body, whole_body=true, angle=90, axis="z")` turns it about its centre;
    `edit_body new_min / new_max` puts its box against a face; `edit_body move` shifts it. Never move single faces
    of it or rebuild it.
+   Circular pattern ("pattern around"): `move_faces(whole_body, angle=k x 360/n, axis_start=[0,0,0],
+   axis_end=[0,0,1], copy_name=...)` per copy, then `union` into the original (one BOM body); check volume = n x
+   one (user 2026-12-16).
+   Bolts / screws joining a base to a top: head on the SUBTOP UNDERSIDE, shank up through the subtop into the top
+   (build-up), placed in the subtop field - not in the base wall tops (user 2026-12-17). To get one piece back
+   from a merged multi-copy body: copy the body (mirror_body on its symmetry plane), then extrude-cut the other
+   copies away (through_all, cut_bodies = the copy only); a box + `intersect` also works when add_panels does
+   (it failed on a hand-edited saved part 2026-12-17; build_steps can't pass intersect's `tool` argument).
+   A fastener's HEAD must sit ON the part it holds (no gap, no copying another fastener's Z): measure the
+   head face to that face (`measure` distance, a = {body, at: point on the head face}) and move by that
+   distance (user 2026-12-17).
 4. A later `stretch` must report it "moved" / "unchanged", never "longer" / "shorter" (else pass `cut=` elsewhere).
 5. `check_design`: an overlap with the panel it fastens into can be intended - say so instead of "fixing" it.
    One capture at the end.

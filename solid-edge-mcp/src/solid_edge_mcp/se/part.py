@@ -556,6 +556,10 @@ def _register(doc: Any, prof: Any, plane_desc: str, segments: int) -> dict:
 # removed the RING between the body's outline and the profile and kept the core (GR-100 frame, 2026-11-28,
 # twice) - extrude / revolve cuts pass igRight for these.
 _PROFILE_CW: set[str] = set()
+# Enclosed area (mm2) of profiles whose area is known (polygons, exact line + arc outlines): a cut that removes more
+# than area x depth took the wrong material side (G77: a corner arc tangent to the body's faces at both ends kept
+# the profile's material and removed the rest) and is redone with the other side.
+_PROFILE_AREA: dict[str, float] = {}
 
 
 def _signed_area(pts: list[tuple[float, float]]) -> float:
@@ -583,6 +587,7 @@ def _polygon_profile(doc: Any, plane: str, offset_mm: float, pts_mm: list[list[f
     info = _register(doc, prof, plane_desc, len(lines))
     if _signed_area(pts) < 0:
         _PROFILE_CW.add(info["profile_id"])
+    _PROFILE_AREA[info["profile_id"]] = abs(_signed_area(pts)) * 1e6
     return info
 
 
@@ -741,6 +746,25 @@ def sketch_from_points(doc: Any, plane: str, points_mm: list[list[float]], offse
 
 
 # ---- extrude ----------------------------------------------------------------
+def _check_cut_side(doc: Any, profile_id: str, names: list[str], models: list[Any], before: dict[str, float],
+                    depth_mm: float | None) -> str | None:
+    """A cut of a known-area profile may remove at most area x depth per body (through all: x each body's largest
+    size). More = Solid Edge took the OUTSIDE of the profile (G77: an outline whose ends sit exactly on the body's
+    faces, e.g. a corner arc tangent to both faces). Deleting a synchronous cut does not bring the material back,
+    so this is reported, never hidden."""
+    area = _PROFILE_AREA.get(profile_id)
+    if not area:
+        return None
+    reach = (depth_mm * len(models)) if depth_mm else sum(max(_body_info(m)["size_xyz_mm"]) for m in models)
+    now = _bodies_snapshot(doc)
+    removed = sum(before[n] - now.get(n, 0.0) for n in names if n in before)
+    if removed <= area * reach * 1.02 + 1.0:
+        return None
+    return (f"WRONG SIDE: the cut removed {removed:.0f} mm3, more than the profile can ({area * reach:.0f}): Solid "
+            "Edge kept the profile's material and cut away the rest. Tell the user to press Undo once in Solid "
+            "Edge. Then draw the outline so it runs ~0.5 mm PAST the body's faces (an outline ending exactly on a "
+            "face confuses the cut side) and cut again.")
+
 def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str = "normal",
             mode: str = "add", through_all: bool = False, body: str | None = None,
             cut_bodies: list[str] | None = None) -> dict:
@@ -767,7 +791,7 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
         raise ValueError("distance must be > 0 (or use through_all for cuts)")
     depth = mm_to_m(distance_mm) if distance_mm else 0.0
     before = _bodies_snapshot(doc)
-    fault_note = None
+    fault_note = side_warning = None
     pending = _PENDING_BODY.get(doc.FullName)
 
     if mode == "add":
@@ -794,6 +818,8 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
                 coll.AddThroughAllMultiBody(1, [prof], mat, side, len(arr), arr)
             else:
                 coll.AddFiniteMultiBody(1, [prof], mat, side, depth, len(arr), arr)
+            side_warning = _check_cut_side(doc, profile_id, cut_bodies, models, before,
+                                           None if through_all else distance_mm)
         except Exception as e:  # noqa: BLE001
             # gotchas G32: the cut can raise RPC_E_SERVERFAULT (0x80010105) and STILL be applied. Accept it only when
             # a named body really lost material; otherwise it is a real failure.
@@ -819,6 +845,7 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
     safe(lambda: setattr(doc.PMI, "ShowDimensions", False))  # user: live 3D dimensions hidden (as add_panel)
     del _PROFILES[profile_id]
     _PROFILE_CW.discard(profile_id)
+    _PROFILE_AREA.pop(profile_id, None)
     after = _bodies_snapshot(doc)
     changes = _changes(before, after)
     if mode == "cut":
@@ -832,6 +859,8 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
            "bodies": [_body_info(m) for m in _design_models(doc)]}
     if fault_note:
         out["note"] = fault_note
+    if side_warning:
+        out["warning"] = side_warning
     return out
 
 

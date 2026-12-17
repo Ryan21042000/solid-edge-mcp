@@ -32,7 +32,7 @@ STEP_MM, ARC_STEP_MM = 2.0, 2.0
 
 @mcp.tool(annotations=WRITE)
 async def sketch_profile(document: str, plane: str, corners: list[list[float]], offset: float = 0.0,
-                         units: str = "mm") -> dict:
+                         units: str = "mm", exact: bool = False) -> dict:
     """SMOOTH closed profile from SHARP CORNERS + RADIUS each - the way you trace an outline from a drawing view:
     corners = [[a, b, r], ...] in the plane's sketch axes (right plane: a = Y, b = Z; front: a = X, b = Z; top:
     a = X, b = Y), r = 0 for a sharp corner; a large radius on a near-straight corner gives a gentle curve. One
@@ -41,8 +41,20 @@ async def sketch_profile(document: str, plane: str, corners: list[list[float]], 
     every CONVEX corner radius > 1.5 x any edge round you will add later (else the round degenerates). The server
     builds the points (no point lists needed) and draws one smooth closed spline. offset moves the plane (right
     plane: offset = X; top: offset = Z; front: offset = -Y). units: mm or in. Returns profile_id (for extrude /
-    loft) and the point count."""
+    loft) and the point count. exact=true draws TRUE straight lines and tangent ARCS instead (sharp corners stay
+    sharp, a radius is a real arc: rounded corner cuts, fillet shapes, machined parts); a concave corner's radius
+    is an inside arc. For a CUT, let the outline run ~0.5 mm past the body's faces (an outline ending exactly on
+    a face, e.g. a corner arc tangent to both faces, makes Solid Edge cut the wrong side; extrude then warns).
+    Returns lines / arcs counts and expected_area_mm2 then."""
     f = design._factor(units)
+    if exact:
+        from ..app import _scratch_doc, _write
+        from ..se import sketch_exact
+        cmm = _corners_mm(corners, f)
+        args = {"document": document, "plane": plane, "corners": corners, "offset": offset, "units": units,
+                "exact": True}
+        return await _write(lambda app: sketch_exact.draw(_scratch_doc(app, document), plane, cmm, offset * f),
+                            "sketch_profile", args)
     pts = shapes.rounded_outline(_corners_mm(corners, f), step=STEP_MM, arc_step=ARC_STEP_MM)
     r = await sketch_from_points(document, plane, [[round(a, 3), round(b, 3)] for a, b in pts], offset * f,
                                  True, None)

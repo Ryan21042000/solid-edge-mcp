@@ -1,0 +1,106 @@
+"""Closed profile of TRUE straight lines + tangent arcs from sharp corners + a radius each (sketch_profile
+exact=true; panel report 2026-12-17: a rounded corner cut needed 2 lines + 1 true arc, the spline / polygon
+options were not exact). Geometry is pure (unit tested); the COM part draws Lines2d / Arcs2d joined by keypoint
+relations like sketch_rectangle's rounded corners (G77)."""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from ..core.util import safe
+
+Seg = tuple  # ("line", p, q) | ("arc", center, start, end)  - arcs counter-clockwise from start to end
+
+
+def _signed_area(pts: list[tuple[float, float]]) -> float:
+    return 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
+
+
+def fillet_closed(corners: list[tuple[float, float, float]]) -> tuple[list[Seg], float]:
+    """Closed outline through `corners` [(a, b, r)] -> CCW segments + the enclosed area (mm2). r = 0: sharp.
+    The outline is turned counter-clockwise first (cut sides rely on it). A radius on a corner that turns the
+    other way (concave) is a true inside arc too. Raises ValueError when a radius doesn't fit its edges."""
+    pts = [(float(a), float(b)) for a, b, _ in corners]
+    rad = [max(0.0, float(r)) for _, _, r in corners]
+    if len(pts) < 3:
+        raise ValueError("A closed profile needs at least 3 corners.")
+    if _signed_area(pts) < 0:
+        pts, rad = pts[::-1], rad[::-1]
+    n = len(pts)
+    for i in range(n):
+        if math.dist(pts[i], pts[(i + 1) % n]) < 1e-6:
+            raise ValueError(f"Two consecutive corners are the same: {pts[i]}")
+    trim = [0.0] * n            # distance from corner i to its tangent points
+    info = []                   # per corner: (u, v, cross, turn)
+    for i in range(n):
+        p0, p, p1 = pts[i - 1], pts[i], pts[(i + 1) % n]
+        u = ((p[0] - p0[0]) / math.dist(p0, p), (p[1] - p0[1]) / math.dist(p0, p))
+        v = ((p1[0] - p[0]) / math.dist(p, p1), (p1[1] - p[1]) / math.dist(p, p1))
+        cross = u[0] * v[1] - u[1] * v[0]
+        turn = math.acos(max(-1.0, min(1.0, u[0] * v[0] + u[1] * v[1])))
+        info.append((u, v, cross, turn))
+        if rad[i] > 0 and abs(cross) > 1e-9:
+            trim[i] = rad[i] * math.tan(turn / 2)
+    for i in range(n):
+        j = (i + 1) % n
+        edge = math.dist(pts[i], pts[j])
+        if trim[i] + trim[j] > edge + 1e-6:
+            raise ValueError(f"The radii at {list(pts[i])} and {list(pts[j])} don't fit the {edge:.3f} edge "
+                             "between them: make them smaller.")
+    segs: list[Seg] = []
+    area = _signed_area(pts)
+    starts, ends = [], []
+    for i in range(n):
+        u, v, cross, turn = info[i]
+        p = pts[i]
+        t1 = (p[0] - u[0] * trim[i], p[1] - u[1] * trim[i])
+        t2 = (p[0] + v[0] * trim[i], p[1] + v[1] * trim[i])
+        starts.append(t2)
+        ends.append(t1)
+    for i in range(n):
+        u, v, cross, turn = info[i]
+        if trim[i] > 0:
+            r = rad[i]
+            nrm = (-u[1], u[0]) if cross > 0 else (u[1], -u[0])
+            c = (ends[i][0] + nrm[0] * r, ends[i][1] + nrm[1] * r)
+            if cross > 0:      # convex (left turn on a CCW outline): CCW arc t1 -> t2
+                segs.append(("arc", c, ends[i], starts[i]))
+                area -= r * r * (math.tan(turn / 2) - turn / 2)
+            else:              # concave: the arc runs clockwise t1 -> t2 = CCW t2 -> t1
+                segs.append(("arc_rev", c, starts[i], ends[i]))
+                area += r * r * (math.tan(turn / 2) - turn / 2)
+        j = (i + 1) % n
+        if math.dist(starts[i], ends[j]) > 1e-9:
+            segs.append(("line", starts[i], ends[j]))
+    return segs, area
+
+
+def draw(doc: Any, plane: str, corners_mm: list[tuple[float, float, float]], offset_mm: float = 0.0) -> dict:
+    """Draw the fillet_closed outline on `plane` and register it (profile_id for extrude / revolve / loft)."""
+    from . import part as P
+    segs, area = fillet_closed(corners_mm)
+    rp, plane_desc = P.resolve_plane(doc, plane, offset_mm)
+    prof = doc.ProfileSets.Add().Profiles.Add(rp)
+    k = 1 / 1000
+    objs = []   # (object, start key, end key) along the outline
+    try:
+        for s in segs:
+            if s[0] == "line":
+                obj = prof.Lines2d.AddBy2Points(s[1][0] * k, s[1][1] * k, s[2][0] * k, s[2][1] * k)
+                objs.append((obj, P.igLineStart, P.igLineEnd))
+            else:
+                _, c, a, b = s
+                obj = prof.Arcs2d.AddByCenterStartEnd(c[0] * k, c[1] * k, a[0] * k, a[1] * k, b[0] * k, b[1] * k)
+                objs.append((obj, P.igArcStart, P.igArcEnd) if s[0] == "arc" else (obj, P.igArcEnd, P.igArcStart))
+        rel = prof.Relations2d
+        for i, (obj, _, end) in enumerate(objs):
+            nobj, nstart, _ = objs[(i + 1) % len(objs)]
+            rel.AddKeypoint(obj, end, nobj, nstart)
+    except Exception:
+        safe(lambda: prof.Delete())
+        raise
+    info = P._register(doc, prof, plane_desc, len(objs))
+    P._PROFILE_AREA[info["profile_id"]] = abs(area)
+    info.update(lines=sum(1 for s in segs if s[0] == "line"), arcs=sum(1 for s in segs if s[0] != "line"),
+                expected_area_mm2=round(area, 3), exact=True)
+    return info
