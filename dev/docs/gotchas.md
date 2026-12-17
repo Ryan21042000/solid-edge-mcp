@@ -1219,3 +1219,14 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `Model.ScaleBodyFeatures.Add(1, [Body], sx, sy, sz)` -> 0x80020005 Type mismatch (the optional IDispatch
   RefKeyPoint goes out as VT_EMPTY / Missing). Pass `None`: works, scales about the MODEL ORIGIN; scale_body then
   moves the body so the caller's fixed point stays put. Construction bodies: toggle to design first.
+
+## G75. Dimension look: arrows, text position, extension lines ([PANEL], 2026-12-17, ONLINE, unsaved drafts; server check NOT YET LIVE)
+- Found by a panel chat on Draft1 / Draft2 (its own COM scripts, user-checked in the capture), now options on
+  add_dimension / edit_dimension / add_drawing_dimensions (`se/draft_dims.py` `_look`):
+  - `Dimension.TerminatorPosition` False = arrows inside, True = outside.
+  - `Dimension.BreakPosition` 2 = text centered (with `BreakDistance = 0.5`), 3 = past the top / right end,
+    1 = past the other end (`BreakDistance` in METERS, 0.006 used).
+  - `Dimension.Style.ProjectionOffsetGapAlignment = True`: both extension lines stop the same gap from the model.
+  - `Dimension.Style.ProjectionOffsetGap`: that gap in text heights (default 0.5; 9.5 = ~23 mm at 1:13).
+  - `d.Style` changes only that dimension (as the round-off, G57).
+- Vertical dimensions from AddDistanceBetweenObjects come with the text at the END: pass text_position.

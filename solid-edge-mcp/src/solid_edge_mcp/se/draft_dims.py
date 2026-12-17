@@ -148,6 +148,48 @@ def _format(d: Any, text_scale: float | None, round_off: tuple[str, int] | None)
             st.PrimaryDecimalRoundOff = code
 
 
+TEXT_POSITIONS = {"start": 1, "center": 2, "end": 3}   # Dimension.BreakPosition (3 = past the top / right end)
+ARROWS = ("inside", "outside")                          # Dimension.TerminatorPosition False / True
+_END_TEXT_DISTANCE_M = 0.006                            # BreakDistance (m) for text past an end
+_CENTER_BREAK = 0.5                                     # BreakDistance used with the centered text
+
+
+def check_look(arrows: str | None = None, text_position: str | None = None,
+               extension_gap: float | None = None) -> None:
+    if arrows is not None and arrows not in ARROWS:
+        raise ValueError(f"arrows {arrows!r}: use 'inside' or 'outside'.")
+    if text_position is not None and text_position not in TEXT_POSITIONS:
+        raise ValueError(f"text_position {text_position!r}: use {' / '.join(TEXT_POSITIONS)}.")
+    if extension_gap is not None and not 0 <= float(extension_gap) <= 50:
+        raise ValueError(f"extension_gap {extension_gap}: give 0 ... 50 text heights (Solid Edge default 0.5).")
+
+
+def _look(d: Any, arrows: str | None = None, text_position: str | None = None, extension_align: bool | None = None,
+          extension_gap: float | None = None) -> None:
+    """Per-dimension look (G75): arrows inside / outside, text centered or past an end, extension lines aligned
+    and their gap from the model (in text heights). Set on d / d.Style = this dimension only (as round-off, G57)."""
+    if arrows is not None:
+        d.TerminatorPosition = arrows == "outside"
+    if text_position is not None:
+        d.BreakPosition = TEXT_POSITIONS[text_position]
+        d.BreakDistance = _CENTER_BREAK if text_position == "center" else _END_TEXT_DISTANCE_M
+    if extension_align is not None or extension_gap is not None:
+        st = d.Style
+        if extension_align is not None:
+            st.ProjectionOffsetGapAlignment = bool(extension_align)
+        if extension_gap is not None:
+            st.ProjectionOffsetGap = float(extension_gap)
+
+
+def look_of(d: Any) -> dict:
+    pos = safe(lambda: int(d.BreakPosition))
+    term = safe(lambda: bool(d.TerminatorPosition))
+    return {"arrows": None if term is None else ("outside" if term else "inside"),
+            "text_position": next((k for k, v in TEXT_POSITIONS.items() if v == pos), pos),
+            "extension_align": safe(lambda: bool(d.Style.ProjectionOffsetGapAlignment)),
+            "extension_gap": safe(lambda: round(float(d.Style.ProjectionOffsetGap), 3))}
+
+
 def _text(d: Any) -> str | None:
     dd = safe(lambda: d.GetDisplayData())
     if dd is None:
@@ -159,9 +201,12 @@ def _text(d: Any) -> str | None:
 
 
 def add_overall(app: Any, doc: Any, sheet: Any, style: str | None = None, text_scale: float | None = None,
-                round_off: str | None = None, offset_mm: float = 10.0) -> dict:
+                round_off: str | None = None, offset_mm: float = 10.0, look: dict | None = None) -> dict:
     """Width + height on the front view, depth on the right view (else the top view); writes only to `doc`.
-    A dimension whose value is already on the sheet is skipped (no duplicates when called twice)."""
+    A dimension whose value is already on the sheet is skipped (no duplicates when called twice). `look` =
+    arrows / text_position / extension_align / extension_gap for every dimension made (_look)."""
+    look = {k: v for k, v in (look or {}).items() if v is not None}
+    check_look(look.get("arrows"), look.get("text_position"), look.get("extension_gap"))
     ro = round_off_code(round_off) if round_off else None
     views = {_orientation(v): v for v in items(sheet.DrawingViews)}
     front = views.get("FrontView")
@@ -203,9 +248,13 @@ def add_overall(app: Any, doc: Any, sheet: Any, style: str | None = None, text_s
             d = _dimension(sheet, a, b, float(views[vname].ScaleFactor))
             _format(d, text_scale, ro)
             placed = _place(d, vertical, target)
+            if look:
+                _look(d, **look)
             out[name] = {"value_mm": round(d.Value * 1000, 2), "value_in": round(d.Value / 0.0254, 4),
                          "text": _text(d), "view": vname,
                          "style": safe(lambda: d.Style.Name), "text_scale": safe(lambda: d.TextScale),
                          "placed_outside_view": placed}
+            if look:
+                out[name]["look"] = look_of(d)
     missing = [n for n in ("width", "height", "depth") if n not in out and n not in skipped]
     return {"sheet": str(sheet.Name), "dimensions": out, "skipped": skipped, "missing": missing}

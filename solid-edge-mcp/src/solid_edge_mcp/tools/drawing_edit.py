@@ -67,7 +67,9 @@ async def edit_drawing_view(draft: str, view: str, scale: str | float | None = N
 async def add_dimension(draft: str, view: str, kind: str, edges: list[dict], vertical: bool | None = None,
                         style: str | None = None, text_scale: float | None = None, round_off: str | None = None,
                         prefix: str | None = None, suffix: str | None = None, override: str | None = None,
-                        offset: float | None = None, units: str = "mm", sheet: str | None = None) -> dict:
+                        offset: float | None = None, units: str = "mm", sheet: str | None = None,
+                        arrows: str | None = None, text_position: str | None = None,
+                        extension_align: bool | None = None, extension_gap: float | None = None) -> dict:
     """Add ONE dimension to edges of a drawing view. kind = "distance" (2 edges: the gap between them; vertical
     = true / false forces a vertical / horizontal dimension, default from the edges), "length" (1 straight edge),
     "angle" (2 edges; reports the inner angle too), "radius" / "diameter" (1 arc or circle). Each of `edges`:
@@ -75,18 +77,24 @@ async def add_dimension(draft: str, view: str, kind: str, edges: list[dict], ver
     of the view) or {"at": [x, y]} (the edge nearest that model position, from the left / bottom of the bodies
     shown). style = a dimension style of the draft (the draft's active style is put back),
     text_scale, round_off ("1/64", "0.01" ...) on this dimension only, prefix / suffix / override text. offset
-    (units) puts the dimension line that far outside the view: > 0 right / above, < 0 left / below. Returns its
+    (units) puts the dimension line that far outside the view: > 0 right / above, < 0 left / below. Look, on this
+    dimension only: arrows = "inside" | "outside" (of the extension lines), text_position = "center" | "start" | "end" (the
+    value centered on the line, or past its left / bottom or right / top end), extension_align = true (both
+    extension lines stop the same gap from the model), extension_gap = that gap in text heights (Solid Edge
+    default 0.5; raise it so the lines stop short of the outline when the picked points sit deep inside the view). Returns its
     id ("dimension:<n>") + fingerprint for edit_dimension / move / delete, the value in `units` and the edges used.
     Dimensions on model views are driven. Nothing is left behind if a step fails. Same permissions as
     add_drawing_views; the draft is never saved."""
     from ..se import draft_dimension as dd
     args = {"document": draft, "view": view, "kind": kind, "edges": edges, "vertical": vertical, "style": style,
             "text_scale": text_scale, "round_off": round_off, "prefix": prefix, "suffix": suffix,
-            "override": override, "offset": offset, "units": units, "sheet": sheet}
+            "override": override, "offset": offset, "units": units, "sheet": sheet, "arrows": arrows,
+            "text_position": text_position, "extension_align": extension_align, "extension_gap": extension_gap}
 
     def job(app: Any) -> dict:
         return dd.add_dimension(app, _draft_doc(app, draft, "add_dimension"), view, kind, edges, vertical, style,
-                                text_scale, round_off, prefix, suffix, override, offset, units, sheet)
+                                text_scale, round_off, prefix, suffix, override, offset, units, sheet,
+                                arrows, text_position, extension_align, extension_gap)
     return await _write(job, "add_dimension", args)
 
 
@@ -94,21 +102,29 @@ async def add_dimension(draft: str, view: str, kind: str, edges: list[dict], ver
 async def edit_dimension(draft: str, item: str, sheet: str | None = None, prefix: str | None = None,
                          suffix: str | None = None, override: str | None = None, text_scale: float | None = None,
                          round_off: str | None = None, offset: float | None = None, units: str = "mm",
-                         fingerprint: str | None = None, style: str | None = None) -> dict:
+                         fingerprint: str | None = None, style: str | None = None, arrows: str | None = None,
+                         text_position: str | None = None, extension_align: bool | None = None,
+                         extension_gap: float | None = None) -> dict:
     """Change ONE existing dimension: item = its id from get_draft_info(include=["dimensions"]) or add_dimension
     ("dimension:<n>"; pass its fingerprint to be sure it is still the same one); sheet = its sheet (default
     active). prefix / suffix / override text ("" clears), text_scale, round_off ("1/64", "0.01" ...), offset =
-    move its line that far (units) outside the nearest view, on the side it is on. A different style can't be set
+    move its line that far (units) outside the nearest view, on the side it is on. Look: arrows = "inside" | "outside" (of the extension lines), text_position = "center" | "start" | "end" (the
+    value centered on the line, or past its left / bottom or right / top end), extension_align = true (both
+    extension lines stop the same gap from the model), extension_gap = that gap in text heights (Solid Edge
+    default 0.5; raise it so the lines stop short of the outline when the picked points sit deep inside the view).
+    A different style can't be set
     on an existing dimension (Solid Edge limit): delete it and add it again with style. Same permissions as
     add_drawing_views; the draft is never saved."""
     from ..se import draft_dimension as dd
     args = {"document": draft, "item": item, "sheet": sheet, "prefix": prefix, "suffix": suffix,
             "override": override, "text_scale": text_scale, "round_off": round_off, "offset": offset,
-            "units": units, "fingerprint": fingerprint, "style": style}
+            "units": units, "fingerprint": fingerprint, "style": style, "arrows": arrows,
+            "text_position": text_position, "extension_align": extension_align, "extension_gap": extension_gap}
 
     def job(app: Any) -> dict:
         return dd.edit_dimension(app, _draft_doc(app, draft, "edit_dimension"), item, sheet, prefix, suffix,
-                                 override, text_scale, round_off, offset, units, style, fingerprint)
+                                 override, text_scale, round_off, offset, units, style, fingerprint,
+                                 arrows, text_position, extension_align, extension_gap)
     return await _write(job, "edit_dimension", args)
 
 

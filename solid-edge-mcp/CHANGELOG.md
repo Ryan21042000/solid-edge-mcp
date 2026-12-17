@@ -2,6 +2,13 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
+## Unreleased
+- `add_dimension`, `edit_dimension`, `add_drawing_dimensions`: dimension look per dimension - `arrows`
+  ("inside" / "outside"), `text_position` ("center" / "start" / "end"), `extension_align` (both extension lines
+  stop the same gap from the model) and `extension_gap` (text heights). Results report the `look`.
+- Chat panel: runs only the skills' own scripts (one command, no inline code, chains or redirects; answered
+  without a card) and never writes code files (.py, .ps1, .bat, .cmd, .vbs, .js, .cs ...). Coding is the
+  developers' job: a missing tool is reported with `report_issue`.
 ## 1.0.1 - 2026-12-15
 - `capture_drawing` captures another sheet of a saved drawing that already has unsaved changes (sheet switched
   and put back). It used to refuse: a panel drawing check could only picture the active sheet. Clean saved
@@ -105,7 +112,7 @@ Unit 268 pass.
 
 ## Installer v0.18.0 - 2026-12-11
 First release of server 0.18.0 (below). Also in the installer:
-- Chat panel 0.12.0: Account menu > Workspace (shows the folder, **Change folder…**, Open in Explorer). Changing
+- Chat panel 0.12.0: Account menu > Workspace (shows the folder, **Change folderâ€¦**, Open in Explorer). Changing
   it saves `panel_workspace.txt`, copies the solid-edge entry into the new folder's `.mcp.json` when missing and
   starts a new chat; the Chats list shows the current workspace's chats. FIX: reopening a chat started since panel
   0.11.0 showed "(earlier messages not found)" - its transcript is now read from the panel's own config folder.

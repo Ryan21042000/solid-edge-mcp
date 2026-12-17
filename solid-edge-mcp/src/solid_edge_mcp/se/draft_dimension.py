@@ -35,7 +35,8 @@ def check_edit_args(style: str | None = None, **changes: Any) -> None:
         raise ValueError("A dimension's style can't be changed through the API (G59): delete and add again with "
                          "style=<name>.")
     if all(v is None for v in changes.values()):
-        raise ValueError("nothing to change: give prefix, suffix, override, text_scale, round_off or offset.")
+        raise ValueError("nothing to change: give prefix, suffix, override, text_scale, round_off, offset, arrows, "
+                         "text_position, extension_align or extension_gap.")
 
 
 def inner_angle_deg(deg: float) -> float:
@@ -125,7 +126,8 @@ def _dim_result(sheet: Any, d: Any, f: float, units: str, kind: str) -> dict:
     key = next((k for k, o in keyed if safe(lambda: str(o.Name)) == me), None) or I.item_key(d, len(keyed))
     box = I._box(d)
     out = {"id": I.make_id("dimension", key), "fingerprint": I.fingerprint("dimension", box), "kind": kind,
-           "text": DD._text(d), "style": safe(lambda: d.Style.Name), "text_scale": safe(lambda: d.TextScale)}
+           "text": DD._text(d), "style": safe(lambda: d.Style.Name), "text_scale": safe(lambda: d.TextScale),
+           "look": DD.look_of(d)}
     value = float(d.Value)
     if kind == "angle":
         out["value_deg"] = round(math.degrees(value), 3)
@@ -148,9 +150,12 @@ def _texts(d: Any, prefix: str | None, suffix: str | None, override: str | None)
 def add_dimension(app: Any, doc: Any, view: str, kind: str, edges: list[dict], vertical: bool | None = None,
                   style: str | None = None, text_scale: float | None = None, round_off: str | None = None,
                   prefix: str | None = None, suffix: str | None = None, override: str | None = None,
-                  offset: float | None = None, units: str = "mm", sheet: str | None = None) -> dict:
+                  offset: float | None = None, units: str = "mm", sheet: str | None = None,
+                  arrows: str | None = None, text_position: str | None = None, extension_align: bool | None = None,
+                  extension_gap: float | None = None) -> dict:
     """One dimension on `view`'s edges; deleted again if a later step fails (R4)."""
     check_dim_args(kind, edges)
+    DD.check_look(arrows, text_position, extension_gap)
     f = unit_factor(units)
     ro = DD.round_off_code(round_off) if round_off else None
     sh, v = find_view(doc, view, sheet)
@@ -198,6 +203,7 @@ def add_dimension(app: Any, doc: Any, view: str, kind: str, edges: list[dict], v
         _texts(d, prefix, suffix, override)
         if offset is not None and line_vertical is not None:
             placed = DD._place(d, line_vertical, _target(_box(v), line_vertical, to_mm(offset, units)))
+        DD._look(d, arrows, text_position, extension_align, extension_gap)
         out = _dim_result(sh, d, f, units, kind)
     out.update(view=str(v.Name), sheet=str(sh.Name), edges_used=[report(i) for i in infos])
     if offset is not None:
@@ -222,11 +228,16 @@ def _nearest_view(sheet: Any, box: tuple) -> Any:
 def edit_dimension(app: Any, doc: Any, item: str, sheet: str | None = None, prefix: str | None = None,
                    suffix: str | None = None, override: str | None = None, text_scale: float | None = None,
                    round_off: str | None = None, offset: float | None = None, units: str = "mm",
-                   style: str | None = None, fingerprint: str | None = None) -> dict:
-    """Change one dimension's texts / text scale / round-off, or move its line `offset` outside the nearest view."""
+                   style: str | None = None, fingerprint: str | None = None, arrows: str | None = None,
+                   text_position: str | None = None, extension_align: bool | None = None,
+                   extension_gap: float | None = None) -> dict:
+    """Change one dimension's texts / text scale / round-off / look, or move its line `offset` outside the
+    nearest view."""
     from .draft import _sheet
     check_edit_args(style, prefix=prefix, suffix=suffix, override=override, text_scale=text_scale,
-                    round_off=round_off, offset=offset)
+                    round_off=round_off, offset=offset, arrows=arrows, text_position=text_position,
+                    extension_align=extension_align, extension_gap=extension_gap)
+    DD.check_look(arrows, text_position, extension_gap)
     kind, _ = I.parse_id(item)
     if kind != "dimension":
         raise ValueError(f"'{item}' is not a dimension; edit_dimension takes 'dimension:<n>' ids.")
@@ -251,6 +262,7 @@ def edit_dimension(app: Any, doc: Any, item: str, sheet: str | None = None, pref
             b = _box(v)
             side = 1 if pos >= ((b[0] + b[2]) / 2 if line_vertical else (b[1] + b[3]) / 2) else -1
             placed = DD._place(d, line_vertical, _target(b, line_vertical, side * abs(to_mm(offset, units))))
+        DD._look(d, arrows, text_position, extension_align, extension_gap)
         out = _dim_result(sh, d, f, units, "angle" if "value_deg" in I._dimension(d, f) else "dimension")
     out.update(sheet=str(sh.Name), prefix=safe(lambda: d.PrefixString) or None,
                suffix=safe(lambda: d.SuffixString) or None, override=safe(lambda: d.OverrideString) or None)

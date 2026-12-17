@@ -21,6 +21,38 @@ def test_round_off_rejects_nonsense():
             D.round_off_code(bad)
 
 
+class _Style:
+    ProjectionOffsetGapAlignment = False
+    ProjectionOffsetGap = 0.5
+
+
+class _Dim:
+    def __init__(self):
+        self.TerminatorPosition = True
+        self.BreakPosition = 3
+        self.BreakDistance = 0.006
+        self.Style = _Style()
+
+
+def test_check_look_rejects_bad_values():
+    D.check_look("inside", "center", 9.5)
+    for kw in ({"arrows": "in"}, {"text_position": "middle"}, {"extension_gap": -1}, {"extension_gap": 80}):
+        with pytest.raises(ValueError):
+            D.check_look(**kw)
+
+
+def test_look_sets_only_what_is_given_and_reads_back():
+    d = _Dim()
+    D._look(d, arrows="inside", text_position="center")
+    assert (d.TerminatorPosition, d.BreakPosition, d.BreakDistance) == (False, 2, 0.5)
+    assert d.Style.ProjectionOffsetGap == 0.5                  # untouched
+    D._look(d, extension_align=True, extension_gap=9.5)
+    assert d.Style.ProjectionOffsetGapAlignment is True and d.Style.ProjectionOffsetGap == 9.5
+    D._look(d, text_position="start", arrows="outside")
+    assert D.look_of(d) == {"arrows": "outside", "text_position": "start", "extension_align": True,
+                            "extension_gap": 9.5}
+
+
 def test_outer_edges_pick_extreme_and_longest():
     segs = [("L", 0, 0, 0, 100), ("Lshort", 0, 40, 0, 60), ("R", 50, 0, 50, 100), ("inner", 10, 5, 10, 95),
             ("B", 0, 0, 50, 0), ("T", 0, 100, 50, 100), ("diag", 0, 0, 50, 100)]
