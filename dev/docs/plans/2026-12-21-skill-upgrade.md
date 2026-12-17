@@ -63,7 +63,7 @@ User 2026-12-16: if the recipe format clearly wins, make it usable by others. Op
   `claude plugin install`; the installer could offer it too.
 - Keep the server generic as today: the format and the helper live in skills / the plugin, never in the server.
 - Sharing today (checked 2026-12-17): the 1.0.3 exe runs on a PC without Python, but the skills are copied by
-  hand (`skills\CLAUDE.md` + `skills\.claude` into the workspace), `.reference docs` is not in the repo, and the
+  hand (`skills\CLAUDE.md`, `skills\.claude` and `skills\.reference docs` into the workspace), and the
   exe is unsigned (SmartScreen "More info > Run anyway"). Shipping the skills in the installer = the planned
   pre-built skills.
 - Decide scope with the user after step 5's numbers (what counts as a "win": e.g. clearly fewer steps and lower

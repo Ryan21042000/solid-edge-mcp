@@ -62,7 +62,7 @@ text>)` - plus added / deleted notes by number; say when the numbering shifts.
   `-8 / -10 / -12`, 6' standard).
 - When the user accepts the new note, add it to `references/power-strips.md` under its brand.
 - **LED lights** = Metro unless the spec names another: build the note from the Metro pricing workbook in
-  `<workspace>\.reference docs` (not shared with the skills: if it is missing, ask the user for the workbook) (LED code `TYPE-VDC-CCT-CRI-LEDS/M-W/M-LENGTH"`, fixture
+  `<workspace>\.reference docs` (in the repo with the skills since 2026-12-17; copy it along) (LED code `TYPE-VDC-CCT-CRI-LEDS/M-W/M-LENGTH"`, fixture
   `M-LINEAR-...-<length>`, driver, switch / sensor). Never copy its prices (confidential) (user 2026-12-14).
 - **LED format:** ONE note `LED LIGHTING:` with lettered lines `A. LIGHT:` / `B. CLIPS:` (or FIXTURE) /
   `C. DRIVER:` / `D. EXTENSION CABLE:` / `E. IR SENSORS:` (or SWITCH) - each `<BRAND> <MODEL>, <data>.` +
