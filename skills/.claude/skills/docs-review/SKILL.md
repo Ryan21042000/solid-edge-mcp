@@ -41,6 +41,8 @@ Then one line: "Skill updated: docs-review - <rule>". File = this skill's Base d
 - Emails: body AND attachments. Text hidden under a comment icon: say it is unreadable, never guess.
 - Before calling anything "missing": check every page and every attached document.
 - Title block gives project, model, RegID, customer #, overall size, revision, NOTES.
+- Section details: follow each leader / dimension to its exact layer before naming what a redline touches
+  (mirror vs back panel); never assume a redline goes into the thicker hatched part (user 2026-12-16).
 
 ## 3. SPEC mode (new product / spinoff)
 

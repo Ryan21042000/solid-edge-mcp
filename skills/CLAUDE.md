@@ -42,7 +42,7 @@ A modeling session reads only its skill + the drawing.
   edges), then `add_drawing_dimensions` with the company DIMENSION STANDARD (user rule 12/8/26): style
   `KH_Design`, text_scale 1.5, round_off "1/64" (Smart Dimension: driving - Solid Edge keeps dimensions on model
   views driven, nothing to set), THEN the standard layout from the drawings skill ("Standard view dimensions":
-  height on the LEFT to the base bottom not the glides, round top = Ø on the top view). Any other drawing work (views, sections, details, dimensions, notes, sheets,
+  height on the LEFT, levelers INCLUDED when the unit has them (user 12/17/26), round top = Ø on the top view). Any other drawing work (views, sections, details, dimensions, notes, sheets,
   tables, title block) = the `drawings` skill.
 - **Origin + symmetry, EVERY design (user rule 12/6/26):** the FIRST body is centered on the origin (X = 0 across
   its width, Y = 0 / Z = 0 on default planes), so the piece is symmetric about the default planes and later

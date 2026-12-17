@@ -47,7 +47,10 @@ wall hanging, tables) or when building hidden construction / decorative fronts.
 - BUILT-UP PARTS SHOW NO SEAM LINES (user rule 2026-11-30): the customer doesn't want to see the joint between
   build-up panels (e.g. a 3/4 top + 3/4 edge band = 1-1/2 look). Model them as ONE piece at the full thickness,
   hollowed inside (thin_wall with the hidden face open, or an underside pocket), OR with MITERED edges where the
-  members must stay separate. Never stacked boxes with visible seams. Hidden structure inside the hollow (cleats,
+  members must stay separate. Never stacked boxes with visible seams.
+  Free-form (spline) outline: thin_wall refuses open faces and offset_faces refuses spline faces - extrude the
+  outline from Z = -wall up to the full top, thin_wall closed shell, then extrude-cut a big rectangle on the top
+  plane "reverse" by the wall: open bottom, even walls. Split a multi-piece top AFTER hollowing (2026-12-17). Hidden structure inside the hollow (cleats,
   subtops) stays separate bodies. Ask only when it's unclear which way the shop builds it.
 - Built-up STONE TOP (e.g. 2" edge from a 3/4 slab): one body = full block minus an underside POCKET leaving the
   3/4 aprons on all four sides; SUBTOP (plywood layers, e.g. 2 x 5/8) fills the pocket with a 1/4 gap to the

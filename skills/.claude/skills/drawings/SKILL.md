@@ -57,6 +57,25 @@ Every size (components chart MODEL SIZE, title block OVERALL DIMENSIONS, stone s
 width X depth X height, upper-case X, fractions with a space - `24 X 18 X 26`, `20 1/2 X 18 X 3/4`. No inch
 marks ("), no W / D / H / THK letters. (Dimensions in NOTES text follow the shop-drawing skill.)
 
+## Standard view dimensions = EVERY new drawing (user 2026-12-13, repeated 2026-12-16)
+add_drawing_dimensions alone is NOT the standard (it puts the height on the RIGHT).
+After it, ALWAYS fix to this layout (style KH_Design, text_scale 1.5, round_off 1/64), details in
+references/dimensions.md "Overall sizes":
+- FRONT: width ABOVE, height on the LEFT (never right). RIGHT: depth ABOVE. Vertical dims always left.
+- OVERALL height to the FLOOR: a unit on LEVELERS / glides = WITH the levelers (pick the leveler body's bottom
+  edge, e.g. "Wood Block"); no levelers = the base / leg bottom. Top edge = the top body's top. The title block
+  UnitSize uses the same height (user 2026-12-17, replaces the 12/16 "never the glides" rule).
+- ROUND / circular top: a DIAMETER dimension (prefix symbol, leader) on the circle in the TOP view; no width /
+  depth on the top view. Rectangular top: top view width above + depth left.
+- PART dimensions on the OTHER sides: OVERALL dims above / left, part dims right / below. FRONT: top thickness
+  (e.g. 2) and base / leg height (28) stacked on the RIGHT, base width BELOW, openings / gaps (5 7/8) where they
+  are. RIGHT view: base depth BELOW.
+- Check the picture: values centered, arrows inside ("Dimension look").
+- Dimensions must stay INSIDE the border: call add_drawing_views with `area_mm` inset ~20 mm from the border on
+  the dimensioned sides (KH_Draft B-size: [30, 30, 340, 212]); the default area puts the left / bottom dims on
+  the border (user 2026-12-17). Never delete EVERY view of a draft to redo them: the model link goes with the
+  last view and add_drawing_views is refused (then new_drawing makes a new draft) (learned 2026-12-17).
+
 ## Leave the NOTES box alone (user 2026-12-11)
 Never write into a sheet's NOTES text box (main sheet or stone page): the user pastes the notes (the shop-drawing
 skill writes them in the chat). Writing a text box also wipes its numbering / formatting.

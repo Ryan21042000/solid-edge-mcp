@@ -18,8 +18,9 @@
   (`kind="distance"`, edges = [{"body": <top body>, "side": "top"}, {"body": <base / leg body>, "side":
   "bottom"}], `vertical=true`, `offset` < 0 = left); add the top view's width (offset > 0) and depth (vertical,
   offset < 0) the same way. Then fix arrows / centered text ("Dimension look").
-- Height = top of the top to the bottom of the base / legs (the floor line), NOT the glides / levelers: a
-  30 11/64 to the glide bottom is wrong, 30 is right (user 2026-12-16).
+- Overall height = top of the top to the FLOOR: WITH the levelers / glides when the unit has them (edge =
+  the leveler body's bottom), else the base / leg bottom (user 2026-12-17, replaces the 12/16 rule). Base / leg
+  part dims stay to the base bottom.
 - ROUND top: `add_dimension(kind="diameter", edges=[{"at": <a point on the circle>}])` in the TOP view (shows
   "Ø 48" on a leader); the top view gets no width / depth then (user 2026-12-16).
 

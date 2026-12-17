@@ -12,7 +12,13 @@
 ## Standard views
 - `add_drawing_views(draft, views=["top", "front", "right", "dimetric"])`: third-angle layout (front bottom-left,
   top above, right to its right, shaded dimetric top-right), scaled to fit the free area beside the title block and
-  clear of tables. The scale comes out odd ("1:7.4") on purpose; `scale="1:8"` forces one.
+  clear of tables. Every view scale = 1:WHOLE NUMBER (1:1, 1:2, 1:3, ... 1:11, 1:12; any whole number is fine),
+  never a decimal like "1:7.4": if the auto scale has decimals, round it UP to the next whole number and pass it
+  (`scale="1:8"` on add_drawing_views, or edit_drawing_view on the front view; folded views follow). Pictorials
+  too (user 2026-12-13). A whole-number scale that is not in Solid Edge's scale list (e.g. 1:18) shows in the
+  view's scale box as a decimal ("0.055556:1"); the user wants the box to READ "1:18" (user 2026-12-14). After
+  add_drawing_views, set `edit_drawing_view(scale="1:N")` on the front view and ask the user to check the box;
+  the dimetric's scale can't be set by the tool (refused as "takes its scale from its parent").
 - `area_mm=[x0, y0, x1, y1]` limits where they go (sheet mm). `hidden_edges=true` shows dashed edges (default off).
 - Refused when views are already in the way: it reports their boxes. Use another sheet or move / delete those.
 
@@ -37,6 +43,11 @@
 ## Component sheets and bodies per view
 - `add_component_views(draft, bodies=[...], views=["top", "front"], sheet_name=...)`: a new sheet showing only
   those bodies, scaled to them. Then `add_section_view` on one of its views if needed.
+- STONE PAGE (template has a STONE sheet): `add_drawing_views(sheet="STONE", views=["top", "front", "right"],
+  area_mm=[30, 30, 340, 250])`, then `set_view_bodies(only=[<stone body>])` per view; dims: top width / depth +
+  corner R, front thickness; title callouts ENTER SIZE / ENTER DESCRIPTION via edit_callout_text.
+  add_component_views makes a NEW sheet with the Main Sheet background and fills to the border - not for the
+  stone page (learned 2026-12-17).
 - `set_view_bodies(draft, view, only=[...])` or `show=[...]` / `hide=[...]`: changes that one view only; the part
   and other views are untouched.
 

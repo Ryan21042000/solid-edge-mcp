@@ -29,6 +29,19 @@ Open this when the user attaches a drawing / PDF.
   back recess where the detail shows the panel thinner than the frame (e.g. 1/4 panel); beads not modeled.
 - Undimensioned gaps: when the door / opening chain leaves a remainder (e.g. 90 - (3/4 + 20-3/32 + 48 + 20-3/32 +
   3/4) = 5/16 -> 5/32 per side), that remainder IS the reveal; keep the dimensioned sizes and say so.
+- Unequal end overhangs in one plan chain (e.g. 7-1/4 + 42 + 10-1/4) while the other views show the base centered:
+  keep the base span, center it (no asymmetric base) (user 2026-12-17).
+- An R dimension at a base / pedestal corner in an ELEVATION = a rounded corner CUT to that shape through the
+  member, not an edge round (user 2026-12-17).
+- Round shapes = TRUE arcs / circles (sketch_shape ellipse, sketch_rectangle corner_radius), never a polygon of
+  many short lines (facets = risky geometry); many points only when no true-arc way exists. Corner-arc cut
+  = the user's shape: ONE sketch on the end face plane, 2 straight lines along the corner edges + 1 true arc
+  R tangent to the member faces, extrude cut. The server has no line + arc sketch yet (reported): use a
+  square tool body at the corner, cut it with the R circle (sketch_shape), `subtract` the tool from the
+  member; mirror for the pair (user 2026-12-17).
+- C / U-shaped bases (plan view): concentric corner rounds, outer R = inner R + wall. Build box -> pocket cut ->
+  INNER round -> OUTER round (outer first breaks into the pocket and the inner round fails). Outer R near 2/3 of
+  the arm length matches the spec look (9" arm: R6 / R4-1/2) (user 2026-12-17).
 - Doors that are flush with the exposed end sides but LAP OVER an interior divider (open centre section): the
   door's inner edge is flush with the opening face of the divider; the divider front stops at the door back.
 

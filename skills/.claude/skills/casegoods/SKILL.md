@@ -210,6 +210,8 @@ for hardware. Corrections: edit_body.
     small relief void under the headboard cleat tip; the bevels still mate on the 45 deg line. Wall cleat in 3
     pieces (3 x 19" for 76"); cleat spacer in 3 pieces with 4" gaps.
 - Hollow wood frame wall 3/4" (1" or 1/2" per project); metal tube walls 1/16, 1/8, 3/16, 1/4, 1/2".
+- No long metal subtop: a subtop spanning between bases / legs is WOOD (3/4" default), even when the spec asks
+  for "metal structural support as subtop" (user 2026-12-17).
 - Dining tables mostly 30" H (34" stone-top / communal); nightstands ~24" W x 20" D x 27" H (ADA 23" H).
 
 ## References (open only when the situation says so)
@@ -227,3 +229,4 @@ for hardware. Corrections: edit_body.
 New company standards learned while modeling, waiting to be copied into `.knowledge\KH_DE_knowledge.md` by a
 shop-drawing session (one dated line each; the copying session removes them). Empty = nothing waiting.
 - Hinge opening takes up space: inset door = 47 mm, full overlay = 29 mm, half overlay = 32 mm (2026-12-16).
+- No long metal subtop between bases: use a wood subtop (2026-12-17).

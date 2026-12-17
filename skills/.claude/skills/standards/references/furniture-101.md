@@ -67,6 +67,8 @@ modeling rule (casegoods SKILL.md "Company standards") differs, the casegoods ru
   against fingerprints.
 - Stone tops: typically 3/4 in. (2 cm); at least 1/8 in. overhang; over 1-3/16 in. thick only as a laminated
   (mitered) edge with a visible seam.
+- Faucet hole in a vanity top (no spec given): 1-3/8 in. dia, center 2-3/4 in. behind the back edge of the sink
+  cutout, centered on the cutout width (user 2026-12-13).
 - Surface cost order (high to low): marble, quartz / granite, metal, acrylic, nano glass, wood-rim laminate /
   solid surface / thermofoil / HPL with core band or PVC edge / powder-coated MDF / veneer with back-painted glass,
   veneer with 2-coat PU, LPL.
@@ -75,6 +77,8 @@ modeling rule (casegoods SKILL.md "Company standards") differs, the casegoods ru
 - 1 in. min clear around the refrigerator (sides, top, back); it MUST vent (back cutouts, grilles, base rail /
   bottom cutouts). Show the cavity with the door OPEN (hinge type changes the opening). HPL or LPL bottom,
   silicone around the bottom perimeter; secure the fridge against sliding / tipping.
+- Hinges take up opening width on the hinge side: inset door 47 mm, full overlay 29 mm, half overlay 32 mm.
+  Clear opening = bay width - hinge space; the appliance (minibar, safe, microwave) must pass it (user 2026-12-16).
 - Drawing disclaimer: the warranty covers material and workmanship, not water / moisture damage (exact company
   wording: shop-drawing skill).
 

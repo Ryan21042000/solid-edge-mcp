@@ -31,6 +31,10 @@ File = this skill's Base directory.
 - Notes never contradict each other or the views (cavity sizes, pull finish, hinge count, slide type). Conflicting
   inputs -> ask, never pick silently.
 
+- **NOTES block = database notes ONLY** (`references/notes.md`, `references/power-strips.md`), never a note
+  worded from the spec. Where the spec asks for something no database note covers, PROPOSE a note in the spec's
+  wording in a SEPARATE block after the main one, as an extra choice the user may add (user 2026-12-17).
+
 ## 2. The NOTES section
 
 Group the notes reasonably (order inside the block doesn't matter): attachment / K/D / anti-tip, construction /
@@ -57,6 +61,12 @@ text>)` - plus added / deleted notes by number; say when the numbering shifts.
   changed; unknowns = `?`. Metro: build the code from the module legend (`<n>T-<modules>-<finish>`, cord suffix
   `-8 / -10 / -12`, 6' standard).
 - When the user accepts the new note, add it to `references/power-strips.md` under its brand.
+- **LED lights** = Metro unless the spec names another: build the note from the Metro pricing workbook in
+  `C:\RYAN\SE MCP\skills\.reference docs` (LED code `TYPE-VDC-CCT-CRI-LEDS/M-W/M-LENGTH"`, fixture
+  `M-LINEAR-...-<length>`, driver, switch / sensor). Never copy its prices (confidential) (user 2026-12-14).
+- **LED format:** ONE note `LED LIGHTING:` with lettered lines `A. LIGHT:` / `B. CLIPS:` (or FIXTURE) /
+  `C. DRIVER:` / `D. EXTENSION CABLE:` / `E. IR SENSORS:` (or SWITCH) - each `<BRAND> <MODEL>, <data>.` +
+  `(QTY n)` when more than 1; example in `references/power-strips.md` "LED LIGHTING" (user 2026-12-14).
 
 ## 4. Notes on the views
 
