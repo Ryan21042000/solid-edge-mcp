@@ -12,7 +12,7 @@ Two parts:
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: 1.0.1 (2026-12-15; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.1 (125 tools), chat panel 0.14.0, used
+> **Status: 1.0.3 (2026-12-17; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.3 (126 tools), chat panel 0.14.1, used
 > day to day by one designer since November 2026. Installer `.exe` on the GitHub releases page (Latest); not
 > reviewed by IT yet. See
 > [Status and known limits](#status-and-known-limits).

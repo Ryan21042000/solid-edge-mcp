@@ -26,8 +26,9 @@ with the test weight and looks at the center of mass in a side view. Here the sc
      properties in Solid Edge (Inspect > Physical Properties > Update) - the server never recomputes them.
 2. Assign a material to every body that is not standard panel (by name: STONE TOP -> stone, BASE TUBE -> steel,
    GLASS -> glass, solid wood legs -> wood). Everything else = panel. Hardware bodies count as panel.
-3. Write the input JSON (scratchpad), run `python <skill>\scripts\stability_check.py table|csu <file>` with the
-   panel's Python (`%LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I`) or `py -I`. Standard library only.
+3. Write the input JSON (scratchpad), run `stability_check.py table|csu <file>` from `<skill>\scripts` with the
+   Solid Edge MCP Python: `& "$env:LOCALAPPDATA\Programs\Solid Edge MCP\python\python.exe" -I <script> ...`
+   (`python` / `py` may not be on the PC). Standard library only.
 4. Report the result in the reply (format in SKILL.md). Always "calculated" - never "passes the test".
 
 ### Input fields (lengths in model units, "units": "mm" default or "in")

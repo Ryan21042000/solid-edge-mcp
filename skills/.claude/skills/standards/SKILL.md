@@ -30,8 +30,9 @@ Read only the reference files the piece needs.
 1. `get_mass_properties(document)`: per-body volume + center of mass, `bbox_mm`. Status must be up_to_date,
    else ask the user to update physical properties in Solid Edge (the server never recomputes).
 2. Materials by body name (stone, steel, glass, solid wood; the rest = panel). Ask only if a body is unclear.
-3. Input JSON in the scratchpad, then `python <Base directory>\scripts\stability_check.py csu|table <file>`
-   (panel Python `%LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I`, or `py -I`). Fields:
+3. Input JSON in the scratchpad, then
+   `& "$env:LOCALAPPDATA\Programs\Solid Edge MCP\python\python.exe" -I <Base directory>\scripts\stability_check.py csu|table <file>`
+   (the Solid Edge MCP Python: always there, while `python` / `py` may not be on the PC). Fields:
    `references/stability.md`. Read drawer travel, inside sizes and front edges from the model (`measure_bodies`,
    `list_bodies`) - don't guess them; say which values are assumed.
 4. It changes nothing in the model; nothing is saved.

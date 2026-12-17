@@ -85,7 +85,7 @@ runtime_stats is for the server developer only (it runs from the SE MCP source f
 | `scripts/drawing_read.py <pdf> <dir>` | **THE FIRST READ (~1 s).** Title block (overall W x D x H, description, model, project), components table (W x D x H each), materials, notes; per page every VIEW (V1, V2 ... with its label) with dimensions split `across` / `up/down` and the CHAINS that add up (marked when they match an overall). Writes `<dir>\pageN.png` (views boxed + numbered) and `<dir>\read.json`. "direction unclear" = check that number on the image. |
 | `scripts/pdf_text.py <pdf> [--render <dir>]` | Raw text + plain page PNGs (fallback). |
 | `<workspace>\.claude\scripts\render_pages.py "<pdf>" "<dir>" [pages] [scale] [crop]` | Page PNG / crop of one area. |
-| `C:\RYAN\SE MCP\dev\scripts\runtime_stats.py --since <ISO time>` | Runtime report, when the user asks. |
+| `C:\RYAN\SE MCP\dev\scripts\runtime_stats.py --since <ISO time>` | Runtime report, when the user asks (developer PC only: needs the project folder). |
 
 ## Workflow: act at once (user 2026-12-01: "No build planning, just take quick action")
 
