@@ -1230,3 +1230,9 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   - `Dimension.Style.ProjectionOffsetGap`: that gap in text heights (default 0.5; 9.5 = ~23 mm at 1:13).
   - `d.Style` changes only that dimension (as the round-off, G57).
 - Vertical dimensions from AddDistanceBetweenObjects come with the text at the END: pass text_position.
+
+## G76. Title block property text refresh ([LIVE], 2026-12-17, ONLINE, unsaved test draft)
+- Properties set through PropertySets show in the title block only after Update Views (panel report, user-confirmed).
+  `DraftDocument.UpdatePropertyTextCacheAndDisplay()` (fallback `UpdatePropertyTextDisplay()`) refreshes it;
+  set_drawing_properties calls it and reports `title_block_refreshed`. Call runs without error on a test draft;
+  the visible refresh on the company title block is not yet seen by eye.

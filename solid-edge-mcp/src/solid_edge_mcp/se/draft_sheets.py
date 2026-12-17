@@ -191,8 +191,8 @@ def _properties(doc: Any) -> dict[str, tuple[str, Any]]:
 
 
 def set_properties(app: Any, doc: Any, properties: dict[str, Any]) -> dict:
-    """Set existing properties of the drawing by name, IN MEMORY (never .Save: the user saves the drawing).
-    A title block showing them updates at once."""
+    """Set existing properties of the drawing by name, IN MEMORY (never .Save: the user saves the drawing),
+    then refresh the property text so a title block showing them updates."""
     if not properties:
         raise ValueError("properties = {name: value, ...} (names from the drawing's property sets).")
     have = _properties(doc)
@@ -206,8 +206,24 @@ def set_properties(app: Any, doc: Any, properties: dict[str, Any]) -> dict:
                 done[n] = {"set": have[n][0], "value": safe(lambda: p.Value)}
             except Exception as e:   # noqa: BLE001 - e.g. a read-only property: reported, the others still set
                 failed[n] = str(e)
-    return {"set": done, "failed": failed, "saved": False,
-            "note": "Set in memory only; the drawing is not saved."}
+        # Title block property text showed the old values until Update Views (panel report 2026-12-17, G76):
+        # refresh the property text cache + display of this drawing.
+        refreshed = bool(done) and _refresh_property_text(doc)
+    out = {"set": done, "failed": failed, "saved": False, "title_block_refreshed": refreshed,
+           "note": "Set in memory only; the drawing is not saved."}
+    if done and not refreshed:
+        out["hint"] = "The title block may show the old values until Update Views in Solid Edge."
+    return out
+
+
+def _refresh_property_text(doc: Any) -> bool:
+    for name in ("UpdatePropertyTextCacheAndDisplay", "UpdatePropertyTextDisplay"):
+        try:
+            getattr(doc, name)()
+            return True
+        except Exception:   # noqa: BLE001 - not offered on this document: try the next, else report
+            continue
+    return False
 
 
 IG_FIT_SHEET = 4   # SheetFitConstants.igFitSheet
