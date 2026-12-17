@@ -22,7 +22,7 @@ trace sits on the drawing's line.
 
 ## Non-goals (v1)
 - Holes / cutouts inside a shape, open curves, several loops in one call (call it once per outline).
-- Outlines partly hidden behind another part (only the visible part can be traced; say so).
+- Hidden parts that are not drawn at all (a hidden part drawn as a dashed line IS in scope, see `hidden`).
 - Finding the dimensions or the drawing scale by itself: Claude reads them off the drawing and passes them.
 - Reading vector paths exactly from the PDF (see Approaches).
 - Building the solid: modeling stays with sketch_from_points / extrude / add_round.
@@ -58,7 +58,7 @@ trace sits on the drawing's line.
 | Vector, pebble top 33 x 24 | mean 0.03", x/y ratio 1.0006 |
 | Vector, kidney top 127 x 50 (concave; orange box tangent; split line; subtop dashed line inside) | mean 0.10"; x/y ratio 1.0067 = the DRAWING (its own 127 x 50 box is drawn 2.527:1, not 2.54); built in SE: 126.96 x 50.01, area within 0.02 % |
 | Vector, rotated metal top 120 x 48 overlapping a second top | needs bold lines only + enclosed mode + seed; auto angle -9.8 deg; mean 0.10"; x/y ratio 0.99 (blank size 120 x 48 does not hug the shape) |
-| Second top partly under the first | not traceable (hidden part not drawn) -> non-goal |
+| Second top partly under the first; its hidden end drawn as a thin long-dash arc among other dashed lines (user: "you still can see the hidden lines of it") | free line-following fails (crossing dashes); a smooth bridge from the two visible ends (leaving along each edge) through 2 rough guide points, then snapped to the thin ink: follows the right arc. 96.8 x 47.2 at the drawing's axis (drawn 95 x 47 1/4, blank 96 x 48). Built in SE with the metal top, both in their drawn positions (39-42 / 33-36) |
 
 Lessons that shape the design:
 - Coloured lines (teal dimensions, orange boxes) must be ignored: ink = neutral pixels only (small spread between
@@ -69,8 +69,11 @@ Lessons that shape the design:
   before judging "closed".
 - Concave shapes need real contour following (not rays from the centre).
 - Bold outlines with thin dashed lines inside: "bold only" mode drops lines thinner than ~3 px.
-- Rotated views: dimensions follow the smallest bounding rectangle; forcing the given width/height ratio picks a
-  wrong angle.
+- Rotated views: forcing the given width/height ratio picks a wrong angle. The smallest bounding rectangle fits a
+  roughly symmetric shape (metal top: -9.8 deg = its 120 dimension line) but NOT a tapered one (leather top: smallest
+  box at 61 deg, its 95 dimension line at ~46 deg; 4" off in width). The reliable axis is the dimension line itself.
+- A hidden part drawn dashed among other dashed lines needs a hint: ink coverage alone prefers the densest lines
+  (it hugged a nearby smaller circle). One or two rough points on the right line settle it.
 - Lines joining the outline make notches / point clusters: close small notches, clamp outlier refinements, cap the
   curvature weighting of the point spacing.
 
@@ -85,6 +88,8 @@ trace_outline(source, page=1, region=None, width=None, height=None, scale=None, 
   origin: a box just around the outline, leaving out dimension lines and text where possible.
   **Omitted -> preview**: returns the page image with a 10 % grid (labels 0.1 ... 0.9) and no trace, so Claude can
   read the region off it. (Claude often sees the page already; the grid makes the fractions exact.)
+  `preview=true` with a region returns that region zoomed with a finer grid (labels in page fractions), for
+  picking `seed`, `axis` and `hidden.through` points accurately.
 - Scale, one of:
   - `width` and / or `height`: the shape's real extents along the view's horizontal / vertical (after
     `drawn_angle`). One value -> uniform scale. Both -> each axis scaled separately (fits a stretched scan) and the
@@ -94,8 +99,16 @@ trace_outline(source, page=1, region=None, width=None, height=None, scale=None, 
     width / height).
 - `units`: `in` or `mm` for width / height and the output.
 - `drawn_angle`: degrees the shape is drawn rotated on the page (counter-clockwise +); the output is rotated back so
-  the shape's width runs along the output x axis. `"auto"` = the smallest bounding rectangle, long side horizontal;
-  reported as `drawn_angle_deg`.
+  the shape's width runs along the output x axis. `"auto"` = the smallest bounding rectangle, long side horizontal
+  (fine for roughly symmetric shapes, wrong for tapered ones); reported as `drawn_angle_deg`.
+- `axis`: `[[x1, y1], [x2, y2]]` page fractions of two points along the width dimension line (e.g. its two arrow
+  tips): sets `drawn_angle` exactly. Preferred over "auto" whenever the width dimension is drawn at an angle.
+- `hidden`: `{"behind": [x, y], "through": [[x, y], ...]}` page fractions: the outline runs behind the shape at
+  `behind` (a point inside the covering shape) and its hidden part is drawn as a thin (dashed) line passing near
+  the `through` points (1-3 rough points, read off a zoomed preview). The tool finds where the visible outline meets
+  the covering shape, bridges the two ends with a smooth curve leaving along each visible edge, picks the bridge
+  that passes the `through` points and lies on the most thin ink, snaps it to the line (small steps, gaps
+  interpolated) and joins it to the visible outline. Uses `mode="enclosed"`, `lines="bold"` for the visible part.
 - `seed`: `[x, y]` page fractions of a point inside the wanted shape, when the region holds more than one.
 - `mode`: `outer` (default) = the outside edge of everything enclosed by the outline (lines inside it don't matter);
   `enclosed` = the area around `seed` bounded by lines (one of two overlapping / touching shapes).
@@ -126,6 +139,10 @@ Returns (JSON + the overlay image):
    the first that is closed, > 3 % of the region and clear of the border.
 4. Fill holes, close small notches, follow the contour (Moore tracing), and move each contour point to the centre
    of the raw line along the local normal (darkness-weighted); clamp outliers.
+4b. `hidden`: trace the covering shape the same way (enclosed, bold, seed = `behind`); the stretch of the outline
+   within ~14 px of it is replaced by the snapped bridge (Hermite curve from the two ends, tangent lengths searched
+   on a grid, scored by thin-ink coverage minus distance to `through`; then 4 snap passes with windows 6-3 px and
+   light smoothing; spike: dev/explore/trace_hidden_spike.py).
 5. Rotate (`drawn_angle`), scale (width / height / scale), centre.
 6. Resample `points` by arc length with capped curvature weighting; orient counter-clockwise; measure the fit of a
    smooth closed curve through them against the dense trace.
@@ -146,7 +163,9 @@ Returns (JSON + the overlay image):
 - Unit (no Solid Edge, `tests/unit/test_trace.py`): synthetic pages drawn with pillow - an ellipse and a concave
   blob with known size; tangent thin extension lines, coloured dimension lines, a coloured line crossing the
   outline (gap), interior dashed lines, a split line running out of the shape, a rotated shape, two overlapping
-  shapes (enclosed + seed), a raster PDF (pillow saves PDF) -> size / area within tolerance, x/y warning when the
+  shapes (enclosed + seed), a shape whose end runs dashed behind another next to a decoy dashed circle
+  (hidden + through), a tapered rotated shape with `axis`, a raster PDF (pillow saves PDF) -> size / area within
+  tolerance, x/y warning when the
   dims disagree, preview mode returns the grid image, clear errors for an open outline / cut region / bad page.
   Scale parser (`1:16`, `3/4"=1'-0"`, `1 1/2"=1'-0"`).
 - Guard test stays green (generic wording).
