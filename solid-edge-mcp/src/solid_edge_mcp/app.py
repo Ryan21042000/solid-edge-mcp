@@ -150,6 +150,9 @@ come from the user or the client's skills, not from the server.
   of curves + guide wires) / extrude_surface (profile_id) / skin_surface (2 sections + guides) (surface_id) ->
   surfaces_to_solid (intersect oversized surfaces, or stitch a closed set -> named design body) or
   cut_with_surface (remove one side of a body). Ids live until the server restarts (list_surfaces).
+- FREE-FORM OUTLINES in a drawing (PDF / image): trace_outline(source, page) previews the page with a grid ->
+  trace_outline(source, page, region, width / height = the drawn overall dimensions) -> check the overlay ->
+  sketch_from_points(points, smooth=true, units). Never guess such shapes from corners + radii.
 - Results carry `elapsed_s` (seconds the call spent in Solid Edge): use it to estimate how long the remaining
   steps of a build will take.
 - Every write returns `changes` (bodies created / volume changes / unchanged). Compare against the volume you
