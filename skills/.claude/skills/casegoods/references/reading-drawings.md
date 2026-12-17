@@ -39,6 +39,11 @@ Open this when the user attaches a drawing / PDF.
   R tangent to the member faces, extrude cut. The server has no line + arc sketch yet (reported): use a
   square tool body at the corner, cut it with the R circle (sketch_shape), `subtract` the tool from the
   member; mirror for the pair (user 2026-12-17).
+- FREE-FORM / organic outlines (pebble, kidney, stone tops, curved panels; no corner + radius chain): never guess
+  corners + radii off the picture. `trace_outline(source, page)` shows the page with a grid -> `trace_outline(...,
+  region, width / height = the drawn overall dimensions)` -> check the overlay -> `sketch_from_points(points,
+  smooth=true, units)`. Rotated view: `axis` = two points on the width dimension line. A top partly under another
+  with its end drawn dashed: `hidden={behind, through}` (2026-12-17).
 - C / U-shaped bases (plan view): concentric corner rounds, outer R = inner R + wall. Build box -> pocket cut ->
   INNER round -> OUTER round (outer first breaks into the pocket and the inner round fails). Outer R near 2/3 of
   the arm length matches the spec look (9" arm: R6 / R4-1/2) (user 2026-12-17).
