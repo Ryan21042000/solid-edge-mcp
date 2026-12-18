@@ -62,3 +62,16 @@ All 7 items, on branch `skill-upgrade`: drawings recipes R1-R5 + always-used rul
 SKILL.md; casegoods + edit-part recipe tables (several edits = ONE build_steps); shop-drawing standard notes
 folded into SKILL.md (notes.md removed); tools in one ToolSearch, parallel calls, one picture per round and lessons
 at the end in every skill + `skills\CLAUDE.md` "Fewer steps". Panel 0.16.0 INSTALLED the same day.
+
+## Baseline for the test week (old skills, 2026-12-13 .. 12-18, skills workspace chats only)
+`step_breakdown.py "%LOCALAPPDATA%\SolidEdgeMCP\claude\projects\C--RYAN-SE-MCP-skills" 2026-12-13 --until 2026-12-19`
+| Measure | Baseline | Goal with the new skills |
+|---|---|---|
+| Steps per message | 7.2 | fewer |
+| Claude's share of the time | 68 % (146 of 215 min) | lower |
+| Output tokens | 650 k over 183 messages (3.6 k each) | lower |
+| ToolSearch per message | 0.82; 39 messages with 2+ | <= 1 per job |
+| Pictures per message | 0.75; 35 messages with 2+ | one per round |
+| 4+ single edit calls in one message | 5 messages | 0 (one build_steps) |
+| Skill edited mid-job | 6 messages | 0 |
+Test week: the same command with `2026-12-21` (no --until).

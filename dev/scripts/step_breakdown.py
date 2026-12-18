@@ -1,11 +1,20 @@
-"""Skill upgrade step 1: where panel turns spend steps and time (reads the panel transcripts only)."""
+"""Where panel messages spend steps and time (reads the panel transcripts only).
+
+    step_breakdown.py <panel projects folder> <since YYYY-MM-DD> [--until YYYY-MM-DD]
+
+Skill upgrade step 1 (baseline 2026-12-13 .. 2026-12-19) and the test week after it: the last block shows how
+well the recipe rules are followed (ToolSearch, pictures, build_steps for several edits, skill edits mid-job).
+"""
 import json, sys, re
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(sys.argv[1])
-SINCE = sys.argv[2] if len(sys.argv) > 2 else "2026-12-13"
+SINCE = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else "2026-12-13"
+UNTIL = sys.argv[sys.argv.index("--until") + 1] if "--until" in sys.argv else "9999"
+EDIT_TOOLS = {"move_faces", "edit_body", "replace_face", "align_faces", "offset_faces", "mirror_body", "delete_body"}
+PICTURES = {"capture_view", "capture_drawing"}
 
 
 def ts(r):
@@ -50,7 +59,7 @@ for f in ROOT.rglob("*.jsonl"):
             text = content if isinstance(content, str) else " ".join(
                 b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
             if is_prompt and not text.startswith(("Base directory for this skill", "<")) and "[Request interrupted" not in text:
-                if t.isoformat() < SINCE:
+                if t.isoformat() < SINCE or t.isoformat() >= UNTIL:
                     cur = None
                     continue
                 body = text.split("\n", 1)[1] if text.startswith("[Solid Edge:") and "\n" in text else text
@@ -148,3 +157,29 @@ for t in sorted(turns, key=lambda t: (t["end"] - t["start"]).total_seconds(), re
     w = (t["end"] - t["start"]).total_seconds()
     c = Counter(k for k, _, _ in t["steps"])
     print(f"  {w:5.0f}s model {t['model_s']:4.0f}s steps {len(t['steps']):2} {dict(c)}  | {t['prompt'][:60]}")
+
+# ---- recipe rules (skill upgrade 2026-12-18): rates per message ----
+n = len(turns) or 1
+ts_per = sum(1 for t in turns for k, _, _ in t["steps"] if k == "ToolSearch") / n
+pics = sum(1 for t in turns for k, w, _ in t["steps"] if k == "solid-edge" and w in PICTURES) / n
+multi_pic = sum(1 for t in turns if sum(1 for k, w, _ in t["steps"] if k == "solid-edge" and w in PICTURES) > 1)
+many_ts = sum(1 for t in turns if sum(1 for k, _, _ in t["steps"] if k == "ToolSearch") > 1)
+one_by_one = sum(1 for t in turns if sum(1 for k, w, _ in t["steps"] if k == "solid-edge" and w in EDIT_TOOLS) >= 4)
+batched = sum(1 for t in turns if any(k == "solid-edge" and w == "build_steps" for k, w, _ in t["steps"]))
+
+
+def mid_job_edit(t):
+    steps = t["steps"]
+    for i, (k, w, _) in enumerate(steps):
+        if k in ("Edit", "Write") and w.startswith(".claude/skills/"):
+            if any(k2 == "solid-edge" for k2, _, _ in steps[i + 1:]):
+                return True
+    return False
+
+
+mid = sum(1 for t in turns if mid_job_edit(t))
+print("\nrecipe rules (per message unless noted):")
+print(f"  ToolSearch calls       {ts_per:.2f}   messages with 2+ ToolSearch: {many_ts}")
+print(f"  pictures               {pics:.2f}   messages with 2+ pictures:   {multi_pic}")
+print(f"  4+ single edit calls   {one_by_one} messages (should be ONE build_steps); messages using build_steps: {batched}")
+print(f"  skill edited mid-job   {mid} messages (goal 0: lessons at the end)")
