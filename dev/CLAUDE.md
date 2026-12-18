@@ -353,8 +353,8 @@ eports`, never in dev docs: a panel chat had
 Cancelled / dropped (don't build or propose): tilted-box add_panel angle, per-body properties, batch export,
 tapped holes / threads, extrude thin-wall option, build sketch / "sketch first" preview (build_steps preview=true +
 panel popup with chat box; user 2026-12-18 after trying it: "drop sketch-first entirely"; branch `build-sketch`
-kept on GitHub, never merged; panel 0.15.0 installed for the test -> restore 0.14.1 from
-`<data>\addin_backup_0.14.1` once SE is closed), ordered/hybrid parts, BlueSurf 3+ sections, Extend surface
+kept on GitHub, never merged; panel 0.15.0 installed for the test -> replace it with 0.16.0 (no preview) once SE
+is closed; 0.14.1 backup in `<data>\addin_backup_0.14.1`), ordered/hybrid parts, BlueSurf 3+ sections, Extend surface
 (API limit), Thinwalls.Add with open faces (crashes SE), a part_copy tool / Teamcenter library search (user 2026-12-04: the user pulls standard parts in with Part Copy, the server only places them; G51), Teamcenter save / close of finished work (user 2026-12-11; read-only open stays), drawing DETAIL-dimension tools (user 2026-12-04; G52; drawing CREATION + standard views came back 2026-12-08
 as new_drawing / add_drawing_views, OVERALL dimensions as add_drawing_dimensions on the user's request). On hold: read-only Teamcenter queries.
 
