@@ -88,7 +88,9 @@ PAGE = r"""<!DOCTYPE html>
  #ttl{font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #size{color:#8fc1ff;white-space:nowrap}
  #note{color:#9a9da3;white-space:nowrap}
- #c{position:absolute;left:0;top:44px;right:300px;bottom:52px;cursor:grab}
+ #wrap{position:absolute;left:0;top:44px;right:300px;bottom:0}
+ #c{display:block;width:100%;height:100%;cursor:grab}
+ #again{margin-left:auto;background:none;border:1px solid #44474d;color:#c9cbd0;padding:3px 10px}
  #side{position:absolute;right:0;top:0;bottom:0;width:300px;background:#232428;border-left:1px solid #33353a;
        display:flex;flex-direction:column}
  #side h3{margin:12px 14px 6px;font-size:13px;color:#fff;font-weight:600}
@@ -99,20 +101,13 @@ PAGE = r"""<!DOCTYPE html>
  .row.done{color:#d6d8dc}
  .row.nd{color:#6f7279;font-style:italic}
  .row b{color:#8a8d93;font-weight:500;margin-right:6px}
- #bar{position:absolute;left:0;right:300px;bottom:0;height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;
-      border-top:1px solid #2e3034}
  button{background:#2f3136;color:#e6e7ea;border:1px solid #44474d;border-radius:5px;padding:5px 12px;cursor:pointer;font:inherit}
  button:hover{background:#3a3d43}
- #seek{flex:1}
- #legend{color:#8a8d93;white-space:nowrap}
- .k{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 10px}
 </style></head><body>
-<div id="top"><span id="ttl"></span><span id="size"></span><span id="note">Nothing is built yet</span></div>
-<canvas id="c"></canvas>
+<div id="top"><span id="ttl"></span><span id="size"></span><span id="note">Nothing is built yet</span>
+ <button id="again" title="Replay (space = pause)">Replay</button></div>
+<div id="wrap"><canvas id="c"></canvas></div>
 <div id="side"><h3>Steps</h3><div id="log"></div></div>
-<div id="bar"><button id="play">Pause</button><button id="again">Replay</button><button id="spd">1x</button>
- <input id="seek" type="range" min="0" value="0">
- <span id="legend"><span class="k" style="background:#6aa9ff"></span>new<span class="k" style="background:#e8b84a"></span>changed<span class="k" style="background:#ff6b6b"></span>cut / removed</span></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent);
@@ -132,12 +127,12 @@ for(const s of states)for(const n in s)for(const g of [...s[n].solids,...s[n].cu
  for(const q of [p,[p[0]+g.vec[0],p[1]+g.vec[1],p[2]+g.vec[2]]])for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],q[k]);hi[k]=Math.max(hi[k],q[k]);}
 if(lo[0]>hi[0]){lo=[-500,-500,-500];hi=[500,500,500];}
 const ctr=lo.map((v,k)=>(v+hi[k])/2),span=Math.max(1,...hi.map((v,k)=>v-lo[k]));
-let yaw=-0.52,pitch=0.35,zoom=1;
+let yaw=-0.52,pitch=0.35,zoom=1,VW=800,VH=600;
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
 function proj(p){const x=p[0]-ctr[0],y=p[1]-ctr[1],z=p[2]-ctr[2];
  const X=x*Math.cos(yaw)-y*Math.sin(yaw),Y=x*Math.sin(yaw)+y*Math.cos(yaw);
- const Z=z*Math.cos(pitch)+Y*Math.sin(pitch),s=Math.min(cv.width,cv.height)*0.72/span*zoom;
- return [cv.width/2+X*s,cv.height/2-Z*s];}
+ const Z=z*Math.cos(pitch)+Y*Math.sin(pitch),s=Math.min(VW,VH)*0.78/span*zoom;
+ return [VW/2+X*s,VH/2-Z*s];}
 function edges(g){const n=g.loop.length,t=g.loop.map(p=>[p[0]+g.vec[0],p[1]+g.vec[1],p[2]+g.vec[2]]),E=[];
  for(let i=0;i<n;i++)E.push([g.loop[i],g.loop[(i+1)%n]]);
  const sides=n<=8?[...Array(n).keys()]:[0,1,2,3].map(k=>Math.round(k*n/4)%n);
@@ -163,7 +158,6 @@ function floor(){cx.strokeStyle='#2a2c31';cx.lineWidth=1;const g=8,z=lo[2];
 const dur=F.map(f=>Object.keys(f.set).length||f.gone.length?1.2:0.25),starts=[];let T=0;
 for(const d of dur){starts.push(T);T+=d;}
 let t=0,playing=true,speed=1,last=performance.now();
-const seek=document.getElementById('seek');seek.max=T;seek.step=0.01;
 const log=document.getElementById('log');
 F.forEach((f,i)=>{const r=document.createElement('div');r.className='row'+(f.drawn?'':' nd');
  const what=Object.keys(f.set).join(', ')||f.gone.map(n=>'- '+n).join(', ');
@@ -171,7 +165,9 @@ F.forEach((f,i)=>{const r=document.createElement('div');r.className='row'+(f.dra
  r.onclick=()=>{t=starts[i]+dur[i]-0.001;playing=false;btn();};log.appendChild(r);});
 const rows=[...log.children];
 function cur(){let i=0;while(i<starts.length-1&&starts[i+1]<=t)i++;return i;}
-function draw(){cv.width=cv.clientWidth;cv.height=cv.clientHeight;cx.clearRect(0,0,cv.width,cv.height);floor();
+function draw(){const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+ cx.setTransform(dpr,0,0,dpr,0,0);VW=W;VH=H;cx.clearRect(0,0,W,H);floor();
  if(!F.length)return;
  const i=cur(),frac=Math.min(1,(t-starts[i])/dur[i]),prev=states[i],now=states[i+1],f=F[i],end=t>=T-0.002;
  for(const n in prev){if(n in f.set||f.gone.includes(n))continue;stroke(prev[n].solids,1,'#c7cad0',1.3);stroke(prev[n].cuts,1,'#d65a5a',1.1,true);}
@@ -183,19 +179,16 @@ function draw(){cv.width=cv.clientWidth;cv.height=cv.clientHeight;cx.clearRect(0
  if(end){for(const n in now)label(n,now[n],1,placed);}else{for(const n in f.set)label(n,now[n],Math.min(1,frac*2),placed);}
  rows.forEach((r,k)=>{r.classList.toggle('on',k===i&&!end);r.classList.toggle('done',k<i||end);});
  if(!end&&playing){const r=rows[i];const top=r.offsetTop-log.clientHeight/2;if(Math.abs(log.scrollTop-top)>40)log.scrollTop=top;}
- seek.value=t;}
+ }
 function tick(n){const dt=(n-last)/1000;last=n;if(playing){t=Math.min(T,t+dt*speed);if(t>=T){playing=false;btn();}}draw();requestAnimationFrame(tick);}
-function btn(){document.getElementById('play').textContent=playing?'Pause':'Play';}
-document.getElementById('play').onclick=()=>{if(t>=T)t=0;playing=!playing;btn();};
+function btn(){}
 document.getElementById('again').onclick=()=>{t=0;playing=true;btn();};
-document.getElementById('spd').onclick=e=>{speed=speed===1?2:speed===2?4:1;e.target.textContent=speed+'x';};
-seek.oninput=()=>{t=+seek.value;playing=false;btn();};
 let drag=null;cv.onmousedown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];cv.style.cursor='grabbing';};
 window.onmouseup=()=>{drag=null;cv.style.cursor='grab';};
 window.onmousemove=e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*0.008;pitch=Math.max(-1.4,Math.min(1.4,drag[3]+(e.clientY-drag[1])*0.008));};
 cv.onwheel=e=>{e.preventDefault();zoom=Math.max(0.3,Math.min(6,zoom*(e.deltaY<0?1.12:1/1.12)));};
 cv.ondblclick=()=>{yaw=-0.52;pitch=0.35;zoom=1;};
-document.onkeydown=e=>{if(e.key===' '){document.getElementById('play').click();e.preventDefault();}if(e.key==='Escape')window.close();};
+document.onkeydown=e=>{if(e.key===' '){if(t>=T)t=0;playing=!playing;e.preventDefault();}if(e.key==='Escape')window.close();};
 if(D.not_drawn.length)document.getElementById('note').textContent='Nothing is built yet  |  not drawn: '+[...new Set(D.not_drawn)].join(', ');
 requestAnimationFrame(tick);
 </script></body></html>
