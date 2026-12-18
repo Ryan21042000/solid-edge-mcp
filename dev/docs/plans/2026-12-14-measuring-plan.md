@@ -63,3 +63,12 @@ write `dev\docs\measure\weekly-YYYY-MM-DD.md`:
 
 ## Next
 After this week: `2026-12-21-skill-upgrade.md` (skills as recipes, effort / model per task, fewer steps).
+
+## Week of 2026-12-21 (user 2026-12-18)
+Model comparison on the user's REAL tasks, begin to complete, run by the user in the panel (not measure_chat.py).
+- One chat = one job, start to finished result (follow-up fixes included); the user picks the model per chat and
+  runs comparable jobs on Opus / Sonnet / Haiku through the week.
+- Measured from the existing usage log (`usage\turns.jsonl`, one row per message): per chat = model, task type,
+  minutes, cost, tokens, messages (corrections = messages after the first), SE / failed calls. No Finish task
+  button (user: not needed).
+- Friday: `panel_usage.py` record + weekly report with the model comparison per task type.
