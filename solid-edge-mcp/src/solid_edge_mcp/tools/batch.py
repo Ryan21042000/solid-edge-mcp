@@ -5,16 +5,17 @@ validates the list, fills in `document` / `units`, reports progress and collects
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
 from pathlib import Path
 from typing import Any
 
-from mcp.server.mcpserver import Context
+from mcp.server.mcpserver import Context, Image
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ..app import IN_BATCH, WRITE, _log_call, log, mcp, worker
+from ..app import IN_BATCH, WRITE, _elapsed, _log_call, log, mcp, worker
 from ..se import watch
 
 # Not allowed inside a batch: no nesting, no new / closed documents, no images (a batch returns text only).
@@ -205,11 +206,27 @@ def _select_only(calls: list[dict], wanted: set[str]) -> tuple[list[dict], list[
     return out, problems
 
 
-@mcp.tool(annotations=WRITE)
-async def build_steps(document: str, steps: list[dict] | None = None, steps_file: str | None = None,
+async def _preview(calls: list[dict], problems: list[str], units: str | None, t0: float) -> list:
+    """build_steps(preview=true): simulate + draw, never touching Solid Edge."""
+    from ..preview.render import render
+    from ..preview.simulate import simulate
+    if problems:
+        _log_call("build_steps", "read", _elapsed(t0)[0], False)
+        return [json.dumps({"preview": True, "problems": problems, "note": "nothing was drawn or built"})]
+    sim = await asyncio.to_thread(simulate, calls)
+    path, summary = await asyncio.to_thread(render, sim, units or "mm", None, f"Build sketch - {len(calls)} steps")
+    _log_call("build_steps", "read", _elapsed(t0)[0], True)
+    note = ("Nothing was built: this is a sketch of the steps. Steps in not_drawn are left out of the picture. "
+            "Build with the same steps (preview=false) after the user's go.")
+    return [Image(path=str(path)), json.dumps({"preview": True, "units": units or "mm", **summary, "note": note})]
+
+
+@mcp.tool(annotations=WRITE, structured_output=False)
+async def build_steps(document: str = "", steps: list[dict] | None = None, steps_file: str | None = None,
                       units: str | None = None, only: list[str] | None = None,
                       stop_on_error: bool = True, check: bool = True, expected_size: list[float] | None = None,
-                      validate_only: bool = False, ctx: Context | None = None) -> dict:
+                      validate_only: bool = False, preview: bool = False,
+                      ctx: Context | None = None) -> dict | list:
     """Run MANY tool calls of this server on one part in ONE call - the fast way to build a whole model.
     steps = [{"tool": "<tool name>", ...that tool's arguments, optional "label": "text for progress"}, ...]
     e.g. [{"tool": "add_body", "name": "A"}, {"tool": "add_panel", "x_mm": 0, ...},
@@ -231,6 +248,10 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
       names, or `body` for steps that change one), the unnamed steps after their add_body (sketches, extrudes)
       and the steps those reference: each such body is deleted first, then its steps run again.
     - check=true: check_design at the end (expected_size optional, in `units`).
+    - preview=true: nothing is built and Solid Edge is not touched (no `document` needed) - the steps are drawn as
+      a wireframe picture (3D, front and side views, grid, overall size, body names) and returned with each
+      body's box and the steps that could not be drawn (rounds, holes, face edits ... are listed; cuts are drawn
+      dashed, not subtracted). Show it, and build with the same steps after the user's go.
     Returns per step: n, tool, label, ok, elapsed_s, result summary or error; plus totals. Progress is shown per
     step on Solid Edge's status bar ("SE MCP build: step 3/12: add_panels ...") and sent as MCP progress."""
     t0 = time.perf_counter()
@@ -238,10 +259,14 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
         raise ToolError("Give either `steps` or `steps_file`.")
     if steps_file is not None:
         steps = _load_steps(steps_file)
+    if not preview and not document:
+        raise ToolError("build_steps needs `document` (the part to build in), or preview=true for a sketch.")
     schemas = await _schemas()
     calls, problems = _prepare(steps, document, units, schemas)
     if not steps:
         problems.append("steps is empty")
+    if preview:
+        return await _preview(calls, problems, units, t0)
     if problems:
         return {"document": document, "ran": 0, "problems": problems, "note": "nothing was run"}
 

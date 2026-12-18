@@ -167,3 +167,67 @@ def test_only_deletes_then_reruns(fake):
     assert out["rebuilt"] == ["C"] and out["ran"] == 1
     assert [c[0] for c in f.calls] == ["list_bodies", "delete_body", "add_body"]
     assert f.calls[1][1] == {"document": "P.par", "body": "C", "dry_run": False}
+
+
+# ---- preview=true: the build sketch (pure Python, Solid Edge never touched) ------------------------------------
+SKETCH_STEPS = [{"tool": "add_panels", "panels": [{"name": "BASE", "x": -12, "y": -10, "z": 0, "width": 24,
+                                                   "depth": 20, "height": 30}]},
+                {"tool": "add_body", "name": "TOP"},
+                {"tool": "sketch_rectangle", "plane": "top", "offset": 30, "x": -12, "y": -10, "width": 24,
+                 "height": 20},
+                {"tool": "extrude", "profile_id": "$3.profile_id", "distance": 1},
+                {"tool": "add_round", "body": "TOP", "radius": 0.25, "optional": True}]
+
+
+@pytest.fixture
+def no_solid_edge(monkeypatch, tmp_path):
+    async def boom(*a, **k):
+        raise AssertionError("preview touched the COM worker")
+    monkeypatch.setattr(app.worker, "run", boom)
+    monkeypatch.setattr("solid_edge_mcp.preview.render.PREVIEW_DIR", tmp_path / "previews")
+    return tmp_path
+
+
+def test_preview_draws_and_never_touches_solid_edge(no_solid_edge):
+    out = _run(steps=SKETCH_STEPS, units="in", preview=True)
+    assert isinstance(out, list) and len(out) == 2
+    info = json.loads(out[1])
+    assert info["preview"] is True and info["units"] == "in"
+    assert info["bodies"]["TOP"] == [-12, -10, 30, 12, 10, 31] and info["overall"] == [24, 20, 31]
+    assert [d["tool"] for d in info["not_drawn"]] == ["add_round"]
+    assert "nothing was built" in info["note"].lower()
+    assert (no_solid_edge / "previews").exists()
+
+
+def test_preview_with_steps_file(no_solid_edge):
+    p = no_solid_edge / "steps.json"
+    p.write_text(json.dumps({"steps": SKETCH_STEPS}), encoding="utf-8")
+    info = json.loads(_run(steps_file=str(p), units="in", preview=True)[1])
+    assert sorted(info["bodies"]) == ["BASE", "TOP"]
+
+
+def test_preview_bad_list_reports_problems(no_solid_edge):
+    out = _run(steps=[{"tool": "no_such_tool"}], preview=True)
+    assert isinstance(out, list) and len(out) == 1
+    info = json.loads(out[0])
+    assert info["preview"] is True and "unknown tool 'no_such_tool'" in " ".join(info["problems"])
+    assert not (no_solid_edge / "previews").exists()
+
+
+def test_normal_build_needs_document():
+    with pytest.raises(Exception, match="document"):
+        _run(steps=SKETCH_STEPS, validate_only=True)
+
+
+def test_normal_build_result_unchanged_over_mcp():
+    r = asyncio.run(app.mcp.call_tool("build_steps", {"document": "P.par", "validate_only": True,
+                                                      "steps": [{"tool": "add_body", "name": "A"}]}))
+    assert r.structured_content is None and len(r.content) == 1
+    assert json.loads(r.content[0].text) == {"document": "P.par", "valid": True, "steps": 1,
+                                             "plan": ["1. add_body A"]}
+
+
+def test_preview_over_mcp_gives_image_and_text(no_solid_edge):
+    r = asyncio.run(app.mcp.call_tool("build_steps", {"steps": SKETCH_STEPS, "units": "in", "preview": True}))
+    assert [c.type for c in r.content] == ["image", "text"]
+    assert json.loads(r.content[1].text)["overall"] == [24, 20, 31]
