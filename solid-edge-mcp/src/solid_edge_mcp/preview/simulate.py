@@ -267,6 +267,237 @@ def h_extrude(sim, call, state):
     sim.bodies.setdefault(target, Body(target)).solids.append(solid)
 
 
+# ---- body operations -------------------------------------------------------------------------------------------
+def _box_solid(x: float, y: float, z: float, w: float, d: float, h: float) -> Solid:
+    return Solid([(x, y, z), (x + w, y, z), (x + w, y + d, z), (x, y + d, z)], (0.0, 0.0, h))
+
+
+def _body(sim: Sim, name: Any) -> Body:
+    body = sim.bodies.get(name) if isinstance(name, str) else None
+    if body is None:
+        raise NotDrawn(f"body {name!r} not drawn")
+    return body
+
+
+def _map_solid(s: Solid, f: Callable[[Vec], Vec]) -> Solid:
+    """An affine map applied to a prism (loop points, and the sweep vector through its first point)."""
+    loop = [f(p) for p in s.loop]
+    tip = f(_add(s.loop[0], s.vec))
+    return Solid(loop, (tip[0] - loop[0][0], tip[1] - loop[0][1], tip[2] - loop[0][2]), s.cut)
+
+
+def _transform(sim: Sim, name: str, f: Callable[[Vec], Vec], new_name: str | None = None) -> None:
+    """Move `name` (its cuts too) by f, or copy it as `new_name`."""
+    body = _body(sim, name)
+    solids = [_map_solid(s, f) for s in body.solids]
+    cuts = [(new_name or name, _map_solid(c, f)) for n, c in sim.cuts if n == name]
+    if new_name:
+        sim.bodies[new_name] = Body(new_name, solids)
+        sim.cuts.extend(cuts)
+    else:
+        body.solids = solids
+        sim.cuts = [(n, c) for n, c in sim.cuts if n != name] + cuts
+
+
+def _rename(sim: Sim, old: str, new: str) -> None:
+    body = sim.bodies.pop(old)
+    body.name = new
+    sim.bodies[new] = body
+    sim.cuts = [(new if n == old else n, c) for n, c in sim.cuts]
+
+
+def _rotation(axis: Vec, origin: Vec, deg: float) -> Callable[[Vec], Vec]:
+    """Rotate about the line through origin along axis (right-hand rule), Rodrigues' formula."""
+    n = math.sqrt(_dot(axis, axis))
+    if n == 0:
+        raise NotDrawn("rotation axis has no length")
+    k = _mul(axis, 1 / n)
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+
+    def f(p: Vec) -> Vec:
+        v = (p[0] - origin[0], p[1] - origin[1], p[2] - origin[2])
+        kxv = (k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0])
+        kv = _dot(k, v) * (1 - c)
+        r = tuple(v[i] * c + kxv[i] * s + k[i] * kv for i in range(3))
+        return _add(r, origin)
+    return f
+
+
+AXES = {"x": 0, "y": 1, "z": 2}
+
+
+def h_add_panel(sim, call, state):
+    a = call["args"]
+    name = state.get("pending")
+    if not name:
+        raise NotDrawn("add_panel with no body (add_body first)")
+    state["pending"] = None
+    sim.bodies.setdefault(name, Body(name)).solids.append(
+        _box_solid(*(float(a[k]) for k in ("x_mm", "y_mm", "z_mm", "width_mm", "depth_mm", "height_mm"))))
+
+
+def h_add_panels(sim, call, state):
+    a = call["args"]
+    u = a.get("units")
+    for p in a.get("panels") or []:
+        name = p["name"]
+        sim.bodies[name] = Body(name, [_box_solid(*(to_mm(p[k], u) for k in
+                                                    ("x", "y", "z", "width", "depth", "height")))])
+
+
+def h_add_rod(sim, call, state):
+    a = call["args"]
+    u = a.get("units")
+    p0 = tuple(to_mm(v, u) for v in a["start"])
+    p1 = tuple(to_mm(v, u) for v in a["end"])
+    d = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
+    ln = math.sqrt(_dot(d, d))
+    if ln == 0:
+        raise NotDrawn("rod start and end are the same point")
+    k = _mul(d, 1 / ln)
+    helper = (1.0, 0.0, 0.0) if abs(k[0]) < 0.9 else (0.0, 1.0, 0.0)
+    uvec = (k[1] * helper[2] - k[2] * helper[1], k[2] * helper[0] - k[0] * helper[2],
+            k[0] * helper[1] - k[1] * helper[0])
+    uvec = _mul(uvec, 1 / math.sqrt(_dot(uvec, uvec)))
+    vvec = (k[1] * uvec[2] - k[2] * uvec[1], k[2] * uvec[0] - k[0] * uvec[2], k[0] * uvec[1] - k[1] * uvec[0])
+    r = to_mm(a["diameter"], u) / 2
+    loop = [_add(p0, _add(_mul(uvec, r * math.cos(t)), _mul(vvec, r * math.sin(t))))
+            for t in (2 * math.pi * i / TURN for i in range(TURN))]
+    name = a["name"]
+    sim.bodies[name] = Body(name, [Solid(loop, d)])
+    if a.get("mirror_name"):
+        _mirror(sim, name, a["mirror_name"], a.get("mirror_plane") or "right", 0.0)
+
+
+def _mirror(sim: Sim, name: str, new_name: str, plane: str, at_mm: float) -> None:
+    key = (plane or "right").lower()
+    if key not in ("right", "front", "top"):
+        raise NotDrawn(f"mirror plane {plane!r}")
+    i = {"right": 0, "front": 1, "top": 2}[key]
+
+    def f(p: Vec) -> Vec:
+        q = list(p)
+        q[i] = 2 * at_mm - q[i]
+        return (q[0], q[1], q[2])
+    _transform(sim, name, f, new_name)
+
+
+def h_mirror_body(sim, call, state):
+    a = call["args"]
+    _body(sim, a["body"])
+    _mirror(sim, a["body"], a["new_name"], a.get("plane") or "right", to_mm(a.get("at") or 0, a.get("units")))
+
+
+def h_pattern_body(sim, call, state):
+    a = call["args"]
+    _body(sim, a["body"])
+    axis = (a.get("axis") or "").lower()
+    if axis not in AXES:
+        raise NotDrawn(f"pattern axis {a.get('axis')!r}")
+    step = to_mm(a["spacing"], a.get("units"))
+    names = list(a.get("names") or [])
+    for k in range(1, int(a["count"])):
+        d = [0.0, 0.0, 0.0]
+        d[AXES[axis]] = step * k
+        new = names[k - 1] if k - 1 < len(names) else f"{a['body']} {k + 1}"
+        _transform(sim, a["body"], lambda p, d=tuple(d): _add(p, d), new)
+
+
+def h_edit_body(sim, call, state):
+    a = call["args"]
+    body = _body(sim, a["body"])
+    u = a.get("units")
+    if a.get("move"):
+        d = tuple(to_mm(v, u) for v in a["move"])
+        _transform(sim, a["body"], lambda p: _add(p, d))
+    if a.get("new_min") or a.get("new_max"):
+        old = body.box()
+        if old is None:
+            raise NotDrawn(f"body {a['body']!r} not drawn")
+        lo, hi = list(old[:3]), list(old[3:])
+        for i, v in enumerate(a.get("new_min") or []):
+            if v is not None:
+                lo[i] = to_mm(v, u)
+        for i, v in enumerate(a.get("new_max") or []):
+            if v is not None:
+                hi[i] = to_mm(v, u)
+
+        def f(p: Vec) -> Vec:
+            out = []
+            for i in range(3):
+                span = old[3 + i] - old[i]
+                t = (p[i] - old[i]) / span if span else 0.0
+                out.append(lo[i] + t * (hi[i] - lo[i]))
+            return (out[0], out[1], out[2])
+        _transform(sim, a["body"], f)
+
+
+def h_move_faces(sim, call, state):
+    a = call["args"]
+    if not a.get("whole_body") or a.get("use_selection"):
+        raise NotDrawn("face move (only whole_body moves are drawn)")
+    body = _body(sim, a["body"])
+    u = a.get("units")
+    if a.get("angle"):
+        if a.get("axis_start") and a.get("axis_end"):
+            p0 = tuple(to_mm(v, u) for v in a["axis_start"])
+            p1 = tuple(to_mm(v, u) for v in a["axis_end"])
+            axis = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
+        elif (a.get("axis") or "").lower() in AXES:
+            b = body.box()
+            p0 = ((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2)
+            axis = tuple(1.0 if i == AXES[a["axis"].lower()] else 0.0 for i in range(3))
+        else:
+            raise NotDrawn("rotation without an axis")
+        f = _rotation(axis, p0, float(a["angle"]))
+    elif a.get("direction") and a.get("distance"):
+        d = tuple(float(v) for v in a["direction"])
+        n = math.sqrt(_dot(d, d))
+        if n == 0:
+            raise NotDrawn("direction has no length")
+        move = _mul(d, to_mm(a["distance"], u) / n)
+        f = lambda p: _add(p, move)                                   # noqa: E731
+    else:
+        raise NotDrawn("move_faces without a move or a rotation")
+    _transform(sim, a["body"], f, a.get("copy_name"))
+
+
+def h_delete_body(sim, call, state):
+    a = call["args"]
+    _body(sim, a["body"])
+    if a.get("dry_run", True) is False:
+        del sim.bodies[a["body"]]
+        sim.cuts = [(n, c) for n, c in sim.cuts if n != a["body"]]
+
+
+def h_rename_body(sim, call, state):
+    a = call["args"]
+    _body(sim, a["old_name"])
+    _rename(sim, a["old_name"], a["new_name"])
+
+
+def h_union(sim, call, state):
+    a = call["args"]
+    names = list(a.get("bodies") or [])
+    for n in names:
+        _body(sim, n)
+    first = sim.bodies[names[0]]
+    for n in names[1:]:
+        first.solids.extend(sim.bodies.pop(n).solids)
+        sim.cuts = [(names[0] if m == n else m, c) for m, c in sim.cuts]
+    if a.get("new_name"):
+        _rename(sim, names[0], a["new_name"])
+
+
+def h_nothing(sim, call, state):
+    """Tools that change nothing the picture shows (looks, reads, checks)."""
+
+
+NO_CHANGE_PREFIXES = ("list_", "get_", "measure")
+NO_CHANGE = {"show_sketches", "show_bodies", "show_dimensions", "set_color", "set_material", "toggle_construction",
+             "check_design", "check_changes", "set_attributes"}
+
+
 def _plane_ref_note(call: dict) -> str | None:
     plane = call["args"].get("plane")
     return f"sketch on {plane!r} (an add_plane plane)" if isinstance(plane, str) and REF.match(plane) else None
@@ -280,7 +511,25 @@ HANDLERS: dict[str, Callable[[Sim, dict, dict], None]] = {
     "sketch_profile": h_sketch_profile,
     "sketch_shape": h_sketch_shape,
     "extrude": h_extrude,
+    "add_panel": h_add_panel,
+    "add_panels": h_add_panels,
+    "add_rod": h_add_rod,
+    "mirror_body": h_mirror_body,
+    "pattern_body": h_pattern_body,
+    "edit_body": h_edit_body,
+    "move_faces": h_move_faces,
+    "delete_body": h_delete_body,
+    "rename_body": h_rename_body,
+    "union": h_union,
 }
+
+
+def _handler(tool: str) -> Callable[[Sim, dict, dict], None] | None:
+    if tool in HANDLERS:
+        return HANDLERS[tool]
+    if tool in NO_CHANGE or tool.startswith(NO_CHANGE_PREFIXES):
+        return h_nothing
+    return None
 
 
 def simulate(calls: list[dict]) -> Sim:
@@ -289,7 +538,7 @@ def simulate(calls: list[dict]) -> Sim:
     state: dict[str, Any] = {"profiles": {}, "pending": None}
     for call in calls:
         tool = call["tool"]
-        handler = HANDLERS.get(tool)
+        handler = _handler(tool)
         try:
             if handler is None:
                 raise NotDrawn("not drawn in the sketch")

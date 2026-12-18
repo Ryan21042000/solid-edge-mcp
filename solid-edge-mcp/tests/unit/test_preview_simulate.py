@@ -96,3 +96,106 @@ def test_sketch_on_add_plane_id_not_drawn():
     tools = [(d["n"], d["tool"]) for d in s.not_drawn]
     assert (3, "sketch_rectangle") in tools and (4, "extrude") in tools
     assert "TILT" not in s.bodies or s.bodies["TILT"].box() is None
+
+
+# ---- Task 2: boxes, rods, body operations ----------------------------------------------------------------------
+def test_panels_inch_and_panel_mm_mix():
+    s = sim({"tool": "add_panels", "units": "in",
+             "panels": [{"name": "SIDE", "x": 0, "y": 0, "z": 0, "width": 1, "depth": 20, "height": 30}]},
+            {"tool": "add_body", "name": "SHELF"},
+            {"tool": "add_panel", "x_mm": 25.4, "y_mm": 0, "z_mm": 254, "width_mm": 508, "depth_mm": 508,
+             "height_mm": 19.05})
+    assert box(s, "SIDE", "in") == [0, 0, 0, 1, 20, 30]
+    assert box(s, "SHELF", "in") == [1, 0, 10, 21, 20, 10.75]
+
+
+LEFT = {"tool": "add_panels", "units": "in",
+        "panels": [{"name": "LEFT", "x": -26.5, "y": 0, "z": 0, "width": 4.25, "depth": 20, "height": 30}]}
+
+
+def test_mirror_right_at_zero_flips_x():
+    s = sim(LEFT, {"tool": "mirror_body", "body": "LEFT", "new_name": "RIGHT", "plane": "right"})
+    assert box(s, "RIGHT", "in") == [22.25, 0, 0, 26.5, 20, 30]
+    assert box(s, "LEFT", "in") == [-26.5, 0, 0, -22.25, 20, 30]
+
+
+def test_mirror_front_at_offset():
+    s = sim(LEFT, {"tool": "mirror_body", "body": "LEFT", "new_name": "BACK", "plane": "front", "at": 25,
+                   "units": "in"})
+    assert box(s, "BACK", "in") == [-26.5, 30, 0, -22.25, 50, 30]
+
+
+def test_pattern_body_copies_named():
+    s = sim({"tool": "add_panels", "panels": [{"name": "B1", "x": 0, "y": 0, "z": 0, "width": 2, "depth": 2,
+                                               "height": 2}]},
+            {"tool": "pattern_body", "body": "B1", "axis": "x", "count": 3, "spacing": 10, "names": ["B2", "B3"]})
+    assert box(s, "B2") == [10, 0, 0, 12, 2, 2]
+    assert box(s, "B3") == [20, 0, 0, 22, 2, 2]
+    s = sim({"tool": "add_panels", "panels": [{"name": "R", "x": 0, "y": 0, "z": 0, "width": 2, "depth": 2,
+                                               "height": 2}]},
+            {"tool": "pattern_body", "body": "R", "axis": "z", "count": 2, "spacing": 5})
+    assert box(s, "R 2") == [0, 0, 5, 2, 2, 7]
+
+
+def test_edit_body_move_and_new_max():
+    s = sim({"tool": "add_panels", "panels": [{"name": "P", "x": 0, "y": 0, "z": 0, "width": 10, "depth": 10,
+                                               "height": 10}]},
+            {"tool": "edit_body", "body": "P", "move": [0, 0, 2]},
+            {"tool": "edit_body", "body": "P", "new_max": [None, None, 40]},
+            {"tool": "edit_body", "body": "P", "new_min": [-5, None, None]})
+    assert box(s, "P") == [-5, 0, 2, 10, 10, 40]
+
+
+def test_move_faces_whole_body_move_and_rotate_copy():
+    s = sim({"tool": "add_panels", "panels": [{"name": "A", "x": 0, "y": 0, "z": 0, "width": 10, "depth": 2,
+                                               "height": 1}]},
+            {"tool": "move_faces", "body": "A", "whole_body": True, "direction": [0, 0, -1], "distance": 3},
+            {"tool": "move_faces", "body": "A", "whole_body": True, "angle": 90, "axis_start": [0, 0, 0],
+             "axis_end": [0, 0, 1], "copy_name": "A2"},
+            {"tool": "move_faces", "body": "A", "whole_body": True, "angle": 90, "axis": "z", "copy_name": "A3"})
+    assert box(s, "A") == pytest.approx([0, 0, -3, 10, 2, -2], abs=1e-6)
+    assert box(s, "A2") == pytest.approx([-2, 0, -3, 0, 10, -2], abs=1e-6)
+    assert box(s, "A3") == pytest.approx([4, -4, -3, 6, 6, -2], abs=1e-6)   # about the body centre (5, 1)
+
+
+def test_move_faces_one_side_not_drawn():
+    s = sim({"tool": "add_panels", "panels": [{"name": "A", "x": 0, "y": 0, "z": 0, "width": 1, "depth": 1,
+                                               "height": 1}]},
+            {"tool": "move_faces", "body": "A", "side": "top", "direction": [0, 0, 1], "distance": 3})
+    assert [d["n"] for d in s.not_drawn] == [2]
+    assert box(s, "A") == [0, 0, 0, 1, 1, 1]
+
+
+def test_rod_box():
+    s = sim({"tool": "add_rod", "name": "ROD", "start": [0, 0, 0], "end": [0, 0, 10], "diameter": 2,
+             "mirror_name": "ROD2", "mirror_plane": "right"})
+    assert box(s, "ROD") == pytest.approx([-1, -1, 0, 1, 1, 10], abs=1e-6)
+    assert "ROD2" in s.bodies
+
+
+def test_delete_rename_union():
+    panels = [{"name": n, "x": i * 10, "y": 0, "z": 0, "width": 5, "depth": 5, "height": 5}
+              for i, n in enumerate(["A", "B", "C", "D"])]
+    s = sim({"tool": "add_panels", "panels": panels},
+            {"tool": "delete_body", "body": "D"},                          # dry run: nothing goes
+            {"tool": "delete_body", "body": "C", "dry_run": False},
+            {"tool": "rename_body", "old_name": "B", "new_name": "BB"},
+            {"tool": "union", "bodies": ["A", "BB"], "new_name": "AB"})
+    assert sorted(s.bodies) == ["AB", "D"]
+    assert box(s, "AB") == [0, 0, 0, 15, 5, 5]
+
+
+def test_step_on_missing_body_goes_to_not_drawn():
+    s = sim({"tool": "add_body", "name": "X"},
+            {"tool": "mirror_body", "body": "NOPE", "new_name": "Y"})
+    assert s.not_drawn[-1]["reason"] == "body 'NOPE' not drawn"
+
+
+def test_add_round_and_holes_listed():
+    s = sim(*TOP,
+            {"tool": "add_round", "body": "TOP", "radius": 0.25, "parallel_to": "z"},
+            {"tool": "check_design"},
+            {"tool": "set_color", "body": "TOP", "rgb": [200, 0, 0]})
+    tools = [d["tool"] for d in s.not_drawn]
+    assert tools == ["add_round"]
+    assert s.drawn == 5
