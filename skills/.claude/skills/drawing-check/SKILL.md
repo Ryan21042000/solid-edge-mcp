@@ -12,7 +12,8 @@ The documents come attached in the chat.
 **Inputs:** the updated drawing package (required); the customer redline (optional -> redline comparison); the
 spec (optional -> spec items checked too). Name what was given in the first line.
 
-## Keep this skill learning (update it in the same chat, without asking)
+## Keep this skill learning (once, at the END of the job, without asking)
+Note lessons as they come; write them when the job is done, never in the middle of it.
 When the user corrects a finding, a severity or the report format, or states a rule: one short rule in the right
 section, ending "(user YYYY-MM-DD)", replacing any older rule it contradicts. No task stories or part numbers.
 Then one line: "Skill updated: drawing-check - <rule>". File = this skill's Base directory.

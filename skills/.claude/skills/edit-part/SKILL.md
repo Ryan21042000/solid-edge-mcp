@@ -10,12 +10,26 @@ Server facts (environments, permission, reconnect, reporting bugs): `<workspace>
 only when a call is refused or a tool is missing. A casegoods piece: also `casegoods\references\fixes.md` for the
 casegoods-only edits (pulls, levelers, pocket floors).
 
-## Keep this skill learning (update it in the same chat, without asking)
+## Recipes (start here)
+Load the tools in ONE ToolSearch (`select:` + all names you will use), make independent calls in the same step,
+and end with ONE check.
 
-When the user corrects an edit method or a method only worked after a failed try: one short rule in the section
-it belongs to, ending "(user YYYY-MM-DD)", replacing any older rule it contradicts. Generic only: no part numbers
-or piece stories. Then one line in the reply: "Skill updated: edit-part - <rule>". File = this skill's Base
-directory (in a git worktree: the same file in the main workspace).
+| Request | Calls |
+|---|---|
+| Resize the whole piece ("64 wide", "2 in taller") | `stretch` (one call per axis) -> `check_design` + `measure_bodies` |
+| ONE body / face / hole change | the tool from "Which tool" -> `check_design` |
+| SEVERAL changes (relocate bolts, make them symmetric, move 4 legs, adjust a leg + a panel) | work out every new position first, then ONE `build_steps` with the edits as steps (`move_faces`, `edit_body`, `replace_face`, `align_faces`, `mirror_body`, `delete_body` ...) -> `check_design`. Never one call per body. |
+| Place a standard part | "Placing a standard part" below |
+Typical load: `select:mcp__solid-edge__get_selection,mcp__solid-edge__move_faces,mcp__solid-edge__edit_body,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__measure`
+(+ `allow_editing` for a saved part, `stretch` / `replace_face` when the request needs them).
+
+## Keep this skill learning (once, at the END of the job, without asking)
+
+When the user corrects an edit method or a method only worked after a failed try: note it, and when the job is
+done write one short rule in the section it belongs to, ending "(user YYYY-MM-DD)", replacing any older rule it
+contradicts. Never edit the skill in the middle of an edit job. Generic only: no part numbers or piece stories.
+Then one line in the reply: "Skill updated: edit-part - <rule>". File = this skill's Base directory (in a git
+worktree: the same file in the main workspace).
 
 ## Before the first edit
 

@@ -8,7 +8,8 @@ description: Check a furniture design against SAFETY and ACCESSIBILITY standards
 Answer like the company's compliance engineer: say which standard applies, check the numbers against the model
 or the drawing, give PASS / FAIL with the margin and the source, and what to change if it fails. The user decides.
 
-## Keep this skill learning (update it in the same chat, without asking)
+## Keep this skill learning (once, at the END of the job, without asking)
+Note lessons as they come; write them when the job is done, never in the middle of it.
 When the user corrects a value, a reading of a standard or the answer format, or states a rule: one short rule
 in the right file, ending "(user YYYY-MM-DD)", replacing any older rule it contradicts. No part numbers or
 project names. Then one line: "Skill updated: standards - <rule>". File = this skill's Base directory.

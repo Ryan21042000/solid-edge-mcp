@@ -26,6 +26,15 @@ level up (`..\solid-edge-mcp`, developed from the `SE MCP` workspace); this work
 - `.claude\scripts\render_pages.py` - PDF pages -> PNG (+ crop), used by casegoods.
 - Moved here from `C:\RYAN\Design Engineer` on 2026-12-10 (user). Design Engineer is shop drawings only now.
 
+## Fewer steps, every job (skill upgrade 12/18/26)
+Every step resends the whole chat, so steps cost more than words.
+- Start from the skill's **Recipes** table; load ALL the tools the recipe names in ONE ToolSearch (`select:a,b,c`).
+- Calls that don't depend on each other go in the SAME step (in parallel): a script + the reference it needs,
+  `pm_job_brief` + `new_part`, several reads.
+- Several edits = ONE `build_steps`, not one call per body.
+- ONE picture (`capture_view` / `capture_drawing`) when a round of work is done, not after each call.
+- Skill lessons: once, at the END of the job (never edit a skill in the middle of one).
+
 ## PDFs and pictures: read each page ONCE (user 12/18/26)
 Every page picture stays in the chat and is re-read with EVERY later message (long chats cost most).
 - **PDF attached in the panel** = already in the chat (inline): read it from there. Do NOT render the same pages
