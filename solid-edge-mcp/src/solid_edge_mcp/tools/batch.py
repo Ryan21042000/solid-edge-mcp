@@ -208,6 +208,7 @@ def _select_only(calls: list[dict], wanted: set[str]) -> tuple[list[dict], list[
 
 async def _preview(calls: list[dict], problems: list[str], units: str | None, t0: float) -> list:
     """build_steps(preview=true): simulate + draw, never touching Solid Edge."""
+    from ..preview import popup
     from ..preview import render as preview_render
     from ..preview.simulate import simulate
     render = preview_render.render
@@ -216,15 +217,20 @@ async def _preview(calls: list[dict], problems: list[str], units: str | None, t0
         return [json.dumps({"preview": True, "problems": problems, "note": "nothing was drawn or built"})]
     try:
         sim = await asyncio.to_thread(simulate, calls)
-        path, summary = await asyncio.to_thread(render, sim, units or "mm", None, f"Build sketch - {len(calls)} steps")
+        title = f"Build sketch - {len(calls)} steps"
+        path, summary = await asyncio.to_thread(render, sim, units or "mm", None, title)
+        page = await asyncio.to_thread(popup.write_page, sim, units or "mm", title, path.parent)
+        shown = await asyncio.to_thread(popup.show, page)
     except Exception as e:  # noqa: BLE001
         _log_call("build_steps", "read", _elapsed(t0)[0], False)
         _log_problem(e, "build_steps", {"preview": True, "steps": len(calls), "units": units})
         raise _tool_error(e, "build_steps") from None
     _log_call("build_steps", "read", _elapsed(t0)[0], True)
     note = ("Nothing was built: this is a sketch of the steps. Steps in not_drawn are left out of the picture. "
-            "Build with the same steps (preview=false) after the user's go.")
-    return [Image(path=str(path)), json.dumps({"preview": True, "units": units or "mm", **summary, "note": note})]
+            + ("The user sees it drawn step by step in a popup window. " if shown else "")
+            + "Build with the same steps (preview=false) after the user's go.")
+    return [Image(path=str(path)), json.dumps({"preview": True, "units": units or "mm", **summary,
+                                               "animation": str(page), "popup": shown, "note": note})]
 
 
 @mcp.tool(annotations=WRITE, structured_output=False)

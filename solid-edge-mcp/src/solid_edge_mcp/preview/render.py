@@ -175,7 +175,7 @@ def prune(folder: Path, days: int = 14) -> int:
     """Delete pictures older than `days` in `folder`; returns how many went."""
     cutoff = time.time() - days * 86400
     gone = 0
-    for p in Path(folder).glob("*.png"):
+    for p in [*Path(folder).glob("*.png"), *Path(folder).glob("*.html")]:
         try:
             if p.stat().st_mtime < cutoff:
                 p.unlink()

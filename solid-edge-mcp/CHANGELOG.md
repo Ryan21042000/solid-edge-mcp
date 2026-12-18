@@ -8,7 +8,8 @@
   rename, union; cuts dashed, not subtracted), 3D view + front and right views with a grid, overall W / D / H
   and body names. Returns the picture, each body's box and the steps it could not draw (rounds, holes, face
   edits, lofts ...). Solid Edge is never touched; no `document` needed. Pictures in `<data>\previews`, kept
-  14 days.
+  14 days. The user sees it drawn step by step in a popup window (an Edge app window: play / pause / replay,
+  speed, drag to turn, wheel to zoom; a new sketch replaces the window).
 
 ## 1.0.3 - 2026-12-17
 - `trace_outline` (126 tools): one closed free-form outline from a drawing view - a PDF page (vector or scanned) or

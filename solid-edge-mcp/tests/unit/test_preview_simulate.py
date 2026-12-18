@@ -214,3 +214,24 @@ def test_wrong_argument_types_are_listed_not_crashing():
             {"tool": "add_panels", "panels": [{"name": "P"}]})
     assert [d["n"] for d in s.not_drawn] == [2, 3, 4]
     assert all(d["reason"].startswith("bad arguments") for d in s.not_drawn)
+
+
+# ---- frames: what each step changed (for the animated popup) ---------------------------------------------------
+def test_frames_record_each_step_change():
+    s = sim(*TOP,
+            {"tool": "mirror_body", "body": "TOP", "new_name": "TOP 2", "plane": "top", "at": 40},
+            {"tool": "sketch_circle", "plane": "top", "cx": 0, "cy": 0, "diameter": 2},
+            {"tool": "extrude", "profile_id": "$5.profile_id", "mode": "cut", "through_all": True,
+             "cut_bodies": ["TOP"]},
+            {"tool": "rename_body", "old_name": "TOP 2", "new_name": "LID"},
+            {"tool": "add_round", "body": "LID", "radius": 0.1}, units="in")
+    f = s.frames
+    assert [x["n"] for x in f] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert list(f[2]["set"]) == ["TOP"] and f[2]["gone"] == []              # the extrude makes TOP
+    assert list(f[3]["set"]) == ["TOP 2"]
+    assert f[4]["set"] == {}                                                 # a sketch changes no body
+    assert list(f[5]["set"]) == ["TOP"] and len(f[5]["set"]["TOP"]["cuts"]) == 1
+    assert list(f[6]["set"]) == ["LID"] and f[6]["gone"] == ["TOP 2"]
+    assert f[7]["drawn"] is False
+    solid = f[2]["set"]["TOP"]["solids"][0]
+    assert len(solid["loop"]) == 4 and solid["vec"] == [0, 0, 25.4]

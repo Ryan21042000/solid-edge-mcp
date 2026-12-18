@@ -58,6 +58,7 @@ class Sim:
     not_drawn: list[dict] = field(default_factory=list)
     drawn: int = 0
     problems: list[str] = field(default_factory=list)
+    frames: list[dict] = field(default_factory=list)   # per step: bodies set / gone (for the animated popup)
 
 
 class NotDrawn(Exception):
@@ -540,6 +541,8 @@ def simulate(calls: list[dict]) -> Sim:
     for call in calls:
         tool = call["tool"]
         handler = _handler(tool)
+        before = _signatures(sim)
+        drawn_before = sim.drawn
         try:
             if handler is None:
                 raise NotDrawn("not drawn in the sketch")
@@ -553,4 +556,23 @@ def simulate(calls: list[dict]) -> Sim:
         except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError, AttributeError) as e:
             sim.not_drawn.append({"n": call["n"], "tool": tool, "label": call.get("label") or "",
                                   "reason": f"bad arguments ({type(e).__name__}: {e})"})
+        sim.frames.append(_frame(sim, call, before, sim.drawn > drawn_before))
     return sim
+
+
+def _signatures(sim: Sim) -> dict[str, tuple]:
+    """Each body's solids and cuts (compared by value: a step that changes a body changes these)."""
+    return {n: (tuple(b.solids), tuple(c for m, c in sim.cuts if m == n)) for n, b in sim.bodies.items()}
+
+
+def _solid_json(s: Solid) -> dict:
+    return {"loop": [[round(v, 3) for v in p] for p in s.loop], "vec": [round(v, 3) for v in s.vec]}
+
+
+def _frame(sim: Sim, call: dict, before: dict[str, tuple], drawn: bool) -> dict:
+    after = _signatures(sim)
+    changed = [n for n, sig in after.items() if before.get(n) != sig]
+    return {"n": call["n"], "tool": call["tool"], "label": call.get("label") or "", "drawn": drawn,
+            "set": {n: {"solids": [_solid_json(x) for x in sim.bodies[n].solids],
+                        "cuts": [_solid_json(c) for m, c in sim.cuts if m == n]} for n in changed},
+            "gone": [n for n in before if n not in after]}

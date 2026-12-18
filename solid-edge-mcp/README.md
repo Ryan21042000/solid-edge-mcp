@@ -110,7 +110,8 @@ it stops at the first error with the steps not run, reports MCP progress per ste
 `only=[body names]` deletes and rebuilds just those bodies. A 6-step box builds in about 3 s.
 `preview=true` builds nothing and never touches Solid Edge: the steps are drawn as a wireframe picture (3D,
 front and side views, grid, overall size, body names; cuts dashed, rounds / holes / face edits listed as not
-drawn) with each body's box, saved in `%LOCALAPPDATA%\SolidEdgeMCP\previews` (kept 14 days).
+drawn) with each body's box, saved in `%LOCALAPPDATA%\SolidEdgeMCP\previews` (kept 14 days). The user sees the steps
+drawn one by one in a popup window (Edge app window, no internet needed).
 
 **Subdivision** (0.5.0): `soft_block` (a soft rounded block with a domed top, bulged sides, optional taper, in one
 call, ~10 s) and the step tools `subd_start` (smooth cube cage) -> `subd_loop_cut` (edge loops at exact positions)

@@ -185,6 +185,7 @@ def no_solid_edge(monkeypatch, tmp_path):
         raise AssertionError("preview touched the COM worker")
     monkeypatch.setattr(app.worker, "run", boom)
     monkeypatch.setattr("solid_edge_mcp.preview.render.PREVIEW_DIR", tmp_path / "previews")
+    monkeypatch.setattr("solid_edge_mcp.preview.popup.show", lambda page: False)   # no real windows in tests
     return tmp_path
 
 
@@ -242,3 +243,12 @@ def test_preview_render_failure_is_a_clear_tool_error(no_solid_edge, monkeypatch
     with pytest.raises(batch.ToolError, match="disk full"):
         _run(steps=SKETCH_STEPS, preview=True)
     assert seen == ["build_steps"]
+
+
+
+def test_preview_opens_the_popup(no_solid_edge, monkeypatch):
+    shown = []
+    monkeypatch.setattr("solid_edge_mcp.preview.popup.show", lambda p: shown.append(p) or True)
+    info = json.loads(_run(steps=SKETCH_STEPS, units="in", preview=True)[1])
+    assert info["popup"] is True and len(shown) == 1
+    assert str(shown[0]) == info["animation"] and shown[0].suffix == ".html"
