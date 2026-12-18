@@ -1,65 +1,74 @@
-# Handoff: 1.0.3 released + installed (trace_outline); checked for a PC without Python (as of 2026-12-17)
+# Handoff: skill upgrade + panel 0.16.0 on branch `skill-upgrade`, user testing (as of 2026-12-18)
 
 Company names in tracked files are placeholders; the real names are in `dev/local/company.md` (gitignored). User
 2026-12-13: nothing is confidential - commit / push without asking (memory `no-confidentiality-checks`).
 
 ## 1. The goal
-A generic Solid Edge MCP server (tools only), run from VS Code, the Claude desktop app or the chat panel inside
-Solid Edge, plus the design / documentation skills in `SE MCP\skills`. Build the tools the panel chats ask for
-(`problems.log`, `report_issue`). Now: the user is SHARING the project with a colleague who has no Python.
-Never call the server done / ready.
+A generic Solid Edge MCP server (tools only) + the design / documentation skills in `SE MCP\skills`, used mostly
+from the chat panel inside Solid Edge. Now: make panel jobs FASTER and CHEAPER (fewer steps, less thinking) with
+the skill upgrade (`dev/docs/plans/2026-12-21-skill-upgrade.md`), and measure old vs new skills. Never call the
+server done / ready.
 
 ## 2. Current state
-- **1.0.3 = GitHub release v1.0.3, Latest** (`dist\SolidEdgeMCP-Setup-1.0.3.exe`, 38.4 MB, sha256 44b79cfa...;
-  tag v1.0.3 = e462732). 126 tools = 1.0.2 + `trace_outline`. INSTALLED here (server + desktop app; panel 0.14.1).
-- **PC without Python: confirmed for the server** (no Windows Sandbox here, so no real clean-PC install).
-  The installed bundle: `python311._pth` only, no editable links, nothing loaded from outside the app folder, the
-  only non-shipped DLL (MSVCP140) is used by pywin32's MAPI modules only. Run with PATH = Windows only and fresh
-  data / scratch / temp folders: 126 tools, makepy wrappers built from scratch, `trace_outline` pebble 41 x 26 in
-  0.7 s, errors logged. No Solid Edge call. setup.ps1 never looks for a system Python when `<app>\python` exists.
-- What the colleague gets / needs: the exe (unsigned: SmartScreen "More info > Run anyway"); the skills are NOT
-  in the exe: copy `skills\CLAUDE.md`, `skills\.claude` and `skills\.reference docs` into the workspace; Solid
-  Edge 2025 / 2026; Claude Code (paid plan) for the panel + skills, or the desktop app (any account, no skills);
-  the KH Vibe app only for the kh-vibe skill.
-- **Known gap (noted in the update plan, not fixed):** the panel's read hint for PDFs not sent inline (> 5 MB /
-  30 pages) doesn't search the installer's private Python -> on a PC without Python it names none.
-- Untested: `trace_outline` end to end from a real chat (preview -> trace -> `sketch_from_points` in SE);
-  `units="mm"`; hidden mode beyond the leather top; panel CommandPolicy inside SE.
-- Git: last commit ac59620 (reference docs) + this handoff, pushed (origin/main = HEAD). Left alone: the SOW
-  .docx in the root.
+- **Branch `skill-upgrade` is CHECKED OUT** (from main at f58f7ee). The panel reads `SE MCP\skills` as checked out,
+  so it runs the NEW skills: keep this branch checked out until the comparison is done. Not merged into main.
+- **Chat panel 0.16.0 INSTALLED 2026-12-18** (register.ps1, SE closed; dll FileVersion 0.16.0.0): timer in minutes,
+  Claude's thinking summary as a collapsed "Thinking" line, usage limits (pill "5 h 22% · week 75%" + an amber
+  note in the chat at 80 % / 90 % / used up, once per window). Tested in a WebView2 host with fake messages and the
+  limit logic with real-format `rate_limit_event` lines; NOT yet seen inside Solid Edge.
+- **Skills rewritten as recipes (12/18, 1:23-1:25 PM)** - see section 4. Not yet used in a panel chat.
+- Server: installed 1.0.3 (126 tools); `skills\.mcp.json` points to the INSTALLED server again (restored from
+  `<data>\skills_mcp_json.installed-backup`).
+- **Build sketch / "sketch first" preview: DROPPED** (user 2026-12-18). Branch `build-sketch` kept on GitHub, never
+  merged; recorded in dev/CLAUDE.md "Cancelled".
+- Git: last commit f3dac26 on `skill-upgrade` + this handoff, auto-pushed (post-commit hook pushes every branch).
+  Left alone: the SOW .docx in the root.
 
 ## 3. Files involved
-- `solid-edge-mcp/src/solid_edge_mcp/trace/` (load, outline, hidden, scale, overlay, api) + `tools/trace.py`:
-  the trace tool; `tests/unit/test_trace.py` (24).
-- `installer/SolidEdgeMCP.iss`, `installer/setup.ps1` (bundled branch = self-check only), `build_exe.ps1`.
-- `addin/SeChatAddIn/Attachments.cs` `FindPdfPython` - the big-PDF hint (the gap above).
-- `skills/.claude/skills/standards/SKILL.md` + `references/stability.md` - now run with the private Python.
-- `skills/.claude/skills/shop-drawing/SKILL.md` - `<workspace>\.reference docs`.
-- `skills/.reference docs/` (new in git): Metro LED pricing (58 MB), SELF configurator (10 MB), Shop Drawing Notes.
-- `dev/docs/plans/2026-12-21-skill-upgrade.md` - step 3 panel hint fix (-> 1.0.4), step 6 sharing notes.
-- Scratch checks: `scratchpad/cleanpc/bundle_check.py` (paths + DLL imports), `cleanpc/clean_run.py` (stripped env).
+- `addin/SeChatAddIn/ClaudeSession.cs` - `showThinkingSummaries` in panel_settings.json, ThinkDelta event,
+  thinking blocks in the transcript / reopened chats, `OnRateLimit` + `ResetText` (usage limits), Limits property.
+- `addin/SeChatAddIn/WebChatPanel.cs` - posts `think` / `limits` to the page (+ limits in init).
+- `addin/SeChatAddIn/ui/chat.html` - `fmtSecs` (minutes), `thinkBox` / `thinkDelta`, `limit` notes, usage pill in
+  `renderCtx`. `ChatPanel.cs` (no-WebView2 fallback): timer in minutes.
+- `skills/.claude/skills/drawings/SKILL.md` - recipes R1-R5 + every-job rules (standard dimensions, title block,
+  tables / revision chart); references trimmed (`dimensions.md`, `sheets-text.md`).
+- `skills/.claude/skills/casegoods/SKILL.md`, `edit-part/SKILL.md` - recipe tables (edit-part: several edits = ONE
+  build_steps). `shop-drawing/SKILL.md` - section 5 = the standard notes (`references/notes.md` deleted).
+- `skills/CLAUDE.md` - "Fewer steps, every job" (one ToolSearch, parallel calls, one picture, lessons at the end).
+- `dev/docs/specs/2026-12-21-step-breakdown.md` - breakdown of the old skills + rewrite list + "Done" + BASELINE table.
+- `dev/scripts/step_breakdown.py <projects>\C--RYAN-SE-MCP-skills <since> [--until]` - steps / time / tokens +
+  recipe-rule rates (ToolSearch, pictures, 4+ single edits, skill edits mid-job).
+- `dev/docs/plans/2026-12-14-measuring-plan.md` - "Week of 2026-12-21": the test = new skills vs baseline.
 
-## 4. What changed (this session)
-- Built `trace_outline` (1.0.3), installed it, released it; explained the server / panel / learning and scripts.
-- Checked the installer for a PC without Python (above). Fixed: standards ran `python` bare; shop-drawing and
-  casegoods had `C:\RYAN` paths (runtime_stats marked developer-PC only); README status -> 1.0.3.
-- Pushed `skills/.reference docs` (user: "that's fine"; repo is public, so the Metro prices are public too;
-  GitHub warned > 50 MB, accepted; +70 MB for every clone).
+## 4. What changed (this session, after the build-sketch work)
+- Why turns were slow: the 153 s nightstand turn = ~70 s network retries (ENOTFOUND api.anthropic.com) + 5-hour
+  limit hit; not thinking. Failed DNS requests cost no tokens; thinking costs output tokens.
+- Panel 0.16.0 (timer, thinking, usage limits), built, tested, installed.
+- Skill upgrade step 1 (breakdown of 183 panel messages 12/13-12/18) and step 2 (all 7 rewrite items; user: "do as
+  you find it's appropriate and best for me"). Casegoods: fixed a broken line in the drawers standard.
+- Test plan: baseline = old skills 2026-12-13 .. 2026-12-18T06:25 UTC (the rewrite); new skills from then on
+  (user: "let me use the new skill today", today counts as new).
+  Baseline: 7.2 steps / message, Claude 68 % of the time, 3.6 k output tokens / message, ToolSearch 0.82 / message,
+  pictures 0.75, 5 messages with 4+ single edits, 6 with skill edits mid-job.
 
 ## 5. What failed and why (ruled out)
-- Windows Sandbox: not on this laptop -> clean-PC check done with a stripped environment instead.
-- `C:\Windows\py.exe` (this PC's launcher) is on a Windows-only PATH: drop `%SystemRoot%` from PATH in such checks.
-- Trace dead ends: one ink threshold misses faint scans / 170 alone closes corner triangles (tiers 100/130/170
-  stay); a hidden-end guide from any non-thin ink snaps onto solid lines (thin first, band fallback); raw Hermite
-  samples crowd (re-space); auto angle tolerance 1 deg.
-- Installer while the installed python.exe runs: it replaces `{app}\python` - end those first (the desktop app
-  stays in the tray after its window closes).
+- Build sketch preview (server preview, Edge popup, panel popup with chat box): built + tried, user dropped it.
+- Thinking text without `showThinkingSummaries`: the CLI returns empty thinking + a signature - nothing to show.
+- Headless Edge screenshots (`msedge --headless --screenshot`) hang on this PC: use the WebView2 host
+  `scratchpad\wvshot` (loads a page, `CapturePreviewAsync`).
+- Sonnet on a simple prompt does not think at all: test thinking with Opus + a harder prompt.
+- PowerShell `[IO.File]` paths are relative to the .NET current folder, not `cd`: use absolute paths.
+- Transcript usage repeats per content block: count output tokens once per message id.
 
 ## 6. Next step
-1. **User:** share the release link + the three skills folders with the colleague; they install with the exe and
-   pick a workspace.
-2. **User:** try `trace_outline` from a chat on an organic drawing, check the overlay, sketch it in SE.
-3. **Claude:** fix what steps 1-2 find (`<data>\logs\problems.log`, calls.log, `C:\SE_MCP_Scratch\traces`).
-4. **Next update (week of 12/21, plan `2026-12-21-skill-upgrade.md`):** panel big-PDF hint -> private Python
-   (1.0.4 exe), skill recipes, model / effort per task; `mesh_to_design`; later ship the skills in the installer.
-5. **User decides:** remove the two outdated panel lessons (table rows deletable, title block refresh since 1.0.2).
+1. **User:** use the panel with the new skills (today + next week), one new chat per job; pick Opus / Sonnet / Haiku
+   per chat to compare. Check the Thinking line, the minutes timer and the usage pill inside Solid Edge.
+2. **Claude (any time the user reports):** if a recipe is not followed or a job goes wrong, read the panel chat
+   (`%LOCALAPPDATA%\SolidEdgeMCP\claude\projects\C--RYAN-SE-MCP-skills\*.jsonl`) and fix the skill wording.
+3. **Claude, Friday of the test week:** `step_breakdown.py ... 2026-12-18T06:25` vs the baseline table +
+   `panel_usage.py` + weekly report with the model comparison per task type.
+4. **User decides** after the numbers: merge `skill-upgrade` into main (`git switch main; git merge --no-ff
+   skill-upgrade`, delete the branch), then Claude builds exe 1.0.4 from main (+ plan step 3: panel big-PDF hint ->
+   the private Python; effort / model per task).
+5. Later (plan): step 4 server fixes (slow tools: one 9 min call in "add mounting panel", ~20 min in "create
+   drawing"); `mesh_to_design`.
