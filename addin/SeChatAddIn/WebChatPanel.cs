@@ -49,7 +49,7 @@ namespace SeChatAddIn
             _owner = owner;
             _web = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(_web);
-            S.Line += OnLine; S.Delta += OnDelta; S.ThinkDelta += OnThink; S.BusyChanged += OnBusy; S.Reset += OnReset;
+            S.Line += OnLine; S.Delta += OnDelta; S.ThinkDelta += OnThink; S.LimitsChanged += OnLimits; S.BusyChanged += OnBusy; S.Reset += OnReset;
             S.PermissionAsked += OnAsk; S.PermissionDone += OnAskDone;
             S.AuthNeeded += OnAuthNeeded; S.AuthOutput += OnAuthOutput; S.AuthFinished += OnAuthFinished;
             S.ThemeChanged += OnTheme;
@@ -211,7 +211,7 @@ namespace SeChatAddIn
                 ["model"] = S.ModelChoice, ["effort"] = S.EffortChoice, ["theme"] = S.Theme,
                 ["version"] = typeof(AddIn).Assembly.GetName().Version.ToString(3),
                 ["server"] = _serverVersion, ["workspace"] = S.WorkingDirectory,
-                ["se"] = _owner.SolidEdgeVersion(), ["tc"] = _owner.TeamcenterOn()
+                ["se"] = _owner.SolidEdgeVersion(), ["tc"] = _owner.TeamcenterOn(), ["limits"] = S.Limits
             });
             if (S.Busy)   // opened mid-reply (e.g. the file the floating chat just opened): show the text so far
             {
@@ -376,6 +376,7 @@ namespace SeChatAddIn
         private void OnLine(string kind, string text) => Ui(() =>
             Post(new Dictionary<string, object> { ["t"] = "line", ["kind"] = kind, ["text"] = text }));
         private void OnDelta(string text) => Ui(() => Post(new Dictionary<string, object> { ["t"] = "delta", ["text"] = text }));
+        private void OnLimits() => Ui(() => Post(new Dictionary<string, object> { ["t"] = "limits", ["limits"] = S.Limits }));
         private void OnThink(string text) => Ui(() => Post(new Dictionary<string, object> { ["t"] = "think", ["text"] = text }));
         private void OnBusy(bool busy) => Ui(() =>
         {
@@ -410,7 +411,7 @@ namespace SeChatAddIn
 
         private void Unsubscribe()
         {
-            S.Line -= OnLine; S.Delta -= OnDelta; S.ThinkDelta -= OnThink; S.BusyChanged -= OnBusy; S.Reset -= OnReset;
+            S.Line -= OnLine; S.Delta -= OnDelta; S.ThinkDelta -= OnThink; S.LimitsChanged -= OnLimits; S.BusyChanged -= OnBusy; S.Reset -= OnReset;
             S.PermissionAsked -= OnAsk; S.PermissionDone -= OnAskDone;
             S.AuthNeeded -= OnAuthNeeded; S.AuthOutput -= OnAuthOutput; S.AuthFinished -= OnAuthFinished;
             S.ThemeChanged -= OnTheme;

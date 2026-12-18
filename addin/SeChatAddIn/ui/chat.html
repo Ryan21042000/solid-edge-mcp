@@ -193,6 +193,9 @@ textarea::placeholder { color: var(--faint); }
 .pill.live::before, .pill.ro::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
        margin-right: 5px; vertical-align: 1px; background: var(--ok); }
 .pill.ro::before { background: var(--faint); }
+.pill.warn { border-color: #d29b2c; color: #d29b2c; }
+.pill.out { border-color: #e5534b; color: #e5534b; }
+.note.limit { color: #d29b2c; border: 1px solid #d29b2c; border-radius: 8px; padding: 3px 9px; }
 
 /* sign-in */
 .signin { position: absolute; inset: 0; background: var(--bg); z-index: 30; display: flex; flex-direction: column;
@@ -387,7 +390,7 @@ function fmtSecs(sec) {
   return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s";
 }
 // Claude's thinking summary (showThinkingSummaries): one small collapsed "Thinking" line per thinking block
-let think = null;
+let think = null, limits = null;
 function thinkBox(text, live) {
   const d = el("details", "think"), s = el("summary", null), b = el("div");
   s.textContent = live ? "Thinking..." : "Thinking"; b.textContent = text || "";
@@ -433,6 +436,7 @@ function line(kind, t, live) {
       if (c) { c.classList.remove("run", "done"); c.classList.add(st === "error" ? "error" : "ok"); }
       return;
     }
+    case "limit": { const d = el("div", "note limit"); d.textContent = t; body.appendChild(d); scroll(); return; }
     case "error": { endStream(); const d = el("div", "err"); d.textContent = t; (group || body).appendChild(d); scroll(); return; }
     case "info": {
       const m = /^\((\d+) s\)$/.exec(t);
@@ -886,6 +890,17 @@ function renderCtx() {
     if (ctxInfo.sel > 0) { const s = el("span", "pill"); s.textContent = ctxInfo.sel + " selected"; c.appendChild(s); }
   }
   if (actualModel) { const m = el("span", "pill"); m.textContent = actualModel.replace(/^claude-/, ""); c.appendChild(m); }
+  // usage limits (rate_limit_event): "5 h 22% · week 75%", amber from 80 %, red when used up
+  if (limits && (limits.five_hour || limits.seven_day)) {
+    const h = limits.five_hour, w = limits.seven_day, p = el("span", "pill");
+    p.textContent = [h && "5 h " + h.used + "%", w && "week " + w.used + "%"].filter(Boolean).join(" · ");
+    p.title = "Claude usage limits\n" + [h && "5-hour: " + h.used + "% used, resets " + h.resets,
+                                         w && "Weekly: " + w.used + "% used, resets " + w.resets].filter(Boolean).join("\n");
+    const top = Math.max(h ? h.used : 0, w ? w.used : 0);
+    const out = [h, w].some(x => x && (x.status === "rejected" || x.used >= 100));
+    if (out) p.classList.add("out"); else if (top >= 80) p.classList.add("warn");
+    c.appendChild(p);
+  }
   renderWelcome();
 }
 
@@ -948,7 +963,7 @@ window.chrome.webview.addEventListener("message", ev => {
   const m = ev.data;
   switch (m.t) {
     case "init":
-      body.innerHTML = ""; group = null; stream = null; think = null; chips.clear(); dots = null; seVer = m.se || "";
+      body.innerHTML = ""; group = null; stream = null; think = null; chips.clear(); dots = null; limits = m.limits || null; seVer = m.se || "";
       addinVer = m.version || ""; serverVer = m.server || ""; tcOn = m.tc == null ? null : m.tc; workspace = m.workspace || "";
       applyTheme(m.theme);
       fillSelect($("model"), "model", m.models, m.model); fillSelect($("effort"), "effort", m.efforts, m.effort);
@@ -959,6 +974,7 @@ window.chrome.webview.addEventListener("message", ev => {
     case "line": line(m.kind, m.text, true); keepDotsLast(); break;
     case "delta": delta(m.text); keepDotsLast(); break;
     case "think": thinkDelta(m.text); keepDotsLast(); break;
+    case "limits": limits = m.limits || null; renderCtx(); break;
     case "busy": actualModel = m.actualModel || actualModel; setBusy(m.busy); renderCtx(); break;
     case "choice": $("model").value = m.model || ""; $("effort").value = m.effort || ""; renderWelcome(); break;
     case "theme": applyTheme(m.value); break;

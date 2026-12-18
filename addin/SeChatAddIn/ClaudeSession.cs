@@ -197,6 +197,11 @@ namespace SeChatAddIn
         public event Action<string, string> Line;      // kind (you / claude / tool / info / error), text
         public event Action<string> Delta;             // streamed text of the current reply
         public event Action<string> ThinkDelta;        // streamed thinking summary (showThinkingSummaries)
+        public event Action LimitsChanged;             // Limits updated (rate_limit_event)
+        /// Latest usage-limit windows from the CLI's rate_limit_event: "five_hour" / "seven_day" ->
+        /// { used (percent), resets (local time text), status }. Null until the first request of this panel.
+        public Dictionary<string, object> Limits { get; private set; }
+        private readonly Dictionary<string, int> _limitWarned = new Dictionary<string, int>();   // window+reset -> level
         public event Action<bool> BusyChanged;
         public event Action Reset;
         // Claude asks before a tool the allow-list doesn't cover (e.g. editing a skill under .claude\): the panel
@@ -928,6 +933,9 @@ namespace SeChatAddIn
                             Emit("toolres", Str(b, "tool_use_id") + "\u0001" +
                                  (b.TryGetValue("is_error", out var ie) && ie is bool eb && eb ? "error" : "ok"));
                     break;
+                case "rate_limit_event":
+                    OnRateLimit(r);
+                    break;
                 case "control_request":
                     var rid = Str(r, "request_id");
                     var req = r.TryGetValue("request", out var rq) ? rq as Dictionary<string, object> : null;
@@ -1015,6 +1023,56 @@ namespace SeChatAddIn
                 });
             }
             catch (Exception ex) { Log.Error("LogUsage", ex); }
+        }
+
+        // Usage limits (0.16.0, user 2026-12-18: "notify users right in the chat panel about their usage limits").
+        // The CLI sends a rate_limit_event per request: unifiedWindows.five_hour / seven_day = { utilization 0-1,
+        // resetsAt (unix s), status "allowed" / ... } (seen 2026-12-18). A note in the chat at 80 %, 90 % and when a
+        // window is used up, once per window and reset time; the page shows the numbers as a pill.
+        private void OnRateLimit(Dictionary<string, object> r)
+        {
+            try
+            {
+                var info = r.TryGetValue("rate_limit_info", out var i) ? i as Dictionary<string, object> : null;
+                var wins = info != null && info.TryGetValue("unifiedWindows", out var w) ? w as Dictionary<string, object> : null;
+                if (wins == null) return;
+                var limits = new Dictionary<string, object>();
+                foreach (var name in new[] { "five_hour", "seven_day" })
+                {
+                    if (!(wins.TryGetValue(name, out var o) && o is Dictionary<string, object> win)) continue;
+                    double used = Num(win, "utilization");
+                    long resetsAt = (long)Num(win, "resetsAt");
+                    var status = Str(win, "status") ?? "allowed";
+                    var when = ResetText(resetsAt);
+                    limits[name] = new Dictionary<string, object>
+                        { ["used"] = Math.Round(used * 100), ["resets"] = when, ["status"] = status };
+                    var label = name == "five_hour" ? "5-hour" : "weekly";
+                    int level = status == "rejected" || used >= 1.0 ? 100
+                              : used >= 0.9 ? 90 : used >= 0.8 ? 80 : 0;
+                    var key = name + ":" + resetsAt;
+                    lock (_limitWarned)
+                    {
+                        _limitWarned.TryGetValue(key, out var prior);
+                        if (level <= prior) continue;
+                        _limitWarned[key] = level;
+                    }
+                    Emit("limit", level == 100
+                        ? $"You've reached your {label} usage limit. It resets {when}."
+                        : $"You've used {used * 100:0}% of your {label} usage limit. It resets {when}.");
+                }
+                Limits = limits;
+                LimitsChanged?.Invoke();
+            }
+            catch (Exception e) { Log.Error("rate_limit_event", e); }
+        }
+
+        private static string ResetText(long unix)
+        {
+            if (unix <= 0) return "later";
+            var t = DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime;
+            return t.Date == DateTime.Today ? "at " + t.ToString("h:mm tt")
+                 : t.Date == DateTime.Today.AddDays(1) ? "tomorrow at " + t.ToString("h:mm tt")
+                 : "on " + t.ToString("ddd MMM d, h:mm tt");
         }
 
         private static double Num(Dictionary<string, object> d, string k)
