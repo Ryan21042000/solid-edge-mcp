@@ -112,6 +112,7 @@ stone top"; a drawing is optional.
    body's numbers out quickly and write them straight into the call. A failed step: fix only that part (rerun with
    `only=[...]`). Questions never stop the build: default, build, list afterwards. Decorative patterns (reeds,
    grooves) may be a second build_steps.
+   **Sketch first (on request):** when the user asks to sketch / preview / see the plan first, call `build_steps(..., preview=true)` with the exact steps, show the picture, list what it could not draw, and wait for their go; then `build_steps` with the SAME steps. Otherwise build directly.
 3. **Report after the build:** a short table of bodies (size, position), the defaults chosen, at most 3
    questions. Fix only what the user flags.
 4. **Fixes / edits on an existing model -> the `edit-part` skill** (selection, move_faces, stretch, replace_face,

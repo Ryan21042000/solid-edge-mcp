@@ -1014,11 +1014,12 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "Runs MANY tool calls on one part in ONE call (a list, or a .json steps file). Every step is checked "
         "before anything runs, uses the normal safety rules and logging, can use earlier results "
         "(\"$3.profile_id\"), can rebuild only named bodies (only=[...]), and the design is checked at the end. "
-        "Progress shows on Solid Edge's status bar.",
+        "Progress shows on Solid Edge's status bar. preview=true builds nothing: it draws the steps as a "
+        "wireframe picture (3D + front / side views, sizes, body names) to check the plan first.",
         "Building a whole model fast; rebuilding a few bodies. Not inside a batch: build_steps, new_part, "
         "close_scratch, capture_view.",
-        "per step: ok, time, summary or error; totals; the design check",
-        "\"Build the whole cabinet from the drawing.\"",
+        "per step: ok, time, summary or error; totals; the design check (preview: the picture + each body's box)",
+        "\"Build the whole cabinet from the drawing.\" / \"Sketch it first.\"",
         "build_steps(document=\"Part4\", steps=[{\"tool\": \"add_panels\", \"panels\": [...]}, "
         "{\"tool\": \"mirror_body\", \"body\": \"SIDE L\", \"new_name\": \"SIDE R\"}])"),
     # ---- 1.0.0 part commands ----
@@ -1368,6 +1369,7 @@ P: dict[str, str] = {
     "through": "true = through the whole body.",
     "visible": "true = show, false = hide.",
     "build_steps.only": "Rebuild only these bodies: each is deleted first, then its steps run again.",
+    "build_steps.preview": "true = build nothing, never touch Solid Edge: draw the steps as a wireframe picture (3D + front / side views, sizes, body names) and list what could not be drawn.",
     "show_bodies.only": "true = the named bodies get `visible`, every other body the opposite (isolate).",
     "expected_size": "[W, D, H] the overall size should be; the difference is reported.",
     "corner_radius": "Corner radius (0 = sharp).",

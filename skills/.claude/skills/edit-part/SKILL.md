@@ -57,6 +57,9 @@ cutout, which then slides or grows with the edge. Look at the body first (top ca
 solid strip between the cutout and that edge; if the edge's corner rounds leave no open span there, move only the
 edge face (`move_faces side=...`). Undo a wrong stretch with the SAME cut values (2026-12-13).
 
+**"Adjust X so it doesn't overlap Y"** = move / rotate X as a whole (`move_faces whole_body`), never cut or
+subtract material from it unless the user says cut / trim; unsure which motion -> ask (user 2026-12-18).
+
 **Order when a tool fails:** show the error, then `edit_body`; delete + rebuild only as the LAST resort, and say
 so before doing it. NEVER resize body by body or face by face (2026-12-04: 26 calls, 4 min, a panel blew up to 43"
 tall between face moves). A tool not listed = server not reconnected: say so and ask before falling back.
@@ -88,6 +91,7 @@ search or copy from Teamcenter yourself.
    distance (user 2026-12-17).
 4. A later `stretch` must report it "moved" / "unchanged", never "longer" / "shorter" (else pass `cut=` elsewhere).
 5. `check_design`: an overlap with the panel it fastens into can be intended - say so instead of "fixing" it.
+6. **Sketch first (on request):** when the user asks to sketch / preview / see the plan first, call `build_steps(..., preview=true)` with the exact steps, show the picture, list what it could not draw, and wait for their go; then `build_steps` with the SAME steps. Otherwise build directly.
    One capture at the end.
 
 ## Refused edits (2026-12-07)

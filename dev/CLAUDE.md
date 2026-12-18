@@ -336,6 +336,10 @@ eports`, never in dev docs: a panel chat had
   through it (pebbles, kidney, rotated metal top, stone scan, leather top with its hidden dashed end). Exe 1.0.3
   = GitHub release v1.0.3, Latest (38.4 MB, sha256 44b79cfa...); INSTALLED here 2026-12-17 (silent, /TASKS=desktop: server + desktop app;
   panel 0.14.1 kept; the desktop app's leftover processes ended first, user OK).**
+  **Branch `build-sketch` 2026-12-18 (NOT merged, NOT loaded): build_steps preview=true = the BUILD SKETCH (spec
+  `docs/specs/2026-12-18-build-sketch-preview-design.md`, plan `docs/plans/2026-12-18-build-sketch-preview.md`):
+  package `preview/` (simulate.py = pure-Python prisms per step, render.py = Pillow 3D + front / right views,
+  `<data>\previews`, 14 days); Solid Edge never touched. Skills: "sketch first" only when the user asks. Unit 362.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

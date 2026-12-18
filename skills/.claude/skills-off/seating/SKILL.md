@@ -62,7 +62,7 @@ never overridden. Lessons go into this skill only when generic; company facts st
 
 **DESIGNING** (ask for EXTRA HIGH): build the agreed parts with ONE `build_steps` call (the list of tool calls;
 cushions: a `profile_loft` step from `cushion_stations.py` with `"name"`; `only=[bodies]` rebuilds a few; the list is
-never saved in the skill); single tool calls for exploring and small fixes. Then verify (design-rules section 5:
+never saved in the skill); single tool calls for exploring and small fixes. **Sketch first (on request):** when the user asks to sketch / preview / see the plan first, call `build_steps(..., preview=true)` with the exact steps, show the picture, list what it could not draw, and wait for their go; then `build_steps` with the SAME steps. Otherwise build directly. Then verify (design-rules section 5:
 overlay, check_design, `compare_views.py`, captures from the user's angles), show the FIRST COMPLETE version early,
 fix only what the user flags, re-check neighbours after each fix, and write the lesson into the skill.
 

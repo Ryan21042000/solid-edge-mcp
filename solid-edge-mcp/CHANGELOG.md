@@ -2,6 +2,14 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
+## Unreleased
+- Build sketch: `build_steps(preview=true)` draws the steps as a wireframe picture before anything is built -
+  a pure-Python simulation (boxes, rods, sketches + extrudes, mirror, pattern, body moves / edits, delete,
+  rename, union; cuts dashed, not subtracted), 3D view + front and right views with a grid, overall W / D / H
+  and body names. Returns the picture, each body's box and the steps it could not draw (rounds, holes, face
+  edits, lofts ...). Solid Edge is never touched; no `document` needed. Pictures in `<data>\previews`, kept
+  14 days.
+
 ## 1.0.3 - 2026-12-17
 - `trace_outline` (126 tools): one closed free-form outline from a drawing view - a PDF page (vector or scanned) or
   a PNG / JPG - into points in real units for `sketch_from_points(smooth=true)`. Without a region it returns the
