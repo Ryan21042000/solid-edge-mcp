@@ -75,8 +75,8 @@ Model comparison on the user's REAL tasks, begin to complete, run by the user in
 
 **Under test = the NEW skills (user 2026-12-18: "apply new skill to test too"):** panel 0.16.0 + the skills
 rewritten as recipes on branch `skill-upgrade` (the panel reads `SE MCP\skills` as checked out, so keep that
-branch checked out all week). Baseline = the old skills, 2026-12-13 to 2026-12-18 (`docs/specs/2026-12-21-step-breakdown.md`).
-- Friday also: `dev\scripts\step_breakdown.py <panel projects>\C--RYAN-SE-MCP-skills 2026-12-21` vs the baseline table
+branch checked out all week). Baseline = the old skills, 2026-12-13 to the rewrite (2026-12-18T06:25 UTC, 12/18); the user uses the new skills from 12/18 on (`docs/specs/2026-12-21-step-breakdown.md`).
+- Friday also: `dev\scripts\step_breakdown.py <panel projects>\C--RYAN-SE-MCP-skills 2026-12-18T06:25` (new skills from the rewrite, today included) vs the baseline table
   in the step-breakdown spec (old skills, 12/13-12/18): steps per message, Claude's time, output tokens, and the new rules' rates per message:
   ToolSearch calls (goal: <= 1 per job), pictures (one per round), several edits in ONE build_steps (edit-part),
   skill edits in the middle of a job (goal: 0, lessons at the end).

@@ -63,8 +63,8 @@ SKILL.md; casegoods + edit-part recipe tables (several edits = ONE build_steps);
 folded into SKILL.md (notes.md removed); tools in one ToolSearch, parallel calls, one picture per round and lessons
 at the end in every skill + `skills\CLAUDE.md` "Fewer steps". Panel 0.16.0 INSTALLED the same day.
 
-## Baseline for the test week (old skills, 2026-12-13 .. 12-18, skills workspace chats only)
-`step_breakdown.py "%LOCALAPPDATA%\SolidEdgeMCP\claude\projects\C--RYAN-SE-MCP-skills" 2026-12-13 --until 2026-12-19`
+## Baseline for the test week (old skills, 2026-12-13 .. the rewrite 2026-12-18T06:25 UTC, skills workspace chats only)
+`step_breakdown.py "%LOCALAPPDATA%\SolidEdgeMCP\claude\projects\C--RYAN-SE-MCP-skills" 2026-12-13 --until 2026-12-18T06:25`
 | Measure | Baseline | Goal with the new skills |
 |---|---|---|
 | Steps per message | 7.2 | fewer |
@@ -74,4 +74,5 @@ at the end in every skill + `skills\CLAUDE.md` "Fewer steps". Panel 0.16.0 INSTA
 | Pictures per message | 0.75; 35 messages with 2+ | one per round |
 | 4+ single edit calls in one message | 5 messages | 0 (one build_steps) |
 | Skill edited mid-job | 6 messages | 0 |
-Test week: the same command with `2026-12-21` (no --until).
+New skills (user 2026-12-18: "let me use the new skill today"): the same command with `2026-12-18T06:25` instead of 2026-12-13
+(no --until) = today's chats + the test week.
