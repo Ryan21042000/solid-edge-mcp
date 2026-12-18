@@ -62,10 +62,15 @@ SE MCP/
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
 - Version control: local git repo at `SE MCP\` (branch main, first commit 2026-11-30). Git = Portable Git at
   `C:\Users\tadoan\AppData\Local\Programs\Git\cmd\git.exe` (on the user PATH; older shells need the full path).
-  Commit after each finished step. Backup remote `origin` = PRIVATE GitHub repo
+  Commit after each finished step. **Branches (user 2026-12-18):** small fixes / docs / handoffs go straight on
+  main; a BIGGER or risky piece of work (a new update, new tools, a rewrite - e.g. mesh_to_design) starts on its
+  own branch (`git switch -c <short-name>`, e.g. `mesh-to-design`), main stays the working released version;
+  merge into main (`git switch main; git merge --no-ff <branch>`) only when done + tested and the user OKs it,
+  then delete the branch (local + `git push origin --delete <branch>`); a failed attempt = delete the branch.
+  Releases / exe builds are made from main only. Backup remote `origin` = PRIVATE GitHub repo
   https://github.com/Ryan21042000/solid-edge-mcp (first push 2026-12-04, user's request). **Auto-push
-  (user 2026-12-06): `.git\hooks\post-commit` pushes every commit on main to origin** (not versioned; a failed push
-  keeps the commit, push later). So never commit company data: drawings, part numbers, template / company names
+  (user 2026-12-06; every branch since 2026-12-18): `.git\hooks\post-commit` pushes each commit to origin on its
+  own branch** (not versioned; a failed push keeps the commit, push later). So never commit company data: drawings, part numbers, template / company names
   (company policy, 2026-12-06). **The repo is PUBLIC (seen 2026-12-09; user: "public is fine" when publishing
   0.17.0)** - code, history and release downloads are visible to anyone, so the no-company-data rule matters even more. **History SCRUBBED 2026-12-08 (user request; git-filter-repo,
   force-pushed main + tags; backup bundle in `c:\RYAN\SE MCP backup 2026-12-08 pre-scrub\`, never push it):**
