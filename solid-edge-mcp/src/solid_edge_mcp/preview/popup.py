@@ -64,6 +64,8 @@ def show(page: Path) -> bool:
             except subprocess.TimeoutExpired:
                 pass
         _proc = None
+        if os.environ.get("SE_MCP_PREVIEW_WINDOW", "").lower() == "panel":
+            return True                                                    # the chat panel opens its own window
         edge = _edge()
         if edge is None:
             os.startfile(str(page))                                        # type: ignore[attr-defined]
@@ -89,6 +91,20 @@ PAGE = r"""<!DOCTYPE html>
  #size{color:#8fc1ff;white-space:nowrap}
  #note{color:#9a9da3;white-space:nowrap}
  #wrap{position:absolute;left:0;top:44px;right:300px;bottom:0}
+ body.chat #wrap{bottom:var(--chat,190px)}
+ #chat{display:none;position:absolute;left:0;right:300px;bottom:0;height:var(--chat,190px);border-top:1px solid #33353a;
+       background:#202125;flex-direction:column}
+ body.chat #chat{display:flex}
+ #msgs{flex:1;overflow:auto;padding:8px 16px;line-height:1.45}
+ .m{margin:4px 0;white-space:pre-wrap;word-wrap:break-word}
+ .m.you{color:#9fc6ff}.m.you:before{content:'You: ';color:#6f7279}
+ .m.claude{color:#e3e4e7}.m.info{color:#8a8d93;font-style:italic}.m.error{color:#ff8a80}
+ #askrow{display:flex;gap:8px;padding:8px 12px 10px}
+ #ask{flex:1;resize:none;height:38px;background:#2a2c31;color:#f0f1f3;border:1px solid #44474d;border-radius:6px;
+      padding:8px 10px;font:inherit;outline:none}
+ #ask:focus{border-color:#5b8def}
+ #send{min-width:70px}
+ #busy{color:#e8b84a;padding:0 16px 2px;min-height:16px;font-size:12px}
  #c{display:block;width:100%;height:100%;cursor:grab}
  #again{margin-left:auto;background:none;border:1px solid #44474d;color:#c9cbd0;padding:3px 10px}
  #side{position:absolute;right:0;top:0;bottom:0;width:300px;background:#232428;border-left:1px solid #33353a;
@@ -107,6 +123,9 @@ PAGE = r"""<!DOCTYPE html>
 <div id="top"><span id="ttl"></span><span id="size"></span><span id="note">Nothing is built yet</span>
  <button id="again" title="Replay (space = pause)">Replay</button></div>
 <div id="wrap"><canvas id="c"></canvas></div>
+<div id="chat"><div id="msgs"></div><div id="busy"></div>
+ <div id="askrow"><textarea id="ask" placeholder="Tell Claude what to change, or say go to build... (Enter = send, Shift+Enter = new line)"></textarea>
+ <button id="send">Send</button></div></div>
 <div id="side"><h3>Steps</h3><div id="log"></div></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -191,5 +210,23 @@ cv.ondblclick=()=>{yaw=-0.52;pitch=0.35;zoom=1;};
 document.onkeydown=e=>{if(e.key===' '){if(t>=T)t=0;playing=!playing;e.preventDefault();}if(e.key==='Escape')window.close();};
 if(D.not_drawn.length)document.getElementById('note').textContent='Nothing is built yet  |  not drawn: '+[...new Set(D.not_drawn)].join(', ');
 requestAnimationFrame(tick);
+// ---- chat box: only inside the chat panel's preview window (WebView2 host) ----
+const host=window.chrome&&window.chrome.webview;
+if(host){document.body.classList.add('chat');
+ const msgs=document.getElementById('msgs'),ask=document.getElementById('ask'),busy=document.getElementById('busy');
+ let live=null,since=0,timer=null;
+ function add(kind,text){const d=document.createElement('div');d.className='m '+kind;d.textContent=text;msgs.appendChild(d);
+  while(msgs.children.length>60)msgs.removeChild(msgs.firstChild);msgs.scrollTop=msgs.scrollHeight;return d;}
+ function send(){const t=ask.value.trim();if(!t)return;host.postMessage({t:'send',text:t});ask.value='';}
+ document.getElementById('send').onclick=send;
+ ask.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}e.stopPropagation();};
+ host.addEventListener('message',e=>{const m=e.data||{};
+  if(m.t==='line'){if(m.kind==='claude'&&live){live.textContent=m.text;live=null;}
+   else if(m.kind==='you'||m.kind==='claude'||m.kind==='error'||m.kind==='info')add(m.kind,m.text);}
+  else if(m.t==='delta'){if(!live)live=add('claude','');live.textContent+=m.text;msgs.scrollTop=msgs.scrollHeight;}
+  else if(m.t==='busy'){clearInterval(timer);if(m.busy){since=Date.now();
+    timer=setInterval(()=>{busy.textContent='Claude is working... '+Math.round((Date.now()-since)/1000)+' s';},500);}
+   else{busy.textContent='';live=null;}}});
+ host.postMessage({t:'ready'});ask.focus();}
 </script></body></html>
 """

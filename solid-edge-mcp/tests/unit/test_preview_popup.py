@@ -81,3 +81,20 @@ def test_show_fails_quietly(monkeypatch, tmp_path):
     monkeypatch.setattr(popup, "_edge", lambda: r"C:\Edge\msedge.exe")
     monkeypatch.setattr(popup.subprocess, "Popen", boom)
     assert popup.show(tmp_path / "a.html") is False
+
+
+def test_inside_the_chat_panel_the_panel_shows_it(monkeypatch, tmp_path):
+    """The chat panel starts Claude with SE_MCP_PREVIEW_WINDOW=panel and opens its own preview window."""
+    def no_window(*a, **k):
+        raise AssertionError("opened Edge inside the panel")
+    monkeypatch.setenv("SE_MCP_PREVIEW_WINDOW", "panel")
+    monkeypatch.setattr(popup.subprocess, "Popen", no_window)
+    monkeypatch.setattr(popup.os, "startfile", no_window, raising=False)
+    monkeypatch.setattr(popup, "_proc", None)
+    assert popup.show(tmp_path / "a.html") is True
+
+
+def test_page_has_a_chat_box_for_the_panel(tmp_path):
+    sim = simulate(calls(*NIGHTSTAND, units="in"))
+    text = popup.write_page(sim, "in", "t", tmp_path).read_text(encoding="utf-8")
+    assert 'id="ask"' in text and "chrome.webview" in text
