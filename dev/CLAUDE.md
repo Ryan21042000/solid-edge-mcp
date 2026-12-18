@@ -339,7 +339,8 @@ eports`, never in dev docs: a panel chat had
   **Branch `skill-upgrade` 2026-12-18 (plan `docs/plans/2026-12-21-skill-upgrade.md`, test week of 12/21): panel 0.16.0 =
   timer in minutes + Claude's thinking summary as a collapsed "Thinking" line (`showThinkingSummaries` in
   panel_settings.json; without it the CLI returns empty thinking) + usage limits from the CLI's rate_limit_event (pill
-  "5 h 22% · week 75%", a note in the chat at 80 % / 90 % / used up, once per window). Built, NOT INSTALLED (SE open).**
+  "5 h 22% · week 75%", a note in the chat at 80 % / 90 % / used up, once per window). INSTALLED 2026-12-18. Skills rewritten as recipes the same day (`docs/specs/2026-12-21-step-breakdown.md`"Done");
+  test in the panel next week, then rerun `scripts/step_breakdown.py` and compare.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

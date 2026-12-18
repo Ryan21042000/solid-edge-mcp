@@ -1,7 +1,7 @@
 # Skill upgrade step 1 - step breakdown (2026-12-18)
 
 Source: every panel chat since 2026-12-13 (`%LOCALAPPDATA%\SolidEdgeMCP\claude\projects\*\*.jsonl`), read only.
-Script: scratchpad `breakdown.py` (to be moved to `dev\scripts\step_breakdown.py` if we keep using it).
+Script: `dev\scripts\step_breakdown.py <panel projects folder> <since ISO date>` (venv Python); rerun after the test week to compare.
 
 ## Totals
 - 184 messages, 1,296 steps (7.0 per message), 207 min in all.
@@ -56,3 +56,9 @@ casegoods/SKILL.md 8.
 6. **All skills - fewer pictures**: one capture at the end of a job (or when the user asks), not after each step.
 7. **Lessons at the end** (user's call): Claude writes skill lessons once, when the job is done, not in the middle
    (59 edits this week).
+
+## Done 2026-12-18 (user: "do as you find it's appropriate and best for me")
+All 7 items, on branch `skill-upgrade`: drawings recipes R1-R5 + always-used rules from sheets-text / dimensions in
+SKILL.md; casegoods + edit-part recipe tables (several edits = ONE build_steps); shop-drawing standard notes
+folded into SKILL.md (notes.md removed); tools in one ToolSearch, parallel calls, one picture per round and lessons
+at the end in every skill + `skills\CLAUDE.md` "Fewer steps". Panel 0.16.0 INSTALLED the same day.
