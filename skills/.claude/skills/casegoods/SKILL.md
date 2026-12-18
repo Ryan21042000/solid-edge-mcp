@@ -99,7 +99,8 @@ stone top"; a drawing is optional.
 - A photo / sketch: proportions from the image, sizes from the user's words.
 
 0. **Job named, not attached** ("model the DR-17683 - 5147A07DXX.pdf", a DR number, a model number): the file is
-   in the KH Vibe app - `pm_get_task(task="DR-17683")`, take the file named after " - "; never search the disk
+   in the KH Vibe app - `pm_job_brief(task="DR-17683 - 5147A07DXX.pdf")` = file path + note + Model Log size in
+   one call; never search the disk
    (`kh-vibe` skill has the full recipe). In the SAME turn call `new_part` (KH_Part) when no unsaved part is open,
    so the blank part appears at once (user 2026-12-16).
 1. **Drawing given:** open `references/reading-drawings.md`, run `drawing_read.py` (title-block overall =

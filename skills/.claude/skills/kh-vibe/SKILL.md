@@ -3,7 +3,7 @@ name: kh-vibe
 description: Find a job's files and specs in the user's KH Vibe app (kh-vibe MCP tools) - task folders DR-xxxxx, "<task> - <file name>" lines copied from the app, RegIDs, model numbers (e.g. 5147A07DXX), job notes and status. Use it whenever the user names a task, a DR number, a job file or a model number instead of attaching the file ("model the DR-17683 - 5147A07DXX.pdf", "review DR-17175", "notes for 5176A23"), and when they ask to add a note, set a status or update the Model Log at the end of a job - even if they never say "KH Vibe". Never search the disk for job files: the app knows where they are.
 ---
 
-# KH Vibe: job files in 1-2 calls
+# KH Vibe: job files in 1 call
 
 The app knows every job folder. A named job = ask the app, never Glob / Bash / dir the disk or the panel's
 attachments folder (user 2026-12-16: a chat searched the disk for minutes before trying the app). The file isn't
@@ -15,15 +15,17 @@ If the `mcp__kh-vibe__*` tools are missing (another PC), say so in one line and 
 
 | The user wrote | Call (load the tools with ONE ToolSearch first, see below) |
 |---|---|
-| `DR-17683 - 5147A07DXX.pdf` (app's "Copy Task - Name": task, then a file / folder in it) | `pm_get_task(task="DR-17683")` -> take the file whose name matches the part after " - " -> its full path |
-| `DR-17683` only | `pm_get_task(task="DR-17683")` -> pick the drawing / spec PDF by name; several candidates = take the newest drawing, say which |
-| a project name, RegID or other text | `pm_find_tasks(query=...)` -> `pm_get_task` on the match |
-| a model number (`5147A07DXX`) | `ml_find_models(query=...)` -> size L x D x H (inches) + tags; `ml_get_model` for accessories, only if needed |
+| `DR-17683 - 5147A07DXX.pdf` (app's "Copy Task - Name": task, then a file in it) | `pm_job_brief(task="DR-17683 - 5147A07DXX.pdf")` -> `file` (full path), `note`, `model` (Model Log size) in ONE call |
+| `DR-17683` only | `pm_job_brief(task="DR-17683")` -> newest PDF; with `pick_note` (several models in the task) say which file you took, or ask when the request names none |
+| a project name, RegID or other text | `pm_find_tasks(query=...)` -> `pm_job_brief` on the match |
+| a model number only (`5147A07DXX`) | `ml_find_models(query=...)` -> size L x D x H (inches) + tags; `ml_get_model` for accessories, only if needed |
 
+- `pm_job_brief` replaces `pm_get_task` + `ml_find_models`; use those two only if it is missing (older app) or
+  for a second look (`pm_get_task` lists sub-folders, `ml_get_model` the accessories).
 - **One ToolSearch** for everything the task needs, e.g. for a build from a job drawing:
-  `select:mcp__kh-vibe__pm_get_task,mcp__kh-vibe__ml_find_models,mcp__solid-edge__get_session_info,mcp__solid-edge__new_part,mcp__solid-edge__add_panels,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__capture_view`
-- Call `pm_get_task` and `ml_find_models` (model number in the name) in the SAME turn, in parallel.
-- The task's note may hold the user's instructions (finishes, changes): read it in the `pm_get_task` result, no
+  `select:mcp__kh-vibe__pm_job_brief,mcp__solid-edge__get_session_info,mcp__solid-edge__new_part,mcp__solid-edge__add_panels,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__capture_view`
+- `model: null` = the model isn't in the Model Log: work from the drawing, don't search for it.
+- The task's note may hold the user's instructions (finishes, changes): read it in the `pm_job_brief` result, no
   extra call.
 
 ## Then hand over to the task's skill
