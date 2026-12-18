@@ -336,6 +336,9 @@ eports`, never in dev docs: a panel chat had
   through it (pebbles, kidney, rotated metal top, stone scan, leather top with its hidden dashed end). Exe 1.0.3
   = GitHub release v1.0.3, Latest (38.4 MB, sha256 44b79cfa...); INSTALLED here 2026-12-17 (silent, /TASKS=desktop: server + desktop app;
   panel 0.14.1 kept; the desktop app's leftover processes ended first, user OK).**
+  **Branch `skill-upgrade` 2026-12-18 (plan `docs/plans/2026-12-21-skill-upgrade.md`, test week of 12/21): panel 0.16.0 =
+  timer in minutes + Claude's thinking summary as a collapsed "Thinking" line (`showThinkingSummaries` in
+  panel_settings.json; without it the CLI returns empty thinking). Built, NOT INSTALLED (SE open).**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

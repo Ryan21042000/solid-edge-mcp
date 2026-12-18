@@ -49,7 +49,7 @@ namespace SeChatAddIn
             _owner = owner;
             _web = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(_web);
-            S.Line += OnLine; S.Delta += OnDelta; S.BusyChanged += OnBusy; S.Reset += OnReset;
+            S.Line += OnLine; S.Delta += OnDelta; S.ThinkDelta += OnThink; S.BusyChanged += OnBusy; S.Reset += OnReset;
             S.PermissionAsked += OnAsk; S.PermissionDone += OnAskDone;
             S.AuthNeeded += OnAuthNeeded; S.AuthOutput += OnAuthOutput; S.AuthFinished += OnAuthFinished;
             S.ThemeChanged += OnTheme;
@@ -376,6 +376,7 @@ namespace SeChatAddIn
         private void OnLine(string kind, string text) => Ui(() =>
             Post(new Dictionary<string, object> { ["t"] = "line", ["kind"] = kind, ["text"] = text }));
         private void OnDelta(string text) => Ui(() => Post(new Dictionary<string, object> { ["t"] = "delta", ["text"] = text }));
+        private void OnThink(string text) => Ui(() => Post(new Dictionary<string, object> { ["t"] = "think", ["text"] = text }));
         private void OnBusy(bool busy) => Ui(() =>
         {
             Post(new Dictionary<string, object> { ["t"] = "busy", ["busy"] = busy, ["actualModel"] = S.Model });
@@ -409,7 +410,7 @@ namespace SeChatAddIn
 
         private void Unsubscribe()
         {
-            S.Line -= OnLine; S.Delta -= OnDelta; S.BusyChanged -= OnBusy; S.Reset -= OnReset;
+            S.Line -= OnLine; S.Delta -= OnDelta; S.ThinkDelta -= OnThink; S.BusyChanged -= OnBusy; S.Reset -= OnReset;
             S.PermissionAsked -= OnAsk; S.PermissionDone -= OnAskDone;
             S.AuthNeeded -= OnAuthNeeded; S.AuthOutput -= OnAuthOutput; S.AuthFinished -= OnAuthFinished;
             S.ThemeChanged -= OnTheme;

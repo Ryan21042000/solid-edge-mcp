@@ -196,6 +196,7 @@ namespace SeChatAddIn
 
         public event Action<string, string> Line;      // kind (you / claude / tool / info / error), text
         public event Action<string> Delta;             // streamed text of the current reply
+        public event Action<string> ThinkDelta;        // streamed thinking summary (showThinkingSummaries)
         public event Action<bool> BusyChanged;
         public event Action Reset;
         // Claude asks before a tool the allow-list doesn't cover (e.g. editing a skill under .claude\): the panel
@@ -504,6 +505,8 @@ namespace SeChatAddIn
                     {
                         if (Str(bd, "type") == "text" && !string.IsNullOrEmpty(Str(bd, "text")))
                             Transcript.Add(Tuple.Create("claude", Str(bd, "text")));
+                        else if (Str(bd, "type") == "thinking" && !string.IsNullOrEmpty(Str(bd, "thinking")))
+                            Transcript.Add(Tuple.Create("think", Str(bd, "thinking")));
                         else if (Str(bd, "type") == "tool_use")
                             Transcript.Add(Tuple.Create("tool", ToolLine(bd)));
                     }
@@ -786,8 +789,12 @@ namespace SeChatAddIn
                 var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                      "SolidEdgeMCP", "panel_settings.json");
                 Directory.CreateDirectory(Path.GetDirectoryName(f));
+                // showThinkingSummaries (0.16.0, user 2026-12-18 "I can't see Claude thinking"): without it the CLI
+                // asks for omitted thinking (empty text + signature); with it thinking_delta carries a short summary
+                // (checked 2026-12-18 in -p stream-json, thinking_display "summarized").
                 var json = new JavaScriptSerializer().Serialize(new Dictionary<string, object>
-                    { ["permissions"] = new Dictionary<string, object> { ["ask"] = AskAlways } });
+                    { ["permissions"] = new Dictionary<string, object> { ["ask"] = AskAlways },
+                      ["showThinkingSummaries"] = true });
                 File.WriteAllText(f, json, new UTF8Encoding(false));
                 return f;
             }
@@ -888,12 +895,21 @@ namespace SeChatAddIn
                         lock (_reply) _reply.Append(t);
                         Delta?.Invoke(t);
                     }
+                    else if (ev != null && Str(ev, "type") == "content_block_delta" &&
+                             ev.TryGetValue("delta", out var td) && td is Dictionary<string, object> tdd &&
+                             Str(tdd, "type") == "thinking_delta")
+                    {
+                        var t = Str(tdd, "thinking");
+                        if (!string.IsNullOrEmpty(t)) ThinkDelta?.Invoke(t);
+                    }
                     break;
                 case "assistant":
                     if (!Busy) BeginTurn();
                     foreach (var b in Blocks(r))
                     {
                         if (Str(b, "type") == "tool_use") { CountTool(b); Emit("tool", ToolLine(b)); }
+                        else if (Str(b, "type") == "thinking" && !string.IsNullOrEmpty(Str(b, "thinking")))
+                            Transcript.Add(Tuple.Create("think", Str(b, "thinking")));   // the page streamed it already
                         else if (Str(b, "type") == "text")
                         {   // a finished text block: the streamed text, or the block itself if nothing streamed
                             string text; lock (_reply) { text = _reply.Length > 0 ? _reply.ToString() : Str(b, "text"); _reply.Clear(); }
