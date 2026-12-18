@@ -60,6 +60,13 @@ SE MCP/
   Agent SDK). Release later, if ever = portable folder or a Claude Code plugin (memory se-addin-plan keeps notes).
 - Runtime data: `%LOCALAPPDATA%\SolidEdgeMCP\` (env `SE_MCP_DATA`): `logs\server.log`, `logs\actions.log`,
   `hole_settings.json`. Old `solid-edge-mcp\logs\` = pre-restructure copy, delete after the /mcp reconnect.
+- **KH Vibe = second working folder (user 2026-12-18: "collab with the KH_Vibe workspace")**:
+  `c:\RYAN\Py Projects\KH_Vibe` (the user's KH DE Helper app + the kh-vibe MCP connector) is open beside SE MCP
+  (VS Code multi-root + `.claude\settings.local.json` additionalDirectories). Before editing there, read ITS
+  `CLAUDE.md` and follow its rules (surgical changes, real data in OneDrive never touched, test on copies, own
+  HISTORY.md / releases). The connector (`kh_vibe\mcp\`) runs from source: a change is live in the next new chat.
+  Own git repo (origin = GitHub KH_Vibe, NO auto-push): commit there separately, push only when the user says.
+  Cross-project change (e.g. a kh-vibe tool + the SE skills' kh-vibe recipe) = one commit in each repo.
 - Version control: local git repo at `SE MCP\` (branch main, first commit 2026-11-30). Git = Portable Git at
   `C:\Users\tadoan\AppData\Local\Programs\Git\cmd\git.exe` (on the user PATH; older shells need the full path).
   Commit after each finished step. **Branches (user 2026-12-18):** small fixes / docs / handoffs go straight on
