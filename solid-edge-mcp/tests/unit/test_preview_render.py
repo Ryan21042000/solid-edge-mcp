@@ -68,3 +68,14 @@ def test_prune_removes_old_only(tmp_path):
     os.utime(old, (t, t))
     assert prune(tmp_path, days=14) == 1
     assert not old.exists() and new.exists()
+
+
+def test_grid_steps_keep_labels_apart():
+    from solid_edge_mcp.preview.render import _grid_steps
+    k = 520 / (115 * 25.4)                       # px per mm: a 115" piece across a side view
+    line, label = _grid_steps(k, "in")
+    assert line * k >= 6 and label * k >= 40 and abs(label / line - round(label / line)) < 1e-9
+    line, label = _grid_steps(800 / 600, "mm")   # a small 600 mm piece
+    assert (line, label) == (25.0, 100.0)
+    line, label = _grid_steps(800 / (24 * 25.4), "in")
+    assert (line, label) == (25.4, 6 * 25.4)

@@ -96,15 +96,21 @@ def _dashed(dr: ImageDraw.ImageDraw, a, b, fill: str, width: int = 2, on: float 
         t = e + off
 
 
-def _grid_steps(overall_mm: float, units: str) -> tuple[float, float]:
-    """(line step, label step) in mm."""
-    if units == "in":
-        return (2 * 25.4, 12 * 25.4) if overall_mm > 120 * 25.4 else (25.4, 6 * 25.4)
-    return (100.0, 500.0) if overall_mm > 3000 else (25.0, 100.0)
+GRID_IN = (1, 2, 6, 12, 24, 48, 96, 192)                      # inches
+GRID_MM = (25, 50, 100, 200, 500, 1000, 2000, 5000)           # mm
 
 
-def _grid(dr: ImageDraw.ImageDraw, v: _View, units: str, overall_mm: float, font) -> None:
-    step, label = _grid_steps(overall_mm, units)
+def _grid_steps(k: float, units: str) -> tuple[float, float]:
+    """(line step, label step) in mm for k px per mm: lines >= 6 px apart, labels >= 40 px and >= 4 lines."""
+    steps = [v * 25.4 for v in GRID_IN] if units == "in" else [float(v) for v in GRID_MM]
+    line = next((v for v in steps if v * k >= 6), steps[-1])
+    label = next((v for v in steps if v >= 4 * line - 1e-9 and v * k >= 40 and abs(v / line - round(v / line)) < 1e-9),
+                 steps[-1])
+    return line, label
+
+
+def _grid(dr: ImageDraw.ImageDraw, v: _View, units: str, font) -> None:
+    step, label = _grid_steps(v.k, units)
     x0, y0, x1, y1 = v.frame
     # model range covered by the frame
     r_lo, r_hi = (x0 - v.cx) / v.k, (x1 - v.cx) / v.k
@@ -119,7 +125,7 @@ def _grid(dr: ImageDraw.ImageDraw, v: _View, units: str, overall_mm: float, font
             else:
                 y = v.px(0, m)[1]
                 dr.line([(x0 + 2, y), (x1 - 2, y)], fill=GRID, width=1)
-            if abs(m / label - round(m / label)) < 1e-6 and (not vertical or x > x0 + 60):
+            if abs(m / label - round(m / label)) < 1e-6 and (x > x0 + 60 if vertical else y > y0 + 30):
                 text = f"{from_mm(m, units):g}"
                 if vertical:
                     dr.text((x + 2, y0 + 18), text, fill="#999999", font=font)
@@ -202,12 +208,11 @@ def render(sim: Sim, units: str, out_dir: Path | None = None, title: str = "") -
 
     if pts:
 
-        biggest = max(overall_box[3 + i] - overall_box[i] for i in range(3))
         v3 = _View(FRAME_3D, _iso, pts)
         vf = _View(FRAME_FRONT, _front, pts)
         vr = _View(FRAME_RIGHT, _right, pts)
         for v in (vf, vr):
-            _grid(dr, v, units, biggest, f_small)
+            _grid(dr, v, units, f_small)
         for v in (v3, vf, vr):
             _draw_solids(dr, v, solids + cuts)
         lo, hi = overall_box[:3], overall_box[3:]

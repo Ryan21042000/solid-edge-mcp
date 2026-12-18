@@ -464,7 +464,8 @@ def h_move_faces(sim, call, state):
 
 def h_delete_body(sim, call, state):
     a = call["args"]
-    _body(sim, a["body"])
+    if a["body"] not in sim.bodies:
+        return                                   # an old body from before this list: nothing in the sketch
     if a.get("dry_run", True) is False:
         del sim.bodies[a["body"]]
         sim.cuts = [(n, c) for n, c in sim.cuts if n != a["body"]]

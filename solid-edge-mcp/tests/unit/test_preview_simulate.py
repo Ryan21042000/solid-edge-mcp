@@ -199,3 +199,9 @@ def test_add_round_and_holes_listed():
     tools = [d["tool"] for d in s.not_drawn]
     assert tools == ["add_round"]
     assert s.drawn == 5
+
+
+def test_delete_of_a_body_not_in_the_list_is_quiet():
+    """A rebuild list often starts by deleting the old bodies, which only exist in Solid Edge."""
+    s = sim(*TOP, {"tool": "delete_body", "body": "OLD TOP", "dry_run": False})
+    assert s.not_drawn == [] and s.drawn == 4
