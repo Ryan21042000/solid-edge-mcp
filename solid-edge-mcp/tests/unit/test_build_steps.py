@@ -231,3 +231,14 @@ def test_preview_over_mcp_gives_image_and_text(no_solid_edge):
     r = asyncio.run(app.mcp.call_tool("build_steps", {"steps": SKETCH_STEPS, "units": "in", "preview": True}))
     assert [c.type for c in r.content] == ["image", "text"]
     assert json.loads(r.content[1].text)["overall"] == [24, 20, 31]
+
+
+def test_preview_render_failure_is_a_clear_tool_error(no_solid_edge, monkeypatch):
+    def broken(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr("solid_edge_mcp.preview.render.render", broken)
+    seen = []
+    monkeypatch.setattr(batch, "_log_problem", lambda e, tool, args: seen.append(tool))
+    with pytest.raises(batch.ToolError, match="disk full"):
+        _run(steps=SKETCH_STEPS, preview=True)
+    assert seen == ["build_steps"]

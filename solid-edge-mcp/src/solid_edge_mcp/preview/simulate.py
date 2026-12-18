@@ -550,7 +550,7 @@ def simulate(calls: list[dict]) -> Sim:
             sim.drawn += 1
         except NotDrawn as e:
             sim.not_drawn.append({"n": call["n"], "tool": tool, "label": call.get("label") or "", "reason": str(e)})
-        except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError) as e:
+        except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError, AttributeError) as e:
             sim.not_drawn.append({"n": call["n"], "tool": tool, "label": call.get("label") or "",
                                   "reason": f"bad arguments ({type(e).__name__}: {e})"})
     return sim

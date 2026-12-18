@@ -15,7 +15,7 @@ from typing import Any
 from mcp.server.mcpserver import Context, Image
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ..app import IN_BATCH, WRITE, _elapsed, _log_call, log, mcp, worker
+from ..app import IN_BATCH, WRITE, _elapsed, _log_call, _log_problem, _tool_error, log, mcp, worker
 from ..se import watch
 
 # Not allowed inside a batch: no nesting, no new / closed documents, no images (a batch returns text only).
@@ -208,13 +208,19 @@ def _select_only(calls: list[dict], wanted: set[str]) -> tuple[list[dict], list[
 
 async def _preview(calls: list[dict], problems: list[str], units: str | None, t0: float) -> list:
     """build_steps(preview=true): simulate + draw, never touching Solid Edge."""
-    from ..preview.render import render
+    from ..preview import render as preview_render
     from ..preview.simulate import simulate
+    render = preview_render.render
     if problems:
         _log_call("build_steps", "read", _elapsed(t0)[0], False)
         return [json.dumps({"preview": True, "problems": problems, "note": "nothing was drawn or built"})]
-    sim = await asyncio.to_thread(simulate, calls)
-    path, summary = await asyncio.to_thread(render, sim, units or "mm", None, f"Build sketch - {len(calls)} steps")
+    try:
+        sim = await asyncio.to_thread(simulate, calls)
+        path, summary = await asyncio.to_thread(render, sim, units or "mm", None, f"Build sketch - {len(calls)} steps")
+    except Exception as e:  # noqa: BLE001
+        _log_call("build_steps", "read", _elapsed(t0)[0], False)
+        _log_problem(e, "build_steps", {"preview": True, "steps": len(calls), "units": units})
+        raise _tool_error(e, "build_steps") from None
     _log_call("build_steps", "read", _elapsed(t0)[0], True)
     note = ("Nothing was built: this is a sketch of the steps. Steps in not_drawn are left out of the picture. "
             "Build with the same steps (preview=false) after the user's go.")

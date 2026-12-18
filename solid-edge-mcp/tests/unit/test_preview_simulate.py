@@ -205,3 +205,12 @@ def test_delete_of_a_body_not_in_the_list_is_quiet():
     """A rebuild list often starts by deleting the old bodies, which only exist in Solid Edge."""
     s = sim(*TOP, {"tool": "delete_body", "body": "OLD TOP", "dry_run": False})
     assert s.not_drawn == [] and s.drawn == 4
+
+
+def test_wrong_argument_types_are_listed_not_crashing():
+    s = sim({"tool": "add_body", "name": "W"},
+            {"tool": "sketch_shape", "plane": "top", "kind": 5, "center": [0, 0], "width": 1, "height": 1},
+            {"tool": "sketch_from_points", "plane": "top", "points": 7},
+            {"tool": "add_panels", "panels": [{"name": "P"}]})
+    assert [d["n"] for d in s.not_drawn] == [2, 3, 4]
+    assert all(d["reason"].startswith("bad arguments") for d in s.not_drawn)
