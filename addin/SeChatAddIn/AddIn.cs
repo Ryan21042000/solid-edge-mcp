@@ -42,6 +42,7 @@ namespace SeChatAddIn
         private int _edgeBarCookie;
         private readonly List<Page> _pages = new List<Page>();
         private FloatingWindow _floating;
+        private PreviewWindow _preview;
         private ToggleWindow _toggle;
         private bool _restoreFloating;     // the floating window was showing when the first file opened
 
@@ -67,6 +68,12 @@ namespace SeChatAddIn
                     Log.Write($"floating window ready (owner hWnd={seHwnd}); toggle window {_toggle.Handle}");
                 }
                 catch (Exception e) { Log.Error("floating window setup", e); }
+                try
+                {
+                    _preview = new PreviewWindow(this, new IntPtr((int)((dynamic)Application).hWnd));
+                    Log.Write("build sketch preview window ready");
+                }
+                catch (Exception e) { Log.Error("preview window setup (sketches show in the chat only)", e); }
                 try
                 {
                     _edgeBar = (ISolidEdgeBarEx2)AddInInstance;
@@ -96,6 +103,7 @@ namespace SeChatAddIn
                 foreach (var p in _pages.ToArray()) Remove(p);
                 _toggle?.Dispose(); _toggle = null;
                 _floating?.CloseForGood(); _floating = null;
+                _preview?.CloseForGood(); _preview = null;
                 if (_edgeBarCp != null && _edgeBarCookie != 0) _edgeBarCp.Unadvise(_edgeBarCookie);
                 _edgeBarCp = null; _edgeBar = null;
                 _app = null;

@@ -198,6 +198,8 @@ namespace SeChatAddIn
         public event Action<string> Delta;             // streamed text of the current reply
         public event Action<bool> BusyChanged;
         public event Action Reset;
+        // 0.15.0: a build_steps(preview=true) result came back: the server's animated sketch page (full path).
+        public event Action<string> SketchReady;
         // Claude asks before a tool the allow-list doesn't cover (e.g. editing a skill under .claude\): the panel
         // shows Allow / Deny and calls Answer(). Verified 2026-12-01: --permission-prompt-tool stdio sends
         // control_request can_use_tool; a control_response allow / deny lets it go on.
@@ -236,6 +238,9 @@ namespace SeChatAddIn
             EnsureConfigDir();
             var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true };
             psi.EnvironmentVariables["CLAUDE_CONFIG_DIR"] = ConfigDir;
+            // 0.15.0: the Solid Edge server shows build sketches through us (PreviewWindow), not in its own window.
+            // Claude Code passes its environment on to the MCP servers it starts (checked 2026-12-18).
+            psi.EnvironmentVariables["SE_MCP_PREVIEW_WINDOW"] = "panel";
             return psi;
         }
 
@@ -908,6 +913,8 @@ namespace SeChatAddIn
                             if (b.TryGetValue("is_error", out var te) && te is bool tb && tb) _uFailed++;
                         }
                     foreach (var b in Blocks(r))
+                        if (Str(b, "type") == "tool_result") CheckSketch(b);
+                    foreach (var b in Blocks(r))
                         if (Str(b, "type") == "tool_result")
                             Emit("toolres", Str(b, "tool_use_id") + "\u0001" +
                                  (b.TryGetValue("is_error", out var ie) && ie is bool eb && eb ? "error" : "ok"));
@@ -1005,6 +1012,29 @@ namespace SeChatAddIn
         {
             if (d == null || !d.TryGetValue(k, out var v) || v == null) return 0;
             try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); } catch { return 0; }
+        }
+
+        /// A tool result whose text is a build sketch ({"preview": true, "animation": "<page>"}): tell the preview window.
+        private void CheckSketch(Dictionary<string, object> result)
+        {
+            try
+            {
+                if (!result.TryGetValue("content", out var c) || !(c is object[] parts)) return;
+                foreach (var o in parts)
+                {
+                    if (!(o is Dictionary<string, object> part) || Str(part, "type") != "text") continue;
+                    var text = Str(part, "text");
+                    if (text == null || text.IndexOf("\"animation\"", StringComparison.Ordinal) < 0) continue;
+                    if (_json.DeserializeObject(text) is Dictionary<string, object> info &&
+                        info.TryGetValue("preview", out var pv) && pv is bool pb && pb && Str(info, "animation") is string page)
+                    {
+                        Log.Write("sketch ready: " + page);
+                        try { SketchReady?.Invoke(page); } catch (Exception e) { Log.Error("SketchReady handler", e); }
+                        return;
+                    }
+                }
+            }
+            catch (Exception e) { Log.Error("CheckSketch", e); }
         }
 
         private static IEnumerable<Dictionary<string, object>> Blocks(Dictionary<string, object> r)
