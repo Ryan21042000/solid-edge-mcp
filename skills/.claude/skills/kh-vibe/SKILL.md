@@ -5,8 +5,9 @@ description: Find a job's files and specs in the user's KH Vibe app (kh-vibe MCP
 
 # KH Vibe: job files in 1-2 calls
 
-The app knows every job folder. A named job = ask the app, never Glob / Bash / dir the disk (user 2026-12-16: a
-chat searched the disk for minutes before trying the app).
+The app knows every job folder. A named job = ask the app, never Glob / Bash / dir the disk or the panel's
+attachments folder (user 2026-12-16: a chat searched the disk for minutes before trying the app). The file isn't
+in the task = say so and ask for it; still no disk search.
 
 If the `mcp__kh-vibe__*` tools are missing (another PC), say so in one line and ask for the file path.
 
@@ -31,7 +32,8 @@ If the `mcp__kh-vibe__*` tools are missing (another PC), say so in one line and 
   reader (`scripts/drawing_read.py`), NOT `pdf_page_images` (that is for pages the reader can't read: no text
   layer). Model Log size = check against the title block; the drawing wins, note a mismatch.
 - **Review / notes / QC** (docs-review, shop-drawing, drawing-check): `pdf_page_images(source_path=<path>)` ->
-  Read the pages (those skills read pages as pictures).
+  Read the pages (those skills read pages as pictures). Default size is enough (bigger is shrunk anyway); for a
+  detail use `crop` on that page, never a re-render of the whole page (rules: `CLAUDE.md` "PDFs and pictures").
 - **Drawing work** (.dft named in the task): open it with the drawings skill's steps.
 
 ## End of a job (only when the user asks, or proposes it and they say yes)

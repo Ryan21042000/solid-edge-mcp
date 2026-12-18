@@ -26,6 +26,18 @@ level up (`..\solid-edge-mcp`, developed from the `SE MCP` workspace); this work
 - `.claude\scripts\render_pages.py` - PDF pages -> PNG (+ crop), used by casegoods.
 - Moved here from `C:\RYAN\Design Engineer` on 2026-12-10 (user). Design Engineer is shop drawings only now.
 
+## PDFs and pictures: read each page ONCE (user 12/18/26)
+Every page picture stays in the chat and is re-read with EVERY later message (long chats cost most).
+- **PDF attached in the panel** = already in the chat (inline): read it from there. Do NOT render the same pages
+  again with `pdf_page_images` / `render_pages.py`; render only a page that is unreadable inline (no inline copy:
+  the panel said "path only"), or zoom into one area.
+- **Zoom = crop, not a bigger page:** pictures over ~1568 px are shrunk before Claude sees them, so size 2000+
+  adds nothing. For a small dimension, the title block or one view: `pdf_page_images(..., crop="x0,y0,x1,y1")`
+  (fractions of the page from the top-left, e.g. "0.6,0.7,1,1" = bottom-right) or `render_pages.py ... crop`.
+- Render only the pages the task needs (`pages="2"`), never the same page twice at another size.
+- Job named, not attached (DR number, model number) = the `kh-vibe` skill finds the file; never Glob / search the
+  disk or the panel's attachments folder for it.
+
 ## Version control
 This folder is part of the SE MCP repo (PUBLIC on GitHub, auto-push) since 2026-12-11 (user: the skills are not
 confidential anymore). Drawings, PDFs, images and CAD files never go in (skills/.gitignore).
