@@ -245,3 +245,4 @@ New company standards learned while modeling, waiting to be copied into `.knowle
 shop-drawing session (one dated line each; the copying session removes them). Empty = nothing waiting.
 - Hinge opening takes up space: inset door = 47 mm, full overlay = 29 mm, half overlay = 32 mm (2026-12-16).
 - No long metal subtop between bases: use a wood subtop (2026-12-17).
+- Metal-wrapped legs = 1/16" metal wrap over a wood core (2026-12-18).

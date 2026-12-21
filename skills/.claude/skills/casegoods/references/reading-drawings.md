@@ -18,6 +18,12 @@ Open this when the user attaches a drawing / PDF.
 - Section through the case: front member line = door thickness; back = back panel (often inset 3/4) + wall /
   hanging rails behind it; bottom and plinth heights; interior clear depth / height check the chain.
 - Detail views give the top build-up (stone slab + mitered apron, subtop layers, gaps) and door edge profiles.
+  ZOOM (crop) EVERY edge / section detail BEFORE building and take member thicknesses from it (metal leg plates,
+  frames, glass, bevels); a plan "4'-1" / 4'-0"" pair is often outer edge / inside the bevel. Never guess a plate
+  thickness from a small plan (user 2026-12-18: legs were 1-1/2", built at 1/2").
+- Outlines of lines + arcs (curved leg edges, R6 feet): sketch_profile(exact=true) with corners + radius = true
+  lines and tangent arcs, no facets. Never a point polygon (faceted, user 2026-12-18) nor smooth=true + split_at
+  (overshoots the points).
 - Concentric square door faces = applied TAMBOUR strips (user 2026-11-29: semi-circle tambours, not grooves): the
   detail shows the strip profile (e.g. 1" wide half-round) on a flat-backed door panel. Scale the inner panel from
   its two dims, count the rings to the door edge (whole strip widths, e.g. 9 x 1"), mitered at the corners; a pair

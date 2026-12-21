@@ -96,6 +96,9 @@ wall hanging, tables) or when building hidden construction / decorative fronts.
   (front one just behind the doors / latch gap, back one just in front of the back panel); they stiffen the unit
   against racking. NOT full length (cost + warping): one short brace PER SECTION, fitted between the adjacent
   side / divider faces, so dividers run solid to the top (no notches). Name them FRONT BRACE n / BACK BRACE n.
+- METAL-WRAPPED legs / parts = 1/16" metal wrap over a WOOD CORE: model only the core, 1/16" smaller on every face
+  (top, bottom, sides, ends, radii -1/16); the user makes the wrap. A leveler wood block below the core stays
+  separate (user 2026-12-18).
 - Hollow wood frame wall 3/4" (1" or 1/2" per project); metal tube walls 1/16, 1/8, 3/16, 1/4, 1/2". Propose a
   standard wall when the drawing gives none (the server accepts any wall and no longer flags non-standard ones).
   Server tool: `add_hollow_profile` - kind "boards" = hollow wood frame (4 board bodies), kind "tube" = metal
