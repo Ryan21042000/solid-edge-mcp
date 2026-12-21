@@ -17,6 +17,8 @@ In SKILL.md ("Tables", "Title block").
   `OVERALL DIMENSIONS` ("ENTER SIZE") and `DESCRIPTION` ("ENTER DESCRIPTION"). Change them in place with
   `edit_callout_text(draft, item="callout:<n>", text=..., sheet="STONE")` (ids from
   get_draft_info include=["annotations"]).
+- "Fill stone size" = SIZE (W X D X thickness of the slab) AND DESCRIPTION ("STONE TOP") together, no question
+  (user 2026-12-21).
 - `source_text` in the listing = the text behind the display. KH MODEL NUMBER is `%{Document Number}-B`: keep
   the `%{Document Number}` link and change only the suffix (`%{Document Number}-A`); the tool refuses to drop a
   link unless replace_links=true (only if the user asks).

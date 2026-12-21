@@ -99,13 +99,13 @@ add_drawing_dimensions alone is NOT the standard (it puts the height on the righ
 Solid Edge won't set comes back in `failed`). Never the part's properties.
 | Field | Value |
 |---|---|
-| Project Name (ProjectInformation) | the project name |
+| Project Name (ProjectInformation) | shows as the title block DESCRIPTION: keep what is there unless the user asks (learned 2026-12-21) |
 | Revision | follows Teamcenter: don't write |
-| CustomerModel# | the customer's model number |
+| CustomerModel# | the customer's (designer's) number from the spec, e.g. its sketch / item no.; NEVER the KH model number (5147A..XX = KH Model, already in the title block) (user 2026-12-21) |
 | UnitSize | W X D X H (`57 X 20 X 30`), height as in "Standard dimensions" |
 | REGID | the KH Vibe task's RegID (`pm_find_tasks`) |
 | Reference Unit | `-` when none |
-| KH Project | the KH Vibe task's PROJECT NAME, upper case (not the customer's project number) |
+| KH Project | the KH Vibe task's PROJECT NAME exactly as the app writes it, NOT upper case (not the customer's project number) (user 2026-12-21) |
 | Project (custom) | leave alone |
 The title block shows new values only after the user runs Update Views: tell them, don't re-capture to check.
 Filling the properties ALWAYS includes the REVISION CHART row (new drawing: row 1 "INITIAL RELEASE").

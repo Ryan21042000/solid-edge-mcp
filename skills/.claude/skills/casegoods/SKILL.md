@@ -139,6 +139,10 @@ doors / dividers / braces, thin_wall for shells (stone top aprons), add_round / 
 for hardware. Corrections: edit_body.
 - **Stone edges stay square** unless the user asks for an edge profile, even when the spec says "eased edge"; plan
   corner radii the drawing dimensions are still modeled (user 2026-12-13).
+- **Reference colors** ("add color"): set_color per body; dark wood (walnut, ebony, blackened) = style
+  "Black (dull)", light wood = rgb [222, 200, 168] (user 2026-12-21). Defaults used without complaint: cream quartz / stone
+  rgb [236, 228, 214], brass metal rgb [201, 162, 74], levelers "Black (dull)", hidden wood subs = light wood
+  (2026-12-21).
 1. **Inch work: units="in" and EVERY value in inches** (add_panels, sketch_*, extrude, add_round take `units`).
    NEVER convert to mm by hand (2026-12-01: a 0.02 mm slip cost a rebuild).
 2. Shaped details = sketch + extrude CUT on the named bodies only: miters (triangle on the front plane, through
@@ -227,6 +231,13 @@ for hardware. Corrections: edit_body.
 - Hollow wood frame wall 3/4" (1" or 1/2" per project); metal tube walls 1/16, 1/8, 3/16, 1/4, 1/2".
 - No long metal subtop: a subtop spanning between bases / legs is WOOD (3/4" default), even when the spec asks
   for "metal structural support as subtop" (user 2026-12-17).
+- Thick wood tops (block look, e.g. 6"): HOLLOW closed box, 3/4" walls, veneered, BUTT joints (no miters):
+  top + bottom full size, front / back aprons full length between them, ends between the aprons, then ONE body
+  (union, named TOP PANEL) + SUPPORT BLOCK (one body): 3/4" vertical cross blocks full inside depth x height,
+  3 equally spaced (more on long tops). "Edges eased" stays square. Glides are placed by the user (user 2026-12-21).
+- Stone top on a metal base: a METAL PLATE (1/8" thick first choice for support plates) on top of the base joins the base pieces and connects to the top; a
+  SUB PANEL (wood) under the stone sits BETWEEN the legs (in plan); fit both in the drawn top/base reveal, keep
+  the overall height (user 2026-12-21).
 - Dining tables mostly 30" H (34" stone-top / communal); nightstands ~24" W x 20" D x 27" H (ADA 23" H).
 
 ## References (open only when the situation says so)
@@ -246,3 +257,4 @@ shop-drawing session (one dated line each; the copying session removes them). Em
 - Hinge opening takes up space: inset door = 47 mm, full overlay = 29 mm, half overlay = 32 mm (2026-12-16).
 - No long metal subtop between bases: use a wood subtop (2026-12-17).
 - Metal-wrapped legs = 1/16" metal wrap over a wood core (2026-12-18).
+- Thick wood tops = hollow 3/4" veneered box, butt joints, no miters (2026-12-21).
