@@ -70,6 +70,10 @@ worktree: the same file in the main workspace).
 cutout, which then slides or grows with the edge. Look at the body first (top capture) and pass `cut=` in the
 solid strip between the cutout and that edge; if the edge's corner rounds leave no open span there, move only the
 edge face (`move_faces side=...`). Undo a wrong stretch with the SAME cut values (2026-12-13).
+**Top overhangs the case (vanity, table):** the default cut lands in the overhang, so only the top grows. Pass
+`cut=[-c, c]` INSIDE the case, between the sink / center details and the end panels. Leave out bodies the user
+says to ignore with `bodies=`. An undo that shrinks by exactly the open span is refused: do it in two calls
+(2026-12-21).
 
 **Order when a tool fails:** show the error, then `edit_body`; delete + rebuild only as the LAST resort, and say
 so before doing it. NEVER resize body by body or face by face (2026-12-04: 26 calls, 4 min, a panel blew up to 43"
@@ -93,13 +97,23 @@ search or copy from Teamcenter yourself.
    axis_end=[0,0,1], copy_name=...)` per copy, then `union` into the original (one BOM body); check volume = n x
    one (user 2026-12-16).
    Bolts / screws joining a base to a top: head on the SUBTOP UNDERSIDE, shank up through the subtop into the top
-   (build-up), placed in the subtop field - not in the base wall tops (user 2026-12-17). To get one piece back
+   (build-up), placed in the subtop field - not in the base wall tops (user 2026-12-17).
+   Every bolt head must be REACHABLE from below (open air, a wrench fits): never inside a panel or a closed leg.
+   Metal plate on a base: head on the plate UNDERSIDE in the plate's overhang OUTSIDE the legs and sub panel,
+   spread evenly around the rim (e.g. 2 per long side + 1 at each end), shank up into the subtop (user 2026-12-21). To get one piece back
    from a merged multi-copy body: copy the body (mirror_body on its symmetry plane), then extrude-cut the other
    copies away (through_all, cut_bodies = the copy only); a box + `intersect` also works when add_panels does
    (it failed on a hand-edited saved part 2026-12-17; build_steps can't pass intersect's `tool` argument).
    A fastener's HEAD must sit ON the part it holds (no gap, no copying another fastener's Z): measure the
    head face to that face (`measure` distance, a = {body, at: point on the head face}) and move by that
-   distance (user 2026-12-17).
+   distance (user 2026-12-17). `measure` forms (no others): distance a / b = {body} | {body, side: "+z"} |
+   {body, at: [x, y, z]} - or BOTH {point}; a point to a body is refused, use {body, at} instead. `at` must lie
+   ON the face / edge: take the exact coordinate from bodies_now (e.g. the head's min_z), never a guess inside
+   the body; a flat face of a box = `side` is simplest.
+   ORDER: LOCATE first (absolute `edit_body new_min / new_max`, not a relative move: the user may have dragged
+   it meanwhile), copies + union, THEN adjust the size (`stretch bodies=[it]`, cut in its stud / shank span).
+   Leveler in a metal leg: the LEVELER only (no block), its top against the BOTTOM PANEL UNDERSIDE, foot below
+   the leg; never stretch a stud through the panel (user 2026-12-21).
 4. A later `stretch` must report it "moved" / "unchanged", never "longer" / "shorter" (else pass `cut=` elsewhere).
 5. `check_design`: an overlap with the panel it fastens into can be intended - say so instead of "fixing" it.
    One capture at the end.
