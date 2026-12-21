@@ -69,5 +69,23 @@ User 2026-12-16: if the recipe format clearly wins, make it usable by others. Op
 - Decide scope with the user after step 5's numbers (what counts as a "win": e.g. clearly fewer steps and lower
   cost per task at the same pass rate).
 
+## Upgrade note - learn from the user's manual edits (user 2026-12-21)
+User: "let Claude learn the design when user manually edited it after a first glance design of Claude". Claude
+builds a first version; the user fixes it by hand in Solid Edge; Claude should see WHAT the user changed and turn
+it into a lesson, so the next build of that kind comes out right the first time.
+- Have today: `check_changes` / `changed_outside_server` on every write = bodies added / removed / moved /
+  resized since the server's last write (volume + box per body). Gap: the baseline is in the server PROCESS only
+  (`se/watch.py` `_KNOWN`), so it is gone in a new chat - and the user usually edits after the chat ends.
+- Server (generic): keep the snapshot of the last server write per part in `<data>` (survives chats and Solid
+  Edge restarts, keyed by the file / part name) + a read tool that diffs the part now against it (body by body:
+  size / position change in the part's units, new / removed bodies, faces moved; holes / rounds later).
+- Skills: a "learn from my edits" recipe (or at the start of an edit job on a part Claude built before): diff ->
+  name each change in design words ("toe kick 4 -> 3 1/2 in", "drawer front gap 1/8 -> 3/32", "added a back
+  rail") -> ask ONCE which are a rule and which are one-off for this job -> rules go into the right skill's
+  lessons / standard (at the end of the job, as now); one-offs go nowhere.
+- Open questions for the user: which jobs first (casegoods builds?), whether Claude asks or just writes the
+  lessons, and whether a lesson goes into the skill straight away or into a "proposed lessons" list the user OKs.
+- Not built yet: brainstorm + spec when picked up (after the skill-upgrade comparison).
+
 ## Not in this plan
 C# / hybrid core (dropped 2026-12-16). Skill content changes beyond shape (domain rules stay the user's call).
