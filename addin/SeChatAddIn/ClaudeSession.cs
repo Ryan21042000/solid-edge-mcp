@@ -196,6 +196,12 @@ namespace SeChatAddIn
 
         public event Action<string, string> Line;      // kind (you / claude / tool / info / error), text
         public event Action<string> Delta;             // streamed text of the current reply
+        public event Action<string> ThinkDelta;        // streamed thinking summary (showThinkingSummaries)
+        public event Action LimitsChanged;             // Limits updated (rate_limit_event)
+        /// Latest usage-limit windows from the CLI's rate_limit_event: "five_hour" / "seven_day" ->
+        /// { used (percent), resets (local time text), status }. Null until the first request of this panel.
+        public Dictionary<string, object> Limits { get; private set; }
+        private readonly Dictionary<string, int> _limitWarned = new Dictionary<string, int>();   // window+reset -> level
         public event Action<bool> BusyChanged;
         public event Action Reset;
         // Claude asks before a tool the allow-list doesn't cover (e.g. editing a skill under .claude\): the panel
@@ -504,6 +510,8 @@ namespace SeChatAddIn
                     {
                         if (Str(bd, "type") == "text" && !string.IsNullOrEmpty(Str(bd, "text")))
                             Transcript.Add(Tuple.Create("claude", Str(bd, "text")));
+                        else if (Str(bd, "type") == "thinking" && !string.IsNullOrEmpty(Str(bd, "thinking")))
+                            Transcript.Add(Tuple.Create("think", Str(bd, "thinking")));
                         else if (Str(bd, "type") == "tool_use")
                             Transcript.Add(Tuple.Create("tool", ToolLine(bd)));
                     }
@@ -786,8 +794,12 @@ namespace SeChatAddIn
                 var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                      "SolidEdgeMCP", "panel_settings.json");
                 Directory.CreateDirectory(Path.GetDirectoryName(f));
+                // showThinkingSummaries (0.16.0, user 2026-12-18 "I can't see Claude thinking"): without it the CLI
+                // asks for omitted thinking (empty text + signature); with it thinking_delta carries a short summary
+                // (checked 2026-12-18 in -p stream-json, thinking_display "summarized").
                 var json = new JavaScriptSerializer().Serialize(new Dictionary<string, object>
-                    { ["permissions"] = new Dictionary<string, object> { ["ask"] = AskAlways } });
+                    { ["permissions"] = new Dictionary<string, object> { ["ask"] = AskAlways },
+                      ["showThinkingSummaries"] = true });
                 File.WriteAllText(f, json, new UTF8Encoding(false));
                 return f;
             }
@@ -888,12 +900,21 @@ namespace SeChatAddIn
                         lock (_reply) _reply.Append(t);
                         Delta?.Invoke(t);
                     }
+                    else if (ev != null && Str(ev, "type") == "content_block_delta" &&
+                             ev.TryGetValue("delta", out var td) && td is Dictionary<string, object> tdd &&
+                             Str(tdd, "type") == "thinking_delta")
+                    {
+                        var t = Str(tdd, "thinking");
+                        if (!string.IsNullOrEmpty(t)) ThinkDelta?.Invoke(t);
+                    }
                     break;
                 case "assistant":
                     if (!Busy) BeginTurn();
                     foreach (var b in Blocks(r))
                     {
                         if (Str(b, "type") == "tool_use") { CountTool(b); Emit("tool", ToolLine(b)); }
+                        else if (Str(b, "type") == "thinking" && !string.IsNullOrEmpty(Str(b, "thinking")))
+                            Transcript.Add(Tuple.Create("think", Str(b, "thinking")));   // the page streamed it already
                         else if (Str(b, "type") == "text")
                         {   // a finished text block: the streamed text, or the block itself if nothing streamed
                             string text; lock (_reply) { text = _reply.Length > 0 ? _reply.ToString() : Str(b, "text"); _reply.Clear(); }
@@ -911,6 +932,9 @@ namespace SeChatAddIn
                         if (Str(b, "type") == "tool_result")
                             Emit("toolres", Str(b, "tool_use_id") + "\u0001" +
                                  (b.TryGetValue("is_error", out var ie) && ie is bool eb && eb ? "error" : "ok"));
+                    break;
+                case "rate_limit_event":
+                    OnRateLimit(r);
                     break;
                 case "control_request":
                     var rid = Str(r, "request_id");
@@ -999,6 +1023,56 @@ namespace SeChatAddIn
                 });
             }
             catch (Exception ex) { Log.Error("LogUsage", ex); }
+        }
+
+        // Usage limits (0.16.0, user 2026-12-18: "notify users right in the chat panel about their usage limits").
+        // The CLI sends a rate_limit_event per request: unifiedWindows.five_hour / seven_day = { utilization 0-1,
+        // resetsAt (unix s), status "allowed" / ... } (seen 2026-12-18). A note in the chat at 80 %, 90 % and when a
+        // window is used up, once per window and reset time; the page shows the numbers as a pill.
+        private void OnRateLimit(Dictionary<string, object> r)
+        {
+            try
+            {
+                var info = r.TryGetValue("rate_limit_info", out var i) ? i as Dictionary<string, object> : null;
+                var wins = info != null && info.TryGetValue("unifiedWindows", out var w) ? w as Dictionary<string, object> : null;
+                if (wins == null) return;
+                var limits = new Dictionary<string, object>();
+                foreach (var name in new[] { "five_hour", "seven_day" })
+                {
+                    if (!(wins.TryGetValue(name, out var o) && o is Dictionary<string, object> win)) continue;
+                    double used = Num(win, "utilization");
+                    long resetsAt = (long)Num(win, "resetsAt");
+                    var status = Str(win, "status") ?? "allowed";
+                    var when = ResetText(resetsAt);
+                    limits[name] = new Dictionary<string, object>
+                        { ["used"] = Math.Round(used * 100), ["resets"] = when, ["status"] = status };
+                    var label = name == "five_hour" ? "5-hour" : "weekly";
+                    int level = status == "rejected" || used >= 1.0 ? 100
+                              : used >= 0.9 ? 90 : used >= 0.8 ? 80 : 0;
+                    var key = name + ":" + resetsAt;
+                    lock (_limitWarned)
+                    {
+                        _limitWarned.TryGetValue(key, out var prior);
+                        if (level <= prior) continue;
+                        _limitWarned[key] = level;
+                    }
+                    Emit("limit", level == 100
+                        ? $"You've reached your {label} usage limit. It resets {when}."
+                        : $"You've used {used * 100:0}% of your {label} usage limit. It resets {when}.");
+                }
+                Limits = limits;
+                LimitsChanged?.Invoke();
+            }
+            catch (Exception e) { Log.Error("rate_limit_event", e); }
+        }
+
+        private static string ResetText(long unix)
+        {
+            if (unix <= 0) return "later";
+            var t = DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime;
+            return t.Date == DateTime.Today ? "at " + t.ToString("h:mm tt")
+                 : t.Date == DateTime.Today.AddDays(1) ? "tomorrow at " + t.ToString("h:mm tt")
+                 : "on " + t.ToString("ddd MMM d, h:mm tt");
         }
 
         private static double Num(Dictionary<string, object> d, string k)

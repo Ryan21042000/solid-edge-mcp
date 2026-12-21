@@ -14,7 +14,8 @@ come attached in the chat (PDFs, images, pasted emails).
 | A new spec (DesignSpec PDF, sketch, images), "new product", "spinoff of X" | **SPEC** (section 3) |
 | A drawing with comments, an email / PM / factory reply, "redline", "rev" | **REDLINE** (section 4) |
 
-## Keep this skill learning (update it in the same chat, without asking)
+## Keep this skill learning (once, at the END of the job, without asking)
+Note lessons as they come; write them when the job is done, never in the middle of it.
 When the user corrects a reading, a default or the answer format, or states a rule: one short rule in the right
 section, ending "(user YYYY-MM-DD)", replacing any older rule it contradicts. No task stories or part numbers.
 Then one line: "Skill updated: docs-review - <rule>". File = this skill's Base directory.

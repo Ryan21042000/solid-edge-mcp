@@ -12,7 +12,8 @@ The documents come attached in the chat.
 **Inputs:** the updated drawing package (required); the customer redline (optional -> redline comparison); the
 spec (optional -> spec items checked too). Name what was given in the first line.
 
-## Keep this skill learning (update it in the same chat, without asking)
+## Keep this skill learning (once, at the END of the job, without asking)
+Note lessons as they come; write them when the job is done, never in the middle of it.
 When the user corrects a finding, a severity or the report format, or states a rule: one short rule in the right
 section, ending "(user YYYY-MM-DD)", replacing any older rule it contradicts. No task stories or part numbers.
 Then one line: "Skill updated: drawing-check - <rule>". File = this skill's Base directory.
@@ -83,6 +84,8 @@ Things a PDF can't prove (K/D elevator fit without a shipping size, hidden layer
 
 **Fixing** (only when the user asks, e.g. "fix 3, 5 and 7"): if the drawing is open in Solid Edge, the `drawings`
 skill makes the changes; never fix on your own initiative. Then re-check.
+"Update where needed" after a check = the DRAWING only; never change the 3D model unless the user names a model
+change (user 2026-12-21).
 
 **User decisions:** a spec deviation the user already decided in the chat (e.g. a base position) is not
 reported again as an issue, at most one line "per your decision" (user 2026-12-17).

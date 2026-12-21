@@ -9,10 +9,23 @@ Casegoods are panel construction: most bodies are boxes, so the work is reading 
 through, what is exposed, where the gaps are) and placing every panel exactly. GENERIC methods only: no piece specs
 or per-piece scripts are kept here (user 2026-11-28).
 
-## Keep this skill learning (update it in the same chat, without asking)
+## Recipes (start here)
+Load the recipe's tools in ONE ToolSearch (`select:` + all names), make independent calls in the SAME step (in
+parallel), one capture at the end. The rules below say how to fill the numbers in.
+
+| Request | Calls, in order |
+|---|---|
+| **Build from words** ("credenza 72 x 20 x 30, 4 doors, plinth") | load `select:mcp__solid-edge__new_part,mcp__solid-edge__add_panels,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__capture_view` -> `new_part` (skip in the user's open unsaved part) -> ONE `add_panels` (every box body, TOP first) -> ONE `build_steps` (all shaped work) -> `check_design` -> ONE `capture_view` -> report |
+| **Build from a drawing / PDF** | the same, but FIRST in one step: run `scripts/drawing_read.py` AND Read `references/reading-drawings.md` (parallel); then glance at each `pageN.png` once |
+| **Job named, not attached** (DR / model number) | `pm_job_brief` AND `new_part` in the same step (workflow 0), then the drawing recipe |
+| **Drawers** | inside the same add_panels / build_steps (Company standards "DRAWERS"), bottom gap, then `union` per drawer in the build_steps |
+| **Change an existing model** | the `edit-part` skill (+ `references/fixes.md` for pulls, levelers, pocket floors) |
+
+## Keep this skill learning (once, at the END of the job, without asking)
 
 - **When:** the user corrects a default or a result ("no, the back is 1/2"), states a rule ("always...", "the
   standard is...", "from now on..."), or a method only worked after a failed try. Not for one-off sizes of a piece.
+  Note it during the job; write it when the job is done (never edit the skill in the middle of a build).
 - **Where:** this skill's own folder = the Skill tool's "Base directory" (`<workspace>\.claude\skills\casegoods\`,
   the workspace = the folder this chat runs in). If that folder is inside a git worktree, edit the same file in
   the main workspace (worktree edits get lost on a side branch). SKILL.md only for what EVERY build needs
@@ -126,6 +139,10 @@ doors / dividers / braces, thin_wall for shells (stone top aprons), add_round / 
 for hardware. Corrections: edit_body.
 - **Stone edges stay square** unless the user asks for an edge profile, even when the spec says "eased edge"; plan
   corner radii the drawing dimensions are still modeled (user 2026-12-13).
+- **Reference colors** ("add color"): set_color per body; dark wood (walnut, ebony, blackened) = style
+  "Black (dull)", light wood = rgb [222, 200, 168] (user 2026-12-21). Defaults used without complaint: cream quartz / stone
+  rgb [236, 228, 214], brass metal rgb [201, 162, 74], levelers "Black (dull)", hidden wood subs = light wood
+  (2026-12-21).
 1. **Inch work: units="in" and EVERY value in inches** (add_panels, sketch_*, extrude, add_round take `units`).
    NEVER convert to mm by hand (2026-12-01: a 0.02 mm slip cost a rebuild).
 2. Shaped details = sketch + extrude CUT on the named bodies only: miters (triangle on the front plane, through
@@ -168,7 +185,8 @@ for hardware. Corrections: edit_body.
   * INSET front GAPS = Drawers 101 (user 2026-12-13, replaces the 1/8 all-round + top-drawer 3/32 rules):
     3/32" to end / divider panels (left / right; urethane fronts 1/8"), 1/8" between side-by-side drawers with
     no divider, 1/8" horizontal (top, bottom, between stacked fronts). One drawer between panels: W = opening W -
-    3/16; n stacked: H = (opening H - (n+1) x 1/8) / n. Tolerance +/- 1/32. Doors keep the 1/8 reveal.  * OVERLAY front = opening + 1-1/2" (3/4" each side). Library check (12" box): SM 14-1/2, UM 14-3/16.
+    3/16; n stacked: H = (opening H - (n+1) x 1/8) / n. Tolerance +/- 1/32. Doors keep the 1/8 reveal.
+  * OVERLAY front = opening + 1-1/2" (3/4" each side). Library check (12" box): SM 14-1/2, UM 14-3/16.
   * Depth = longest standard slide behind the front (library: SIMPLE 16", HOST 16-3/16").
   * SIMPLE box: sides, front, back 7/16" (11.1 mm; sides full depth, front / back between); bottom 5/32" in a
     1/4" deep groove all round, its underside 1/2" above the box bottom edge. Library: 6-3/4" front, 12 x 16 x 5"
@@ -213,6 +231,13 @@ for hardware. Corrections: edit_body.
 - Hollow wood frame wall 3/4" (1" or 1/2" per project); metal tube walls 1/16, 1/8, 3/16, 1/4, 1/2".
 - No long metal subtop: a subtop spanning between bases / legs is WOOD (3/4" default), even when the spec asks
   for "metal structural support as subtop" (user 2026-12-17).
+- Thick wood tops (block look, e.g. 6"): HOLLOW closed box, 3/4" walls, veneered, BUTT joints (no miters):
+  top + bottom full size, front / back aprons full length between them, ends between the aprons, then ONE body
+  (union, named TOP PANEL) + SUPPORT BLOCK (one body): 3/4" vertical cross blocks full inside depth x height,
+  3 equally spaced (more on long tops). "Edges eased" stays square. Glides are placed by the user (user 2026-12-21).
+- Stone top on a metal base: a METAL PLATE (1/8" thick first choice for support plates) on top of the base joins the base pieces and connects to the top; a
+  SUB PANEL (wood) under the stone sits BETWEEN the legs (in plan); fit both in the drawn top/base reveal, keep
+  the overall height (user 2026-12-21).
 - Dining tables mostly 30" H (34" stone-top / communal); nightstands ~24" W x 20" D x 27" H (ADA 23" H).
 
 ## References (open only when the situation says so)
@@ -231,3 +256,5 @@ New company standards learned while modeling, waiting to be copied into `.knowle
 shop-drawing session (one dated line each; the copying session removes them). Empty = nothing waiting.
 - Hinge opening takes up space: inset door = 47 mm, full overlay = 29 mm, half overlay = 32 mm (2026-12-16).
 - No long metal subtop between bases: use a wood subtop (2026-12-17).
+- Metal-wrapped legs = 1/16" metal wrap over a wood core (2026-12-18).
+- Thick wood tops = hollow 3/4" veneered box, butt joints, no miters (2026-12-21).

@@ -336,6 +336,11 @@ eports`, never in dev docs: a panel chat had
   through it (pebbles, kidney, rotated metal top, stone scan, leather top with its hidden dashed end). Exe 1.0.3
   = GitHub release v1.0.3, Latest (38.4 MB, sha256 44b79cfa...); INSTALLED here 2026-12-17 (silent, /TASKS=desktop: server + desktop app;
   panel 0.14.1 kept; the desktop app's leftover processes ended first, user OK).**
+  **Branch `skill-upgrade` 2026-12-18 (plan `docs/plans/2026-12-21-skill-upgrade.md`, test week of 12/21): panel 0.16.0 =
+  timer in minutes + Claude's thinking summary as a collapsed "Thinking" line (`showThinkingSummaries` in
+  panel_settings.json; without it the CLI returns empty thinking) + usage limits from the CLI's rate_limit_event (pill
+  "5 h 22% · week 75%", a note in the chat at 80 % / 90 % / used up, once per window). INSTALLED 2026-12-18. Skills rewritten as recipes the same day (`docs/specs/2026-12-21-step-breakdown.md`"Done");
+  test in the panel next week, then rerun `scripts/step_breakdown.py` and compare.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
@@ -350,8 +355,8 @@ eports`, never in dev docs: a panel chat had
 Cancelled / dropped (don't build or propose): tilted-box add_panel angle, per-body properties, batch export,
 tapped holes / threads, extrude thin-wall option, build sketch / "sketch first" preview (build_steps preview=true +
 panel popup with chat box; user 2026-12-18 after trying it: "drop sketch-first entirely"; branch `build-sketch`
-kept on GitHub, never merged; panel 0.15.0 installed for the test -> restore 0.14.1 from
-`<data>\addin_backup_0.14.1` once SE is closed), ordered/hybrid parts, BlueSurf 3+ sections, Extend surface
+kept on GitHub, never merged; panel 0.15.0 installed for the test -> replace it with 0.16.0 (no preview) once SE
+is closed; 0.14.1 backup in `<data>\addin_backup_0.14.1`), ordered/hybrid parts, BlueSurf 3+ sections, Extend surface
 (API limit), Thinwalls.Add with open faces (crashes SE), a part_copy tool / Teamcenter library search (user 2026-12-04: the user pulls standard parts in with Part Copy, the server only places them; G51), Teamcenter save / close of finished work (user 2026-12-11; read-only open stays), drawing DETAIL-dimension tools (user 2026-12-04; G52; drawing CREATION + standard views came back 2026-12-08
 as new_drawing / add_drawing_views, OVERALL dimensions as add_drawing_dimensions on the user's request). On hold: read-only Teamcenter queries.
 

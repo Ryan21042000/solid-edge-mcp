@@ -83,7 +83,11 @@ namespace SeChatAddIn
             Controls.Add(bottom);
             Controls.Add(top);
 
-            _timer.Tick += (s, e) => _status.Text = $"Working... {(DateTime.Now - _busySince).TotalSeconds:0} s";
+            _timer.Tick += (s, e) =>
+            {
+                var secs = (int)(DateTime.Now - _busySince).TotalSeconds;
+                _status.Text = secs < 60 ? $"Working... {secs} s" : $"Working... {secs / 60} min {secs % 60:00} s";
+            };
             S.Line += OnLine;
             S.Delta += OnDelta;
             S.BusyChanged += OnBusy;

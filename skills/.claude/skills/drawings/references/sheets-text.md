@@ -9,75 +9,20 @@
   user before deleting a sheet that has views or items they made.
 - Returns the sheet order: check it.
 
-## Tables
-- `get_draft_info(draft, include=["tables"])`: index, sheet, origin_mm, on_sheet, header, cells of each table.
-  `on_sheet: false` = a template side table beside the paper: never fill it (user 2026-12-11).
-- `set_table_cells(draft, table=<index or name>, cells=[{"row": 1, "col": 2, "value": "..."}], add_rows=0)`:
-  1-based, row 1 = first row under the header. `add_rows` adds rows at the end first. Cells outside the table
-  are refused with its size. All or nothing. The table redraws right away (server 0.19.1).
-- **The company template's tables** (user 2026-12-11; the user's names in quotes):
-  | Table on the sheet | Also called | Header | Index in the template |
-  |---|---|---|---|
-  | MATERIAL SPECIFICATIONS | "FINISH CHART" | MATERIAL / KH DESCRIPTION (rows VENEER, HPL, LPL, METAL, STONE, GLASS) | 4 |
-  | COMPONENTS | "COMPONENTS CHART" | MODEL # / MODEL DESCRIPTION / MODEL SIZE (`24 X 18 X 26`) | 3 |
-  | REVISIONS (title block) | "REVISION CHART" | REV / REVISION DESCRIPTION / ENGINEER / DATE | 1 |
-  Indexes can change in other drawings: pick by header + `on_sheet: true`, never by index alone.
-- **Revising a drawing = a new row in the REVISION CHART** (user 2026-12-11). Every revision adds ONE row at the
-  bottom (`set_table_cells(..., add_rows=1)`, then write that row); earlier rows are never changed.
-  | Column | What goes in |
-  |---|---|
-  | REV | the drawing's CURRENT revision. RELEASED file: the user revised it (in Teamcenter), so the rev number went up -> the new number. NOT released: the rev number stays -> the same number as the row above. Don't work it out from the table: take it from the title block REVISION field / the item revision, ask if unclear |
-  | REVISION DESCRIPTION | short, UPPER CASE, what changed (docs-review drafts it from a redline). SEVERAL changes = several LINES in this one cell (a line break in the value, like the user's Alt+Enter), never extra rows. Describe what the MODEL actually changed, not the redline's wording: check the bodies first (a divider shortened = "ADJUST CENTER DIVIDER", not "REMOVE"; an existing part converted = "CHANGE ADJ SHELF TO FIXED SHELF", not "ADD") (user 2026-12-15) |
-  | ENGINEER | the user's initials from `user-info.md` in the workspace root (see below) |
-  | DATE | the date of this revision, M/D/YY (12/11/26) |
-  The server never revises in Teamcenter: a rev number only goes up because the user revised the released file.
-- **The user's initials (once per user, user 2026-12-11):** read `user-info.md` in the workspace root. If it is
-  missing or has no initials, ask the user once, then write it (`initials: XX`) - every later chat reads it. It
-  is personal: never in git (skills/.gitignore), never shipped.
-- **COMPONENTS CHART = the unit's K/D parts** (user 2026-12-14): one row per piece that ships separately -
-  `-A` the main unit, `-B` ... each K/D part, with its own W X D X H. MODEL DESCRIPTION = just the component's
-  NAME (STONE TOP, CUSHION BOX): no "(SHIPS SEPARATE)" / "(SHIPS K/D)" remarks (user 2026-12-16).
-- **The second COMPONENTS CHART beside the sheet** (in the Additional Resources box, title "MODEL # - LEFT OR
-  RIGHT UNIT", `on_sheet: false`, index 2) is the SUB-TABLE for a HANDED product (left and right versions). Fill
-  it only when the product has left / right units and the user asks; otherwise leave it as it is.
-- MATERIAL SPECIFICATIONS: writing the MATERIAL column (col 1) changes only what the sheet shows; Table
-  Properties > Data keeps the template labels (VENEER, HPL, LPL ...). Never relabel rows: write col 2 on the
-  matching label's row, and have the user delete unused rows (and add a missing material like VINYL) in Table
-  Properties > Data - the tool can't delete rows (learned 2026-12-14). This is a SERVER BUG (user 2026-12-14:
-  a write must change both the display and the Table Properties value); reported, remove this rule once fixed.
-- Cells are narrow: long text wraps and the row grows taller. Keep cell text short (initials + date in the
-  revision table).
-- A NEW table can't be made yet: use a table the template already has.
+## Tables, title block, revision chart
+In SKILL.md ("Tables", "Title block").
 
 ## Title-block callouts (stone page and others)
 - Some title-block fields are CALLOUTS on the working sheet, not properties: on the STONE sheet `KH MODEL NUMBER`,
   `OVERALL DIMENSIONS` ("ENTER SIZE") and `DESCRIPTION` ("ENTER DESCRIPTION"). Change them in place with
   `edit_callout_text(draft, item="callout:<n>", text=..., sheet="STONE")` (ids from
   get_draft_info include=["annotations"]).
+- "Fill stone size" = SIZE (W X D X thickness of the slab) AND DESCRIPTION ("STONE TOP") together, no question
+  (user 2026-12-21).
 - `source_text` in the listing = the text behind the display. KH MODEL NUMBER is `%{Document Number}-B`: keep
   the `%{Document Number}` link and change only the suffix (`%{Document Number}-A`); the tool refuses to drop a
   link unless replace_links=true (only if the user asks).
 - Sizes: `36 X 22 X 3/4` (SKILL.md "Sizes").
-
-## Title block and drawing properties
-- The title block shows the drawing's properties (`%{Property}` codes on the background sheet), so filling it =
-  `set_drawing_properties(draft, {"Project": "...", "<custom name>": "..."})`. The values are written at once
-  (get_file_properties shows them), but the title block shows them only after the user runs Update Views:
-  tell them to, don't re-capture to check (server bug, reported) (user 2026-12-17).
-- Only EXISTING properties: an unknown name is refused with the full list - pick from it, don't invent names.
-  A property Solid Edge won't set comes back in `failed` (e.g. a document number Teamcenter fills).
-- Check with `capture_drawing` that the title block shows the values.
-- **Property Manager fields** (user 2026-12-11; drawing only - never the part's properties): Project Name
-  (ProjectInformation), Revision (ProjectInformation, follows Teamcenter: don't write), and the Custom ones
-  CustomerModel#, UnitSize (`57 X 20 X 30`, W X D X H), REGID, Reference Unit (`-` when none), KH Project.
-  KH Project = the PROJECT NAME from the KH Vibe task's project, upper case (not the customer's project number /
-  name); REGID = the task's RegID (KH Vibe `pm_find_tasks`). Leave the `Project` custom property alone
-  (user 2026-12-16).
-  Filling the properties ALWAYS includes the REVISION CHART: write ENGINEER (initials) + DATE on the current
-  rev's row (a new drawing: row 1 "INITIAL RELEASE") (user 2026-12-14).
-  `set_drawing_properties(draft, {"UnitSize": "...", ...})` writes them in memory (a saved Teamcenter drawing
-  needs `allow_editing` first - the user's request is the permission); the user saves. Read back with
-  `get_file_properties`.
 
 ## Text, callouts, balloons, leaders
 `add_annotation(draft, kind, text, ...)`:

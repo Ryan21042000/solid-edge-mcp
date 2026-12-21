@@ -10,12 +10,26 @@ Server facts (environments, permission, reconnect, reporting bugs): `<workspace>
 only when a call is refused or a tool is missing. A casegoods piece: also `casegoods\references\fixes.md` for the
 casegoods-only edits (pulls, levelers, pocket floors).
 
-## Keep this skill learning (update it in the same chat, without asking)
+## Recipes (start here)
+Load the tools in ONE ToolSearch (`select:` + all names you will use), make independent calls in the same step,
+and end with ONE check.
 
-When the user corrects an edit method or a method only worked after a failed try: one short rule in the section
-it belongs to, ending "(user YYYY-MM-DD)", replacing any older rule it contradicts. Generic only: no part numbers
-or piece stories. Then one line in the reply: "Skill updated: edit-part - <rule>". File = this skill's Base
-directory (in a git worktree: the same file in the main workspace).
+| Request | Calls |
+|---|---|
+| Resize the whole piece ("64 wide", "2 in taller") | `stretch` (one call per axis) -> `check_design` + `measure_bodies` |
+| ONE body / face / hole change | the tool from "Which tool" -> `check_design` |
+| SEVERAL changes (relocate bolts, make them symmetric, move 4 legs, adjust a leg + a panel) | work out every new position first, then ONE `build_steps` with the edits as steps (`move_faces`, `edit_body`, `replace_face`, `align_faces`, `mirror_body`, `delete_body` ...) -> `check_design`. Never one call per body. |
+| Place a standard part | "Placing a standard part" below |
+Typical load: `select:mcp__solid-edge__get_selection,mcp__solid-edge__move_faces,mcp__solid-edge__edit_body,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__measure`
+(+ `allow_editing` for a saved part, `stretch` / `replace_face` when the request needs them).
+
+## Keep this skill learning (once, at the END of the job, without asking)
+
+When the user corrects an edit method or a method only worked after a failed try: note it, and when the job is
+done write one short rule in the section it belongs to, ending "(user YYYY-MM-DD)", replacing any older rule it
+contradicts. Never edit the skill in the middle of an edit job. Generic only: no part numbers or piece stories.
+Then one line in the reply: "Skill updated: edit-part - <rule>". File = this skill's Base directory (in a git
+worktree: the same file in the main workspace).
 
 ## Before the first edit
 
@@ -56,6 +70,10 @@ directory (in a git worktree: the same file in the main workspace).
 cutout, which then slides or grows with the edge. Look at the body first (top capture) and pass `cut=` in the
 solid strip between the cutout and that edge; if the edge's corner rounds leave no open span there, move only the
 edge face (`move_faces side=...`). Undo a wrong stretch with the SAME cut values (2026-12-13).
+**Top overhangs the case (vanity, table):** the default cut lands in the overhang, so only the top grows. Pass
+`cut=[-c, c]` INSIDE the case, between the sink / center details and the end panels. Leave out bodies the user
+says to ignore with `bodies=`. An undo that shrinks by exactly the open span is refused: do it in two calls
+(2026-12-21).
 
 **Order when a tool fails:** show the error, then `edit_body`; delete + rebuild only as the LAST resort, and say
 so before doing it. NEVER resize body by body or face by face (2026-12-04: 26 calls, 4 min, a panel blew up to 43"
@@ -79,13 +97,23 @@ search or copy from Teamcenter yourself.
    axis_end=[0,0,1], copy_name=...)` per copy, then `union` into the original (one BOM body); check volume = n x
    one (user 2026-12-16).
    Bolts / screws joining a base to a top: head on the SUBTOP UNDERSIDE, shank up through the subtop into the top
-   (build-up), placed in the subtop field - not in the base wall tops (user 2026-12-17). To get one piece back
+   (build-up), placed in the subtop field - not in the base wall tops (user 2026-12-17).
+   Every bolt head must be REACHABLE from below (open air, a wrench fits): never inside a panel or a closed leg.
+   Metal plate on a base: head on the plate UNDERSIDE in the plate's overhang OUTSIDE the legs and sub panel,
+   spread evenly around the rim (e.g. 2 per long side + 1 at each end), shank up into the subtop (user 2026-12-21). To get one piece back
    from a merged multi-copy body: copy the body (mirror_body on its symmetry plane), then extrude-cut the other
    copies away (through_all, cut_bodies = the copy only); a box + `intersect` also works when add_panels does
    (it failed on a hand-edited saved part 2026-12-17; build_steps can't pass intersect's `tool` argument).
    A fastener's HEAD must sit ON the part it holds (no gap, no copying another fastener's Z): measure the
    head face to that face (`measure` distance, a = {body, at: point on the head face}) and move by that
-   distance (user 2026-12-17).
+   distance (user 2026-12-17). `measure` forms (no others): distance a / b = {body} | {body, side: "+z"} |
+   {body, at: [x, y, z]} - or BOTH {point}; a point to a body is refused, use {body, at} instead. `at` must lie
+   ON the face / edge: take the exact coordinate from bodies_now (e.g. the head's min_z), never a guess inside
+   the body; a flat face of a box = `side` is simplest.
+   ORDER: LOCATE first (absolute `edit_body new_min / new_max`, not a relative move: the user may have dragged
+   it meanwhile), copies + union, THEN adjust the size (`stretch bodies=[it]`, cut in its stud / shank span).
+   Leveler in a metal leg: the LEVELER only (no block), its top against the BOTTOM PANEL UNDERSIDE, foot below
+   the leg; never stretch a stud through the panel (user 2026-12-21).
 4. A later `stretch` must report it "moved" / "unchanged", never "longer" / "shorter" (else pass `cut=` elsewhere).
 5. `check_design`: an overlap with the panel it fastens into can be intended - say so instead of "fixing" it.
    One capture at the end.
