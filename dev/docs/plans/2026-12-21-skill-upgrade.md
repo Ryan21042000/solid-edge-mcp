@@ -85,7 +85,8 @@ it into a lesson, so the next build of that kind comes out right the first time.
   lessons / standard (at the end of the job, as now); one-offs go nowhere.
 - Open questions for the user: which jobs first (casegoods builds?), whether Claude asks or just writes the
   lessons, and whether a lesson goes into the skill straight away or into a "proposed lessons" list the user OKs.
-- Not built yet: brainstorm + spec when picked up (after the skill-upgrade comparison).
+- WHEN: end of this week (user 2026-12-21: "these can be upgraded at the end of this week"), after the Friday
+  12/25 comparison; settle the open questions with the user then (brainstorm + spec first).
 
 ## Not in this plan
 C# / hybrid core (dropped 2026-12-16). Skill content changes beyond shape (domain rules stay the user's call).
