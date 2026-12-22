@@ -35,6 +35,8 @@ Then one line: "Skill updated: docs-review - <rule>". File = this skill's Base d
 
 ## 2. Reading the documents
 
+- **`read_pdf(<path>)` first** (attached PDF: its saved path, `pictures=false`): the typed comments word for word with
+  ids = the checklist. Drawn or handwritten marks are not in it: find those in the pages. Count both.
 - **Pages as images**, never only the extracted text (specs are usually flattened; comments lose their colour).
   Zoom into small text when needed.
 - **Comments** = yellow boxes, red text / clouds / arrows, handwriting. Black / teal drawing lines and text are

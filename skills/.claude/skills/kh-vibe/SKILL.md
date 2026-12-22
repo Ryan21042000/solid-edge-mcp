@@ -32,10 +32,9 @@ If the `mcp__kh-vibe__*` tools are missing (another PC), say so in one line and 
 ## Then hand over to the task's skill
 - **Model it** (casegoods / seating): in the same turn as the lookup, if no unsaved part is open, call
   `new_part` (template KH_Part) so the user sees the blank part at once; then read the PDF with the casegoods
-  reader (`scripts/drawing_read.py`), NOT `pdf_page_images` (that is for pages the reader can't read: no text
-  layer). Model Log size = check against the title block; the drawing wins, note a mismatch.
-- **Review / notes / QC** (docs-review, shop-drawing, drawing-check): `pdf_page_images(source_path=<path>)` ->
-  Read the pages (those skills read pages as pictures). Default size is enough (bigger is shrunk anyway); for a
+  reader (`scripts/drawing_read.py`) + `read_pdf(<path>)` in the same step, NOT `pdf_page_images`. Model Log size = check against the title block; the drawing wins, note a mismatch.
+- **Review / notes / QC** (docs-review, shop-drawing, drawing-check): `read_pdf(source=<path>)` = comments, text and
+  the page pictures in one call. No `read_pdf` (older server): `pdf_page_images(source_path=<path>)` -> Read the pages. Default size is enough (bigger is shrunk anyway); for a
   detail use `crop` on that page, never a re-render of the whole page (rules: `CLAUDE.md` "PDFs and pictures").
 - **Drawing work** (.dft named in the task): open it with the drawings skill's steps.
 

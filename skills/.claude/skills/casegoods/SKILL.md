@@ -17,7 +17,7 @@ parallel), one capture at the end. The rules below say how to fill the numbers i
 | Request | Calls, in order |
 |---|---|
 | **Build from words** ("credenza 72 x 20 x 30, 4 doors, plinth") | load `select:mcp__solid-edge__new_part,mcp__solid-edge__add_panels,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__capture_view` -> `new_part` (skip in the user's open unsaved part) -> ONE `add_panels` (every box body, TOP first) -> ONE `build_steps` (all shaped work) -> `check_design` -> ONE `capture_view` -> report |
-| **Build from a drawing / PDF** | the same, but FIRST in one step: run `scripts/drawing_read.py` AND Read `references/reading-drawings.md` (parallel); then glance at each `pageN.png` once |
+| **Build from a drawing / PDF** | the same, but FIRST in one step (parallel): `read_pdf(<pdf>)` (comments + page pictures), `scripts/drawing_read.py`, Read `references/reading-drawings.md`. Page kind "scan" = the script finds no dimensions there: take them from the picture. No `read_pdf` (older server) = glance at each `pageN.png` once |
 | **Job named, not attached** (DR / model number) | `pm_job_brief` AND `new_part` in the same step (workflow 0), then the drawing recipe |
 | **Drawers** | inside the same add_panels / build_steps (Company standards "DRAWERS"), bottom gap, then `union` per drawer in the build_steps |
 | **Change an existing model** | the `edit-part` skill (+ `references/fixes.md` for pulls, levelers, pocket floors) |
@@ -118,8 +118,9 @@ stone top"; a drawing is optional.
    (`kh-vibe` skill has the full recipe). In the SAME turn call `new_part` (KH_Part) when no unsaved part is open,
    so the blank part appears at once (user 2026-12-16).
 1. **Drawing given:** open `references/reading-drawings.md`, run `drawing_read.py` (title-block overall =
-   `expected_size`), glance once at each `pageN.png` to see how parts meet. Numbers come from the table, not the
-   image (crop only for "direction unclear"). Where a chain doesn't add up, pick and note it.
+   `expected_size`) with `read_pdf` in the same step; its page pictures show how parts meet (no `read_pdf`: glance once at
+   each `pageN.png`). A typed comment overrides the drawing. Numbers come from the table, not the image (zoom only for
+   "direction unclear"); a scanned page has no table: read them from the picture, zoomed with `region=` where small. Where a chain doesn't add up, pick and note it.
 2. **BUILD IN AS FEW CALLS AS POSSIBLE** (user 2026-12-08: "we definitely can get rid of the watching"): new_part
    (or the user's open unsaved part) -> ONE add_panels with EVERY box body (TOP first) -> ONE build_steps for all
    shaped work (cuts, miters, mirror_body, pattern_body, rounds, holes) -> check_design + one capture. Work each

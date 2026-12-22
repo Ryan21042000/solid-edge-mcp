@@ -1283,3 +1283,11 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   the sheet, renumbering again and `DisplaySheetTabs` off / on do not help. `SheetWindow.DisplayBackgroundSheetTabs`
   toggled and put back rebuilds the strip (`draft_sheets.refresh_tabs`, used by edit_sheets add / move).
 - `capture_drawing` shows the sheet, not the tabs: check the order on a picture of the window.
+
+## G81. Reading PDFs with PDFium (2026-12-22)
+
+- PDFium is NOT thread-safe and parallel tool calls run in threads: every use holds `solid_edge_mcp.pdf.LOCK`.
+- Typed comments are annotations, not page text: `get_textpage` never returns them, `render` draws them. 14 of 16 PDFs of a
+  real job had some; the designer drawing pages were 150 dpi scans without any text.
+- `FPDF_PageToDevice` / `FPDF_DeviceToPage` handle rotation and crop boxes; use a large virtual page (whole pixels).
+- Windows' built-in OCR on such a scan: notes good, dimensions unreliable (1 1/2 read as 1/2): not used.
