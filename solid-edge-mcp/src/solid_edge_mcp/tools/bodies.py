@@ -236,6 +236,31 @@ async def mirror_body(document: str, body: str, new_name: str, plane: str = "rig
 
 
 @mcp.tool(annotations=WRITE)
+async def mirror_part(source: str, template: str | None = None, plane: str = "right", at: float = 0.0,
+                      ordered: bool = True, name: str = "part", units: str = "mm") -> dict:
+    """OPPOSITE-HANDED copy of a WHOLE part in one call: a NEW part from `template` with every design body of `source`
+    mirrored, bodies kept separate with their names (Solid Edge: Part Copy with a mirror plane). source = an open,
+    saved part; it is only read. plane: "right" flips X (left <-> right), "front" flips Y, "top" flips Z; at =
+    where that plane sits (default 0, the middle of a centred model). ordered=true makes the new part Ordered
+    (the modeling tools then refuse it); false = synchronous, when the copy is to be edited further. template as
+    in new_part (omitted = the list). ONLINE the new part stays unsaved: the user saves it, and only then can a
+    drawing show it (add_drawing_view with model=<its file name> links it). Returns `document`, bodies, matched,
+    renamed (unnamed bodies get new default names) and check (ok / MISMATCH against the mirrored source)."""
+    if not template:
+        return {"needs_template": True, "message": "Ask the user which template to use.",
+                "templates": await list_templates("part")}
+    from ..se import mirror_part as mp
+    args = {"source": source, "template": template, "plane": plane, "at": at, "ordered": ordered, "name": name,
+            "units": units}
+
+    def job(app: Any) -> dict:
+        src = resolve_document(app, source)
+        _require_type(src, PART_TYPES, "mirror_part mirrors parts")
+        return mp.mirror_part(app, src, template, plane, at, name, ordered, units)
+    return await _write(job, "mirror_part", args)
+
+
+@mcp.tool(annotations=WRITE)
 async def union(document: str, bodies: list[str], new_name: str | None = None, units: str = "mm") -> dict:
     """UNION: combine design bodies into ONE body (Solid Edge Union), e.g. a top + its edge band + cleats that
     should be one part. bodies: 2 or more names; the FIRST one stays (keeps its name, or gets new_name) and the

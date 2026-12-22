@@ -191,24 +191,25 @@ _DESIGNED_VIEW = 0                  # sePartDesignedView
 
 
 def relink(app: Any, doc: Any, model: str) -> Any:
-    """Link `model` (an OPEN, saved part) to a draft that has no model link any more: deleting every view of a
-    draft drops its link (panel report 2026-12-17). Only the draft gets the link; the part is only read."""
+    """Link `model` (an OPEN, saved part) to a draft: one that lost its link (deleting every view drops it, panel
+    report 2026-12-17) or one that shows a second part (an opposite-handed unit, 2026-12-22). Only the draft gets the link; the part is only read."""
     want = model.strip().strip('"')
     part = next((d for d in items(app.Documents)
                  if safe(lambda: int(d.Type)) in PART_TYPES
                  and (str(d.Name).lower() == os.path.basename(want).lower()
                       or _norm(safe(lambda: d.FullName) or "") == _norm(want))), None)
     if part is None:
-        raise ValueError(f"'{doc.Name}' has no linked model and '{model}' is not an open part: open the part, then "
-                         "pass model=<its file name>.")
+        linked = [os.path.basename(safe(lambda: ml.FileName) or "") for ml in items(doc.ModelLinks)]
+        raise ValueError(f"'{model}' is not linked in '{doc.Name}' (linked: {linked or 'nothing'}) and is not an "
+                         "open part: open the part, then pass model=<its file name>.")
     if not safe(lambda: part.Path):
         raise ValueError(f"'{part.Name}' has never been saved: a drawing links to a file. Save the part first.")
     return doc.ModelLinks.Add(part.FullName)
 
 
 def pick_link(doc: Any, model: str | None, app: Any = None) -> Any:
-    """The draft's model link: its only one, or the one whose file name / path matches `model`. A draft with no
-    link gets `model` linked (relink), when the caller passes app."""
+    """The draft's model link: its only one, or the one whose file name / path matches `model`. An open part
+    that is not linked yet gets linked (relink), when the caller passes app."""
     links = list(items(doc.ModelLinks))
     if not links:
         if model and app is not None:
@@ -222,6 +223,8 @@ def pick_link(doc: Any, model: str | None, app: Any = None) -> Any:
             fn = safe(lambda: ml.FileName) or ""
             if n.lower() == os.path.basename(want).lower() or (fn and _norm(fn) == _norm(want)):
                 return ml
+        if app is not None:
+            return relink(app, doc, model)
         raise ValueError(f"No model link matches '{model}'. Linked: {names}")
     if len(links) > 1:
         raise ValueError(f"'{doc.Name}' links several models; pass model=<file name>. Linked: {names}")
