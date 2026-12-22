@@ -378,7 +378,7 @@ namespace SeChatAddIn
                 }
                 else
                     notes.Add($"Attached PDF \"{d.Name}\" ({pages}{size}) is too large to include in the message; a " +
-                              $"copy is saved at {d.Path}. " + Attachments.ReadHint());
+                              $"copy is saved at {d.Path}. " + Attachments.ReadHint(WorkingDirectory, d.Path));
                 Log.Write($"pdf {d.Name}: {d.Bytes / 1024} KB, pages {d.Pages}, {(inline ? "inline" : "path only")}, saved {d.Path}");
             }
             // Order: unseen context line, then the PDF notes, then the user's text (LoadHistory relies on it).
@@ -829,6 +829,13 @@ namespace SeChatAddIn
             if (EffortChoice != null) args.Append(" --effort ").Append(EffortChoice);
             if (SessionId != null) args.Append(" --resume ").Append(SessionId);
             var psi = ClaudePsi(exe, args.ToString());
+            // Skills set their own effort (`effort:` in SKILL.md: low for edits, medium for builds) and win over
+            // --effort. Medium / default = the skills decide; any other pick is the user's: this variable wins over
+            // the skills (checked with the CLI 2026-12-22, dev/explore/effort_applied_test.py).
+            if (EffortChoice != null && EffortChoice != "medium")
+                psi.EnvironmentVariables["CLAUDE_CODE_EFFORT_LEVEL"] = EffortChoice;
+            else
+                psi.EnvironmentVariables.Remove("CLAUDE_CODE_EFFORT_LEVEL");
             psi.WorkingDirectory = WorkingDirectory;
             psi.RedirectStandardInput = true; psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
             psi.StandardOutputEncoding = Encoding.UTF8; psi.StandardErrorEncoding = Encoding.UTF8;

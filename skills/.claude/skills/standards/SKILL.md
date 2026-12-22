@@ -1,5 +1,6 @@
 ---
 name: standards
+effort: medium
 description: Check a furniture design against SAFETY and ACCESSIBILITY standards and the company construction standards - tip-over / stability (STURDY Act, ASTM F2057-23 for dressers, chests, armoires; table tip test with the 125 lb edge load for pedestal, communal and conference tables), ADA / CSA B651 / California accessibility (desk, vanity and table heights, knee and toe clearance, reach ranges for closets, wardrobes, safes, rods and shelves, pulls, bed heights and clearances, benches), and the company defaults for drawers, slides, gaps, tops, edges, glass, stone and minibars. Calculates tip-over from the Solid Edge model's mass properties. Use it when the user asks "is this stable", "will it tip", "STURDY", "ADA", "accessible", "check the standards", "does it comply", or asks for a construction default the spec doesn't give - even if they never say "skill". Modeling = casegoods / seating; spec reading = docs-review.
 ---
 

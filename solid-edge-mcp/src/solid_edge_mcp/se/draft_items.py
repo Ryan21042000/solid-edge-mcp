@@ -265,6 +265,53 @@ def match_sheet(doc: Any, sheet: str | None) -> str | None:
     raise ValueError(f"sheet: no working sheet named '{sheet}'. Working sheets: {names}")
 
 
+FIND_INCLUDE = ["dimensions", "annotations", "blocks", "tables"]      # what find looks through by default
+_FIND_KEYS = ("text", "source_text", "override", "prefix", "suffix", "name")
+
+
+def find_words(find: str | list[str] | None) -> list[str]:
+    """The search words: lower case, spaces and line breaks as one space."""
+    words = [find] if isinstance(find, str) else list(find or [])
+    return [w for w in (" ".join(str(x).split()).lower() for x in words) if w]
+
+
+def filter_found(info: dict, words: list[str]) -> dict:
+    """Keep only the items and table rows of a draft_info result that contain one of `words`; the views shrink to
+    their names. Table rows keep their number (as set_table_cells counts them)."""
+    def hit(value: Any) -> bool:
+        text = " ".join(str(value).split()).lower() if value is not None else ""
+        return any(w in text for w in words)
+
+    def keep(found: list[dict]) -> list[dict]:
+        return [i for i in found if any(hit(i.get(k)) for k in _FIND_KEYS)]
+    out = {k: v for k, v in info.items() if k not in ("sheets", "sheets_note", "sheet_items", "tables", "model_links")}
+    out["sheets"] = [{"name": s["name"], "views": [{"name": v.get("name"), "orientation": v.get("orientation")}
+                                                   for v in s["views"]]} for s in info["sheets"]]
+    count = 0
+    if "sheet_items" in info:
+        out["sheet_items"] = []
+        for s in info["sheet_items"]:
+            e = {"sheet": s["sheet"], "items": keep(s.get("items", [])),
+                 "view_items": {v: k for v, k in ((v, keep(i)) for v, i in s.get("view_items", {}).items()) if k}}
+            count += len(e["items"]) + sum(len(i) for i in e["view_items"].values())
+            if "edges" in s:
+                e["edges"] = s["edges"]
+            if e["items"] or e["view_items"] or "edges" in e:
+                out["sheet_items"].append(e)
+    if "tables" in info:
+        out["tables"] = []
+        for t in info["tables"]:
+            rows = [{"row": r, "cells": c} for r, c in enumerate(t["cells"], 1) if any(hit(x) for x in c)]
+            count += len(rows)
+            if rows:
+                out["tables"].append({**{k: v for k, v in t.items() if k != "cells"}, "found_rows": rows})
+    out.update(find=words, found=count)
+    if not count:
+        out["find_note"] = ("Nothing contains these words. A block is found by its NAME, not by the words drawn in it; the title "
+                            "block is not searched.")
+    return out
+
+
 def draft_extras(doc: Any, include: list[str], units_factor: float = 1.0, sheet: str | None = None) -> dict:
     """The include= parts of get_draft_info, per working sheet where they belong to a sheet; `sheet` (a name from
     match_sheet) keeps one sheet only, tables included."""

@@ -1,5 +1,6 @@
 ---
 name: docs-review
+effort: medium
 description: Review product DOCUMENTATION like an engineering coworker - (1) a NEW product spec (designer spec sheet / DesignSpec PDF, sketch, reference images; brand new or a spinoff of an existing model) or (2) a REVISE drawing (redline: PM / customer / factory comments on a shop drawing, as PDFs, images or emails). Reads the pages as pictures, lists the requirements or comments word for word, checks structure and NOTES, gives A/B/C options and open items by party. Use it when the user attaches a spec or a redline and asks to read, analyze or review it, says "review DR-xxxxx", "analyze this spec", "check this redline", or pastes a PM / factory reply - even if they never say "skill". Modeling = casegoods / seating; changing a .dft = drawings.
 ---
 

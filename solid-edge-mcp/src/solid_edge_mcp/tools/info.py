@@ -105,7 +105,8 @@ async def list_occurrences(document: str | None = None, recursive: bool = True,
 
 @mcp.tool(annotations=READ_ONLY)
 async def get_draft_info(document: str | None = None, include_background: bool = False,
-                         include: list[str] | None = None, units: str = "mm", sheet: str | None = None) -> dict:
+                         include: list[str] | None = None, units: str = "mm", sheet: str | None = None,
+                         find: str | list[str] | None = None) -> dict:
     """Drawing (.dft) overview: the working sheets (name, size mm, paper) with every drawing view (type,
     orientation, scale like '1:10', caption, box on the sheet in mm, up-to-date flag, linked model), the
     model links (flagged if Teamcenter-managed) and `out_of_date_views`. Background (title block) sheets
@@ -119,12 +120,15 @@ async def get_draft_info(document: str | None = None, include_background: bool =
     edit / move / delete tools; re-read after deletes.
     sheet="<name>" lists ONE working sheet (its views, items and tables; the other names in
     other_sheets_not_listed): on a large drawing ask for the sheet and the include words the job needs only.
+    find="METAL" (or a list of words) returns ONLY the dimensions, texts, callouts, block names and table rows that
+    contain a word (upper / lower case ignored; table rows with their `row` number for set_table_cells) and the view
+    names: the quickest read before a wording change. A block is found by its name, not the words drawn in it. include narrows what is searched.
     Read-only: never updates views, so it is safe on Teamcenter drawings. Report out-of-date views to
     the user; they update them in Solid Edge."""
     def job(app: Any) -> dict:
         doc = resolve_document(app, document)
         _require_type(doc, DRAFT_TYPES, "get_draft_info needs a drawing (.dft)")
-        return draft.draft_info(doc, include_background, include, units, sheet)
+        return draft.draft_info(doc, include_background, include, units, sheet, find)
     return await _run(job, "get_draft_info")
 
 
@@ -187,12 +191,19 @@ async def check_changes(document: str, accept: bool = False) -> dict:
 
 @mcp.tool(annotations=READ_ONLY)
 async def measure(what: str, a: dict, b: dict | None = None, document: str | None = None, units: str = "mm") -> dict:
-    """MEASURE (Inspect > Measure, read-only, any part). what:
-    "distance": minimum distance between a and b (+ the closest points and dx/dy/dz); a / b = {"body": NAME},
-      {"body": NAME, "side": "+x"} / {"body": NAME, "at": [x, y, z]} (a face), or both {"point": [x, y, z]};
-    "angle": between two flat faces a and b (between the normals and between the planes);
-    "area": a = {"body": NAME} (whole surface) or a face / faces ({"body", "side" / "at"}; at = list of points ok);
-    "length": a = {"body": NAME, "at": [x, y, z]} (a point on the edge) -> edge length + end points.
+    """MEASURE (Inspect > Measure, read-only, any part). a and b are each ONE of:
+      {"body": NAME} = the whole body;
+      {"body": NAME, "side": "+z"} = its flat face on that side ("+x", "-x", "+y", "-y", "+z", "-z"): use this first;
+      {"body": NAME, "at": [x, y, z]} = the face through that point. The point must lie ON the face: take the exact
+        coordinate from bodies_now / list_bodies (e.g. the body's max z), a point inside the body finds nothing;
+      {"point": [x, y, z]} = a bare point, only when BOTH a and b are points.
+    what:
+    "distance": minimum distance between a and b, + the closest points and dx/dy/dz. A point to a body does not
+      exist: name the body's face there instead ({"body", "side"} or {"body", "at"}). Example, a screw head to a rail:
+      a={"body": "SCREW", "side": "-z"}, b={"body": "RAIL", "side": "+z"};
+    "angle": between two FLAT faces a and b (between the normals and between the planes);
+    "area": a = a body (whole surface) or its face(s) (at = a list of points for several); no b;
+    "length": of an edge: a = {"body": NAME, "at": [x, y, z]} with the point ON the edge -> length + end points; no b.
     units: "mm" / "in" (inputs and results; area in units2). Overall sizes: measure_bodies; overlaps / gaps:
     check_design."""
     from ..se import measure as se_measure

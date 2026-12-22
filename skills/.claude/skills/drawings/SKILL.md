@@ -1,5 +1,6 @@
 ---
 name: drawings
+effort: low
 description: Work on Solid Edge DRAWINGS (.dft drafts) through the solid-edge MCP server - create a drawing of a part, place / move / scale / delete drawing views, section and detail views, component sheets, show or hide bodies in a view, dimensions on views, callouts, notes, balloons, leaders, center lines, blocks, 2D lines and fills, sheets (add, rename, delete, reorder), tables, title block and drawing properties, and pictures of a sheet. Use it whenever the user asks to make, change, check or clean up a drawing or a sheet, even if they never say "skill" or "drawings". Modeling the part itself is a different skill (casegoods / seating).
 ---
 
@@ -38,7 +39,9 @@ Tools: `select:mcp__solid-edge__allow_editing,mcp__solid-edge__get_draft_info,mc
 The redlines are already read (message before): act at once, no re-reading, no session check.
 1. ONE step, in parallel: `allow_editing(confirm="EDIT SAVED PARTS", document=<draft>)` + `get_draft_info(<draft>,
    sheet=<the redlined sheet>, include=["tables", "annotations"])` (no "dimensions" unless a dimension changes;
-   `sheet` only if the tool offers it).
+   `sheet` only if the tool offers it). The tool offers `find`: give it the old wording instead,
+   `find=["METAL", "VENEER"]` = only those callouts, blocks and table rows (with their row number). Blocks are found
+   by NAME: the grain notes are named "VENEER HORIZONTAL WIDE" though they show "VENEER GRAIN".
 2. ONE step, in parallel: every edit (`set_table_cells`, `place_block` for finish / grain notes (R6),
    `add_annotation` with `edge={"body", "side"}` for other text, `edit_callout_text`).
 3. ONE `capture_drawing` of that sheet, then the reply.

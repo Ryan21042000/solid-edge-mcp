@@ -1,5 +1,6 @@
 ---
 name: drawing-check
+effort: medium
 description: Quality-check a finished or UPDATED shop drawing package like a senior drawing reviewer - overall dimensions vs every view, model number vs the components / model chart, content (views, callouts, notes, BOM, materials, finishes, hardware), spelling, stone page, the company drawing checklist, and (when the customer redline is attached) every redline comment checked as Completed / Partially / Not completed with evidence. Reports in the chat. Use it when the user attaches a drawing and asks to check, QC, verify or review it before release, or "did I do all the redlines". Analyzing a NEW spec or redline before drawing = docs-review; changing the .dft = drawings.
 ---
 

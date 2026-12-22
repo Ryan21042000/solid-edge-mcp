@@ -1,5 +1,6 @@
 ---
 name: edit-part
+effort: low
 description: Change an EXISTING Solid Edge part through the solid-edge MCP server - move, resize, stretch ("make it 64 wide", "2 in taller"), extend a body to another face, tilt / turn, move a hole, place a standard part the user pulled in with Part Copy, remove a piece, or study a finished body (sizes, sections). Works on any part: casegoods, seating, the user's saved Teamcenter parts, library parts. Use it whenever the user asks to change, fix, correct, move, resize or place something in a model that already exists, even if they never say "skill". Building a new piece = casegoods / seating; drawings = drawings.
 ---
 

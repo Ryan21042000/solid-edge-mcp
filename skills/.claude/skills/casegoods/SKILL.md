@@ -1,5 +1,6 @@
 ---
 name: casegoods
+effort: medium
 description: Model CASEGOODS in Solid Edge through the solid-edge MCP server - credenzas, sideboards, cabinets, dressers, nightstands, vanities, desks, wardrobes, closets, bookcases, media units and tables with case construction (sides, tops, dividers, bottoms, backs, rails, plinths / toe kicks, doors, drawers, stone or wood tops, subtops). Use it whenever the user asks to model, build, rebuild, test or correct a casegood - usually from a plain description in words (sizes, doors, base, top), sometimes from a shop drawing, PDF, sketch or photo - even if they never say "skill" or "casegoods". Seating (chairs, sofas, upholstery) is a different skill.
 ---
 

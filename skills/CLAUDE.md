@@ -31,6 +31,9 @@ Every step resends the whole chat, so steps cost more than words.
 - **Act first (user 12/22/26):** after the first read go straight to the tool calls. No long planning, no status
   lines between steps ("Mapping the dimensions..."), one short reply at the end. Stop to ask only when a missing
   answer would change the result. Still check each call's result, and say what failed or was not done.
+- **Effort per skill (12/22/26):** `effort:` in each SKILL.md header. low = edits, drawings, notes, file lookup; medium =
+  builds, spec / redline review, checks, standards. Every skill sets one: a skill without it keeps the level of the
+  skill loaded before it. A level picked in the panel other than medium wins.
 - Start from the skill's **Recipes** table; load ALL the tools the recipe names in ONE ToolSearch (`select:a,b,c`).
 - Calls that don't depend on each other go in the SAME step (in parallel): a script + the reference it needs,
   `pm_job_brief` + `new_part`, several reads.

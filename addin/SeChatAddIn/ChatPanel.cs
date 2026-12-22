@@ -44,7 +44,7 @@ namespace SeChatAddIn
             _effort.SelectedIndexChanged += (s, e) => ChoiceChanged();
             var tips = new ToolTip();
             tips.SetToolTip(_model, "Model (\"model\" = Claude Code's default)");
-            tips.SetToolTip(_effort, "Effort (\"effort\" = default). Higher = slower, more careful");
+            tips.SetToolTip(_effort, "Effort. Medium = each skill chooses; any other level applies to every job. Higher = slower, more careful");
             top.Controls.AddRange(new Control[] { _new, _chats, _model, _effort });
             _log = new RichTextBox
             {

@@ -7,6 +7,12 @@
   `other_sheets_not_listed`); unknown / background names refused with the working sheet list. Dimension items no
   longer carry empty prefix / suffix / override fields. A large drawing's read stays small enough to come back
   inline (a 3-sheet drawing with every include was 69k characters).
+- `get_draft_info` `find="METAL"` (or a list): only the dimensions, texts, callouts, block names and table rows that
+  contain a word, rows with their number; views as names only.
+- `measure`: the description lists the exact forms of a / b with an example; its refusals say what to give instead.
+- Chat panel 0.17.0: skills may set their own effort level (`effort:` in SKILL.md); picking any level but medium in the
+  panel overrides them. The hint for a big PDF names the workspace's page renderer and the bundled Python (it used to
+  suggest inline Python, which the panel refuses).
 - `place_block`: `view` + `body` centres a block on a body inside the view (+ `offset`), `fits_body` tells when it is
   larger; `blocks=[...]` places several in one call (all or nothing); without a block it lists the blocks of a
   library or of the draft. Only the blocks used stay in the draft (before: the whole library). The library is
