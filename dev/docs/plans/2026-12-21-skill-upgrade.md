@@ -88,5 +88,46 @@ it into a lesson, so the next build of that kind comes out right the first time.
 - WHEN: end of this week (user 2026-12-21: "these can be upgraded at the end of this week"), after the Friday
   12/25 comparison; settle the open questions with the user then (brainstorm + spec first).
 
+## Failed calls to fix in the next update (from the daily measure 2026-12-22, user OK to plan)
+10 failures in the panel that day. The measure showed 6: it misses a failed step inside `build_steps` (2) and a
+write that says "ok" but changes nothing (2). Order = value for the user. Nothing here is built yet.
+
+**Server**
+1. **`set_variable` says ok but the value stays the same (2x, wrong result, not only slow).** A pattern's start
+   dimension (`Linear_43`, 9 in) was set to 8 3/8 and came back 9 with no error; the user had to finish it by hand.
+   Fix: after the write compare the value with the one asked for; different = an error that says so and names the
+   likely reason (locked / driven dimension). `se/document.py` `set_variable`. Then find out on a scratch part
+   whether the locating dimension of a patterned body can be set another way.
+2. **Moving a patterned body refused (2x: `edit_body` move, then `move_faces` whole_body).** Cause not proven: the
+   pattern itself or the locked dimension from 1. Reproduce on a scratch part (body + pattern + locating dimension),
+   then either make the move work or name in the error what holds the body. Also fix the advice: `move_faces` said
+   "or move the whole body" when whole_body was already on (`se/steering.py`), and `edit_body` gives the face-resize
+   workaround for a plain move (`se/design.py` `_move`).
+3. **`edit_body` new_min / new_max used to PLACE a round part (1x, a leveler).** The new box had the same size as the
+   old one, so it was only a move, but the tool wanted flat faces to resize. Fix: same size on every axis = move the
+   body (`se/design.py`).
+4. **`move_faces` at a point with no face (1x).** The user had already moved that face; Claude aimed at the old spot.
+   Fix: the error names the nearest flat face and its position (`se/steering.py`), so the next call is right or not
+   needed.
+5. **`add_annotation` with a guessed `at` point (3x in a row).** The skill rule (pick by `edge={"body", "side"}`) was
+   written the same day at 9:37, after these calls; none since. Server: the "nearest edge is ... units from" error
+   also offers body + side, with the names of the nearest edges (`se/draft_edges.py`).
+
+**Panel / skills**
+6. **`allow_editing` called without its full name (1x).** The recipes write the short name in the steps. Small (one
+   extra round); watch it, and only if it comes back say in the recipe "load the tools first" (wording = user's OK).
+
+**Measure script**
+7. `scripts/panel_tasks.py`: also count failed steps inside `build_steps` and unchanged `set_variable` writes, and
+   list each failure once (some show twice). The numbers before this fix are too low, so compare failed calls only
+   after recounting the old days.
+
+**Missing tool (reported by the panel the same day, not a failed call)**
+8. Change the bend radius of a swept tube (redline: post bend R 3 -> R 3 3/4). `resize_rounds` doesn't see it (not a
+   round) and the variable table has no such dimension. Needs an API test on a scratch part first; until then the
+   user does it by hand.
+
+Done when: each of 1-5 has a unit test or a live check on a scratch part, and a week of panel use shows none of them.
+
 ## Not in this plan
 C# / hybrid core (dropped 2026-12-16). Skill content changes beyond shape (domain rules stay the user's call).

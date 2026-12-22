@@ -63,7 +63,8 @@ long time thinking"), measured this week against the old skills. Never call the 
    says server v1.0.5. Then try a redline PDF ("list every comment") and an opposite unit (save open work first).
 2. **User:** keep one new chat per job; some small jobs on Sonnet / Haiku for the model comparison.
 3. **Claude, when the user asks (daily check is on hold):** `panel_tasks.py`; compare PDF rounds per job before / after
-   `read_pdf` (before: 3 to 9). Failed calls 12/22 worth a look: `add_annotation` with guessed `at` points (3x).
+   `read_pdf` (before: 3 to 9). Failed calls 12/22 (10, not 6) = fix list in
+   `docs/plans/2026-12-21-skill-upgrade.md` "Failed calls to fix in the next update"; not built yet.
 4. **Claude, Friday 12/25:** weekly report (step_breakdown since 2026-12-18T06:25 vs the baseline, panel_usage, model per job
    type) into the measuring plan; then the user decides on the model per task type.
 5. **After that:** the "learn from the user's manual edits" upgrade: brainstorm + spec with the user first, own branch.
