@@ -1,72 +1,73 @@
-# Handoff: new skills merged into main, test week measuring (as of 2026-12-21 evening)
+# Handoff: 1.0.5 published (mirror tool, read PDF), test week running (as of 2026-12-22, 15:40)
 
 Company names in tracked files are placeholders; the real names are in `dev/local/company.md` (gitignored). User
-2026-12-13: nothing is confidential - commit / push without asking (memory `no-confidentiality-checks`).
+2026-12-13: nothing is confidential - commit / push without asking. Still never commit drawings / CAD files.
 
 ## 1. The goal
-A generic Solid Edge MCP server (tools only) + the design / documentation skills in `SE MCP\skills`, used mostly
-from the chat panel inside Solid Edge. This week: measure the recipe-style skills (rewritten 2026-12-18) against
-the old ones, so panel jobs get FASTER and CHEAPER (fewer steps, less thinking). Never call the server done / ready.
+A generic Solid Edge MCP server (tools only) + the design / documentation skills in `SE MCP\skills`, used mostly from the
+chat panel inside Solid Edge. Now: panel jobs FASTER and CHEAPER ("I prefer Claude to jump right into action instead of
+long time thinking"), measured this week against the old skills. Never call the server done / ready.
 
 ## 2. Current state
-- **`skill-upgrade` MERGED into main 2026-12-21** (user's request; merge 9313693, branch deleted local + GitHub).
-  Main is checked out, so the panel reads the new skills. Old skills backed up: git tag `skills-before-upgrade`
-  (= main f58f7ee, on GitHub) + `c:\RYAN\SE MCP backup 2026-12-21 skills-before-upgrade.zip` (72 MB).
-- Installed: server 1.0.3 (126 tools) from the exe; chat panel 0.16.0 (timer in minutes, Thinking line, usage
-  pill). The panel's Thinking line / timer / pill are still NOT confirmed inside Solid Edge by the user.
-- Day 1 of the new skills (12/21, 7 panel chats, all Opus medium), from `panel_tasks.py`:
-  per message $0.33 / 0.87 min / 7.5 steps / 2.9k output tokens vs baseline $0.50 / 1.21 min / 9.2 / 3.8k;
-  "model to match spec" chats $3.46 / 9.2 min each vs baseline $7.33 / 19.6 min (4 chats each).
-  Recipe rules: 7 messages with 2+ ToolSearch, 2 with skill edits mid-job, 0 with 4+ single edits.
-- Monitoring: a session-only cron job `83e8abd7` (weekdays ~17:43, first run 12/22) runs the daily check and on
-  Friday the weekly report. It dies when this Claude session closes: in a new session, run the check by hand.
-- Git: main, last commit = this handoff (after 6eff3a9 panel_tasks.py), pushed. Left alone: the SOW .docx in
-  the repo root (untracked).
+- **Published:** GitHub release v1.0.5 = Latest (exe 38.7 MB, sha256 64033b8c...): server 1.0.5 (128 tools) + panel 0.17.1.
+- **Installed on this PC: server 1.0.4 + panel 0.17.0.** The user installs 1.0.5 themselves. Until then the panel has no
+  `mirror_part`, no `read_pdf`, and can't link a second model to a drawing; the skills (read live from this working
+  tree) have a fallback for PDFs and tell the user to make the mirrored part.
+- **Works (live, own test documents):** `mirror_part` 18 of 18 bodies, ordered + synchronous, about 2 s; LEFT UNIT sheet with
+  the opposite part; sheet tabs redrawn after a move. Block notes confirmed by the user's own panel job (5147A01AXX).
+- **`read_pdf`:** 16 PDFs of DR-17683, 57 comments, under 0.3 s each, also through the installer's bundled server.
+- **Untested:** the 1.0.5 installer itself, panel 0.17.1 inside Solid Edge, `read_pdf` / `mirror_part` in a panel chat.
+- 367 unit tests pass. No full live regression was run for 1.0.4 / 1.0.5.
+- Test week, 12/22 so far (`panel_tasks.py`): 22 messages, $0.37 / 0.78 min each (old skills $0.50 / 1.21 min); the one
+  "model to match spec" chat $2.51 / 6.6 min (old $7.33 / 19.6 min). Small sample.
+- Git: only `main` (local + GitHub), code at f513a34 = tag v1.0.5, then this handoff; pushed. Untracked in the root, leave
+  alone, never commit: the SOW .docx and `OPPOSITE HANDED UNIT.mp4`.
 
 ## 3. Files involved
-- `dev/scripts/panel_tasks.py [day] [--since day]` - NEW: per-task table (one chat = one job: minutes, cost,
-  steps, SE calls, failed calls, model, skills) + new vs baseline + the failed calls from the transcripts.
-  Baseline = 2026-12-13 .. 2026-12-18 13:25 local (the rewrite).
-- `dev/scripts/step_breakdown.py <panel projects>\C--RYAN-SE-MCP-skills <since UTC> [--until]` - steps by kind,
-  files read, recipe-rule rates.
-- `dev/scripts/panel_usage.py` - weekly usage report (task types, models).
-- `dev/docs/plans/2026-12-21-skill-upgrade.md` - the plan + NEW "Upgrade note - learn from the user's manual
-  edits" (end of this week).
-- `dev/docs/specs/2026-12-21-step-breakdown.md` - baseline table; `dev/docs/plans/2026-12-14-measuring-plan.md`
-  "Week of 2026-12-21" = where the weekly report goes.
-- Panel data: `%LOCALAPPDATA%\SolidEdgeMCP\usage\turns.jsonl` (one row per message),
-  `...\claude\projects\C--RYAN-SE-MCP-skills\*.jsonl` (transcripts), `...\logs\actions.log`, `edit_grant.json`.
-- Skills changed today: `edit-part/SKILL.md` (measure forms), casegoods / drawings / drawing-check /
-  sheets-text (panel lessons).
+- `solid-edge-mcp/src/solid_edge_mcp/se/mirror_part.py`: mirrored copy of a whole part + check against the source.
+- `.../pdf/read.py`, `pdf/__init__.py` (LOCK for every PDFium use), `tools/pdf.py`: `read_pdf`.
+- `.../se/draft_sheets.py`: `refresh_tabs`, `save_picture` (blank picture retry). `.../se/draft_blocks.py`: block notes.
+- `solid-edge-mcp/tests/live/live_mirror_part.py <source> [<opposite>] [--allow-dirty]`: refuses to start while an open document
+  has unsaved changes; `--allow-dirty` only after the user's OK.
+- `skills/.claude/skills/drawings/SKILL.md`: R6 block notes, R7 opposite-handed unit. `skills/CLAUDE.md`: PDF rules.
+- `skills/blocks/*.dft`: the user's block libraries (local only, gitignored, not in the installer).
+- `addin/SeChatAddIn/Attachments.cs`: the hint for PDFs too big to attach.
+- `dev/docs/gotchas.md` G78 - G81; `solid-edge-mcp/CHANGELOG.md` 1.0.4 / 1.0.5; `dev/CLAUDE.md` status.
+- Measuring: `dev/scripts/panel_tasks.py [day]`, `step_breakdown.py`, `panel_usage.py`;
+  `dev/docs/plans/2026-12-14-measuring-plan.md` (weekly report goes there), `2026-12-21-skill-upgrade.md` (plan).
+- Build: `installer\build_exe.ps1` (75 s), then `gh release create`.
 
-## 4. What changed (this session)
-- Measured today's 5 drawing jobs (the table above).
-- `edit-part/SKILL.md`: the `measure` forms (no point-to-body; `at` ON the face from bodies_now, or `side`) after
-  6 failed measure calls in the 5147A15GXX chat.
-- Committed the panel's lessons of 12/21: reference colors, thick wood tops = hollow butt-jointed 3/4" box,
-  stone top on a metal base = metal plate + wood sub panel, title block fields (Project Name, CustomerModel#,
-  KH Project case), stone size + description, "update where needed" after a check = drawing only.
-- Plan: "learn from the user's manual edits" upgrade note; user: do it at the end of this week.
-- Merge + backup (section 2); `panel_tasks.py`; dev/CLAUDE.md status line.
+## 4. What changed (this session, 2026-12-22)
+- 1.0.4: `find=` / `sheet=` in get_draft_info, block notes, clearer `measure`, effort per skill, panel 0.17.0.
+- 1.0.5: `mirror_part`, `model=` links a second part, sheet tab redraw, blank picture retry, `read_pdf`, PDF lock, panel 0.17.1.
+- The user's drawing 5265A05AXX: changes redone after the crash, LEFT UNIT sheet added next to MAIN VIEWS; saved by the user.
+- Branches `block-notes`, `v1-0-4`, `opposite-unit`, `pdf-read` merged and deleted; `build-sketch` (cancelled) deleted, last
+  commit e2c1a19.
+- ffmpeg and Poppler installed for this user (on PATH after a VS Code restart).
 
 ## 5. What failed and why (ruled out)
-- The 13:02 "permission" refusal (5147A16DXX) was NOT a skill problem: Solid Edge restarted at 12:52, and the edit
-  grant ends with the Solid Edge process; Claude re-granted within 3 s. Left as is.
-- Stone top resize refusals (DR-17749): Solid Edge's own design-intent rules + stretch's "faces would pass each
-  other" check; not a server bug.
-- `git push` from PowerShell may return exit 255 even when it worked: check with `git ls-remote origin main`.
-- A cloud schedule can't read the panel logs (they are local); only a session cron or a manual run works.
+- **Solid Edge crashed once** (13:51, mshtml.dll) in the second run of live_mirror_part; the user lost unsaved drawing changes.
+  4 later runs: no crash. The dump points at window handling, no part-copy code seen; cause NOT proven. Live tests only
+  with the user's work saved, and ask first.
+- `Models.AddCopiedPart(Ex)` with a mirror plane always merges the bodies: use CopyConstructions + ToggleToDesigns (G79).
+- `Sheet.Number` alone, activating the sheet and `DisplaySheetTabs` off / on don't redraw the tabs (G80). `capture_drawing`
+  doesn't show tabs: check them on a picture of the window.
+- A saved document can turn "changed" without an edit, so asking the user to save again and again doesn't help.
+- OCR (Windows built-in) for dimensions on scans: 1 1/2 read as 1/2, some lost. Claude reads them from the picture.
+- Upgrading the PDF engine (pypdfium2 5.15.0): not needed, 47 pages without a failure.
+- "Pictures over ~1568 px are shrunk" in `skills/CLAUDE.md` looks outdated (a page arrived at 2380 px in VS Code); not
+  confirmed in the panel, so the rule is unchanged.
 
 ## 6. Next step
-1. **User:** keep using the panel this week, one new chat per job; try Sonnet / Haiku on some small jobs so the
-   model comparison has data. Check the Thinking line, the minutes timer and the usage pill inside Solid Edge.
-2. **Claude, each weekday evening** (cron, or by hand in a new session): `panel_tasks.py` + step_breakdown's
-   recipe block for the day; report; propose skill wording fixes (no skill edits without the user's OK).
-3. **Claude, Friday 12/25** (or the next working day): weekly report = step_breakdown since 2026-12-18T06:25 vs
-   the baseline table + `panel_usage.py` + the model comparison per task type, written into the measuring plan.
-4. **User decides** after the numbers: exe 1.0.4 (from main: + clearer `measure` docstring, panel big-PDF hint ->
-   the private Python, model / effort per task type).
-5. **End of this week:** the "learn from the user's manual edits" upgrade - brainstorm + spec with the user
-   first (open questions: which jobs first; Claude writes lessons straight in or a list the user OKs), then build
-   on its own branch.
-6. Later: slow server tools (pattern_body, "add mounting panel" 9 min, "create drawing" ~20 min), `mesh_to_design`.
+1. **User:** close Solid Edge, install 1.0.5 (tick "Install the chat panel inside Solid Edge"), check that the start screen
+   says server v1.0.5. Then try a redline PDF ("list every comment") and an opposite unit (save open work first).
+2. **User:** keep one new chat per job; some small jobs on Sonnet / Haiku for the model comparison.
+3. **Claude, when the user asks (daily check is on hold):** `panel_tasks.py`; compare PDF rounds per job before / after
+   `read_pdf` (before: 3 to 9). Failed calls 12/22 worth a look: `add_annotation` with guessed `at` points (3x).
+4. **Claude, Friday 12/25:** weekly report (step_breakdown since 2026-12-18T06:25 vs the baseline, panel_usage, model per job
+   type) into the measuring plan; then the user decides on the model per task type.
+5. **After that:** the "learn from the user's manual edits" upgrade: brainstorm + spec with the user first, own branch.
+6. **Open question to the user:** swatch labels on 5265A05AXX MAIN VIEWS said "TO MATCH RG CONTROL SAMPLE", the material table
+   "TO MATCH CONTROL SAMPLE": should they match?
+7. **Parked ("not now", 2026-12-22):** a note library for other users (shared folder setting, blocks picked by name, drawings
+   skill in the installer). Don't start it unasked. Later: `mesh_to_design`, slow server tools.
