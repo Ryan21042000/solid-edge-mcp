@@ -354,6 +354,9 @@ eports`, never in dev docs: a panel chat had
   user's video; drawings recipe R7; G79) + add_drawing_view links a second model + sheet tabs redrawn after add / move (G80) +
   blank sheet pictures retried. live_mirror_part 3/3 online; one Solid Edge crash earlier that day, cause not proven: live tests
   only with the user's work saved. Unit 352. The panel's installed 1.0.4 has none of this until the next release.**
+  **2026-12-22, branch `pdf-read` (NOT MERGED): 128 tools = + read_pdf (package `pdf/`, G81: comments word for word, text, page
+  pictures; no COM) + one lock for all PDFium use; skills use it first with the old way as fallback; panel 0.17.1 = big-PDF
+  hint names read_pdf (built, not installed).**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

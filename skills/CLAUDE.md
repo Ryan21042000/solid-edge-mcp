@@ -23,7 +23,7 @@ level up (`..\solid-edge-mcp`, developed from the `SE MCP` workspace); this work
 - `connectors\` - one note per MCP server (`solid-edge.md`, `kh-vibe.md`): what it is for, environments /
   permission, what to do when a call is refused. Read only when a call fails or a tool is missing.
 - `.claude\commands\measure.md` - `/measure`.
-- `.claude\scripts\render_pages.py` - PDF pages -> PNG (+ crop), used by casegoods.
+- `.claude\scripts\render_pages.py` - PDF pages -> PNG (+ crop), used by casegoods (fallback for the server's `read_pdf`).
 - Moved here from `C:\RYAN\Design Engineer` on 2026-12-10 (user). Design Engineer is shop drawings only now.
 
 ## Fewer steps, every job (skill upgrade 12/18/26)
@@ -43,7 +43,12 @@ Every step resends the whole chat, so steps cost more than words.
 
 ## PDFs and pictures: read each page ONCE (user 12/18/26)
 Every page picture stays in the chat and is re-read with EVERY later message (long chats cost most).
-- **PDF attached in the panel** = already in the chat (inline): read it from there. Do NOT render the same pages
+- **`read_pdf` (solid-edge server) = the ONE call for a PDF** (12/22/26): typed comments word for word, text and a sharp
+  picture per page; `region=` zooms, `pages=` picks. Comments override the print under them: go through ALL of them by
+  id. Marks without text (arrows, clouds, handwriting) = look at the picture. Tool missing (server 1.0.4 or older) = the
+  ways below.
+- **PDF attached in the panel** = already in the chat (inline): read it from there, plus ONE `read_pdf(<the saved copy's
+  path>, pictures=false)` for the comments (they are easy to overlook in the pages). Do NOT render the same pages
   again with `pdf_page_images` / `render_pages.py`; render only a page that is unreadable inline (no inline copy:
   the panel said "path only"), or zoom into one area.
 - **Zoom = crop, not a bigger page:** pictures over ~1568 px are shrunk before Claude sees them, so size 2000+

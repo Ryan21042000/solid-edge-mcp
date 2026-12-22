@@ -22,6 +22,8 @@ Then one line: "Skill updated: drawing-check - <rule>". File = this skill's Base
 ## 1. Reading
 
 - Pages as IMAGES, every sheet, zoomed into title block, charts, notes and small dimensions. Never only text.
+- Redline attached: `read_pdf(<its path>, pictures=false)` lists the typed comments with ids: every id gets a verdict.
+  Drawn / handwritten marks and stamped-in (flattened) comments are only in the pictures.
 - Redline comments = yellow boxes, red text / clouds / arrows, handwriting; green ticks = the user's "done" marks
   (a tick is not proof - check the drawing itself).
 - Numbers: zero tolerance, keep the unit, inch format `3-1/2"`, add up every dimension chain and show the sum.

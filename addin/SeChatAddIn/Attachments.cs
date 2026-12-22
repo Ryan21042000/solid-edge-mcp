@@ -76,14 +76,19 @@ namespace SeChatAddIn
         /// (CommandPolicy), so the hint is the exact command for the workspace's page renderer, with a Python that has
         /// pypdfium2 (the installer's private one first). Without them: the Read tool's pages option, which needs
         /// poppler's pdftoppm (missing on this PC, 2026-12-07).
-        public static string ReadHint(string workspace, string pdf)
+        /// Servers after 1.0.4 have read_pdf (comments + text + pictures in one call): that one first.
+        public static string ReadHint(string workspace, string pdf) =>
+            $"Read it with the solid-edge tool read_pdf(source=\"{pdf}\"): an overview with all comments first, then only " +
+            "the pages you need with pages=\"1-3\". If the server has no read_pdf: " + OldReadHint(workspace, pdf);
+
+        private static string OldReadHint(string workspace, string pdf)
         {
             var script = System.IO.Path.Combine(workspace ?? "", ".claude", "scripts", "render_pages.py");
             var py = PdfPython.Value;
             if (py == null || py.Item2 != "pypdfium2" || !File.Exists(script))
-                return "Read it a few pages at a time with the Read tool's pages option (needs pdftoppm / poppler), " +
+                return "read it a few pages at a time with the Read tool's pages option (needs pdftoppm / poppler), " +
                        "or with a PDF tool of a connected server.";
-            return "Make pictures of the pages you need (not all of them), then Read the pictures. Run exactly this, " +
+            return "make pictures of the pages you need (not all of them), then Read the pictures. Run exactly this, " +
                    "changing only the pages (\"1-3\" or \"2,5\"): " +
                    $"& \"{py.Item1}\" -I \"{script}\" \"{pdf}\" \"{PagesFolder}\" \"1-3\" . " +
                    "To zoom in, add the scale and a crop in page fractions from the top left: 3 \"0.5,0.5,1,1\".";

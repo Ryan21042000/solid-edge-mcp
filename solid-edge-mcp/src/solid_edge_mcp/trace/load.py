@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from ..pdf import LOCK
 from . import TraceError
 
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
@@ -76,17 +77,18 @@ def load_region(source: str, page: int = 1, region: list[float] | None = None, d
     fr = check_fracs(region)
     l, t, r, b = fr
     if path.suffix.lower() == ".pdf":
-        doc, pg, n = _pdf_page(path, page)
-        try:
-            w_pt, h_pt = pg.get_size()          # displayed size (rotation applied)
-            area = (r - l) * w_pt * (b - t) * h_pt * (dpi / 72) ** 2
-            if area > max_px:
-                dpi = dpi * math.sqrt(max_px / area)
-            s = dpi / 72
-            crop = (l * w_pt, (1 - b) * h_pt, (1 - r) * w_pt, t * h_pt)
-            img = pg.render(scale=s, crop=crop).to_pil().convert("RGB")
-        finally:
-            doc.close()
+        with LOCK:                              # PDFium is not thread-safe
+            doc, pg, n = _pdf_page(path, page)
+            try:
+                w_pt, h_pt = pg.get_size()      # displayed size (rotation applied)
+                area = (r - l) * w_pt * (b - t) * h_pt * (dpi / 72) ** 2
+                if area > max_px:
+                    dpi = dpi * math.sqrt(max_px / area)
+                s = dpi / 72
+                crop = (l * w_pt, (1 - b) * h_pt, (1 - r) * w_pt, t * h_pt)
+                img = pg.render(scale=s, crop=crop).to_pil().convert("RGB")
+            finally:
+                doc.close()
         return Region(np.asarray(img), (l * w_pt * s, t * h_pt * s), (w_pt * s, h_pt * s), dpi, n,
                       (w_pt / 72, h_pt / 72), fr)
     if page != 1:
@@ -106,11 +108,12 @@ def load_view(source: str, page: int = 1, region: list[float] | None = None, lon
     fr = check_fracs(region)
     l, t, r, b = fr
     if path.suffix.lower() == ".pdf":
-        doc, pg, _ = _pdf_page(path, page)
-        try:
-            w_pt, h_pt = pg.get_size()
-        finally:
-            doc.close()
+        with LOCK:
+            doc, pg, _ = _pdf_page(path, page)
+            try:
+                w_pt, h_pt = pg.get_size()
+            finally:
+                doc.close()
         span_in = max((r - l) * w_pt, (b - t) * h_pt) / 72
         dpi = min(600.0, max(10.0, long_side / span_in))
         return load_region(source, page, region, dpi=dpi)

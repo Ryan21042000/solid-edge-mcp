@@ -13,7 +13,7 @@ READ_TOOLS = {"get_session_info", "get_active_document", "list_variables", "get_
               "get_mass_properties", "list_features", "list_occurrences", "get_draft_info", "list_templates",
               "capture_view", "capture_drawing", "list_hole_settings", "check_design", "measure_bodies", "list_bodies",
               "list_surfaces", "get_selection", "check_changes", "list_materials", "measure", "get_attributes",
-              "trace_outline"}
+              "read_pdf", "trace_outline"}
 NEVER_A_TOOL = {"run_python", "run_com", "recompute", "check_in", "check_out", "run_macro", "start_command"}
 
 
@@ -22,8 +22,8 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 127
-    assert "trace_outline" in _tools()
+    assert len(_tools()) == 128
+    assert {"trace_outline", "read_pdf"} <= set(_tools())
     assert "edit_callout_text" in _tools()
     assert "open_from_teamcenter" in _tools()
     assert {"new_drawing", "add_drawing_views", "set_view_bodies", "add_section_view", "add_detail_view", "add_component_views"} <= set(_tools())
