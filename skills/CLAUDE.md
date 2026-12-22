@@ -28,6 +28,9 @@ level up (`..\solid-edge-mcp`, developed from the `SE MCP` workspace); this work
 
 ## Fewer steps, every job (skill upgrade 12/18/26)
 Every step resends the whole chat, so steps cost more than words.
+- **Act first (user 12/22/26):** after the first read go straight to the tool calls. No long planning, no status
+  lines between steps ("Mapping the dimensions..."), one short reply at the end. Stop to ask only when a missing
+  answer would change the result. Still check each call's result, and say what failed or was not done.
 - Start from the skill's **Recipes** table; load ALL the tools the recipe names in ONE ToolSearch (`select:a,b,c`).
 - Calls that don't depend on each other go in the SAME step (in parallel): a script + the reference it needs,
   `pm_job_brief` + `new_part`, several reads.
