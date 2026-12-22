@@ -5,6 +5,7 @@
 *.par
 *.asm
 *.dft
+*.dxf
 *.stp
 *.step
 *.zip

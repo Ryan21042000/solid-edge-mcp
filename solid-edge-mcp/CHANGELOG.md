@@ -7,6 +7,10 @@
   `other_sheets_not_listed`); unknown / background names refused with the working sheet list. Dimension items no
   longer carry empty prefix / suffix / override fields. A large drawing's read stays small enough to come back
   inline (a 3-sheet drawing with every include was 69k characters).
+- `place_block`: `view` + `body` centres a block on a body inside the view (+ `offset`), `fits_body` tells when it is
+  larger; `blocks=[...]` places several in one call (all or nothing); without a block it lists the blocks of a
+  library or of the draft. Only the blocks used stay in the draft (before: the whole library). The library is
+  imported from a temporary copy (Solid Edge writes a .dxf beside the file it imports).
 
 ## 1.0.3 - 2026-12-17
 - `trace_outline` (126 tools): one closed free-form outline from a drawing view - a PDF page (vector or scanned) or

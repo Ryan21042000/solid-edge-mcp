@@ -186,23 +186,32 @@ async def add_center_lines(draft: str, view: str, between: list[dict] | None = N
 
 
 @mcp.tool(annotations=WRITE)
-async def place_block(draft: str, block: str, library: str | None = None, sheet: str | None = None,
+async def place_block(draft: str, block: str | None = None, library: str | None = None, sheet: str | None = None,
                       place_mm: list[float] | None = None, view: str | None = None, at: list[float] | None = None,
-                      scale: float = 1.0, rotation_deg: float = 0.0, units: str = "mm") -> dict:
-    """Place ONE block (a symbol / label saved as a block) on a drawing. block = its name in the draft, or in
-    library = a block library drawing (.dft path; Teamcenter's local cached copy is fine): its blocks are imported
-    into the draft, the library file is only read (its modified time is checked). Exactly one placement:
-    place_mm = [x, y] sheet mm, or view + at = [x, y] model units inside that view (it then moves / scales with
-    the view). scale (a label can be large at 1), rotation_deg. An unknown name is refused with the draft's block
-    list. Returns its id (items inside a view: pass view= to move / delete them). Same permissions as
-    add_drawing_views; the draft is never saved."""
+                      scale: float = 1.0, rotation_deg: float = 0.0, units: str = "mm", body: str | None = None,
+                      offset: list[float] | None = None, blocks: list[dict] | None = None) -> dict:
+    """Place blocks (symbols / labels saved as blocks) on a drawing. block = its name in the draft, or in library =
+    a block library drawing (.dft path; Teamcenter's local cached copy is fine; the file is only read, and only the
+    blocks used stay in the draft). Position, one of:
+      view + body = centred on that body, INSIDE the view (= Draw In View: it moves / scales with the view);
+        offset = [dx, dy] model units from the body's middle (e.g. a body with an opening there);
+      view + at = [x, y] = the block's own origin, model units from the left / bottom of the bodies shown;
+      place_mm = [x, y] = the block's own origin on the sheet, sheet mm.
+    Several in ONE call: blocks = [{"block", "view", "body", ...}, ...] (keys as above + sheet, scale, rotation_deg;
+    missing ones come from the call), all or nothing. With neither block nor blocks it only LISTS the block names of
+    library (or of the draft). Results give the id, box_mm and, centred on a body, fits_body. To move / delete one inside a
+    view pass view= there. Same permissions as add_drawing_views; the draft is never saved."""
     from ..se import draft_blocks as db
     args = {"document": draft, "block": block, "library": library, "sheet": sheet, "place_mm": place_mm,
-            "view": view, "at": at, "scale": scale, "rotation_deg": rotation_deg, "units": units}
+            "view": view, "at": at, "scale": scale, "rotation_deg": rotation_deg, "units": units, "body": body,
+            "offset": offset, "blocks": blocks}
 
     def job(app: Any) -> dict:
-        return db.place_block(app, _draft_doc(app, draft, "place_block"), block, library, sheet, place_mm, view, at,
-                              scale, rotation_deg, units)
+        doc = _draft_doc(app, draft, "place_block")
+        if block is None and not blocks:
+            return db.list_blocks(app, doc, library)
+        return db.place_blocks(app, doc, block, library, sheet, place_mm, view, at, scale, rotation_deg, units, body,
+                               offset, blocks)
     return await _write(job, "place_block", args)
 
 

@@ -100,13 +100,14 @@ class Blocks:
         self.names += ["lib", "LABEL", "ARROW"]
 
 
-def test_library_import_rolled_back_on_failure(tmp_path):
+def test_library_import_rolled_back_on_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(draft_blocks, "CACHE", tmp_path / "cache.json")
     lib = tmp_path / "lib.dft"
     lib.write_bytes(b"x")
     d = doc_of(sheet("Sheet1"))
     d.Blocks = Blocks(["OWN"])
     with pytest.raises(ValueError, match="no block 'Typo'"):
-        draft_blocks.place_block(APP, d, "Typo", library=str(lib), place_mm=[10, 10])
+        draft_blocks.place_blocks(APP, d, "Typo", library=str(lib), place_mm=[10, 10])
     assert d.Blocks.names == ["OWN"]
 
 

@@ -28,8 +28,8 @@ In SKILL.md ("Tables", "Title block").
 `add_annotation(draft, kind, text, ...)`:
 - `kind="text"`: a text box at `place_mm=[x, y]` (sheet). New lines with `\n`.
 - `kind="callout"` (text + leader), `"balloon"` (circle with text, e.g. an item number), `"leader"` (arrow only):
-  point at an edge of `view`: `edge={"body": "<body>", "side": "top"}` first time (e.g. a grain callout on a
-  leg = that leg's body); `at` only for a point exactly ON an edge (learned 2026-12-22: 3 guessed `at` points
+  point at an edge of `view`: `edge={"body": "<body>", "side": "top"}` first time (finish / grain
+  notes are blocks, not callouts: SKILL.md R6); `at` only for a point exactly ON an edge (learned 2026-12-22: 3 guessed `at` points
   failed). The text goes at `place_mm` (default 15 mm right / above the edge).
 - `text_scale`, `style` (a text style of the draft). Property codes like `%{File Name}` work in the text.
 - Changing existing wording: delete and add again (the id changes).
@@ -46,7 +46,12 @@ edges), `marks="circles"` (a mark on every circle in the view), `at=[x, y]` (one
 ## Blocks
 - `place_block(draft, block="<name>", place_mm=[x, y])` on the sheet, or `view=` + `at=[x, y]` inside a view (it
   then moves / scales with the view). `scale` matters: at 1 a label block can be large. `rotation_deg`.
-- `library="<block library .dft>"` imports its blocks into the draft (the library is only read).
+- `library="<block library .dft>"` brings the named block into the draft (the library is only read). The user's
+  libraries are in `<workspace>\blocks\` (copied from Teamcenter "KH 2D Blocks", 2026-12-22): KH NOTATIONS (finish,
+  grain, view labels), KH ELECTRIC (outlets, switches, plug), KH SCREWS. The first read takes ~6 s, later reads are
+  quick. Company template drafts already hold some: no library needed for those.
+- Inside a view: `view` + `body` (centred, optional `offset`), scale 1. A body hidden behind others in that view is
+  refused: use another view.
 - An unknown name is refused with the draft's block list.
 
 ## 2D geometry and fills
