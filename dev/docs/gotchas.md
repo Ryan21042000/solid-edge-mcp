@@ -901,6 +901,12 @@ User's sequence for an opposite-handed unit (video): new part -> Ordered -> Part
 - **Solid Edge CRASHED (Edge.exe, mshtml.dll 0xc0000005) about 2 s into a repeat run of live_mirror_part.py**, after some 15
   test documents opened / closed in that session; the user's unsaved drawing changes were lost. Cause OPEN. Live tests that create or
   close documents run only when no open document has unsaved changes (the test checks it now).
+- After the crash (same day, new Solid Edge session): 4 full runs of the live test, no crash (3 all pass; the first had a
+  blank picture + the user's drawing marked as changed). The dump: null read in mshtml.dll (embedded web page control) under
+  window handling (user32 / mfc140u / ToolkitPro); no part-copy module seen on that stack. Probable trigger = many
+  documents opened / closed quickly; NOT proven. Keep: live tests only with the user's work saved.
+- A saved document can turn Dirty without an edit (probably on activation, or when a linked drawing closes).
+- A sheet picture taken right after the sheet is activated can be all white: capture_drawing retries, then warns.
 
 ## G52. Drawing dimensions on views = sheet.Dimensions.AddDistanceBetweenObjects on DVLine2d.Reference ([LIVE], 2026-12-04, unsaved draft)
 `explore/draft_dims_probe.py` (read pass + add), `draft_dims_axis.py`, `draft_dims_place.py`. User: "I have an

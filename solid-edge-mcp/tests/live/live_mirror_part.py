@@ -2,7 +2,7 @@
 own unsaved draft: the source on sheet 1, a second sheet with the opposite part + its label block. Everything made here
 is closed unsaved; the source and the opposite part are only read. ONLINE. Refuses to start while any open document has
 unsaved changes: Solid Edge crashed in this test on 2026-12-22 (G79).
-Usage: live_mirror_part.py <open source part> [<open, saved opposite part>]"""
+Usage: live_mirror_part.py <open source part> [<open, saved opposite part>] [--allow-dirty]"""
 import asyncio
 import json
 import sys
@@ -13,6 +13,8 @@ from solid_edge_mcp.app import worker
 from solid_edge_mcp.core.util import items, safe
 
 TPL = json.loads((Path(__file__).parent / "local_templates.json").read_text(encoding="utf-8"))
+ALLOW_DIRTY = "--allow-dirty" in sys.argv      # only after the user's OK
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 fails = 0
 
 
@@ -45,7 +47,7 @@ def activate(app, name):
 
 async def main(source, opposite):
     before = await worker.run(state)
-    if any(before.values()):
+    if any(before.values()) and not ALLOW_DIRTY:
         raise SystemExit(f"Unsaved changes in {[n for n, d in before.items() if d]}: save them first.")
     active = await worker.run(lambda app: str(app.ActiveDocument.Name))
     made = []
@@ -94,6 +96,6 @@ async def main(source, opposite):
 
 worker.start()
 try:
-    asyncio.run(asyncio.wait_for(main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None), 100))
+    asyncio.run(asyncio.wait_for(main(ARGS[0], ARGS[1] if len(ARGS) > 1 else None), 100))
 finally:
     worker.stop()
