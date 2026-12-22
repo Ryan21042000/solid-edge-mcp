@@ -82,7 +82,7 @@ async def main(source, opposite):
             b = await call("place_block", draft=dft, block="__LEFT UNIT", sheet="LEFT UNIT", place_mm=[178, 52], scale=1.25)
             print("block:", json.dumps(b)[:700])
             p = await call("capture_drawing", draft=dft, sheet="LEFT UNIT")
-            print("picture:", p["path"])
+            check("picture shows the sheet", "warning" not in p, p["path"])
     finally:
         for n in reversed(made):
             await worker.run(lambda app, n=n: close(app, n), retry_busy=False)

@@ -5,6 +5,7 @@ Runs on the COM worker thread; returns plain data."""
 from __future__ import annotations
 
 import datetime as dt
+import time
 from pathlib import Path
 from typing import Any
 
@@ -294,6 +295,27 @@ def fit_sheet(win: Any) -> None:
         win.Fit()
 
 
+def is_blank(path: Path) -> bool:
+    """True if the picture has one colour only: a real sheet always shows at least its border or a view."""
+    from PIL import Image
+    with Image.open(path) as im:
+        return all(lo == hi for lo, hi in im.convert("RGB").getextrema())
+
+
+def save_picture(win: Any, path: Path, width: int, height: int, tries: int = 3, wait_s: float = 0.4) -> bool:
+    """Fit the paper and save the picture. A sheet window that has not painted yet gives an all-white file (seen
+    2026-12-22): refresh the window and try again. Returns False if the picture is still blank."""
+    for i in range(tries):
+        if i:
+            safe(lambda: win.Update())
+            time.sleep(wait_s)
+        fit_sheet(win)
+        win.SaveAsImage(str(path), int(width), int(height))
+        if not path.exists() or not is_blank(path):
+            return True
+    return False
+
+
 def capture(doc: Any, sheet: str | None = None, width: int = 1800, height: int = 1100,
             may_switch: bool = True) -> dict:
     """PNG of a whole sheet (fit + SaveAsImage) in <scratch>\\captures; the user's active sheet and zoom are put
@@ -316,8 +338,7 @@ def capture(doc: Any, sheet: str | None = None, width: int = 1800, height: int =
     try:
         if str(sh.Name) != str(old_sheet.Name):
             sh.Activate()
-        fit_sheet(win)
-        win.SaveAsImage(str(path), int(width), int(height))
+        painted = save_picture(win, path, width, height)
     finally:
         try:
             if str(doc.ActiveSheet.Name) != str(old_sheet.Name):
@@ -335,5 +356,7 @@ def capture(doc: Any, sheet: str | None = None, width: int = 1800, height: int =
             restored["zoom"] = False
     if not path.exists():
         raise RuntimeError(f"SaveAsImage returned but no file was written at {path}")
-    return {"path": str(path), "sheet": str(sh.Name), "width": int(width), "height": int(height),
-            "restored": restored}
+    out = {"path": str(path), "sheet": str(sh.Name), "width": int(width), "height": int(height), "restored": restored}
+    if not painted:
+        out["warning"] = "The picture is blank: the sheet is empty or Solid Edge had not drawn it. Nothing was checked."
+    return out
