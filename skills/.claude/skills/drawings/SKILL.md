@@ -34,13 +34,13 @@ Tools: R2's + `mcp__solid-edge__allow_editing` for a saved checked-out drawing.
 - Make the changes (R4 / references), then ONE new REVISION CHART row ("Revision chart" below).
 
 ### R3b Redline TEXT changes on the drawing (table cells, callouts, notes; no dimension changes)
-Tools: `select:mcp__solid-edge__allow_editing,mcp__solid-edge__get_draft_info,mcp__solid-edge__set_table_cells,mcp__solid-edge__add_annotation,mcp__solid-edge__edit_callout_text,mcp__solid-edge__delete_drawing_items,mcp__solid-edge__capture_drawing`
+Tools: `select:mcp__solid-edge__allow_editing,mcp__solid-edge__get_draft_info,mcp__solid-edge__set_table_cells,mcp__solid-edge__place_block,mcp__solid-edge__add_annotation,mcp__solid-edge__edit_callout_text,mcp__solid-edge__delete_drawing_items,mcp__solid-edge__capture_drawing`
 The redlines are already read (message before): act at once, no re-reading, no session check.
 1. ONE step, in parallel: `allow_editing(confirm="EDIT SAVED PARTS", document=<draft>)` + `get_draft_info(<draft>,
    sheet=<the redlined sheet>, include=["tables", "annotations"])` (no "dimensions" unless a dimension changes;
    `sheet` only if the tool offers it).
-2. ONE step, in parallel: every edit (`set_table_cells`, `add_annotation` with `edge={"body", "side"}`,
-   `edit_callout_text`).
+2. ONE step, in parallel: every edit (`set_table_cells`, `place_block` for finish / grain notes (R6),
+   `add_annotation` with `edge={"body", "side"}` for other text, `edit_callout_text`).
 3. ONE `capture_drawing` of that sheet, then the reply.
 
 ### R4 Add / fix one dimension
@@ -48,6 +48,17 @@ Tools: `select:mcp__solid-edge__get_draft_info,mcp__solid-edge__add_dimension,mc
 - `get_draft_info(include=["edges"])` once, `add_dimension` with the look options, compare the returned value with
   the size you expect (wrong value = wrong edge: pick again, never override the text). Details:
   references/dimensions.md.
+
+### R6 Finish / grain notes on the views (the user's "Draw in View" blocks; user 2026-12-22)
+Tools: `select:mcp__solid-edge__place_block,mcp__solid-edge__get_draft_info,mcp__solid-edge__capture_drawing`
+Veneer / HPL / LPL / solid wood grain, METAL, FABRIC, STONE TOP, OPEN ... are the company BLOCKS inside the view at
+scale 1, NEVER text callouts. `library="<workspace>\\blocks\\KH NOTATIONS.dft"` (full path).
+1. ONE call: `place_block(draft, library=..., units="in", blocks=[{"block": "VENEER VERTICAL WIDE", "view": "front",
+   "body": "END LEG L"}, ...])` = centred on each body. `offset=[0, -2]` clears a pull or an opening.
+   (No `body` argument in the tool = server before 1.0.4: one call per block with `at`.)
+2. `fits_body: false` = take the next smaller one (EXTRA WIDE > WIDE > NARROW > EXTRA NARROW). ONE picture.
+Which block: `<MATERIAL> HORIZONTAL | VERTICAL <size>`: the grain direction of that piece from the spec / redline.
+Every name: `place_block(draft, library=...)` with no block. Other libraries: references/sheets-text.md "Blocks".
 
 ### R5 Other jobs (read the one reference the job needs)
 | Job | Tool | Reference |

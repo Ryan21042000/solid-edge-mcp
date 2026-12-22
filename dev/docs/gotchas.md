@@ -1247,3 +1247,13 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `ExtrudedCutout.Delete()` on a synchronous part does NOT bring the material back (3433.6 before and after):
   no automatic redo. extrude reports `warning: WRONG SIDE ...` when a known-area profile removes more than
   area x depth (polygons + exact profiles keep their area in part._PROFILE_AREA).
+
+## G78 Block libraries and blocks inside views (2026-12-22, 1.0.4)
+- `Blocks.AddBlockByFile(path)`: FULL path (relative = 0x80030003); 5 - 7 s per company library; brings in the wrapper
+  + EVERY block, and **writes `<name>.dxf` beside the file** -> import from a temp copy. Unused blocks delete cleanly
+  afterwards (60 in 0.1 s), the kept one unchanged. A block name the draft already has is not listed as new; the full
+  library list = the blocks nested in the wrapper. Names are cached in `<data>\block_libraries.json` (mtime + size).
+- "Draw in View" needs no command: `DrawingView.Sheet.BlockOccurrences.Add`. The user's own notes there have scale 1.
+- A block's origin is near, not at, its middle: `Range()` + `SetOrigin` centres it to 0.01 mm.
+- `ModelMember.GetRange2d()` of a body hidden behind others = (0, 0, 0, 0), not an error: treat as "not visible".
+- An in-process live test must call `worker.start()` first; without it `call_tool` waits forever.
