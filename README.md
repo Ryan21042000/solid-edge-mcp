@@ -7,12 +7,12 @@ stretch, mirror, pattern, union ...). It never saves and never writes to Teamcen
 
 Two parts:
 
-- **`solid-edge-mcp/`**: the MCP server (Python). 126 tools that drive Solid Edge through its COM automation API.
+- **`solid-edge-mcp/`**: the MCP server (Python). 128 tools that drive Solid Edge through its COM automation API.
   Works with any MCP client: Claude Code, the Claude desktop app, or the chat panel below.
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: 1.0.4 (2026-12-22; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.4 (126 tools), chat panel 0.17.0, used
+> **Status: 1.0.5 (2026-12-22; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.5 (128 tools), chat panel 0.17.1, used
 > day to day by one designer since November 2026. Installer `.exe` on the GitHub releases page (Latest); not
 > reviewed by IT yet. See
 > [Status and known limits](#status-and-known-limits).

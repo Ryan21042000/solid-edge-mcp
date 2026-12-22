@@ -2,15 +2,16 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
-## Unreleased
+## 1.0.5 - 2026-12-22
 - `read_pdf` (128 tools): typed comments, text and page pictures of a PDF in one call; works without Solid Edge.
 - Fix: PDF work is locked to one call at a time (PDFium is not thread-safe; two parallel `trace_outline` calls could crash
   the server).
-- `mirror_part` (127 tools): opposite-handed copy of a whole part into a new part, bodies kept separate.
+- `mirror_part`: opposite-handed copy of a whole part into a new part, bodies kept separate.
   Solid Edge crashed once during its live test; not seen again in 4 runs, cause not proven (gotchas G79).
 - `add_drawing_view` `model=` links another open, saved part to the drawing (it refused a second model).
 - `edit_sheets` add / move: the sheet tabs on screen follow the new order.
 - `capture_drawing`: a blank picture is retried, and reported if it stays blank.
+- Chat panel 0.17.1: the hint for PDFs too big to attach names `read_pdf`.
 
 ## 1.0.4 - 2026-12-22
 - `get_draft_info` `sheet="<name>"`: one working sheet only (its views, items and tables; the other names in

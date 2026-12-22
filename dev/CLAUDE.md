@@ -350,13 +350,13 @@ eports`, never in dev docs: a panel chat had
   in SKILL.md, no prompt-cache cost, measured; a panel pick other than medium wins through CLAUDE_CODE_EFFORT_LEVEL) +
   big-PDF hint = the exact render_pages.py command. Unit 342. NOT INSTALLED here (the user installs it). Model per task
   type: open, waits for the Friday comparison.**
-  **2026-12-22, main after 1.0.4 (NOT RELEASED, version still 1.0.4): 127 tools = + mirror_part (opposite-handed unit, the
+  **1.0.5 2026-12-22: GitHub release v1.0.5 = Latest (exe 38.7 MB, sha256 64033b8c...; server 1.0.5, 128 tools + panel 0.17.1),
+  NOT INSTALLED here (the user installs it). = + mirror_part (opposite-handed unit, the
   user's video; drawings recipe R7; G79) + add_drawing_view links a second model + sheet tabs redrawn after add / move (G80) +
   blank sheet pictures retried. live_mirror_part 3/3 online; one Solid Edge crash earlier that day, cause not proven: live tests
-  only with the user's work saved. Unit 352. The panel's installed 1.0.4 has none of this until the next release.**
-  **2026-12-22, branch `pdf-read` (NOT MERGED): 128 tools = + read_pdf (package `pdf/`, G81: comments word for word, text, page
+  only with the user's work saved. + read_pdf (package `pdf/`, G81: comments word for word, text, page
   pictures; no COM) + one lock for all PDFium use; skills use it first with the old way as fallback; panel 0.17.1 = big-PDF
-  hint names read_pdf (built, not installed).**
+  hint names read_pdf. Unit 367; read_pdf not yet tried in the panel: compare PDF rounds per job afterwards.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
@@ -371,7 +371,7 @@ eports`, never in dev docs: a panel chat had
 Cancelled / dropped (don't build or propose): tilted-box add_panel angle, per-body properties, batch export,
 tapped holes / threads, extrude thin-wall option, build sketch / "sketch first" preview (build_steps preview=true +
 panel popup with chat box; user 2026-12-18 after trying it: "drop sketch-first entirely"; branch `build-sketch`
-kept on GitHub, never merged; panel 0.15.0 installed for the test -> replace it with 0.16.0 (no preview) once SE
+deleted 2026-12-22 on the user's request, last commit e2c1a19, never merged; panel 0.15.0 installed for the test -> replace it with 0.16.0 (no preview) once SE
 is closed; 0.14.1 backup in `<data>\addin_backup_0.14.1`), ordered/hybrid parts, BlueSurf 3+ sections, Extend surface
 (API limit), Thinwalls.Add with open faces (crashes SE), a part_copy tool / Teamcenter library search (user 2026-12-04: the user pulls standard parts in with Part Copy, the server only places them; G51), Teamcenter save / close of finished work (user 2026-12-11; read-only open stays), drawing DETAIL-dimension tools (user 2026-12-04; G52; drawing CREATION + standard views came back 2026-12-08
 as new_drawing / add_drawing_views, OVERALL dimensions as add_drawing_dimensions on the user's request). On hold: read-only Teamcenter queries.
