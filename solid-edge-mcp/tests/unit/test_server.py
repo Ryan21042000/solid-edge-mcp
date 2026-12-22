@@ -22,7 +22,7 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 126
+    assert len(_tools()) == 127
     assert "trace_outline" in _tools()
     assert "edit_callout_text" in _tools()
     assert "open_from_teamcenter" in _tools()

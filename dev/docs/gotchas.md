@@ -889,6 +889,25 @@ library and go into a part with Home > Clipboard > Part Copy.
   the model with Solid Edge's Part Copy; the server only places the new body (move_faces whole_body / edit_body,
   both verified on a Part Copy body above). The recipe lives in the user's casegoods skill.
 
+## G79. Mirrored Part Copy with separate bodies = CopyConstructions.AddEx + ToggleToDesigns ([LIVE], 2026-12-22, online)
+User's sequence for an opposite-handed unit (video): new part -> Ordered -> Part Copy with a mirror plane -> save -> new sheet.
+- `Models.AddCopiedPart / AddCopiedPartEx` take MirrorOrFlattenPlane, but every form gave ONE merged body
+  (MergeIntoSingleBody False / True / missing, ordered and synchronous). The dialog's copy keeps the bodies apart.
+- `Constructions.CopyConstructions.AddEx(file, 1.0, 1.0, 1.0, mirror plane)` = one construction body per design body, then
+  `Models.ToggleToDesigns.Add(n, bodies)`: 18 of 18 bodies matched the user's own part, ordered and synchronous, ~1 s.
+  Named bodies keep their names, unnamed ones are renumbered.
+- A second part goes into a drawing with `ModelLinks.Add`; a label block placed INSIDE a view but outside its geometry
+  is not drawn (the view's box doesn't grow, Update doesn't help): place it on the sheet.
+- **Solid Edge CRASHED (Edge.exe, mshtml.dll 0xc0000005) about 2 s into a repeat run of live_mirror_part.py**, after some 15
+  test documents opened / closed in that session; the user's unsaved drawing changes were lost. Cause OPEN. Live tests that create or
+  close documents run only when no open document has unsaved changes (the test checks it now).
+- After the crash (same day, new Solid Edge session): 4 full runs of the live test, no crash (3 all pass; the first had a
+  blank picture + the user's drawing marked as changed). The dump: null read in mshtml.dll (embedded web page control) under
+  window handling (user32 / mfc140u / ToolkitPro); no part-copy module seen on that stack. Probable trigger = many
+  documents opened / closed quickly; NOT proven. Keep: live tests only with the user's work saved.
+- A saved document can turn Dirty without an edit (probably on activation, or when a linked drawing closes).
+- A sheet picture taken right after the sheet is activated can be all white: capture_drawing retries, then warns.
+
 ## G52. Drawing dimensions on views = sheet.Dimensions.AddDistanceBetweenObjects on DVLine2d.Reference ([LIVE], 2026-12-04, unsaved draft)
 `explore/draft_dims_probe.py` (read pass + add), `draft_dims_axis.py`, `draft_dims_place.py`. User: "I have an
 unsaved draft opened. give it some overall dimensions" (Draft9: front / top / right views of PARTNO at 1:7).
@@ -1257,3 +1276,10 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - A block's origin is near, not at, its middle: `Range()` + `SetOrigin` centres it to 0.01 mm.
 - `ModelMember.GetRange2d()` of a body hidden behind others = (0, 0, 0, 0), not an error: treat as "not visible".
 - An in-process live test must call `worker.start()` first; without it `call_tool` waits forever.
+
+## G80. Moving a sheet does not redraw the tab strip (2026-12-22)
+
+- `Sheet.Number = n` changes the order (title block "2 / 6" too) but the tabs on screen keep the old order. Activating
+  the sheet, renumbering again and `DisplaySheetTabs` off / on do not help. `SheetWindow.DisplayBackgroundSheetTabs`
+  toggled and put back rebuilds the strip (`draft_sheets.refresh_tabs`, used by edit_sheets add / move).
+- `capture_drawing` shows the sheet, not the tabs: check the order on a picture of the window.

@@ -63,6 +63,22 @@ scale 1, NEVER text callouts. `library="<workspace>\\blocks\\KH NOTATIONS.dft"` 
 Which block: `<MATERIAL> HORIZONTAL | VERTICAL <size>`: the grain direction of that piece from the spec / redline.
 Every name: `place_block(draft, library=...)` with no block. Other libraries: references/sheets-text.md "Blocks".
 
+### R7 Opposite-handed (mirrored) unit: part + its sheet (the user's sequence, video 2026-12-22)
+Tools: `select:mcp__solid-edge__mirror_part,mcp__solid-edge__allow_editing,mcp__solid-edge__get_draft_info,mcp__solid-edge__edit_sheets,mcp__solid-edge__add_drawing_view,mcp__solid-edge__edit_drawing_view,mcp__solid-edge__place_block,mcp__solid-edge__capture_drawing`
+Do every step yourself; only saving is the user's.
+1. No `<item>-OPPOSITE.par` yet: `mirror_part(source=<the part>, template=KH_Part)` (new part, Ordered, Part Copy mirrored
+   left / right). Then the user saves it into Teamcenter as `<item>-OPPOSITE` (a drawing can't show an unsaved part).
+   Ask them to save their open work BEFORE this call. Tool missing (older server) = the user makes this part.
+2. `allow_editing` + `get_draft_info(sheet="MAIN VIEWS")`: the main view's scale and box.
+3. `edit_sheets` add `LEFT UNIT` (or `RIGHT UNIT`: the hand the redline names; the side the cabinet is on in the
+   mirrored view), then move it to number 2.
+4. `add_drawing_view(orientation="dimetric", scale=<main view's>, model="<item>-OPPOSITE.par", sheet=<new sheet>,
+   place_mm=<centre of the main view's box>)`, then `edit_drawing_view(shading="gray")`.
+5. Label = the draft's own block on the SHEET: `place_block(block="__LEFT UNIT" | "__RIGHT UNIT", sheet=<new sheet>,
+   place_mm=[<view centre x - 12>, <view box bottom - 10>], scale=1.25)`. Not inside the view: placed there under
+   the unit it stays invisible.
+6. ONE `capture_drawing` of the new sheet; ask the user to save.
+
 ### R5 Other jobs (read the one reference the job needs)
 | Job | Tool | Reference |
 |---|---|---|

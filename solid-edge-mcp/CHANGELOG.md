@@ -2,6 +2,13 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
+## Unreleased
+- `mirror_part` (127 tools): opposite-handed copy of a whole part into a new part, bodies kept separate.
+  Solid Edge crashed once during its live test; not seen again in 4 runs, cause not proven (gotchas G79).
+- `add_drawing_view` `model=` links another open, saved part to the drawing (it refused a second model).
+- `edit_sheets` add / move: the sheet tabs on screen follow the new order.
+- `capture_drawing`: a blank picture is retried, and reported if it stays blank.
+
 ## 1.0.4 - 2026-12-22
 - `get_draft_info` `sheet="<name>"`: one working sheet only (its views, items and tables; the other names in
   `other_sheets_not_listed`); unknown / background names refused with the working sheet list. Dimension items no

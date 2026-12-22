@@ -26,7 +26,7 @@ async def add_drawing_view(draft: str, kind: str = "part", view: str | None = No
                            sheet: str | None = None, units: str = "mm", model: str | None = None) -> dict:
     """Add ONE drawing view. kind = "part": a view of the linked part, orientation from "front", "top", "right",
     "left", "back", "bottom", "iso", "dimetric", "trimetric" (pictorials shaded); scale ("1:10"; default the
-    largest view's scale on the sheet); model = which link when there are several. kind = "auxiliary": folded from
+    largest view's scale on the sheet); model = which linked part when there are several, or another open saved part (it gets linked). kind = "auxiliary": folded from
     a straight edge of `view` - edge = {"body": <name>, "side": "left" | "right" | "top" | "bottom"} (that body's
     outermost edge on that side) or {"at": [x, y]} (the edge nearest that model position). kind = "detail_rect": a
     rectangular detail of `view`, rect = [x0, y0, x1, y1] in model units from the left / bottom of the bodies shown
