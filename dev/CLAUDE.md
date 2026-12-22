@@ -350,6 +350,10 @@ eports`, never in dev docs: a panel chat had
   in SKILL.md, no prompt-cache cost, measured; a panel pick other than medium wins through CLAUDE_CODE_EFFORT_LEVEL) +
   big-PDF hint = the exact render_pages.py command. Unit 342. NOT INSTALLED here (the user installs it). Model per task
   type: open, waits for the Friday comparison.**
+  **2026-12-22, main after 1.0.4 (NOT RELEASED, version still 1.0.4): 127 tools = + mirror_part (opposite-handed unit, the
+  user's video; drawings recipe R7; G79) + add_drawing_view links a second model + sheet tabs redrawn after add / move (G80) +
+  blank sheet pictures retried. live_mirror_part 3/3 online; one Solid Edge crash earlier that day, cause not proven: live tests
+  only with the user's work saved. Unit 352. The panel's installed 1.0.4 has none of this until the next release.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
