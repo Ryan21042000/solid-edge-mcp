@@ -2,7 +2,7 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
-## Unreleased
+## 1.0.4 - 2026-12-22
 - `get_draft_info` `sheet="<name>"`: one working sheet only (its views, items and tables; the other names in
   `other_sheets_not_listed`); unknown / background names refused with the working sheet list. Dimension items no
   longer carry empty prefix / suffix / override fields. A large drawing's read stays small enough to come back
@@ -13,6 +13,8 @@
 - Chat panel 0.17.0: skills may set their own effort level (`effort:` in SKILL.md); picking any level but medium in the
   panel overrides them. The hint for a big PDF names the workspace's page renderer and the bundled Python (it used to
   suggest inline Python, which the panel refuses).
+- Chat panel 0.16.0 (first installer that has it; 1.0.3 carried 0.14.1): timer in minutes, Claude's thinking summary
+  as a collapsed "Thinking" line, usage limits (5 h / week) in the panel with a note at 80 %, 90 % and used up.
 - `place_block`: `view` + `body` centres a block on a body inside the view (+ `offset`), `fits_body` tells when it is
   larger; `blocks=[...]` places several in one call (all or nothing); without a block it lists the blocks of a
   library or of the draft. Only the blocks used stay in the draft (before: the whole library). The library is
