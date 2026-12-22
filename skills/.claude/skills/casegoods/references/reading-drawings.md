@@ -8,6 +8,8 @@ Open this when the user attaches a drawing / PDF.
   includes the top. Case depth usually INCLUDES the doors / drawer fronts.
 - Top vs case: the top's overhang = (top - case) / 2 per side unless a detail says otherwise; a top flush at the
   back of a wall unit is common (top depth - case depth = front overhang only).
+- Spec sheet text vs the drawing's callouts (e.g. "side walls: quartz" vs "MEDIUM OAK WOOD" on the side): the
+  DRAWING callout wins; flag the conflict in the report, never take the spec text silently (user 2026-12-22).
 - Member thickness: from the "doors removed" view chain (n openings + (n+1) members = case width) and the small
   dims at the case corners. If the chain is off by a fraction (e.g. 1/32), keep the overall size and say so.
 - EXPOSED members: in the front elevation, a strip of side / divider visible between doors = that member comes

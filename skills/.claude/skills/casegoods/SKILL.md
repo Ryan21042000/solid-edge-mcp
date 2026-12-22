@@ -237,6 +237,8 @@ for hardware. Corrections: edit_body.
   top + bottom full size, front / back aprons full length between them, ends between the aprons, then ONE body
   (union, named TOP PANEL) + SUPPORT BLOCK (one body): 3/4" vertical cross blocks full inside depth x height,
   3 equally spaced (more on long tops). "Edges eased" stays square. Glides are placed by the user (user 2026-12-21).
+- STONE SLAB = 3/4" thick, always (never 1"); a thicker drawn edge = 3/4 slab + built-up (laminated) apron to the
+  drawn edge height (user 2026-12-22).
 - Stone top on a metal base: a METAL PLATE (1/8" thick first choice for support plates) on top of the base joins the base pieces and connects to the top; a
   SUB PANEL (wood) under the stone sits BETWEEN the legs (in plan); fit both in the drawn top/base reveal, keep
   the overall height (user 2026-12-21).
@@ -260,3 +262,4 @@ shop-drawing session (one dated line each; the copying session removes them). Em
 - No long metal subtop between bases: use a wood subtop (2026-12-17).
 - Metal-wrapped legs = 1/16" metal wrap over a wood core (2026-12-18).
 - Thick wood tops = hollow 3/4" veneered box, butt joints, no miters (2026-12-21).
+- Stone slab standard thickness = 3/4"; thicker edges are built up (2026-12-22).
