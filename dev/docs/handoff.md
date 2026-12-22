@@ -67,7 +67,6 @@ long time thinking"), measured this week against the old skills. Never call the 
 4. **Claude, Friday 12/25:** weekly report (step_breakdown since 2026-12-18T06:25 vs the baseline, panel_usage, model per job
    type) into the measuring plan; then the user decides on the model per task type.
 5. **After that:** the "learn from the user's manual edits" upgrade: brainstorm + spec with the user first, own branch.
-6. **Open question to the user:** swatch labels on 5265A05AXX MAIN VIEWS said "TO MATCH RG CONTROL SAMPLE", the material table
-   "TO MATCH CONTROL SAMPLE": should they match?
+6. Swatch label wording on 5265A05AXX MAIN VIEWS: asked, user "no need now". Don't ask again.
 7. **Parked ("not now", 2026-12-22):** a note library for other users (shared folder setting, blocks picked by name, drawings
    skill in the installer). Don't start it unasked. Later: `mesh_to_design`, slow server tools.
