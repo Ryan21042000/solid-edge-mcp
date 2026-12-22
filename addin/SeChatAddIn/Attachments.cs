@@ -65,23 +65,32 @@ namespace SeChatAddIn
                 var cut = DateTime.Now.AddDays(-KeepDays);
                 foreach (var f in Directory.GetFiles(Folder, "*.pdf"))
                     if (File.GetLastWriteTime(f) < cut) File.Delete(f);
+                if (Directory.Exists(PagesFolder))
+                    foreach (var f in Directory.GetFiles(PagesFolder, "*.png"))
+                        if (File.GetLastWriteTime(f) < cut) File.Delete(f);
             }
             catch (Exception e) { Log.Error("attachments cleanup", e); }
         }
 
-        /// How Claude should read a PDF that was not sent inline. Claude Code's Read tool needs poppler's pdftoppm for
-        /// PDF pages (missing on this PC, 2026-12-07), and Claude lost 5-6 commands finding a Python with a PDF
-        /// library; so name one when there is one (found by folder checks only, nothing is started).
-        public static string ReadHint()
+        /// How Claude should read a PDF that was not sent inline. The panel only runs the skills' own scripts
+        /// (CommandPolicy), so the hint is the exact command for the workspace's page renderer, with a Python that has
+        /// pypdfium2 (the installer's private one first). Without them: the Read tool's pages option, which needs
+        /// poppler's pdftoppm (missing on this PC, 2026-12-07).
+        public static string ReadHint(string workspace, string pdf)
         {
+            var script = System.IO.Path.Combine(workspace ?? "", ".claude", "scripts", "render_pages.py");
             var py = PdfPython.Value;
-            if (py == null)
+            if (py == null || py.Item2 != "pypdfium2" || !File.Exists(script))
                 return "Read it a few pages at a time with the Read tool's pages option (needs pdftoppm / poppler), " +
-                       "or with Python and pypdfium2 / pypdf if one is installed.";
-            return $"Read it a few pages at a time with Python: {py.Item1} has {py.Item2} (call " +
-                   "sys.stdout.reconfigure(encoding='utf-8') before printing text; for drawings render the pages to " +
-                   "PNG and look at them). The Read tool's pages option needs pdftoppm (poppler), often missing.";
+                       "or with a PDF tool of a connected server.";
+            return "Make pictures of the pages you need (not all of them), then Read the pictures. Run exactly this, " +
+                   "changing only the pages (\"1-3\" or \"2,5\"): " +
+                   $"& \"{py.Item1}\" -I \"{script}\" \"{pdf}\" \"{PagesFolder}\" \"1-3\" . " +
+                   "To zoom in, add the scale and a crop in page fractions from the top left: 3 \"0.5,0.5,1,1\".";
         }
+
+        /// Pictures made from big PDFs: inside Folder, so Claude may Read them.
+        public static string PagesFolder => System.IO.Path.Combine(Folder, "pages");
 
         private static readonly Lazy<Tuple<string, string>> PdfPython = new Lazy<Tuple<string, string>>(FindPdfPython);
 
@@ -90,6 +99,8 @@ namespace SeChatAddIn
             try
             {
                 var dirs = new List<string>();
+                dirs.Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Programs", "Solid Edge MCP", "python"));          // the installer's private Python
                 var local = System.IO.Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Python");
                 if (Directory.Exists(local))

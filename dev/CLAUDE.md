@@ -345,6 +345,11 @@ eports`, never in dev docs: a panel chat had
   (main f58f7ee) + `c:\RYAN\SE MCP backup 2026-12-21 skills-before-upgrade.zip`. Day 1 of the new skills: same
   "model to match spec" job $9.18 / 24.8 min -> $3.46 / 9.2 min. Friday 12/25: full comparison, then exe 1.0.4 +
   the "learn from the user's manual edits" upgrade (plan 2026-12-21-skill-upgrade.md).**
+  **1.0.4 in work, 2026-12-22 (branch `v1-0-4`; block notes already in main): get_draft_info `sheet=` / `find=`,
+  place_block by body / several / library list (G78), clearer `measure` text, panel 0.17.0 = effort per skill (`effort:`
+  in SKILL.md, no prompt-cache cost, measured; a panel pick other than medium wins through CLAUDE_CODE_EFFORT_LEVEL) +
+  big-PDF hint = the exact render_pages.py command. Unit 342. Exe NOT built, panel 0.17.0 NOT installed. Model per task
+  type: open, waits for the Friday comparison.**
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.

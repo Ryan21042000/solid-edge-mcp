@@ -231,3 +231,28 @@ def test_annotation_shows_linked_property_codes():
         BalloonText, BalloonDisplayedText = "ENTER SIZE", "ENTER SIZE"
     assert I._annotation(B()) == {"text": "--B", "source_text": "%{Document Number}-B"}
     assert I._annotation(C()) == {"text": "ENTER SIZE"}
+
+
+def test_find_keeps_only_matching_items_and_rows():
+    info = {"document": "D", "sheets": [{"name": "S1", "views": [{"name": "V", "orientation": "front", "scale": "1:2"}]}],
+            "model_links": ["x"], "sheet_items": [
+                {"sheet": "S1", "items": [{"id": "callout:1", "text": "HORIZONTAL\r\nGRAIN"}, {"id": "text:2", "text": None}],
+                 "view_items": {"V": [{"id": "block:3", "name": "VENEER GRAIN"}], "W": [{"id": "block:4", "name": "OPEN"}]}},
+                {"sheet": "S2", "items": [{"id": "text:5", "text": "nothing"}], "view_items": {}}],
+            "tables": [{"index": 1, "header": ["MATERIAL", "KH"], "cells": [["VENEER", None], ["METAL", "BRONZE"]]},
+                       {"index": 2, "header": ["METAL"], "cells": [["x"]]}]}
+    out = I.filter_found(info, I.find_words(["horizontal  grain", "Metal"]))
+    assert [s["sheet"] for s in out["sheet_items"]] == ["S1"]
+    assert [i["id"] for i in out["sheet_items"][0]["items"]] == ["callout:1"] and out["sheet_items"][0]["view_items"] == {}
+    assert out["tables"] == [{"index": 1, "header": ["MATERIAL", "KH"], "found_rows": [{"row": 2, "cells": ["METAL", "BRONZE"]}]}]
+    assert out["found"] == 2 and "model_links" not in out
+    assert out["sheets"] == [{"name": "S1", "views": [{"name": "V", "orientation": "front"}]}]
+    none = I.filter_found(info, ["zzz"])
+    assert none["found"] == 0 and none["tables"] == [] and "find_note" in none
+
+
+def test_find_words():
+    from solid_edge_mcp.se import draft
+    assert I.find_words("  METAL ") == ["metal"] and I.find_words(["a", " "]) == ["a"] and I.find_words(None) == []
+    with pytest.raises(ValueError, match="find"):
+        draft.draft_info(object(), find=" ")

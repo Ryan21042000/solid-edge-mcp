@@ -1,5 +1,6 @@
 ---
 name: kh-vibe
+effort: low
 description: Find a job's files and specs in the user's KH Vibe app (kh-vibe MCP tools) - task folders DR-xxxxx, "<task> - <file name>" lines copied from the app, RegIDs, model numbers (e.g. 5147A07DXX), job notes and status. Use it whenever the user names a task, a DR number, a job file or a model number instead of attaching the file ("model the DR-17683 - 5147A07DXX.pdf", "review DR-17175", "notes for 5176A23"), and when they ask to add a note, set a status or update the Model Log at the end of a job - even if they never say "KH Vibe". Never search the disk for job files: the app knows where they are.
 ---
 

@@ -57,7 +57,7 @@ def _edge_at(m: Any, p_mm: list[float], tol_mm: float = 0.05) -> Any:
             if best is None or d < best[0]:
                 best = (d, e)
     if best is None:
-        raise ValueError(f"No edge at {p_mm} mm.")
+        raise ValueError(f"No edge at {p_mm} mm: the point must lie ON the edge (exact coordinates from list_bodies).")
     return best[1]
 
 
@@ -76,7 +76,9 @@ def measure(doc: Any, what: str, a: dict, b: dict | None = None, units: str = "m
             p1, p2 = ea, eb
             dist = math.dist(p1, p2)
         elif "point" in (ka, kb):
-            raise ValueError("distance from a point: measure point to point, or use two bodies / faces.")
+            raise ValueError("distance from a point to a body / face is not possible. Name the face at that point instead: "
+                             "{\"body\": NAME, \"side\": \"+z\"} or {\"body\": NAME, \"at\": [x, y, z]} (a point ON the face); or "
+                             "give a point for both a and b.")
         else:
             best = None
             for x in (ea if ka == "face" else [ea]):

@@ -52,16 +52,20 @@ def _view_info(v: Any) -> dict:
 
 
 def draft_info(doc: Any, include_background: bool = False, include: list[str] | None = None,
-               units: str = "mm", sheet: str | None = None) -> dict:
+               units: str = "mm", sheet: str | None = None, find: str | list[str] | None = None) -> dict:
     """Sheets, views, model links of a draft; `include` adds dimensions / annotations / blocks / tables / sheets /
-    edges (draft_items); `sheet` = one working sheet only (views, items and tables). Read-only: never calls Update.
+    edges (draft_items); `sheet` = one working sheet only (views, items and tables);
+    `find` = only the items / table rows with these words. Read-only: never calls Update.
 
     By default only WORKING sheets are listed. Solid Edge also keeps background (title block) sheets,
     a 2D-model sheet and one internal 'DrawingViewSection' sheet per view; those are counted, not listed.
     """
     from . import draft_items
     from .design import _factor
-    words = draft_items.check_include(include)
+    look_for = draft_items.find_words(find)
+    if find is not None and not look_for:
+        raise ValueError("find: give the word(s) to look for, e.g. \"METAL\".")
+    words = draft_items.check_include(include or (draft_items.FIND_INCLUDE if look_for else None))
     f = _factor(units)
     only = draft_items.match_sheet(doc, sheet)
     sheets, stale = [], []
@@ -112,7 +116,7 @@ def draft_info(doc: Any, include_background: bool = False, include: list[str] | 
     if words:
         out["units"] = units
         out.update(draft_items.draft_extras(doc, words, f, only))
-    return out
+    return draft_items.filter_found(out, look_for) if look_for else out
 
 
 # ---- new_drawing (write) ----------------------------------------------------------------------------------------

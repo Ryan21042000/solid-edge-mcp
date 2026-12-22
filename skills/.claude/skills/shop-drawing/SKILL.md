@@ -1,5 +1,6 @@
 ---
 name: shop-drawing
+effort: low
 description: Generate the NOTES for a shop drawing in the company's standard wording - the NOTES section (construction, drawer box, slides, hinges, catches, pulls, glass, grommets, hardware, levelers / glides, metal, minibar / microwave / safe, mirrors, seating, stone, TV, wall attachment, wire management, POWER STRIPS) and the notes on the drawing views (material / finish callouts, hardware labels, "VIEW SHOWN WITH DOOR REMOVED", "ATTACH TO WALL", grain arrows) - from the spec, a cut sheet, the redline decisions or the user's words. Also writes a NEW power strip note from a new spec / cut sheet. Use it when the user asks to generate, write, draft, update or fix drawing notes, the NOTES block, view notes, callouts or a power strip note, even if they never say "skill". Reviewing a spec / redline = docs-review; checking a finished drawing = drawing-check.
 ---
 
