@@ -1270,3 +1270,10 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - A block's origin is near, not at, its middle: `Range()` + `SetOrigin` centres it to 0.01 mm.
 - `ModelMember.GetRange2d()` of a body hidden behind others = (0, 0, 0, 0), not an error: treat as "not visible".
 - An in-process live test must call `worker.start()` first; without it `call_tool` waits forever.
+
+## G80. Moving a sheet does not redraw the tab strip (2026-12-22)
+
+- `Sheet.Number = n` changes the order (title block "2 / 6" too) but the tabs on screen keep the old order. Activating
+  the sheet, renumbering again and `DisplaySheetTabs` off / on do not help. `SheetWindow.DisplayBackgroundSheetTabs`
+  toggled and put back rebuilds the strip (`draft_sheets.refresh_tabs`, used by edit_sheets add / move).
+- `capture_drawing` shows the sheet, not the tabs: check the order on a picture of the window.

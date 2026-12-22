@@ -89,6 +89,19 @@ def _order(doc: Any) -> list[str]:
     return [str(s.Name) for s in sorted(_working(doc), key=lambda s: safe(lambda: int(s.Number), 0))]
 
 
+def refresh_tabs(doc: Any) -> None:
+    """Redraw the sheet tab strip: setting Sheet.Number changes the order but leaves the tabs on screen as they were
+    (G80). Toggling the background sheet tabs rebuilds the strip; the user's setting is put back."""
+    for win in items(doc.Windows):
+        shown = safe(lambda: bool(win.DisplayBackgroundSheetTabs))
+        if shown is None:
+            continue
+        try:
+            win.DisplayBackgroundSheetTabs = not shown
+        finally:
+            win.DisplayBackgroundSheetTabs = shown
+
+
 def edit_sheets(app: Any, doc: Any, action: str, name: str, new_name: str | None = None,
                 background: str | None = None, confirm: bool = False, number: int | None = None) -> dict:
     """add (size + background copied from the active sheet, or background=<name>), rename, delete (views only with
@@ -120,6 +133,7 @@ def edit_sheets(app: Any, doc: Any, action: str, name: str, new_name: str | None
             n = len(_working(doc))
             if safe(lambda: int(new.Number)) != n:
                 safe(lambda: setattr(new, "Number", n))
+                safe(lambda: refresh_tabs(doc))
             out.update(sheet=str(new.Name), background=safe(lambda: str(new.Background.Name)),
                        size_mm=[round(new.SheetSetup.SheetWidth * 1000, 1), round(new.SheetSetup.SheetHeight * 1000, 1)])
         else:
@@ -142,6 +156,7 @@ def edit_sheets(app: Any, doc: Any, action: str, name: str, new_name: str | None
             else:
                 n = min(int(number), len(_working(doc)))
                 sh.Number = n
+                safe(lambda: refresh_tabs(doc))
                 out.update(sheet=str(sh.Name), number=safe(lambda: int(sh.Number)))
     out.update(sheets=_order(doc), active=safe(lambda: str(doc.ActiveSheet.Name)))
     return out
