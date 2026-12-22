@@ -2,6 +2,12 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
+## Unreleased
+- `get_draft_info` `sheet="<name>"`: one working sheet only (its views, items and tables; the other names in
+  `other_sheets_not_listed`); unknown / background names refused with the working sheet list. Dimension items no
+  longer carry empty prefix / suffix / override fields. A large drawing's read stays small enough to come back
+  inline (a 3-sheet drawing with every include was 69k characters).
+
 ## 1.0.3 - 2026-12-17
 - `trace_outline` (126 tools): one closed free-form outline from a drawing view - a PDF page (vector or scanned) or
   a PNG / JPG - into points in real units for `sketch_from_points(smooth=true)`. Without a region it returns the

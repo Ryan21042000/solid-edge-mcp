@@ -33,6 +33,16 @@ Tools: `select:mcp__solid-edge__set_drawing_properties,mcp__solid-edge__set_tabl
 Tools: R2's + `mcp__solid-edge__allow_editing` for a saved checked-out drawing.
 - Make the changes (R4 / references), then ONE new REVISION CHART row ("Revision chart" below).
 
+### R3b Redline TEXT changes on the drawing (table cells, callouts, notes; no dimension changes)
+Tools: `select:mcp__solid-edge__allow_editing,mcp__solid-edge__get_draft_info,mcp__solid-edge__set_table_cells,mcp__solid-edge__add_annotation,mcp__solid-edge__edit_callout_text,mcp__solid-edge__delete_drawing_items,mcp__solid-edge__capture_drawing`
+The redlines are already read (message before): act at once, no re-reading, no session check.
+1. ONE step, in parallel: `allow_editing(confirm="EDIT SAVED PARTS", document=<draft>)` + `get_draft_info(<draft>,
+   sheet=<the redlined sheet>, include=["tables", "annotations"])` (no "dimensions" unless a dimension changes;
+   `sheet` only if the tool offers it).
+2. ONE step, in parallel: every edit (`set_table_cells`, `add_annotation` with `edge={"body", "side"}`,
+   `edit_callout_text`).
+3. ONE `capture_drawing` of that sheet, then the reply.
+
 ### R4 Add / fix one dimension
 Tools: `select:mcp__solid-edge__get_draft_info,mcp__solid-edge__add_dimension,mcp__solid-edge__edit_dimension,mcp__solid-edge__delete_drawing_items,mcp__solid-edge__capture_drawing`
 - `get_draft_info(include=["edges"])` once, `add_dimension` with the look options, compare the returned value with
@@ -58,8 +68,10 @@ Tools: `select:mcp__solid-edge__get_draft_info,mcp__solid-edge__add_dimension,mc
   document=<draft>)` - the user's request IS the permission, call it yourself, never on your own initiative.
   Read tools work on any open drawing. Never save / close / offer to save. `set_file_property` is refused
   online: drawing properties = `set_drawing_properties` (in memory, online too).
-- **Calls:** `draft` always explicit ("Draft2"). Read `get_draft_info` with only the `include` the job needs, ONCE;
-  read it again only after deletes or view moves (ids / boxes change). Check every result: `moved` (other views
+- **Calls:** `draft` always explicit ("Draft2"). Read `get_draft_info` with only the `include` the job needs and
+  (when the tool offers it) `sheet=<the sheet you work on>`, ONCE; read it again only after deletes or view moves
+  (ids / boxes change). A result "too large, saved to a file" = never Grep / Read that file: call again narrower
+  (one sheet, fewer include words) (learned 2026-12-22: 8 steps lost searching a 69k dump). Check every result: `moved` (other views
   slid / shrank: tell the user), `not_moved`, `failed`, values, refusals (they list the valid names: use them).
 - **Pictures:** one `capture_drawing` when a round of changes is done (or the user asks), not after each call.
 - **Inside the drawing area (user 2026-12-11):** views, dims, notes, blocks, table text go INSIDE the sheet border.
@@ -140,7 +152,7 @@ row under the header; `add_rows` adds rows at the end first; all or nothing. Kee
 | Sheet | its name ("Sheet1"); default the active sheet |
 | View | its name from get_draft_info, or "front" / "top" / "right" when only one view on the sheet has it |
 | Item | id "kind:key" ("dimension:20640") from get_draft_info or the add_* result, + its `fingerprint` when editing / moving / deleting; items inside a view also need `view=` |
-| Edge | `{"body": "<body>", "side": "left" / "right" / "top" / "bottom"}` (outermost straight edge on that side AS SEEN in the view) or `{"at": [x, y]}` (nearest edge to that model position) |
+| Edge | `{"body": "<body>", "side": "left" / "right" / "top" / "bottom"}` (outermost straight edge on that side AS SEEN in the view) - use this first; `{"at": [x, y]}` only for a point exactly ON an edge (a guessed point misses, a corner where two bodies meet is refused as ambiguous; learned 2026-12-22) |
 Keys are not in order: never guess the newest item, use the returned id.
 | Position | Means | Units |
 |---|---|---|

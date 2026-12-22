@@ -105,7 +105,7 @@ async def list_occurrences(document: str | None = None, recursive: bool = True,
 
 @mcp.tool(annotations=READ_ONLY)
 async def get_draft_info(document: str | None = None, include_background: bool = False,
-                         include: list[str] | None = None, units: str = "mm") -> dict:
+                         include: list[str] | None = None, units: str = "mm", sheet: str | None = None) -> dict:
     """Drawing (.dft) overview: the working sheets (name, size mm, paper) with every drawing view (type,
     orientation, scale like '1:10', caption, box on the sheet in mm, up-to-date flag, linked model), the
     model links (flagged if Teamcenter-managed) and `out_of_date_views`. Background (title block) sheets
@@ -117,12 +117,14 @@ async def get_draft_info(document: str | None = None, include_background: bool =
     the drawing area -, header, cells), "sheets" (order,
     size, background, active). Item ids look like "dimension:20640" - pass them (with their fingerprint) to the
     edit / move / delete tools; re-read after deletes.
+    sheet="<name>" lists ONE working sheet (its views, items and tables; the other names in
+    other_sheets_not_listed): on a large drawing ask for the sheet and the include words the job needs only.
     Read-only: never updates views, so it is safe on Teamcenter drawings. Report out-of-date views to
     the user; they update them in Solid Edge."""
     def job(app: Any) -> dict:
         doc = resolve_document(app, document)
         _require_type(doc, DRAFT_TYPES, "get_draft_info needs a drawing (.dft)")
-        return draft.draft_info(doc, include_background, include, units)
+        return draft.draft_info(doc, include_background, include, units, sheet)
     return await _run(job, "get_draft_info")
 
 

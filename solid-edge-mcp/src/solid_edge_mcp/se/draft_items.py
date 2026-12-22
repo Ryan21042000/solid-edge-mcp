@@ -153,7 +153,7 @@ def _dimension(d: Any, f: float) -> dict:
             out["value_deg"] = round(math.degrees(value), 3)
         else:
             out["value"] = round(value * 1000 / f, 4)
-    return out
+    return {k: v for k, v in out.items() if v is not None}     # no empty prefix / suffix / override lines
 
 
 def _block(b: Any) -> dict:
@@ -249,8 +249,25 @@ def edges_info(view: Any) -> dict:
     return {b: {"edges": n, "sides": sides.get(b, [])} for b, n in sorted(counts.items())}
 
 
-def draft_extras(doc: Any, include: list[str], units_factor: float = 1.0) -> dict:
-    """The include= parts of get_draft_info, per working sheet where they belong to a sheet."""
+def _is_working(sh: Any) -> bool:
+    return (enum_name("SheetSectionTypeConstants", safe(lambda: sh.SectionType)) or "").endswith("WorkingSection")
+
+
+def match_sheet(doc: Any, sheet: str | None) -> str | None:
+    """get_draft_info's sheet filter: the working sheet's own name (case ignored), None = every sheet. An unknown
+    or background name is refused with the working sheet list."""
+    if not sheet:
+        return None
+    names = [str(safe(lambda: sh.Name)) for sh in items(doc.Sheets) if _is_working(sh)]
+    for n in names:
+        if n.lower() == sheet.strip().lower():
+            return n
+    raise ValueError(f"sheet: no working sheet named '{sheet}'. Working sheets: {names}")
+
+
+def draft_extras(doc: Any, include: list[str], units_factor: float = 1.0, sheet: str | None = None) -> dict:
+    """The include= parts of get_draft_info, per working sheet where they belong to a sheet; `sheet` (a name from
+    match_sheet) keeps one sheet only, tables included."""
     words = check_include(include)
     out: dict = {}
     kinds: tuple[str, ...] = ()
@@ -263,8 +280,7 @@ def draft_extras(doc: Any, include: list[str], units_factor: float = 1.0) -> dic
     per_sheet = []
     if kinds or "edges" in words:
         for sh in items(doc.Sheets):
-            section = enum_name("SheetSectionTypeConstants", safe(lambda: sh.SectionType)) or ""
-            if not section.endswith("WorkingSection"):
+            if not _is_working(sh) or (sheet and str(safe(lambda: sh.Name)) != sheet):
                 continue
             entry: dict = {"sheet": safe(lambda: sh.Name)}
             if kinds:
@@ -284,7 +300,10 @@ def draft_extras(doc: Any, include: list[str], units_factor: float = 1.0) -> dic
                              "means the same item. Re-read after deletes. view_items = items placed inside a "
                              "view: pass view=<name> to move / delete them.")
     if "tables" in words:
-        out["tables"] = tables_info(doc)
+        tables = tables_info(doc)
+        if sheet:     # a table whose sheet can't be read stays listed
+            tables = [t for t in tables if t.get("sheet") in (None, sheet)]
+        out["tables"] = tables
     if "sheets" in words:
         out["sheet_list"] = sheets_info(doc)
     return out

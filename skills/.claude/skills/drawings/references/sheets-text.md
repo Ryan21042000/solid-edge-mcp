@@ -28,8 +28,9 @@ In SKILL.md ("Tables", "Title block").
 `add_annotation(draft, kind, text, ...)`:
 - `kind="text"`: a text box at `place_mm=[x, y]` (sheet). New lines with `\n`.
 - `kind="callout"` (text + leader), `"balloon"` (circle with text, e.g. an item number), `"leader"` (arrow only):
-  point at an edge of `view` (`edge` = body + side, or `at`); the text goes at `place_mm` (default 15 mm right /
-  above the edge).
+  point at an edge of `view`: `edge={"body": "<body>", "side": "top"}` first time (e.g. a grain callout on a
+  leg = that leg's body); `at` only for a point exactly ON an edge (learned 2026-12-22: 3 guessed `at` points
+  failed). The text goes at `place_mm` (default 15 mm right / above the edge).
 - `text_scale`, `style` (a text style of the draft). Property codes like `%{File Name}` work in the text.
 - Changing existing wording: delete and add again (the id changes).
 - A line break must be a REAL newline character in the text argument; a typed backslash + n shows up as a

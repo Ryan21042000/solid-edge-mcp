@@ -59,6 +59,30 @@ def test_view_items_listed():
     assert [x["id"] for x in out["sheet_items"][0]["view_items"]["Front 1"]] == ["line:7"]
 
 
+# 2b. get_draft_info sheet= lists one working sheet (case ignored); unknown / background names refused
+def test_draft_extras_sheet_filter():
+    ln = SimpleNamespace(Key="7", Name="Line2d 7", Range=lambda: (0.0, 0.0, 0.01, 0.01))
+    a, b = sheet("MAIN VIEWS", Lines2d=Coll([ln])), sheet("SECTIONS", Lines2d=Coll([ln]))
+    d = doc_of(a, b, sheet("Background A", 1))
+    name = draft_items.match_sheet(d, "main views")
+    assert name == "MAIN VIEWS"
+    out = draft_items.draft_extras(d, ["blocks"], sheet=name)
+    assert [s["sheet"] for s in out["sheet_items"]] == ["MAIN VIEWS"]
+    assert draft_items.match_sheet(d, None) is None
+    with pytest.raises(ValueError, match="Working sheets"):
+        draft_items.match_sheet(d, "Background A")
+    with pytest.raises(ValueError, match="no working sheet"):
+        draft_items.match_sheet(d, "NOPE")
+
+
+def test_dimension_details_drop_empty_fields():
+    dim = SimpleNamespace(DimensionType=None, Value=0.0254, PrefixString="", SuffixString=None,
+                          OverrideString="", Style=SimpleNamespace(Name="S"), TextScale=1.5)
+    out = draft_items._dimension(dim, 25.4)
+    assert out["value"] == 1.0 and out["style"] == "S"
+    assert "override" not in out and "prefix" not in out and "suffix" not in out
+
+
 # 3. a failed library placement removes the blocks it imported
 class Blocks:
     def __init__(self, names):

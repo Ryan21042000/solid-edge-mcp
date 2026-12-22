@@ -52,9 +52,9 @@ def _view_info(v: Any) -> dict:
 
 
 def draft_info(doc: Any, include_background: bool = False, include: list[str] | None = None,
-               units: str = "mm") -> dict:
+               units: str = "mm", sheet: str | None = None) -> dict:
     """Sheets, views, model links of a draft; `include` adds dimensions / annotations / blocks / tables / sheets /
-    edges (draft_items). Read-only: never calls Update.
+    edges (draft_items); `sheet` = one working sheet only (views, items and tables). Read-only: never calls Update.
 
     By default only WORKING sheets are listed. Solid Edge also keeps background (title block) sheets,
     a 2D-model sheet and one internal 'DrawingViewSection' sheet per view; those are counted, not listed.
@@ -63,13 +63,18 @@ def draft_info(doc: Any, include_background: bool = False, include: list[str] | 
     from .design import _factor
     words = draft_items.check_include(include)
     f = _factor(units)
+    only = draft_items.match_sheet(doc, sheet)
     sheets, stale = [], []
     hidden: dict[str, int] = {}
+    skipped: list[str] = []
     for sh in items(doc.Sheets):
         setup = safe(lambda: sh.SheetSetup)
         section = _strip(enum_name("SheetSectionTypeConstants", safe(lambda: sh.SectionType)), "ig")
         if section != "WorkingSection" and not (include_background and section == "BackgroundSection"):
             hidden[section or "unknown"] = hidden.get(section or "unknown", 0) + 1
+            continue
+        if only and str(safe(lambda: sh.Name)) != only:
+            skipped.append(str(safe(lambda: sh.Name)))
             continue
         entry = {
             "name": safe(lambda: sh.Name),
@@ -102,9 +107,11 @@ def draft_info(doc: Any, include_background: bool = False, include: list[str] | 
         "out_of_date_views": stale,
         "note": "Read-only: out-of-date views are reported, never updated.",
     }
+    if only:
+        out["other_sheets_not_listed"] = skipped
     if words:
         out["units"] = units
-        out.update(draft_items.draft_extras(doc, words, f))
+        out.update(draft_items.draft_extras(doc, words, f, only))
     return out
 
 
