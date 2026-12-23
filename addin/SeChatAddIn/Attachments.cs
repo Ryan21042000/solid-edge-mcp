@@ -105,9 +105,9 @@ namespace SeChatAddIn
             {
                 var dirs = new List<string>();
                 dirs.Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                    "Solid Edge MCP", "python"));                      // the installer's private Python (1.0.6+)
+                    "Solid Edge MCP", "python"));                      // the installer's private Python (all users)
                 dirs.Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Programs", "Solid Edge MCP", "python"));          // ... installed per user (before 1.0.6, /CURRENTUSER)
+                    "Programs", "Solid Edge MCP", "python"));          // ... installed per user (until 2026-12-22, /CURRENTUSER)
                 var local = System.IO.Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Python");
                 if (Directory.Exists(local))

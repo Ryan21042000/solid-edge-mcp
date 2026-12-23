@@ -1,6 +1,6 @@
 # Solid Edge design skills - development workspace
 
-The design skills that go with the solid-edge MCP server (shipped by the installer since 1.0.6: list in `..\installer\workspace_setup.py`).
+The design skills that go with the solid-edge MCP server (shipped by the installer since 2026-12-23: list in `..\installer\workspace_setup.py`).
 Open THIS folder in VS Code to develop and test them against a live Solid Edge session. The server code lives one
 level up (`..\solid-edge-mcp`, developed from the `SE MCP` workspace); this workspace only USES it.
 

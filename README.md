@@ -21,10 +21,9 @@ Two parts:
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: 1.0.6 (2026-12-23; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.6 (128 tools), chat panel 0.17.2, used
-> day to day by one designer since November 2026. Installer `.exe` on the GitHub releases page (Latest); not
-> reviewed by IT yet. See
-> [Status and known limits](#status-and-known-limits).
+> **Status: 1.0.5 (2026-12-22, installer renewed 2026-12-23; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.5
+> (128 tools), chat panel 0.17.2, used day to day by one designer since November 2026. Installer `.exe` on the GitHub
+> releases page (Latest); not reviewed by IT yet. See [Status and known limits](#status-and-known-limits).
 
 ## Two ways to use it
 
@@ -58,9 +57,9 @@ Both use the same server, tools and safety rules, and can be set up on the same 
 | Needed for | What |
 |---|---|
 | Everything | Windows 10 / 11, **Solid Edge 2025 or 2026** (found automatically; tested on 2026 build 226.00.07.004, 2025 not yet) |
-| The server | **Python 3.11+**: installed by `Install.cmd` for the current user if missing. Packages: `mcp>=2.3`, `pywin32>=306` (installed by `Install.cmd`) |
+| The server | Nothing with the `.exe`: it brings its own Python and packages. From a copy of this repo: **Python 3.11+** and the packages (`mcp`, `pywin32`, `numpy`, `pillow`, `pypdfium2`), all installed by `Install.cmd` |
 | Using it | A **Claude account** per user, and one client: **Claude Code** (CLI, VS Code extension or the chat panel; paid plan or API account) or the **Claude desktop app** (any account) |
-| The chat panel | A **.NET SDK** (any current one, to build; the add-in targets .NET Framework 4.8), the WebView2 runtime (part of Windows 11 / Edge), Claude Code installed and signed in |
+| The chat panel | .NET Framework 4.8 and the WebView2 runtime (both part of Windows 11), Claude Code installed (CLI or VS Code extension); it has its own sign-in. From a copy of this repo also a **.NET SDK** (any current one, to build it) |
 
 The `.exe` asks for an administrator (it installs into Program Files); each user's own part needs none. Step-by-step: [INSTALL.md](INSTALL.md).
 
@@ -198,7 +197,8 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
 
 ## The chat panel add-in
 
-- **Install:** `Install.cmd` (answer y to the panel question), or `addin\register.ps1 -Workspace <folder>` after a `dotnet build -c Release`.
+- **Install:** tick it in the `.exe`, or Start menu > Set up Claude for Solid Edge. From a copy of this repo: `Install.cmd` (answer y
+  to the panel question), or `addin\register.ps1 -Workspace <folder>` after a `dotnet build -c Release`.
   It copies the DLL to `C:\SE_AddIn` (the path must have no spaces) and registers it per user (HKCU).
   **Solid Edge must be closed**, because the DLL is locked while Solid Edge runs. Remove it with
   `addin\unregister.ps1`.
@@ -219,8 +219,8 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
   - saved chats;
   - images (attach, paste or drop);
   - PDFs (attach, paste or drop, up to 3 per message): small ones (up to 5 MB / 30 pages) go into the message,
-    bigger ones are saved under `<data>\attachments` and Claude reads them from there (with a Python that has
-    pypdfium2 / pypdf, found automatically, or the Read tool when poppler is installed);
+    bigger ones are saved under `<data>\attachments` and Claude reads the pages it needs from there with the server's
+    `read_pdf`;
   - light and dark theme;
   - a Skills list: import from a folder or `.zip`, and tick each skill on or off (off = moved to
     `.claude\skills-off`);
@@ -268,14 +268,14 @@ job, writing SKILL.md): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 
 ## Development
 
-- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 386 tests; run them after
+- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 387 tests; run them after
   every change.
 - **Building the installer:** `powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1` (needs Inno Setup
   6 or 7, the .NET SDK and the project venv). It runs the unit tests, then builds the private Python in
   `build\bundle\python`: the python.org 3.11.9 embeddable zip (downloaded once into `installer\`, `python.exe` /
   `python311.dll` signatures checked), its `python311._pth` set to load `Lib\site-packages`, and the server + `mcp`
   + `pywin32` installed there by the venv's pip (`--target`, same 3.11 ABI). It then self-checks the server with
-  that Python alone, builds the chat panel and writes `dist\SolidEdgeMCP-Setup-<version>.exe` (about 38 MB;
+  that Python alone, builds the chat panel and writes `dist\SolidEdgeMCP-Setup-<version>.exe` (about 40 MB;
   `build\` and `dist\` are not in git). The version comes from `solid-edge-mcp\pyproject.toml`. The installed
   server runs as `python.exe -s -m solid_edge_mcp` (`-s`: ignore the user's own per-user Python packages).
 - **Live tests** (Solid Edge running): `.venv\Scripts\python.exe tests\live\live_<area>.py`. Each one creates its

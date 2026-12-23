@@ -37,6 +37,14 @@ def _value(hive: int, key: str, name: str):
         return None
 
 
+def _subkeys(hive: int, key: str) -> list[str]:
+    try:
+        with winreg.OpenKey(hive, key) as k:
+            return [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
+    except OSError:
+        return []
+
+
 def item(name: str, status: str, detail: str, fix: str = "") -> dict:
     return {"name": name, "status": status, "detail": detail, "fix": "" if status == OK else fix}
 
@@ -163,20 +171,17 @@ def check_blocks(folder: Path, names: list[str]) -> list[dict]:
 
 
 def check_old_version() -> list[dict]:
-    """Before 1.0.6 the program was installed per user; its uninstaller also removes the chat panel."""
+    """Until 2026-12-22 the program was installed for one user only. The number can be the same (1.0.5): the folder tells.
+    Its uninstaller also removes the chat panel."""
     base = Path(sys.executable).resolve()
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL) as k:
-            names = [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
-    except OSError:
-        return []
-    for n in names:
+    for n in _subkeys(winreg.HKEY_CURRENT_USER, UNINSTALL):
         key = f"{UNINSTALL}\\{n}"
         title = str(_value(winreg.HKEY_CURRENT_USER, key, "DisplayName") or "")
         where = str(_value(winreg.HKEY_CURRENT_USER, key, "InstallLocation") or "")
         if title.startswith("Solid Edge MCP") and where and not base.is_relative_to(Path(where).resolve()):
-            return [item("Older version", WARNING, f"{title} is also installed ({where})",
-                         "Remove it in Settings > Apps, then run this setup again (removing it takes the chat panel away).")]
+            return [item("Older installation", WARNING, f"{title} is also installed, for this user only ({where})",
+                         f"Remove \"{title}\" in Settings > Apps, not the one marked \"(all users)\". Then run this setup "
+                         "again: removing it takes the chat panel away.")]
     return []
 
 

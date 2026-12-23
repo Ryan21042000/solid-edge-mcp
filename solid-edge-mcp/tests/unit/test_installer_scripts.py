@@ -221,3 +221,17 @@ def test_install_cmd_without_a_keyboard_keeps_a_workspace(tmp_path, typed, folde
     r = subprocess.run(["cmd", "/d", "/c", str(tmp_path / "Install.cmd")], capture_output=True, text=True, timeout=60,
                        env={**os.environ, "SE_MCP_DATA": str(tmp_path / "data")}, **stdin)
     assert f"ANSWERS [{tmp_path / folder}] [{panel}] [False]" in r.stdout and not r.stderr.strip(), r.stdout + r.stderr
+
+
+def test_older_installation_with_the_same_number_is_named_exactly(tmp_path, monkeypatch):
+    """1.0.5 exists twice: for one user (until 2026-12-22) and for all users. Settings > Apps lists both."""
+    values = {"DisplayName": "Solid Edge MCP 1.0.5", "InstallLocation": str(tmp_path / "Programs" / "Solid Edge MCP")}
+    monkeypatch.setattr(chk, "_subkeys", lambda hive, key: ["{ID}_is1"])
+    monkeypatch.setattr(chk, "_value", lambda hive, key, name: values.get(name))
+    (i,) = chk.check_old_version()
+    assert i["status"] == chk.WARNING and values["InstallLocation"] in i["detail"]
+    assert '"Solid Edge MCP 1.0.5"' in i["fix"] and "(all users)" in i["fix"]
+    values["InstallLocation"] = str(Path(chk.sys.executable).parent)   # the installation this scan runs from
+    assert chk.check_old_version() == []
+    iss = (ROOT / "installer" / "SolidEdgeMCP.iss").read_text(encoding="utf-8")
+    assert "UninstallDisplayName=Solid Edge MCP {#AppVersion}{code:ForAllUsers}" in iss and "' (all users)'" in iss

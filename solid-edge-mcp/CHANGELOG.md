@@ -2,20 +2,23 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
-## 1.0.6 - 2026-12-23
+## 1.0.5 - 2026-12-22, renewed 2026-12-23
+Renewed 2026-12-23 under the same number: the installer file of 2026-12-22 is replaced, download it again.
 - Installer: asks for an administrator and installs into `C:\Program Files\Solid Edge MCP`; each user's own part runs as
   that user (new Start menu entry "Set up Claude for Solid Edge"). `/CURRENTUSER` keeps the old per-user install.
+  Settings > Apps marks the new one "(all users)"; an older one beside it is reported by the scan.
 - The setup puts seven design skills and the shared rules (`.claude\rules\design.md`) into the workspace. Updates keep or back
   up files changed on the PC and never touch the user's `CLAUDE.md`.
 - First-run scan for each user: Solid Edge 2025 or later, the KH templates, Claude Code, .NET / WebView2 for the chat panel,
   the workspace with its skills and rules, the drawing note blocks; the report says what is missing and how to get it.
-- `INSTALL.md`: "Steps for Claude" (Claude installs it for the user; the link to the GitHub page is enough) and "For IT".
+- `INSTALL.md` rewritten, designers first: run the installer, "Steps for Claude" (Claude installs it for the user; the link to
+  the GitHub page is enough), connect and try it, the chat panel, "For IT"; the developers' part is at the end.
 - Fix: `Install.cmd` started by Claude (nobody at the keyboard) lost the workspace: no server connection was written, and it
   still said "Setup finished". No answer now means the default answer.
 - Fix: a template name without its extension (`KH_Draft`) is accepted; the drawing recipes used it and were refused.
 - Chat panel 0.17.2: finds the server's Python in the new program folder.
 
-## 1.0.5 - 2026-12-22
+First published 2026-12-22:
 - `read_pdf` (128 tools): typed comments, text and page pictures of a PDF in one call; works without Solid Edge.
 - Fix: PDF work is locked to one call at a time (PDFium is not thread-safe; two parallel `trace_outline` calls could crash
   the server).

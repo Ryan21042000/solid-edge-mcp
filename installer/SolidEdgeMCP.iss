@@ -35,7 +35,8 @@ OutputBaseFilename=SolidEdgeMCP-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayName=Solid Edge MCP {#AppVersion}
+; Settings > Apps can list an older installation (one user only, until 2026-12-22) with the same number
+UninstallDisplayName=Solid Edge MCP {#AppVersion}{code:ForAllUsers}
 ; an update replaces python\: a Claude chat still running the old server holds its files, Setup offers to close it
 CloseApplications=yes
 
@@ -91,6 +92,11 @@ Type: filesandordirs; Name: "C:\SE_AddIn"
 var
   SetupFailed, OtherUser: Boolean;
   FailReason: String;
+
+function ForAllUsers(Param: String): String;
+begin
+  if IsAdminInstallMode then Result := ' (all users)' else Result := '';
+end;
 
 function IsSolidEdgeRunning: Boolean;
 var
