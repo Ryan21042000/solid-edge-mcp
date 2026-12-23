@@ -1,51 +1,114 @@
-# Installing the Solid Edge MCP server on a new PC
+# Installing Claude for Solid Edge
 
-This guide takes a Windows PC from nothing to a working setup: Claude reading and building parts in the running
-Solid Edge 2025 or 2026 session. It covers the server (required), connecting Claude to it, and the optional chat panel
-inside Solid Edge. Each step ends with a **Check** so you know it worked before going on.
+Takes a Windows PC from nothing to a working setup: Claude reading and building parts in the running Solid Edge 2025 or
+2026 session, with the KH design skills and templates. Three ways, same result:
 
-- **Time:** about 20 minutes, plus downloads.
-- **Admin rights:** not needed. Everything installs for the current Windows user, Python included.
-- **The short version:** run **`SolidEdgeMCP-Setup-<version>.exe`** (next section). Working from a copy of the
-  project instead? Double-click `Install.cmd` in it (steps 1 to 3). The rest of this guide explains each part and
-  what to do when something stops.
+| You are | Do this |
+|---|---|
+| A designer | [Run the installer](#1-run-the-installer), or [let Claude do it](#2-let-claude-install-it) |
+| IT | [For IT](#3-for-it) |
+| A developer of this project | [From a copy of the project](#from-a-copy-of-the-project-developers) (`Install.cmd`; not for designers) |
+
+You need Solid Edge, a Claude account and Claude Code (or the Claude desktop app). The setup checks all of it and tells
+you what is missing.
 
 ---
 
-## The installer: SolidEdgeMCP-Setup.exe
+## 1. Run the installer
 
-One file, about 38 MB. It contains the server with its **own private Python** (nothing to install separately,
-nothing downloaded, works offline) and the prebuilt chat panel. The PC needs no Python, no .NET SDK, no internet
-access and no copy of the project. You still need Solid Edge, a Claude account and Claude Code (step 0, items 2,
-6 and 7).
+`SolidEdgeMCP-Setup-<version>.exe` ([latest release](https://github.com/Ryan21042000/solid-edge-mcp/releases/latest),
+about 40 MB) contains everything: the server with its own Python, the design skills and the chat panel. It downloads
+nothing.
 
-1. Double-click `SolidEdgeMCP-Setup-<version>.exe`. The file isn't signed with a company certificate yet, so
-   Windows may show *Windows protected your PC*: click **More info > Run anyway**.
-2. **Install folder:** keep the default, `%LOCALAPPDATA%\Programs\Solid Edge MCP`.
-3. **Design workspace:** the folder you work in with Claude (step 2 explains it). Click **Browse** to pick it,
-   or keep the default, `Documents\Solid Edge Claude`.
-4. **Options:** **Chat panel** = Claude inside Solid Edge (Claude Code, paid plan; close Solid Edge first, setup
-   checks). **Use with the Claude desktop app** = adds the server to the desktop app (any account, free ones too).
-5. **Install.** It copies the files, checks that the server starts and registers it in the workspace: about 15
-   seconds. The last page says what to do next.
+1. **Double-click the file.** Don't use *Run as administrator*: the setup must know which user you are.
+2. **Windows asks for an administrator.** If you aren't one, IT types their name and password there.
+   If Windows blocks the file instead (*Windows protected your PC*, *blocked by your administrator*), stop and send IT the
+   [For IT](#3-for-it) section. Don't try to get around the block.
+3. **Options:** *Install the chat panel inside Solid Edge* (close Solid Edge first), *Use with the Claude desktop app*.
+4. **Choose your design workspace** in the folder window: the folder you work in with Claude. Cancel = the standard
+   folder, `Documents\Solid Edge Claude`. The skills and the KH rules are put in it.
+5. **Read the report** that opens. It names your workspace and lists anything still missing, with how to get it.
 
-**Check:** **Settings > Apps** lists *Solid Edge MCP*, and the workspace has a `.mcp.json` file. Then go on with
-step 4 (connect Claude) and step 5 (first test).
+**Check:** the report says *Everything needed is there*. Then go on with step 4 (connect Claude).
 
-- **Updating:** run the new version's `.exe`. It remembers the workspace.
-- **Another workspace later:** in the chat panel, Account menu > Workspace > **Change folder…**. The
-  panel sets the new folder up for the Solid Edge tools and starts a new chat there.
-- **Uninstalling:** **Settings > Apps > Solid Edge MCP > Uninstall** (close Solid Edge first). It removes the
-  program folder (its private Python included) and, if it installed it, the chat panel. It keeps your workspace
-  (delete its `.mcp.json` by hand) and `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings).
-- **The private Python** is in `%LOCALAPPDATA%\Programs\Solid Edge MCP\python`. It is the official python.org
-  3.11.9 build for embedding in apps. It doesn't appear in Settings > Apps, isn't on the PATH, and ignores any
-  other Python on the PC (and that Python's packages).
-- **Silent / IT install:** `SolidEdgeMCP-Setup-<version>.exe /VERYSILENT /WORKSPACE="D:\Design Work"`, plus
-  `/TASKS="chatpanel"` for the chat panel.
-- **If setup stops**, a message gives the reason and the full log is
-  `%LOCALAPPDATA%\Programs\Solid Edge MCP\install.log`. Fix it and run the `.exe` again. The reasons are the same
-  as in [Troubleshooting](#troubleshooting).
+- **Another user on the same PC, a new scan, or another workspace:** Start menu > **Set up Claude for Solid Edge**. It
+  needs no administrator.
+- **Updating:** run the new version's `.exe`. It offers the same workspace again. Skills are updated; files you (or
+  Claude) changed are kept, or copied to `.claude\skills-backup` first when the update changed them too. Your
+  `CLAUDE.md` is never changed.
+- **A version before 1.0.6** was installed for one user only. The report tells you if it is still there: remove it in
+  Settings > Apps, then run the setup once more.
+- **Uninstalling:** Settings > Apps > Solid Edge MCP (close Solid Edge first). It keeps your workspace and
+  `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings).
+- **If the setup stops:** the reason is in `%LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt`, the full log in
+  `logs\setup.log` beside it.
+
+---
+
+## 2. Let Claude install it
+
+Save your work and close Solid Edge, then paste this into Claude Code:
+
+```text
+Install Claude for Solid Edge for me. Follow the section "Steps for Claude" in
+https://raw.githubusercontent.com/Ryan21042000/solid-edge-mcp/main/INSTALL.md
+```
+
+Windows asks for an administrator during the installation; you or IT answer that window. At the end Claude tells you
+where your workspace is.
+
+### Steps for Claude
+
+You are installing for the person you are talking to. Work through this without asking about folders or options.
+
+1. **Solid Edge must be closed** for the chat panel (`Get-Process Edge -ErrorAction SilentlyContinue`; that is Solid Edge,
+   the browser is `msedge`). Running: ask the user to save and close it. Never close it yourself.
+2. **Already installed by IT?** If `C:\Program Files\Solid Edge MCP\installer\setup.ps1` exists and the user didn't ask for an
+   update, only the user's part is missing (no administrator): run
+   `powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Solid Edge MCP\installer\setup.ps1" -AddIn` and go to step 6.
+3. **Download and check** the latest release. The last line must say `True`; otherwise stop.
+   ```powershell
+   $r = Invoke-RestMethod https://api.github.com/repos/Ryan21042000/solid-edge-mcp/releases/latest
+   $a = $r.assets | Where-Object name -like 'SolidEdgeMCP-Setup-*.exe'
+   $exe = Join-Path $env:TEMP $a.name
+   Invoke-WebRequest $a.browser_download_url -OutFile $exe -UseBasicParsing
+   ('sha256:' + (Get-FileHash $exe).Hash.ToLower()) -eq $a.digest
+   ```
+4. **Workspace:** you pick it. A folder the user named: pass `/WORKSPACE="<folder>"`. Otherwise leave it out: the setup
+   uses the workspace of the last setup, or `Documents\Solid Edge Claude`. It creates the folder and puts the skills and
+   the KH rules in it.
+5. **Install.** First tell the user that Windows will ask for an administrator and that IT may have to type the password.
+   Then, without `-Verb RunAs` (the setup would take the administrator for the user):
+   ```powershell
+   $p = Start-Process $exe -ArgumentList '/VERYSILENT','/TASKS=chatpanel' -Wait -PassThru; $p.ExitCode
+   ```
+   Not 0, or Windows or the security software blocks the file: stop, say so, and point the user to IT with the "For IT"
+   section of this page. Don't unblock the file, don't use another install method or option to avoid the administrator.
+6. **Read the report** `%LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt` (its time must be from this run) and tell the user:
+   - **where the workspace is** (the full path) and which skills are in it;
+   - every line marked MISSING or CHECK, with its fix. Offer to do the fixes that need no administrator.
+7. **Next for the user:** open the workspace folder in Claude Code, approve the `solid-edge` server, start Solid Edge, ask
+   *"What Solid Edge session is open?"*
+
+---
+
+## 3. For IT
+
+| Question | Answer |
+|---|---|
+| What is it? | A local server that lets Claude (Anthropic) use a running Solid Edge through its automation interface, plus an optional chat panel. Source: this repository |
+| Is it signed? | **Not yet.** SmartScreen policies that block unknown programs stop it. Please sign the `.exe` with the company certificate, or approve it by its SHA-256 (on the release page; it changes with every version) |
+| Rights | The `.exe` asks for an administrator and installs into `C:\Program Files\Solid Edge MCP`. No service, no driver, no scheduled task. Everything after that runs as the user |
+| Per user | The design workspace (`.mcp.json`, `.claude\`), `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings), `C:\SE_AddIn` and `HKCU` keys for the chat panel, `C:\SE_MCP_Scratch` (test parts) |
+| What runs | `python.exe` 3.11.9 (signed by the Python Software Foundation) with the server; `setup.ps1` with `-ExecutionPolicy Bypass` for that run only |
+| Network | The installer and the server make no connections. Claude Code or the desktop app talks to Anthropic |
+| Data | The chat, attached files and tool results (sizes, body names, pictures of the model) go to Anthropic under the user's Claude account. Model files stay on the PC. See [Data and policy](#data-and-policy) |
+| Teamcenter | Never saves, checks in, checks out or revises |
+| Deployment | `SolidEdgeMCP-Setup-<version>.exe /VERYSILENT`, as SYSTEM or an administrator. Each user then runs Start menu > **Set up Claude for Solid Edge** once |
+
+When a designer starts the `.exe` and IT types the password, the user's part is set up for the designer, not for the
+administrator. This needs a normal start: with *Run as administrator* the user's part is skipped, and the designer uses
+the Start menu entry.
 
 ---
 
@@ -53,18 +116,24 @@ step 4 (connect Claude) and step 5 (first test).
 
 | What | Where | Made by |
 |---|---|---|
-| **With the `.exe`:** the server and its private Python | `%LOCALAPPDATA%\Programs\Solid Edge MCP` | The `.exe` |
+| **With the `.exe`:** the server, its private Python and the skills to copy | `C:\Program Files\Solid Edge MCP` | The `.exe` (administrator) |
+| The design skills and KH rules | `.claude\` in your design workspace | The setup, for each user |
 | **With `Install.cmd`:** the project (code, scripts, docs) | The folder you clone into, e.g. `C:\Tools\solid-edge-mcp` | You (step 1) |
 | Python 3.11, only if no Python 3.11+ is found | `%LOCALAPPDATA%\Programs\Python\Python311` (per user) | `Install.cmd` |
 | The server's own Python environment | `<project>\solid-edge-mcp\.venv` | `Install.cmd` |
 | Claude's registration of the server | `.mcp.json` in the project folder and in your design workspace | `Install.cmd` |
 | Logs, settings, panel chats, attached PDFs | `%LOCALAPPDATA%\SolidEdgeMCP` | The server and the panel, at first use |
 | Offline part files and exports | `C:\SE_MCP_Scratch` | The server, at first use |
-| The chat panel add-in (optional) | `C:\SE_AddIn` + per-user registry keys (`HKCU`) | `Install.cmd` (answer **y** to the panel question) |
+| The chat panel add-in (optional) | `C:\SE_AddIn` + per-user registry keys (`HKCU`) | The setup (chat panel option) |
 
-Nothing is written to Teamcenter, to Solid Edge's program folder, or to `HKLM`.
+Nothing is written to Teamcenter or to Solid Edge's program folder.
 
 ---
+
+## From a copy of the project (developers)
+
+Steps 0 to 3 are for people who work on the project itself. Designers use the `.exe` (above) and go on with
+[step 4](#step-4-connect-claude-to-the-server).
 
 ## Step 0. Prerequisites
 
@@ -76,7 +145,7 @@ Check each item. "How to check" commands go in a **new** PowerShell window (Star
 | 2 | **Solid Edge 2025 or 2026**, licensed, started at least once by this user | Everything | `Get-ChildItem "HKCU:\Software\Siemens\Solid Edge"` lists `Version 225` (2025) or `Version 226` (2026) | Your Solid Edge installation |
 | 3 | **Python 3.11 or newer** (3.11 is the tested version) | Only `Install.cmd` (the `.exe` has its own) | Nothing to do | **Installed by `Install.cmd`** when missing: the official python.org 3.11.9 installer, for this user only, silent, signature checked. Offline PC: put `python-3.11.9-amd64.exe` (from python.org) in the project's `installer\` folder first |
 | 4 | **Git for Windows** | Getting the code; Claude Code uses its Bash | `git --version` | git-scm.com. Or download the repo as a ZIP instead (step 1) |
-| 5 | **Access to the repository** | Getting the code | You can open the repo page on GitHub | Ask the repo owner to add your GitHub account (the repo is private) |
+| 5 | **Access to the repository** | Getting the code | You can open the repo page on GitHub | The repository is public |
 | 6 | **A Claude account** for each person who will use it | Using it | You can sign in at claude.ai | The company's Claude plan (see *Data* at the end) |
 | 7 | **Claude Code**: the VS Code extension and / or the standalone CLI | Using it; the chat panel needs one of them | VS Code: the Claude icon in the side bar. CLI: `claude --version` | VS Code > Extensions > search "Claude Code" (publisher Anthropic). CLI: `irm https://claude.ai/install.ps1 \| iex` in PowerShell, which installs `claude.exe` in `%USERPROFILE%\.local\bin` |
 | 8 | **.NET SDK** (any current version, e.g. 8 or 10) | Only the chat panel with `Install.cmd` (the `.exe` ships it prebuilt) | `dotnet --list-sdks` shows a line | dotnet.microsoft.com > Download > SDK. The installer needs admin rights, so IT may have to install it |
@@ -101,10 +170,9 @@ Pick a folder for the project. A short path is easiest, for example `C:\Tools\so
 git clone https://github.com/<owner>/solid-edge-mcp.git C:\Tools\solid-edge-mcp
 cd C:\Tools\solid-edge-mcp
 ```
-The first clone of a private repo opens a GitHub sign-in window (Git Credential Manager).
 
-**Without Git:** on the GitHub repo page, **Code > Download ZIP**, then unzip it to `C:\Tools\solid-edge-mcp`. In
-Explorer, right-click the ZIP > Properties > tick **Unblock** first, or Windows may block the scripts.
+**Without Git:** on the GitHub repo page, **Code > Download ZIP**, then unzip ALL of it to `C:\Tools\solid-edge-mcp`
+(started from inside the ZIP window, `Install.cmd` can't find its files).
 
 **Check:** the folder contains `Install.cmd`, `INSTALL.md`, `README.md`, `installer\`, `solid-edge-mcp\` and
 `addin\`.
@@ -118,7 +186,8 @@ The **design workspace** is the folder you work in with Claude: your rules (`CLA
 for example `D:\Design Work` or `Documents\Solid Edge Claude` (the default).
 
 - You pick it in step 3, in a folder picker window (it has a **Make New Folder** button).
-- It can be an existing folder; the setup only adds a `.mcp.json` file to it (and keeps any other servers in it).
+- It can be an existing folder; the setup adds the server to `.mcp.json` (other servers are kept) and the skills and rules
+  under `.claude\`. Your own `CLAUDE.md` and skills stay as they are.
 
 ---
 
@@ -132,8 +201,7 @@ In the project folder, **double-click `Install.cmd`**. A console window opens an
    Solid Edge first and have the .NET SDK installed), or just Enter to skip it. You can add it later (step 6).
 3. It installs and prints each stage, then **Setup finished.** Press any key to close the window.
 
-If Windows shows *Windows protected your PC* (SmartScreen, for a ZIP download), click **More info > Run anyway**,
-or unblock the ZIP first (step 1).
+If Windows blocks `Install.cmd` (*Windows protected your PC*), it is a company policy: ask IT.
 
 No questions (IT, scripted installs): give the answers as options, for example
 `Install.cmd -Workspace "D:\Design Work" -AddIn`. Other option: `-SkipTests` (skip the unit tests).
@@ -152,11 +220,12 @@ What it does, in order:
 3. **Unit tests:** about 70 tests that don't need Solid Edge (a second or two).
 4. **Registration:** writes or merges the `solid-edge` entry into `.mcp.json` in the project folder and the
    workspace. Other servers in those files are kept.
-5. **Chat panel (if you answered y):** builds the chat panel and registers it for this user (details in step 6).
+5. **Skills and rules:** puts the KH design skills into the workspace, then scans the PC for everything needed.
+6. **Chat panel (if you answered y):** builds the chat panel and registers it for this user (details in step 6).
 
 Expected output (shortened):
 ```
-Design workspace = the folder you work in with Claude (your rules and skills go there).
+Design workspace = the folder you work in with Claude (the company skills go there).
   Choose it in the window that opens (Cancel = C:\Users\<you>\Documents\Solid Edge Claude).
   Workspace: D:\Design Work
 Chat panel inside Solid Edge (optional; needs the .NET SDK and Solid Edge closed).
@@ -209,12 +278,12 @@ question (`Install.cmd`; scripted: `-Desktop`). It adds the `solid-edge` server 
 and setting, and writes a `.bak` first. Uninstalling takes only that entry out. Then quit the app from the system
 tray (closing the window is not enough) and start it again.
 
-The desktop app doesn't read the workspace's `CLAUDE.md` or `.claude\skills`; chat in its window beside Solid
-Edge.
+The desktop app doesn't read the workspace: no design skills, no KH rules, no default KH template (name the template
+yourself). Chat in its window beside Solid Edge.
 
 **By hand** instead: add this to `%APPDATA%\Claude\claude_desktop_config.json` (create the file if it doesn't
 exist; keep other entries in `mcpServers`), with your project path and the backslashes doubled (installed with
-the `.exe`: `%LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe`):
+the `.exe`: `C:\Program Files\Solid Edge MCP\python\python.exe`):
 ```json
 {
   "mcpServers": {
@@ -290,10 +359,8 @@ same place in the project here, then run only `addin\register.ps1` (step 2, seco
 - **Attachments:** images and PDFs (attach, paste or drop). Small PDFs go into the message; big ones (over 5 MB
   or 30 pages) are saved under `%LOCALAPPDATA%\SolidEdgeMCP\attachments` (kept 14 days) and Claude reads them from
   there with a Python that has `pypdfium2` or `pypdf`, if the PC has one.
-- **Permissions:** the panel's Claude runs the Solid Edge tools, file reads and searches, skills and **all Bash /
-  PowerShell commands without asking**, and accepts file edits in the workspace. Anything else shows an Allow /
-  Deny card. Review this with IT if that is too broad for the PC (the list is `Allowed` in
-  `addin\SeChatAddIn\ClaudeSession.cs`).
+- **Permissions:** the panel's Claude runs the Solid Edge tools, file reads and searches, and the skills with their own
+  scripts. Every other command and every code file is refused. Other tools show an Allow / Deny card.
 - **Model, effort, theme, saved chats** are in the panel header. A **new chat** restarts the server, which picks up
   server updates.
 - **Skills list:** import a skill from a folder or a `.zip`, and tick skills on or off.
@@ -310,8 +377,9 @@ the design workspace:
 - **`.claude\skills\<name>\SKILL.md`** (skills, loaded when a job matches or with `/name`): a recipe for one kind
   of job, optionally with scripts and reference files.
 
-No rules or skills come with the project. Copy your team's skills into the workspace (or import them in the
-panel's Skills list). How to organize the workspace and write skills that work well: `WORKSPACE_GUIDE.md`.
+The setup brings the KH skills (`casegoods`, `edit-part`, `drawings`, `drawing-check`, `docs-review`, `shop-drawing`,
+`standards`) and the KH rules (`.claude\rules\design.md`). Your own rules go in `CLAUDE.md`, your own skills beside the
+others (or import them in the panel's Skills list). How to organize the workspace and write skills that work well: `WORKSPACE_GUIDE.md`.
 
 ---
 
@@ -342,8 +410,11 @@ Your design workspace, its rules and skills, and Claude Code itself are not touc
 
 | Symptom | Cause and fix |
 |---|---|
-| *running scripts is disabled on this system* | Use `Install.cmd` (it bypasses the policy for this run only), not `installer\setup.ps1` directly. For a ZIP download, also unblock the ZIP before unzipping (step 1) |
-| *Windows protected your PC* when starting `Install.cmd` | **More info > Run anyway**, or unblock the ZIP before unzipping (step 1) |
+| *running scripts is disabled on this system* | Company policy: ask IT. (From a copy of the project: use `Install.cmd`, not `installer\setup.ps1` directly) |
+| *Windows protected your PC*, or the `.exe` is blocked | Company policy for programs that aren't signed: send IT the [For IT](#3-for-it) section |
+| The setup report shows the wrong user, or no workspace was made | The `.exe` was started with *Run as administrator*, or IT installed it: Start menu > **Set up Claude for Solid Edge** |
+| `setup.ps1 to the -File parameter does not exist` | `Install.cmd` was started inside the ZIP: unzip everything first |
+| Claude asks which template to use, or uses another one | The KH rules aren't in this workspace: Start menu > **Set up Claude for Solid Edge**, choose this folder. `Template KH_Part.par` MISSING in the report: with Teamcenter on, open File > New once in Solid Edge |
 | `Could not download Python` | No internet access to python.org: download `python-3.11.9-amd64.exe` from python.org on another PC, put it in the project's `installer\` folder, and run `Install.cmd` again |
 | `Python was installed but can't be found` | Close the window and double-click `Install.cmd` again |
 | `pip upgrade failed even with the Windows certificates` | The network blocks the package index. Ask IT to allow `pypi.org` and `files.pythonhosted.org`. Never use `--trusted-host` or switch SSL checks off |

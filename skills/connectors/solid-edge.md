@@ -5,7 +5,8 @@ call is refused, a tool is missing or something looks wrong; the skills hold the
 
 ## Where it comes from
 - Dev: this workspace's `.mcp.json` runs `..\solid-edge-mcp` from its dev venv. Installed PCs: the Solid Edge
-  MCP installer (private Python in `%LOCALAPPDATA%\Programs\Solid Edge MCP`).
+  MCP installer (private Python in its program folder: `C:\Program Files\Solid Edge MCP`, before 1.0.6 under
+  `%LOCALAPPDATA%\Programs`; the `command` in `.mcp.json` is the exact path).
 - `get_session_info` shows `server_version`, `environment` and `saved_part_editing`.
 - Still under construction: never call it done or ready.
 - A server change needs a `/mcp` reconnect (or a new panel chat). Parts made before the reconnect can't be

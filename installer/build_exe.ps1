@@ -58,7 +58,7 @@ $pth = "python311.zip`r`n.`r`nLib\site-packages`r`n`r`n# site.main(): runs the .
 if ($LASTEXITCODE -ne 0) { throw "Installing the server into the private Python failed." }
 # PDF / drawing libraries for the USER'S workspace scripts (e.g. a skill's drawing reader; user 2026-12-08). The
 # server never imports them; they ride along so every PC has one Python that can read drawings:
-# %LOCALAPPDATA%\Programs\Solid Edge MCP\python\python.exe -I <script>. Pinned to the versions tested here.
+# <program folder>\python\python.exe -I <script>. Pinned to the versions tested here.
 $DrawingLibs = "pypdfium2==5.15.0", "pillow==12.2.0", "numpy==2.4.6"
 # pip warns on stderr that site-packages\bin already exists (from the first install): harmless, but Windows
 # PowerShell 5.1 turns native stderr into a terminating error under "Stop" - judge pip by its exit code only.
@@ -82,6 +82,11 @@ if ($LASTEXITCODE -ne 0) { throw "The private Python can't start the server (see
 & (Join-Path $py "python.exe") -I -c "import pypdfium2, PIL.Image, numpy"
 if ($LASTEXITCODE -ne 0) { throw "The private Python can't import the drawing libraries (see above)." }
 Write-Host ("  {0}: {1:N1} MB" -f "$out tools", ((Get-ChildItem $py -Recurse -File | Measure-Object Length -Sum).Sum / 1MB))
+
+# 2b. the design skills and rules, as setup.ps1 puts them into each user's workspace
+Write-Host "== Design skills"
+& $devPy (Join-Path $here "workspace_setup.py") stage --source (Join-Path $root "skills") --out (Join-Path $bundle "workspace")
+if ($LASTEXITCODE -ne 0) { throw "Collecting the design skills failed." }
 
 # 3. chat panel, prebuilt
 Write-Host "== Building the chat panel"

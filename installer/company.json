@@ -1,0 +1,6 @@
+{
+  "templates": {
+    "part": "Hospitality\\KH_Part.par",
+    "draft": "Hospitality\\KH_Draft.dft"
+  }
+}

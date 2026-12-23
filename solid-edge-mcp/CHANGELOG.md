@@ -2,6 +2,17 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
+## 1.0.6 - 2026-12-23
+- Installer: asks for an administrator and installs into `C:\Program Files\Solid Edge MCP`; each user's own part runs as
+  that user (new Start menu entry "Set up Claude for Solid Edge"). `/CURRENTUSER` keeps the old per-user install.
+- The setup puts seven design skills and the shared rules (`.claude\rules\design.md`) into the workspace. Updates keep or back
+  up files changed on the PC and never touch the user's `CLAUDE.md`.
+- First-run scan: Solid Edge, the KH templates, Claude, .NET / WebView2 for the chat panel, workspace, skills; the report
+  says what is missing and how to get it.
+- `INSTALL.md`: "Steps for Claude" (Claude installs it for the user) and "For IT".
+- Fix: a template name without its extension (`KH_Draft`) is accepted; the drawing recipes used it and were refused.
+- Chat panel 0.17.2: finds the server's Python in the new program folder.
+
 ## 1.0.5 - 2026-12-22
 - `read_pdf` (128 tools): typed comments, text and page pictures of a PDF in one call; works without Solid Edge.
 - Fix: PDF work is locked to one call at a time (PDFium is not thread-safe; two parallel `trace_outline` calls could crash

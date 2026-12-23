@@ -14,6 +14,7 @@ itself stays generic: it brings the tools, and your workspace brings your knowle
   CLAUDE.md                      rules for EVERY chat (short)
   .mcp.json                      made by the installer (connects the Solid Edge server)
   .claude\
+    rules\design.md              the company rules, from the installer (don't edit: updates replace it)
     skills\
       <job-name>\                one folder per kind of job
         SKILL.md                 the recipe (what every run of this job needs)
@@ -28,6 +29,7 @@ itself stays generic: it brings the tools, and your workspace brings your knowle
 | Piece | Holds | Read |
 |---|---|---|
 | `CLAUDE.md` | A few "always / never" lines that apply to every job: default template, units, body naming, where the origin goes | At the start of every chat |
+| `rules\` | The company rules every job follows (KH templates, how to read PDFs). Your own rules go in `CLAUDE.md` | At the start of every chat |
 | A skill | The recipe for ONE kind of job: steps, defaults, which tools, how to check the result | When your request matches its description, or when you type `/job-name` |
 | `references\` | Long details of a skill: tables, special cases, troubleshooting | Only when the skill says "open X when ..." |
 | `scripts\` | Repeated calculations or file reading (e.g. reading a PDF drawing) | Run by the skill, not read |

@@ -1,15 +1,18 @@
 ; Solid Edge MCP server - Windows installer (Inno Setup). Build it with installer\build_exe.ps1, which passes the
 ; version and makes sure the bundled Python installer and the prebuilt chat panel are there.
 ;
-; Installs for the CURRENT USER only (no admin rights) into %LOCALAPPDATA%\Programs\Solid Edge MCP. It carries a
+; Asks for an ADMINISTRATOR (user 2026-12-23: so IT can be involved) and installs into C:\Program Files\Solid Edge MCP.
+; Everything that belongs to a person (workspace, skills, chat panel registration, scan) is done by installer\setup.ps1
+; as the user who STARTED the installer, not as the administrator who typed the password. Other users of the PC, or
+; everyone when IT pushes the .exe: Start menu > Set up Claude for Solid Edge. /CURRENTUSER = the old per-user install
+; without an administrator (developer PC). It carries a
 ; PRIVATE Python (python\: the python.org embeddable build with the server, mcp and pywin32 already installed), so
 ; the PC needs no Python and nothing is downloaded. Then installer\setup.ps1 (the same script as Install.cmd)
 ; self-checks the server, writes .mcp.json in the chosen design workspace and optionally registers the chat panel
 ; (prebuilt, no .NET SDK needed).
-; Uninstall (Settings > Apps) removes the program folder, its Python included; the workspace and
-; %LOCALAPPDATA%\SolidEdgeMCP (logs, settings) are kept. The chat panel is unregistered only if this installer
-; installed it.
-; Silent / IT install: SolidEdgeMCP-Setup-<ver>.exe /VERYSILENT /WORKSPACE="D:\Design Work" [/TASKS="chatpanel"]
+; Uninstall (Settings > Apps) removes the program folder and, for every signed-in user, the chat panel and the desktop
+; app's entry; workspaces and %LOCALAPPDATA%\SolidEdgeMCP (logs, settings) are kept.
+; Silent: SolidEdgeMCP-Setup-<ver>.exe /VERYSILENT [/WORKSPACE="D:\Design Work"] [/TASKS="chatpanel"]
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -21,9 +24,10 @@ AppName=Solid Edge MCP
 AppVersion={#AppVersion}
 AppVerName=Solid Edge MCP {#AppVersion}
 AppPublisher=Solid Edge MCP (internal, under construction)
-DefaultDirName={localappdata}\Programs\Solid Edge MCP
+DefaultDirName={autopf}\Solid Edge MCP
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
@@ -42,12 +46,22 @@ Name: "desktop"; Description: "Use with the Claude desktop app"; Flags: unchecke
 [InstallDelete]
 ; an update gets a clean private Python (no files left from the old version's packages)
 Type: filesandordirs; Name: "{app}\python"
+Type: filesandordirs; Name: "{app}\workspace"
+
+[Icons]
+Name: "{autoprograms}\Set up Claude for Solid Edge"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\installer\setup.ps1"" -Ask -ShowReport"; Comment: "Workspace, skills, chat panel and a check of this PC"
 
 [Files]
 ; the private Python with the server inside (made by build_exe.ps1 in build\bundle\python)
 Source: "..\build\bundle\python\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
-; setup logic (self-check, .mcp.json, chat panel)
+; the design skills and rules (collected by build_exe.ps1)
+Source: "..\build\bundle\workspace\*"; DestDir: "{app}\workspace"; Flags: ignoreversion recursesubdirs createallsubdirs
+; per-user setup (self-check, .mcp.json, skills, chat panel, scan) and its removal
 Source: "setup.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "workspace_setup.py"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "setup_check.py"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "company.json"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "remove_user_setup.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\solid-edge-mcp\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 ; chat panel, prebuilt (setup.ps1 registers it only when the task is ticked)
 Source: "..\addin\register.ps1"; DestDir: "{app}\addin"; Flags: ignoreversion
@@ -64,20 +78,18 @@ Source: "..\INSTALL.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\WORKSPACE_GUIDE.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [UninstallRun]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\addin\unregister.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterChatPanel"; Tasks: chatpanel
-; only the solid-edge entry leaves the desktop app's settings (other servers and settings stay)
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\installer\setup.ps1"" -RemoveDesktop"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterDesktop"; Tasks: desktop
+; chat panel registration and the desktop app's solid-edge entry, for every signed-in user
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\installer\remove_user_setup.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveUserSetup"
 
 [UninstallDelete]
 ; everything setup.ps1 made inside the program folder (venv, .mcp.json, log, caches)
 Type: filesandordirs; Name: "{app}"
 ; the chat panel's copy (register.ps1 puts it there: Solid Edge needs a path without spaces)
-Type: filesandordirs; Name: "C:\SE_AddIn"; Tasks: chatpanel
+Type: filesandordirs; Name: "C:\SE_AddIn"
 
 [Code]
 var
-  WorkspacePage: TInputDirWizardPage;
-  SetupFailed: Boolean;
+  SetupFailed, OtherUser: Boolean;
   FailReason: String;
 
 function IsSolidEdgeRunning: Boolean;
@@ -95,33 +107,11 @@ begin
   end;
 end;
 
-procedure InitializeWizard;
-begin
-  WorkspacePage := CreateInputDirPage(wpSelectDir,
-    'Design workspace',
-    'Choose the folder you work in with Claude.',
-    'Your rules (CLAUDE.md) and skills (.claude\skills) live in this folder, and the chat panel''s Claude works in it. ' +
-    'It can be an existing folder: setup only adds a .mcp.json file to it. It is created if it doesn''t exist.',
-    False, 'New Folder');
-  WorkspacePage.Add('Design workspace:');
-  WorkspacePage.Values[0] := GetPreviousData('Workspace', ExpandConstant('{userdocs}\Solid Edge Claude'));
-  if ExpandConstant('{param:WORKSPACE|}') <> '' then   { silent / IT installs: /WORKSPACE="D:\Design Work" }
-    WorkspacePage.Values[0] := ExpandConstant('{param:WORKSPACE|}');
-end;
-
-procedure RegisterPreviousData(PreviousDataKey: Integer);
-begin
-  SetPreviousData(PreviousDataKey, 'Workspace', WorkspacePage.Values[0]);
-end;
-
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (CurPageID = WorkspacePage.ID) and (Trim(WorkspacePage.Values[0]) = '') then begin
-    MsgBox('Choose a design workspace folder.', mbError, MB_OK);
-    Result := False;
-  end;
-  if (CurPageID = wpSelectTasks) and WizardIsTaskSelected('chatpanel') and IsSolidEdgeRunning then begin
+  if (CurPageID = wpSelectTasks) and WizardIsTaskSelected('chatpanel') and IsSolidEdgeRunning
+     and not WizardSilent then begin
     MsgBox('Solid Edge is running. Close Solid Edge to install the chat panel, then click Next again.' + #13#10 +
            '(Or untick the chat panel to install only the server.)', mbError, MB_OK);
     Result := False;
@@ -131,70 +121,64 @@ end;
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo,
   MemoGroupInfo, MemoTasksInfo: String): String;
 begin
-  Result := MemoDirInfo + NewLine + NewLine +
-            'Design workspace:' + NewLine + Space + WorkspacePage.Values[0] + NewLine + NewLine;
+  Result := MemoDirInfo + NewLine + NewLine;
   if MemoTasksInfo <> '' then Result := Result + MemoTasksInfo + NewLine + NewLine;
-  Result := Result + 'Everything is included (the server has its own private Python): nothing is downloaded.';
+  Result := Result + 'Everything is included: nothing is downloaded.' + NewLine +
+            'At the end you choose your design workspace; the design skills are put in it.';
 end;
 
-function LastStopReason(const LogFile: String): String;
+{ The per-user part, as the user who started the installer (their Documents, registry and Claude settings). }
+procedure RunUserSetup;
 var
-  Lines: TArrayOfString;
-  I, P: Integer;
-begin
-  Result := 'see the log for details.';
-  if LoadStringsFromFile(LogFile, Lines) then
-    for I := 0 to GetArrayLength(Lines) - 1 do begin
-      P := Pos('SETUP STOPPED:', Lines[I]);
-      if P > 0 then Result := Trim(Copy(Lines[I], P + 14, Length(Lines[I])));
-    end;
-end;
-
-procedure RunServerSetup;
-var
-  Params, LogFile: String;
+  Params, Workspace: String;
   ResultCode: Integer;
 begin
-  LogFile := ExpandConstant('{app}\install.log');
-  Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\setup.ps1') + '"' +
-            ' -Workspace "' + WorkspacePage.Values[0] + '" -LogFile "' + LogFile + '"';
+  Workspace := RemoveBackslashUnlessRoot(ExpandConstant('{param:WORKSPACE|}'));
+  Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\setup.ps1') + '" -FromSetup';
+  if Workspace <> '' then Params := Params + ' -Workspace "' + Workspace + '"'
+  else if not WizardSilent then Params := Params + ' -Pick';
+  if not WizardSilent then Params := Params + ' -ShowReport';
   if WizardIsTaskSelected('chatpanel') then Params := Params + ' -AddIn';
   if WizardIsTaskSelected('desktop') then Params := Params + ' -Desktop';
-  WizardForm.StatusLabel.Caption := 'Checking the server and registering it with Claude...';
+  WizardForm.StatusLabel.Caption := 'Setting up your workspace and checking this PC...';
   WizardForm.ProgressGauge.Style := npbstMarquee;
   try
-    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params, ExpandConstant('{app}'),
-                SW_SHOWMINNOACTIVE, ewWaitUntilTerminated, ResultCode) then begin
+    if not ExecAsOriginalUser(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params, '',
+                              SW_SHOWMINNOACTIVE, ewWaitUntilTerminated, ResultCode) then begin
       SetupFailed := True;
       FailReason := 'PowerShell could not be started (' + SysErrorMessage(ResultCode) + ').';
-    end else if ResultCode <> 0 then begin
+    end else if ResultCode = 3 then
+      OtherUser := True
+    else if ResultCode <> 0 then begin
       SetupFailed := True;
-      FailReason := LastStopReason(LogFile);
+      FailReason := 'the reason is in %LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt.';
     end;
   finally
     WizardForm.ProgressGauge.Style := npbstNormal;
   end;
-  if SetupFailed then
-    MsgBox('The files are installed, but the server setup stopped:' + #13#10 + #13#10 + FailReason + #13#10 + #13#10 +
-           'Fix that and run this installer again. Full log: ' + LogFile, mbError, MB_OK);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then RunServerSetup;
+  if CurStep = ssPostInstall then RunUserSetup;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
+var
+  Again: String;
 begin
-  if (CurPageID = wpFinished) then begin
-    if SetupFailed then
-      WizardForm.FinishedLabel.Caption := 'The server setup did not finish: ' + FailReason + #13#10 + #13#10 +
-        'Fix that and run this installer again. Log: ' + ExpandConstant('{app}\install.log')
-    else
-      WizardForm.FinishedLabel.Caption := 'Solid Edge MCP is installed.' + #13#10 + #13#10 +
-        'Next: start Solid Edge, open Claude Code in your design workspace (' + WorkspacePage.Values[0] + ')' +
-        ' and approve the "solid-edge" server when asked. Then ask: "What Solid Edge session is open?"';
-  end;
+  if CurPageID <> wpFinished then Exit;
+  Again := 'Start menu > Set up Claude for Solid Edge';
+  if SetupFailed then
+    WizardForm.FinishedLabel.Caption := 'The program is installed, but your setup did not finish: ' + FailReason + #13#10 + #13#10 +
+      'Fix that, then run ' + Again + '.'
+  else if OtherUser then
+    WizardForm.FinishedLabel.Caption := 'The program is installed.' + #13#10 + #13#10 +
+      'Each user now runs ' + Again + ' once.'
+  else
+    WizardForm.FinishedLabel.Caption := 'Solid Edge MCP is installed.' + #13#10 + #13#10 +
+      'The report shows your workspace and anything still missing. Next: start Solid Edge, open the workspace in ' +
+      'Claude Code and ask: "What Solid Edge session is open?"';
 end;
 
 function InitializeUninstall: Boolean;

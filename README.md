@@ -12,7 +12,7 @@ Two parts:
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: 1.0.5 (2026-12-22; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.5 (128 tools), chat panel 0.17.1, used
+> **Status: 1.0.6 (2026-12-23; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.6 (128 tools), chat panel 0.17.2, used
 > day to day by one designer since November 2026. Installer `.exe` on the GitHub releases page (Latest); not
 > reviewed by IT yet. See
 > [Status and known limits](#status-and-known-limits).
@@ -23,7 +23,7 @@ Two parts:
 |---|---|---|
 | Claude account | Paid plan (Pro, Max, Team, Enterprise) or an Anthropic Console account (API billing) | Any, **free accounts too** (free usage limits run out fast on long modeling work) |
 | Where you chat | Docked in Solid Edge (chat panel) or in VS Code | The desktop app's own window, beside Solid Edge |
-| Your rules and skills (`CLAUDE.md`, `.claude\skills`) | Used | Not read from the workspace |
+| The design skills and rules (`.claude\`, your `CLAUDE.md`) | Used | Not read from the workspace |
 | Attach PDFs / images, current-document context, Report a problem | In the chat panel | PDFs and images in the app; no Solid Edge context or report button |
 | Set up by the installer | Workspace `.mcp.json` (+ the chat panel option) | Option **"Use with the Claude desktop app"** |
 
@@ -36,8 +36,8 @@ Both use the same server, tools and safety rules, and can be set up on the same 
 | Path | What it is |
 |---|---|
 | `INSTALL.md` | **Step-by-step install guide for a new PC** (prerequisites, checks, updating, uninstalling, troubleshooting) |
-| `Install.cmd` | **Install from this folder: double-click it** (Python if missing, server, Claude registration, optional chat panel) |
-| `installer/` | `setup.ps1` (what `Install.cmd` and the `.exe` run), `SolidEdgeMCP.iss` + `build_exe.ps1` (build the `.exe` installer) |
+| `Install.cmd` | Install from a copy of this repo, for developers. Designers use the `.exe` |
+| `installer/` | `setup.ps1` (each user's setup: what `Install.cmd`, the `.exe` and the Start menu entry run), `workspace_setup.py` (skills and rules into the workspace), `setup_check.py` (the scan), `SolidEdgeMCP.iss` + `build_exe.ps1` (build the `.exe`) |
 | `solid-edge-mcp/` | The server: `src/solid_edge_mcp/`, unit + live tests, its own [README](solid-edge-mcp/README.md) (tool reference) and [CHANGELOG](solid-edge-mcp/CHANGELOG.md) |
 | `addin/` | The chat panel add-in: `SeChatAddIn/` (C# + `ui/chat.html`), `register.ps1` / `unregister.ps1` |
 | `skills/` | **The design skills** (a design workspace of their own: `CLAUDE.md`, `.claude\skills`, connector notes; see [Rules and skills](#rules-and-skills-teaching-it)) |
@@ -53,18 +53,22 @@ Both use the same server, tools and safety rules, and can be set up on the same 
 | Using it | A **Claude account** per user, and one client: **Claude Code** (CLI, VS Code extension or the chat panel; paid plan or API account) or the **Claude desktop app** (any account) |
 | The chat panel | A **.NET SDK** (any current one, to build; the add-in targets .NET Framework 4.8), the WebView2 runtime (part of Windows 11 / Edge), Claude Code installed and signed in |
 
-No admin rights are needed for this project: everything installs per user. Some prerequisites may need them
-(the .NET SDK installer). Step-by-step: [INSTALL.md](INSTALL.md).
+The `.exe` asks for an administrator (it installs into Program Files); each user's own part needs none. Step-by-step: [INSTALL.md](INSTALL.md).
 
 ## Quick start
 
 Full step-by-step guide with a check after each step: **[INSTALL.md](INSTALL.md)**.
 
-**On a user's PC:** run `SolidEdgeMCP-Setup-<version>.exe` (built from this repo, see Development). It installs
-per user in about 15 seconds, with its own private Python (no separate Python, no downloads, works offline) and
-the prebuilt chat panel, and lists itself in Settings > Apps.
+**On a user's PC:** run `SolidEdgeMCP-Setup-<version>.exe` ([latest release](https://github.com/Ryan21042000/solid-edge-mcp/releases/latest)).
+It asks for an administrator, brings its own Python, the design skills and the chat panel, downloads nothing, and ends
+with a report of anything the PC still needs. **Or let Claude do it:** paste into Claude Code:
 
-**From a copy of this repo:**
+```text
+Install Claude for Solid Edge for me. Follow the section "Steps for Claude" in
+https://raw.githubusercontent.com/Ryan21042000/solid-edge-mcp/main/INSTALL.md
+```
+
+**From a copy of this repo (developers):**
 
 1. Get the project folder (`git clone <this repo> "C:\Tools\solid-edge-mcp"`, or download and unzip it).
 2. **Double-click `Install.cmd`** in it. Pick your design workspace in the folder picker, answer whether to install
@@ -72,7 +76,7 @@ the prebuilt chat panel, and lists itself in Settings > Apps.
    **Setup finished**.
 
 No questions (IT, scripted installs): `Install.cmd -Workspace "D:\Design Work" -AddIn -Desktop`. The `.exe`:
-`/VERYSILENT /WORKSPACE="D:\Design Work" /TASKS=chatpanel,desktop`.
+`/VERYSILENT /TASKS=chatpanel,desktop`, and `/WORKSPACE="D:\Design Work"` for another folder than the standard one.
 
 `Install.cmd` does the following, and is safe to run again (that is also how you update):
 1. Finds Python 3.11+; if missing, installs Python 3.11.9 for this user, silently (official python.org installer,
@@ -80,7 +84,8 @@ No questions (IT, scripted installs): `Install.cmd -Workspace "D:\Design Work" -
 2. Creates `solid-edge-mcp\.venv` and installs the server. Behind an SSL-inspecting proxy it bootstraps pip once
    with the Windows certificate store; it never disables SSL checks.
 3. Runs the unit tests.
-4. Writes or merges `.mcp.json` (the Claude Code registration) in the repo and in the workspace.
+4. Writes or merges `.mcp.json` (the Claude Code registration) in the repo and in the workspace, puts the design skills and
+   rules into the workspace, and scans the PC for everything needed.
 5. If you chose the chat panel, builds it and registers it for the current user.
 6. If you chose the desktop app, adds the `solid-edge` server to its settings
    (`%APPDATA%\Claude\claude_desktop_config.json`, and the Microsoft Store build's copy; other servers kept, a
@@ -194,9 +199,9 @@ The add-in's own log is `C:\SE_AddIn\addin.log`.
   = `%LOCALAPPDATA%\SolidEdgeMCP\claude`, so signing in or out in the panel never touches VS Code's / the CLI's
   Claude. On first use it copies the user-scope MCP servers and the workspace's chat history from `~\.claude`
   (never the sign-in).
-- **Permissions:** the panel's Claude runs the solid-edge tools, file reads and searches, skills, and **all Bash /
-  PowerShell commands** without asking (the skills' scripts render drawings and read dimensions; one Allow card per
-  command was too many). File edits are accepted too (`acceptEdits`). Anything else shows an Allow / Deny card.
+- **Permissions:** the panel's Claude runs the solid-edge tools, file reads and searches, and the skills with their own
+  scripts (`CommandPolicy.cs`). Every other command and every code file is refused; other file edits in the workspace
+  are accepted (`acceptEdits`). Anything else shows an Allow / Deny card.
 - **Features:**
   - sign-in page;
   - streaming replies with a line per tool call;
@@ -235,7 +240,8 @@ in each user's **design workspace**:
 | **Server safety** | In the code, always on | `core/safety.py`, `core/environment.py` |
 
 The designer's own skills are in [`skills/`](skills/), a complete design workspace (open that folder in Claude
-Code for design work, or copy skills into the chat panel's workspace):
+Code for design work). The installer puts them, with the shared rules (`.claude\rules\design.md`), into each user's
+workspace:
 
 | Skill | What it does |
 |---|---|
@@ -252,7 +258,7 @@ job, writing SKILL.md): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 
 ## Development
 
-- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 268 tests; run them after
+- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 380 tests; run them after
   every change.
 - **Building the installer:** `powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1` (needs Inno Setup
   6 or 7, the .NET SDK and the project venv). It runs the unit tests, then builds the private Python in

@@ -357,6 +357,17 @@ eports`, never in dev docs: a panel chat had
   only with the user's work saved. + read_pdf (package `pdf/`, G81: comments word for word, text, page
   pictures; no COM) + one lock for all PDFium use; skills use it first with the old way as fallback; panel 0.17.1 = big-PDF
   hint names read_pdf. Unit 367; read_pdf not yet tried in the panel: compare PDF rounds per job afterwards.**
+  **1.0.6 2026-12-23 (branch `installer-skills`, NOT merged, NOT released; exe built locally): user: the exe asks for an
+  ADMINISTRATOR (IT involvement), every user gets a first-run scan, the setup puts the skills into the workspace, Claude can
+  install it for a user, skill rules always name the KH template.** Program in `C:\Program Files\Solid Edge MCP`; the user's part
+  (`installer\setup.ps1`: workspace, `workspace_setup.py` = 7 skills + rules, `setup_check.py` = scan -> `<data>\setup_report.txt`)
+  runs as the user who STARTED the exe (ExecAsOriginalUser), or from Start menu > Set up Claude for Solid Edge. `/CURRENTUSER` =
+  per-user install without admin (this PC). Shared design rules moved from `skills\CLAUDE.md` to `skills\.claude\rules\design.md`
+  (Claude Code loads it by itself, checked with the CLI; it ignores CLAUDE.md inside a session scratchpad: test elsewhere).
+  `workspace_setup.py` never writes into `SE MCP\skills`. FIX: template names without extension (`KH_Draft`) were refused.
+  Unit 380; setup.ps1 run from the built files (install / update / failure). NOT tested: the exe with a real administrator prompt,
+  uninstall, panel registration from Program Files. SmartScreen here = Block without "Run anyway": IT must sign / approve the exe
+  (request text in `dev/local/`); never work around it.
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
