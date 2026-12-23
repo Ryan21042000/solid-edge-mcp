@@ -59,6 +59,18 @@ long time thinking"), measured this week against the old skills. Never call the 
   confirmed in the panel, so the rule is unchanged.
 
 ## 6. Next step
+0. **PAUSED 2026-12-23 (PC restart), waiting for the user's yes: build 1.0.6 + write the IT request.** Issues from the
+   2026-12-22 meeting (colleagues installing): `Install.cmd` failed (message never seen; a clean copy installs fine
+   here, 367 tests), the exe was stopped at an admin / security prompt, skills hard to set up, KH template not used.
+   - Found: the exe never asks for admin (asInvoker) but is UNSIGNED, and Windows here blocks unknown downloaded
+     programs without "Run anyway" (colleagues' PCs: probably the same, not checked). IT must approve or sign it; don't
+     work around the block. The installer ships no skills and no CLAUDE.md, so the KH_Part / KH_Draft rule is missing too.
+   - Proposed 1.0.6 (own branch): (1) the exe puts seven skills + the KH rules into the workspace (not kh-vibe, not
+     seating); (2) an update backs up changed skills, never overwrites the user's own CLAUDE.md; (3) a generic default
+     template setting on the server, names filled in by the installer (the desktop app doesn't read the workspace);
+     (4) INSTALL.md: exe only for colleagues, no "Run anyway" advice.
+   - Also proposed: skills cleanup after the Friday comparison (casegoods build sequence written twice, drawings recipe
+     order, lessons section at the end everywhere). No answer yet.
 1. **User:** close Solid Edge, install 1.0.5 (tick "Install the chat panel inside Solid Edge"), check that the start screen
    says server v1.0.5. Then try a redline PDF ("list every comment") and an opposite unit (save open work first).
 2. **User:** keep one new chat per job; some small jobs on Sonnet / Haiku for the model comparison.
