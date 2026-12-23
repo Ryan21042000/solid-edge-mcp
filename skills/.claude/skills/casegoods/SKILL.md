@@ -16,7 +16,7 @@ parallel), one capture at the end. The rules below say how to fill the numbers i
 
 | Request | Calls, in order |
 |---|---|
-| **Build from words** ("credenza 72 x 20 x 30, 4 doors, plinth") | load `select:mcp__solid-edge__new_part,mcp__solid-edge__add_panels,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__capture_view` -> `new_part` (skip in the user's open unsaved part) -> ONE `add_panels` (every box body, TOP first) -> ONE `build_steps` (all shaped work) -> `check_design` -> ONE `capture_view` -> report |
+| **Build from words** ("credenza 72 x 20 x 30, 4 doors, plinth") | load `select:mcp__solid-edge__new_part,mcp__solid-edge__add_panels,mcp__solid-edge__build_steps,mcp__solid-edge__check_design,mcp__solid-edge__capture_view` -> `new_part(template="Hospitality\\KH_Part.par")` (skip in the user's open unsaved part) -> ONE `add_panels` (every box body, TOP first) -> ONE `build_steps` (all shaped work) -> `check_design` -> ONE `capture_view` -> report |
 | **Build from a drawing / PDF** | the same, but FIRST in one step (parallel): `read_pdf(<pdf>)` (comments + page pictures), `scripts/drawing_read.py`, Read `references/reading-drawings.md`. Page kind "scan" = the script finds no dimensions there: take them from the picture. No `read_pdf` (older server) = glance at each `pageN.png` once |
 | **Job named, not attached** (DR / model number) | `pm_job_brief` AND `new_part` in the same step (workflow 0), then the drawing recipe |
 | **Drawers** | inside the same add_panels / build_steps (Company standards "DRAWERS"), bottom gap, then `union` per drawer in the build_steps |
@@ -50,8 +50,8 @@ parallel), one capture at the end. The rules below say how to fill the numbers i
 
 ## Ground rules (from the user)
 
-- Server rules apply (offline scratch / online unsaved new parts; synchronous only). Template = KH_Part
-  (`Hospitality\KH_Part.par`; online the Teamcenter-stored KH_Part from list_templates) unless the user names
+- Server rules apply (offline scratch / online unsaved new parts; synchronous only). Template = ALWAYS KH_Part
+  (`template="Hospitality\\KH_Part.par"`, Teamcenter on or off) unless the user names
   another; don't ask. Building in the user's open unsaved part needs no template.
 - ONE part per piece; never a new file for a correction. Every piece a named body: names from the drawing / BOM,
   else logical (LEFT SIDE, DIVIDER 2, BACK PANEL 3, DOOR 1, PLINTH FRONT).
@@ -115,7 +115,7 @@ stone top"; a drawing is optional.
 0. **Job named, not attached** ("model the DR-17683 - 5147A07DXX.pdf", a DR number, a model number): the file is
    in the KH Vibe app - `pm_job_brief(task="DR-17683 - 5147A07DXX.pdf")` = file path + note + Model Log size in
    one call; never search the disk
-   (`kh-vibe` skill has the full recipe). In the SAME turn call `new_part` (KH_Part) when no unsaved part is open,
+   (`kh-vibe` skill has the full recipe). In the SAME turn call `new_part` (KH_Part.par) when no unsaved part is open,
    so the blank part appears at once (user 2026-12-16).
 1. **Drawing given:** open `references/reading-drawings.md`, run `drawing_read.py` (title-block overall =
    `expected_size`) with `read_pdf` in the same step; its page pictures show how parts meet (no `read_pdf`: glance once at

@@ -1,7 +1,9 @@
 <#
 .SYNOPSIS
-  One-time setup of the Solid Edge MCP server on this PC, and optionally the chat panel inside Solid Edge.
-  Users don't run this file directly: they double-click Install.cmd in the project folder, which runs it with -Ask.
+  Set up the Solid Edge MCP server for THIS Windows user: design workspace (server connection, company skills and
+  rules), optionally the chat panel, then a scan of everything the PC needs.
+  Run by the .exe installer (as the user who started it, not as the administrator), by the Start menu entry
+  "Set up Claude for Solid Edge" (any user, any time) and by Install.cmd (developers, from a copy of the project).
 
 .DESCRIPTION
   0. -Ask: asks for the design workspace and whether to install the chat panel.
@@ -10,7 +12,8 @@
   2. Creates solid-edge-mcp\.venv and installs the server (editable) with pytest. Behind an SSL-inspecting proxy,
      pip is bootstrapped once with the Windows certificate store (SSL checks are never disabled).
   3. Runs the unit tests (they don't need Solid Edge).
-  4. Registers the server with Claude Code: writes or merges .mcp.json in this repo and in -Workspace.
+  4. Registers the server with Claude Code: writes or merges .mcp.json in -Workspace (and in a project copy), and puts
+     the company skills and rules there (workspace_setup.py: the user's own files are never overwritten).
   5. -AddIn: builds the chat panel add-in (.NET SDK) and registers it for this user only (no admin rights).
      Solid Edge must be closed for this step.
   6. -Desktop: adds the server to the Claude desktop app's settings (claude_desktop_config.json; other servers
@@ -18,11 +21,14 @@
   Two ways to use the server: Claude Code (VS Code, the CLI, or the chat panel inside Solid Edge; needs a paid
   Claude plan or an API account; uses the workspace's rules and skills) or the Claude desktop app (any Claude
   account, a free one too; chat in its own window beside Solid Edge).
-  Safe to run again: it reuses the venv and only adds / updates the "solid-edge" entry in .mcp.json files.
+  7. Scans the PC for everything needed (setup_check.py). The result, with the workspace's path, is in
+     %LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt; the log is logs\setup.log beside it.
+  Safe to run again: it reuses the venv, updates the "solid-edge" entry in .mcp.json files and the shipped skills.
 
 .PARAMETER Workspace
   The folder you design in with Claude (your CLAUDE.md rules and .claude\skills live there). It gets a .mcp.json,
-  and the chat panel's Claude runs in it. Created if missing.
+  and the chat panel's Claude runs in it. Created if missing. Not given: the workspace of the last setup, else
+  Documents\Solid Edge Claude.
 
 .EXAMPLE
   Install.cmd                                     # double-click: asks the questions
@@ -35,10 +41,20 @@ param(
     [switch]$SkipTests,
     [switch]$Desktop,         # also register with the Claude desktop app
     [switch]$RemoveDesktop,   # uninstall: remove only the solid-edge entry from the desktop app's settings
-    [switch]$Ask,   # Install.cmd double-clicked: ask for the workspace and the chat panel
-    [string]$LogFile = ""   # the .exe installer: keep a transcript, to show the reason if setup stops
+    [switch]$Ask,   # Start menu / Install.cmd double-clicked: ask for the workspace and the chat panel
+    [switch]$Pick,        # the .exe installer, not silent: folder window for the workspace, no other question
+    [switch]$FromSetup,   # started by the .exe installer: stop (exit code 3) when this isn't the signed-in user
+    [switch]$ShowReport,  # open the report in Notepad at the end
+    [string]$LogFile = ""   # transcript; default logs\setup.log in the data folder
 )
-if ($LogFile) { Start-Transcript -Path $LogFile -Force | Out-Null }
+$dataDir = if ($env:SE_MCP_DATA) { $env:SE_MCP_DATA } else { Join-Path $env:LOCALAPPDATA "SolidEdgeMCP" }
+$report = Join-Path $dataDir "setup_report.txt"
+$savedWorkspace = Join-Path $dataDir "panel_workspace.txt"
+if (-not $LogFile -and -not $RemoveDesktop) { $LogFile = Join-Path $dataDir "logs\setup.log" }
+if ($LogFile) {
+    New-Item -ItemType Directory -Force (Split-Path $LogFile) | Out-Null
+    Start-Transcript -Path $LogFile -Force | Out-Null
+}
 # Native tools (python, pip, dotnet) write progress to stderr; failures are caught through $LASTEXITCODE instead.
 $ErrorActionPreference = "Continue"
 $root = Split-Path $PSScriptRoot -Parent   # this script lives in <project>\installer
@@ -54,8 +70,32 @@ if ($bundled) { $venvPy = $bundledPy }
 function Write-Step([string]$msg) { Write-Host ""; Write-Host "== $msg" -ForegroundColor Cyan }
 function Stop-Setup([string]$msg) {
     Write-Host "SETUP STOPPED: $msg" -ForegroundColor Red
+    "SETUP STOPPED: $msg`r`n`r`nFix that and run the setup again. Log: $LogFile" | Set-Content -Encoding utf8 $report
     if ($LogFile) { Stop-Transcript | Out-Null }
+    if ($ShowReport) { Start-Process notepad.exe "`"$report`"" }
     exit 1
+}
+
+function Test-OtherUser {
+    # Pushed by an IT tool (SYSTEM) or started with "Run as administrator": this account isn't the one that will use it.
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if ($me.IsSystem) { return $true }
+    $seat = (Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).UserName
+    return [bool]($seat -and $seat -ne $me.Name)
+}
+
+function Get-DefaultWorkspace {
+    if (Test-Path $savedWorkspace) {
+        $saved = "$(Get-Content $savedWorkspace -Raw -Encoding utf8)".Trim()
+        if ($saved -and (Test-Path $saved -PathType Container)) { return $saved }
+    }
+    return Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Solid Edge Claude"
+}
+
+function Read-Answer([string]$question) {
+    # "" when nobody is at the keyboard (started by Claude or a script). Read-Host then returns nothing at all, and
+    # [string](nothing) is still $null: only "$(...)" makes it an empty text.
+    return "$(Read-Host $question)".Trim()
 }
 
 function Find-Python {
@@ -195,16 +235,22 @@ if ($RemoveDesktop) {   # uninstall step: nothing else
     exit 0
 }
 
+if ($FromSetup -and (Test-OtherUser)) {
+    Write-Host "The program is installed. Each user now runs Start menu > Set up Claude for Solid Edge."
+    if ($LogFile) { Stop-Transcript | Out-Null }
+    exit 3
+}
+
 # ---- 0. questions (double-click) -------------------------------------------------------------------------------
 if ($Ask) {
     Write-Host "Solid Edge MCP server - setup" -ForegroundColor Cyan
     Write-Host "Installs everything for this Windows user only (no admin rights). Safe to run again to update."
     Write-Host ""
-    $default = if ($Workspace) { $Workspace } else { Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Solid Edge Claude" }
-    Write-Host "Design workspace = the folder you work in with Claude (your rules and skills go there)."
-    if ([Console]::IsInputRedirected) {   # scripted run: typed answer
-        $answer = Read-Host "  Folder [Enter = $default]"
-        $Workspace = if ($answer.Trim()) { $answer.Trim().Trim('"') } else { $default }
+    $default = if ($Workspace) { $Workspace } else { Get-DefaultWorkspace }
+    Write-Host "Design workspace = the folder you work in with Claude (the company skills go there)."
+    if ([Console]::IsInputRedirected) {   # scripted run: typed answer, none = the default
+        $answer = (Read-Answer "  Folder [Enter = $default]").Trim('"')
+        $Workspace = if ($answer) { $answer } else { $default }
     } else {
         Write-Host "  Choose it in the window that opens (Cancel = $default)."
         $picked = Select-Workspace $default
@@ -212,11 +258,17 @@ if ($Ask) {
     }
     Write-Host "  Workspace: $Workspace"
     Write-Host ""
-    Write-Host "Chat panel inside Solid Edge (optional; needs the .NET SDK and Solid Edge closed)."
-    $AddIn = (Read-Host "  Install the chat panel? [y/N]").Trim() -match '^(y|yes)$'
+    Write-Host "Chat panel inside Solid Edge (optional; $(if ($bundled) { 'close Solid Edge first' } else { 'needs the .NET SDK and Solid Edge closed' }))."
+    $AddIn = (Read-Answer "  Install the chat panel? [y/N]") -match '^(y|yes)$'
     Write-Host ""
     Write-Host "Claude desktop app (optional; works with a free Claude account, chat in its own window)."
-    $Desktop = (Read-Host "  Use the server in the Claude desktop app too? [y/N]").Trim() -match '^(y|yes)$'
+    $Desktop = (Read-Answer "  Use the server in the Claude desktop app too? [y/N]") -match '^(y|yes)$'
+} elseif ($Pick -and -not $Workspace) {
+    $default = Get-DefaultWorkspace
+    $picked = Select-Workspace $default
+    $Workspace = if ($picked) { $picked } else { $default }
+} elseif ($bundled -and -not $Workspace) {
+    $Workspace = Get-DefaultWorkspace   # silent: the last workspace, else the standard folder
 }
 
 # ---- 1. prerequisites ------------------------------------------------------------------------------------------
@@ -283,11 +335,19 @@ if (-not $SkipTests) {
 
 # ---- 4. register with Claude Code ------------------------------------------------------------------------------
 Write-Step "Registering the server with Claude Code (.mcp.json)"
-Set-McpJson $root
+if (-not $bundled) { Set-McpJson $root }   # a project copy is a workspace too; the program folder isn't
 if ($Workspace) {
     if (-not (Test-Path $Workspace)) { New-Item -ItemType Directory -Force $Workspace | Out-Null }
+    if (-not (Test-Path $Workspace -PathType Container)) { Stop-Setup "Could not create the workspace folder $Workspace." }
     $Workspace = (Resolve-Path $Workspace).Path
     Set-McpJson $Workspace
+    New-Item -ItemType Directory -Force $dataDir | Out-Null
+    [IO.File]::WriteAllText($savedWorkspace, $Workspace, (New-Object Text.UTF8Encoding($false)))
+
+    Write-Step "Company skills and rules"
+    $skills = if (Test-Path (Join-Path $root "workspace")) { Join-Path $root "workspace" } else { Join-Path $root "skills" }
+    & $venvPy -s (Join-Path $PSScriptRoot "workspace_setup.py") install --source $skills --dest $Workspace --version $ver --python $venvPy
+    if ($LASTEXITCODE -ne 0) { Stop-Setup "Could not put the skills into $Workspace (see the error above)." }
 }
 
 # ---- 5. chat panel add-in --------------------------------------------------------------------------------------
@@ -321,6 +381,16 @@ if ($Desktop) {
     Set-DesktopConfig
 }
 
+# ---- 7. scan -------------------------------------------------------------------------------------------------------
+if ($Workspace) {
+    Write-Step "Checking everything the PC needs"
+    $scan = @((Join-Path $PSScriptRoot "setup_check.py"), "--workspace", $Workspace, "--company",
+              (Join-Path $PSScriptRoot "company.json"), "--report", $report)
+    if ($AddIn) { $scan += "--panel" }
+    & $venvPy -s @scan
+    if ($LASTEXITCODE -ne 0) { Write-Warning "The scan did not finish (see the error above). The setup itself is done." }
+}
+
 # ---- done ------------------------------------------------------------------------------------------------------
 Write-Step "Done. Next:"
 Write-Host "  - Start Solid Edge (the server attaches to the running session; it never starts Solid Edge)."
@@ -328,5 +398,7 @@ Write-Host "  - Claude Code: open $(if ($Workspace) { $Workspace } else { $root 
 if ($Desktop) { Write-Host "  - Claude desktop app: quit it from the tray icon and start it again; 'solid-edge' is then in its tools." }
 else { Write-Host "  - Claude desktop app (free accounts too): run this setup again with the desktop option, then restart the app." }
 if ($AddIn) { Write-Host "  - Chat panel: start Solid Edge, sign in with your Claude login in the panel, ask 'What Solid Edge session is open?'." }
+if ($Workspace) { Write-Host "  - Report: $report" }
 if ($LogFile) { Stop-Transcript | Out-Null }
+if ($ShowReport -and (Test-Path $report)) { Start-Process notepad.exe "`"$report`"" }
 exit 0

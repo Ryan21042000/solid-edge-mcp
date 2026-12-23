@@ -93,15 +93,18 @@ def list_templates(kind: str | None = None, teamcenter: bool = False, include_ob
 
 
 def _by_name(root: Path, name: str) -> list[Path]:
+    """Templates called `name`; without an extension ('Part') any template file with that name counts."""
     want = name.lower()
-    return [p for p in root.rglob("*") if p.is_file() and p.name.lower() == want and not _is_obsolete(p, root)]
+    bare = Path(want).suffix not in KINDS
+    return [p for p in root.rglob("*") if p.suffix.lower() in KINDS
+            and (p.stem if bare else p.name).lower() == want and p.is_file() and not _is_obsolete(p, root)]
 
 
 def resolve_template(template: str, teamcenter: bool) -> Path:
     """Turn the template argument into an existing .par file.
 
     Accepts a full path, a path relative to the template folder (e.g. 'MyCompany\\Part.par') or a unique
-    file name ('Part.par'). In Teamcenter mode the file must be a Teamcenter-stored template; a local path is
+    file name ('Part.par', or just 'Part'). In Teamcenter mode the file must be a Teamcenter-stored template; a local path is
     refused with the Teamcenter equivalent named in the message."""
     root = _root(teamcenter)
     raw = Path(template.strip().strip('"'))

@@ -13,7 +13,7 @@ The user's words in the chat win over any default here. Pick the recipe, load it
 
 ### R1 New drawing of a part (the company standard)
 Tools: `select:mcp__solid-edge__new_drawing,mcp__solid-edge__add_drawing_views,mcp__solid-edge__edit_drawing_view,mcp__solid-edge__add_drawing_dimensions,mcp__solid-edge__add_dimension,mcp__solid-edge__delete_drawing_items,mcp__solid-edge__get_draft_info,mcp__solid-edge__set_drawing_properties,mcp__solid-edge__set_table_cells,mcp__solid-edge__capture_drawing`
-1. `new_drawing(document=<saved part>, template=KH_Draft)` (online: the Teamcenter KH_Draft; never ask). A part
+1. `new_drawing(document=<saved part>, template="Hospitality\\KH_Draft.dft")` (ALWAYS, Teamcenter on or off; never ask). A part
    that already has a drawing returns `existing_drawing`: work in that one.
 2. `add_drawing_views(draft, area_mm=[30, 30, 340, 212])` (KH_Draft B-size; the inset keeps dims inside the border).
 3. Scale: if the front view's scale has decimals, `edit_drawing_view(view="front", scale="1:N")` with N rounded UP.
@@ -66,7 +66,7 @@ Every name: `place_block(draft, library=...)` with no block. Other libraries: re
 ### R7 Opposite-handed (mirrored) unit: part + its sheet (the user's sequence, video 2026-12-22)
 Tools: `select:mcp__solid-edge__mirror_part,mcp__solid-edge__allow_editing,mcp__solid-edge__get_draft_info,mcp__solid-edge__edit_sheets,mcp__solid-edge__add_drawing_view,mcp__solid-edge__edit_drawing_view,mcp__solid-edge__place_block,mcp__solid-edge__capture_drawing`
 Do every step yourself; only saving is the user's.
-1. No `<item>-OPPOSITE.par` yet: `mirror_part(source=<the part>, template=KH_Part)` (new part, Ordered, Part Copy mirrored
+1. No `<item>-OPPOSITE.par` yet: `mirror_part(source=<the part>, template="Hospitality\\KH_Part.par")` (new part, Ordered, Part Copy mirrored
    left / right). Then the user saves it into Teamcenter as `<item>-OPPOSITE` (a drawing can't show an unsaved part).
    Ask them to save their open work BEFORE this call. Tool missing (older server) = the user makes this part.
 2. `allow_editing` + `get_draft_info(sheet="MAIN VIEWS")`: the main view's scale and box.
