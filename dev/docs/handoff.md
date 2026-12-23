@@ -1,4 +1,4 @@
-# Handoff: 1.0.5 published (mirror tool, read PDF), test week running (as of 2026-12-22, 15:40)
+# Handoff: 1.0.5 renewed (administrator installer, skills + KH rules, first-run scan), test week running (as of 2026-12-23)
 
 Company names in tracked files are placeholders; the real names are in `dev/local/company.md` (gitignored). User
 2026-12-13: nothing is confidential - commit / push without asking. Still never commit drawings / CAD files.
@@ -9,18 +9,19 @@ chat panel inside Solid Edge. Now: panel jobs FASTER and CHEAPER ("I prefer Clau
 long time thinking"), measured this week against the old skills. Never call the server done / ready.
 
 ## 2. Current state
-- **Published:** GitHub release v1.0.5 = Latest (exe 38.7 MB, sha256 64033b8c...): server 1.0.5 (128 tools) + panel 0.17.1.
-- **Installed on this PC: server 1.0.4 + panel 0.17.0.** The user installs 1.0.5 themselves. Until then the panel has no
-  `mirror_part`, no `read_pdf`, and can't link a second model to a drawing; the skills (read live from this working
-  tree) have a fallback for PDFs and tell the user to make the mirrored part.
+- **Published:** GitHub release v1.0.5 = Latest, renewed 2026-12-23 under the same number (exe 38.8 MB, sha256 6d3ab64d...):
+  server 1.0.5 (128 tools) + panel 0.17.2 + skills + KH rules + first-run scan; asks for an administrator.
+- **Installed on this PC:** the 1.0.5 of 2026-12-22, per user (server 1.0.5, panel 0.17.1). The user installs new versions
+  themselves. The skills are read live from this working tree.
 - **Works (live, own test documents):** `mirror_part` 18 of 18 bodies, ordered + synchronous, about 2 s; LEFT UNIT sheet with
   the opposite part; sheet tabs redrawn after a move. Block notes confirmed by the user's own panel job (5147A01AXX).
 - **`read_pdf`:** 16 PDFs of DR-17683, 57 comments, under 0.3 s each, also through the installer's bundled server.
-- **Untested:** the 1.0.5 installer itself, panel 0.17.1 inside Solid Edge, `read_pdf` / `mirror_part` in a panel chat.
-- 367 unit tests pass. No full live regression was run for 1.0.4 / 1.0.5.
+- **Untested:** the renewed installer with a real administrator window (and its Start menu entry, uninstall, panel from Program
+  Files), panel 0.17.1 / 0.17.2 inside Solid Edge, `read_pdf` / `mirror_part` in a panel chat.
+- 387 unit tests pass. No full live regression was run for 1.0.4 / 1.0.5.
 - Test week, 12/22 so far (`panel_tasks.py`): 22 messages, $0.37 / 0.78 min each (old skills $0.50 / 1.21 min); the one
   "model to match spec" chat $2.51 / 6.6 min (old $7.33 / 19.6 min). Small sample.
-- Git: only `main` (local + GitHub), code at f513a34 = tag v1.0.5, then this handoff; pushed. Untracked in the root, leave
+- Git: only `main` (local + GitHub), code at 863a139 = tag v1.0.5, then this handoff; pushed. Untracked in the root, leave
   alone, never commit: the SOW .docx and `OPPOSITE HANDED UNIT.mp4`.
 
 ## 3. Files involved
@@ -59,18 +60,17 @@ long time thinking"), measured this week against the old skills. Never call the 
   confirmed in the panel, so the rule is unchanged.
 
 ## 6. Next step
-0. **1.0.6 is on branch `installer-skills` (2026-12-23): built + tested here, not merged, not released.** What it is and what is
-   untested: `dev/CLAUDE.md` status "1.0.6".
-   - **User:** send IT `dev/local/IT request - Claude for Solid Edge.txt`; try the exe once on a PC with IT at hand (administrator
-     prompt, report, Start menu entry, chat panel, uninstall). Then OK the merge + release.
-   - The exe was rebuilt on 12/23, 10:20 or later (link-only install, scan fixes): only the SHA-256 now in the IT request counts.
+0. **The installer work is merged and published as 1.0.5 (2026-12-23, same number: the user said "don't go up yet").** What it
+   is and what is untested: `dev/CLAUDE.md` status "1.0.5 RENEWED".
+   - **User:** send IT `dev/local/IT request - Claude for Solid Edge.txt` (file name + SHA-256 are new: an earlier copy is out of
+     date); try the exe once on a PC with IT at hand (administrator prompt, report, Start menu entry, chat panel, uninstall).
+   - It fails there and can't be fixed quickly: put the old file back = copy `dist\SolidEdgeMCP-Setup-1.0.5-2026-12-22.exe` to
+     `SolidEdgeMCP-Setup-1.0.5.exe` in another folder, `gh release upload v1.0.5 <file> --clobber`, tag back to f513a34.
+   - A change to any shipped file (`installer/*`, README, INSTALL, skills, server) = new exe, new SHA-256, new IT request.
    - Colleagues don't have the note blocks (`skills/blocks/*.dft`): the scan says so; how they get them is the parked item 7.
-   - **Claude, after the OK:** merge, release v1.0.6 with the SAME exe file (its SHA-256 is in the IT request). The INSTALL.md
-     link for "let Claude install it" reads `main` and the latest release, so it works only after both.
    - Also proposed: skills cleanup after the Friday comparison (casegoods build sequence written twice, drawings recipe
      order, lessons section at the end everywhere). No answer yet.
-1. **User:** close Solid Edge, install 1.0.5 (tick "Install the chat panel inside Solid Edge"), check that the start screen
-   says server v1.0.5. Then try a redline PDF ("list every comment") and an opposite unit (save open work first).
+1. **User:** in the panel, try a redline PDF ("list every comment") and an opposite unit (save open work first).
 2. **User:** keep one new chat per job; some small jobs on Sonnet / Haiku for the model comparison.
 3. **Claude, when the user asks (daily check is on hold):** `panel_tasks.py`; compare PDF rounds per job before / after
    `read_pdf` (before: 3 to 9). Failed calls 12/22 (10, not 6) = fix list in

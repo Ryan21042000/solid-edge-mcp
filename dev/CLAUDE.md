@@ -74,7 +74,9 @@ SE MCP/
   own branch (`git switch -c <short-name>`, e.g. `mesh-to-design`), main stays the working released version;
   merge into main (`git switch main; git merge --no-ff <branch>`) only when done + tested and the user OKs it,
   then delete the branch (local + `git push origin --delete <branch>`); a failed attempt = delete the branch.
-  Releases / exe builds are made from main only. Backup remote `origin` = PRIVATE GitHub repo
+  Releases / exe builds are made from main only. **The version number goes up only when the user says so** (2026-12-17 "we are
+  not hitting the 1.1.0 yet", 2026-12-23 "update the current version. don't go up yet"): otherwise renew the current release
+  under its number (old exe kept in `dist`, tag moved, asset replaced, notes say "renewed"). Backup remote `origin` = PRIVATE GitHub repo
   https://github.com/Ryan21042000/solid-edge-mcp (first push 2026-12-04, user's request). **Auto-push
   (user 2026-12-06; every branch since 2026-12-18): `.git\hooks\post-commit` pushes each commit to origin on its
   own branch** (not versioned; a failed push keeps the commit, push later). So never commit company data: drawings, part numbers, template / company names
@@ -351,15 +353,18 @@ eports`, never in dev docs: a panel chat had
   big-PDF hint = the exact render_pages.py command. Unit 342. NOT INSTALLED here (the user installs it). Model per task
   type: open, waits for the Friday comparison.**
   **1.0.5 2026-12-22: GitHub release v1.0.5 = Latest (exe 38.7 MB, sha256 64033b8c...; server 1.0.5, 128 tools + panel 0.17.1),
-  NOT INSTALLED here (the user installs it). = + mirror_part (opposite-handed unit, the
+  INSTALLED here 2026-12-22 by the user (per user). = + mirror_part (opposite-handed unit, the
   user's video; drawings recipe R7; G79) + add_drawing_view links a second model + sheet tabs redrawn after add / move (G80) +
   blank sheet pictures retried. live_mirror_part 3/3 online; one Solid Edge crash earlier that day, cause not proven: live tests
   only with the user's work saved. + read_pdf (package `pdf/`, G81: comments word for word, text, page
   pictures; no COM) + one lock for all PDFium use; skills use it first with the old way as fallback; panel 0.17.1 = big-PDF
   hint names read_pdf. Unit 367; read_pdf not yet tried in the panel: compare PDF rounds per job afterwards.**
-  **1.0.6 2026-12-23 (branch `installer-skills`, NOT merged, NOT released; exe built locally): user: the exe asks for an
+  **1.0.5 RENEWED 2026-12-23 UNDER THE SAME NUMBER (user: "Merge and update the current version. don't go up yet"; first built as
+  1.0.6, never published): merged into main (863a139), branch deleted; GitHub release v1.0.5 = Latest, exe 38.8 MB, sha256 6d3ab64d...,
+  tag moved f513a34 -> 863a139. The file of 12/22 is kept: `dist\SolidEdgeMCP-Setup-1.0.5-2026-12-22.exe` (sha256 64033b8c...).
+** User's list: the exe asks for an
   ADMINISTRATOR (IT involvement), every user gets a first-run scan, the setup puts the skills into the workspace, Claude can
-  install it for a user, skill rules always name the KH template.** Program in `C:\Program Files\Solid Edge MCP`; the user's part
+  install it for a user, skill rules always name the KH template. Program in `C:\Program Files\Solid Edge MCP`; the user's part
   (`installer\setup.ps1`: workspace, `workspace_setup.py` = 7 skills + rules, `setup_check.py` = scan -> `<data>\setup_report.txt`)
   runs as the user who STARTED the exe (ExecAsOriginalUser), or from Start menu > Set up Claude for Solid Edge. `/CURRENTUSER` =
   per-user install without admin (this PC). Shared design rules moved from `skills\CLAUDE.md` to `skills\.claude\rules\design.md`
@@ -368,7 +373,9 @@ eports`, never in dev docs: a panel chat had
   **A colleague pasted only the GitHub link into Claude Code (12/22):** the README's top note now sends that Claude to INSTALL.md
   "Steps for Claude". FIX: `Install.cmd` without a keyboard (started by Claude) lost the workspace and still said "finished".
   Scan also: Solid Edge < 2025, Claude Code inside the desktop app (its Code tab reads the workspace), note blocks (`company.json`).
-  Unit 386; setup.ps1 run from the built files (install / update / failure). NOT tested: the exe with a real administrator prompt,
+  Same number twice = Settings > Apps marks the new one "(all users)", the scan names the old one to remove. INSTALL.md rewritten:
+  designers first, developers' part last.
+  Unit 387; setup.ps1 run from the built files (install / update / failure). NOT tested: the exe with a real administrator prompt,
   uninstall, panel registration from Program Files. SmartScreen here = Block without "Run anyway": IT must sign / approve the exe
   (request text in `dev/local/`); never work around it.
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
