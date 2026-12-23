@@ -361,8 +361,8 @@ eports`, never in dev docs: a panel chat had
   hint names read_pdf. Unit 367; read_pdf not yet tried in the panel: compare PDF rounds per job afterwards.**
   **1.0.5 RENEWED 2026-12-23 UNDER THE SAME NUMBER (user: "Merge and update the current version. don't go up yet"; first built as
   1.0.6, never published): merged into main (863a139), branch deleted; GitHub release v1.0.5 = Latest, exe 38.8 MB, sha256 6d3ab64d...,
-  tag moved f513a34 -> 863a139. The file of 12/22 is kept: `dist\SolidEdgeMCP-Setup-1.0.5-2026-12-22.exe` (sha256 64033b8c...).
-** User's list: the exe asks for an
+  tag moved f513a34 -> 863a139. The file of 12/22 is kept: `dist\SolidEdgeMCP-Setup-1.0.5-2026-12-22.exe` (sha256 64033b8c...).**
+  User's list: the exe asks for an
   ADMINISTRATOR (IT involvement), every user gets a first-run scan, the setup puts the skills into the workspace, Claude can
   install it for a user, skill rules always name the KH template. Program in `C:\Program Files\Solid Edge MCP`; the user's part
   (`installer\setup.ps1`: workspace, `workspace_setup.py` = 7 skills + rules, `setup_check.py` = scan -> `<data>\setup_report.txt`)
