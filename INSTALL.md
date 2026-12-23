@@ -29,7 +29,7 @@ nothing.
    folder, `Documents\Solid Edge Claude`. The skills and the KH rules are put in it.
 5. **Read the report** that opens. It names your workspace and lists anything still missing, with how to get it.
 
-**Check:** the report says *Everything needed is there*. Then go on with step 4 (connect Claude).
+**Check:** nothing in the report is marked MISSING. Then go on with step 4 (connect Claude).
 
 - **Another user on the same PC, a new scan, or another workspace:** Start menu > **Set up Claude for Solid Edge**. It
   needs no administrator.
@@ -43,11 +43,29 @@ nothing.
 - **If the setup stops:** the reason is in `%LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt`, the full log in
   `logs\setup.log` beside it.
 
+### What the setup checks on your PC
+
+Every user gets this check at the end of their first setup, and again each time the setup runs.
+
+| Checked | Needed for | When it isn't there |
+|---|---|---|
+| Solid Edge 2025 or later, started at least once by you | Everything | IT installs it; start it once |
+| The KH templates (`KH_Part.par`, `KH_Draft.dft`): Teamcenter's copy and the local one | New parts and drawings | Teamcenter's: File > New once in Solid Edge downloads them. Local: copy them into Solid Edge's Template folder |
+| Claude Code (command line, VS Code, or the desktop app's Code tab) | The chat, with the skills and rules | Install it; it needs a paid Claude plan or an API account |
+| .NET Framework 4.8 and WebView2, only if you chose the chat panel | The chat panel | IT; Windows 11 normally has both |
+| Your workspace: Claude can write there, the server connection, the skills, the KH rules | Everything | Run the setup again and choose the folder |
+| The note blocks (`KH NOTATIONS`, `KH ELECTRIC`, `KH SCREWS`) in the workspace's `blocks` folder | Finish and grain notes on drawings | Copy them from Teamcenter |
+| A version from before 1.0.6 | - | Remove it in Settings > Apps, then run the setup again |
+
+The check only looks. It installs nothing, changes nothing and sends nothing. Python and its packages are inside the
+installer, so they can't be missing. It can't see whether you are signed in to Claude and on which plan, whether you are
+logged in to Teamcenter, or your Solid Edge license.
+
 ---
 
 ## 2. Let Claude install it
 
-Save your work and close Solid Edge, then paste this into Claude Code:
+Save your work and close Solid Edge, then paste this into Claude Code (only the link to the GitHub page works too):
 
 ```text
 Install Claude for Solid Edge for me. Follow the section "Steps for Claude" in
@@ -59,7 +77,11 @@ where your workspace is.
 
 ### Steps for Claude
 
-You are installing for the person you are talking to. Work through this without asking about folders or options.
+You are installing for the person you are talking to, also when they gave you nothing but the link to this project. Don't
+ask which folder, version or options to use: take the ones below and say at the end what you chose; the user can change it
+later in Start menu > **Set up Claude for Solid Edge**. You need the user for two things only: Solid Edge closed (step 1)
+and somebody who can answer the administrator window (step 5). Use the `.exe` of the release. A copy of the repository and
+`Install.cmd` are for developers.
 
 1. **Solid Edge must be closed** for the chat panel (`Get-Process Edge -ErrorAction SilentlyContinue`; that is Solid Edge,
    the browser is `msedge`). Running: ask the user to save and close it. Never close it yourself.
@@ -74,17 +96,21 @@ You are installing for the person you are talking to. Work through this without 
    Invoke-WebRequest $a.browser_download_url -OutFile $exe -UseBasicParsing
    ('sha256:' + (Get-FileHash $exe).Hash.ToLower()) -eq $a.digest
    ```
-4. **Workspace:** you pick it. A folder the user named: pass `/WORKSPACE="<folder>"`. Otherwise leave it out: the setup
-   uses the workspace of the last setup, or `Documents\Solid Edge Claude`. It creates the folder and puts the skills and
-   the KH rules in it.
-5. **Install.** First tell the user that Windows will ask for an administrator and that IT may have to type the password.
-   Then, without `-Verb RunAs` (the setup would take the administrator for the user):
+4. **Workspace:** you pick it, don't ask. Leave it out of the command: the setup uses the workspace of the last setup, or
+   `Documents\Solid Edge Claude`, creates the folder and puts the skills and the KH rules in it. Only if the user already
+   named a folder: add `/WORKSPACE="<folder>"` in step 5 (`-Workspace "<folder>"` in step 2).
+5. **Install.** First tell the user that Windows will ask for an administrator, and wait until somebody with the password
+   (often IT) is at the PC: the window may close by itself when nobody answers. Then run this with a time limit of 10 minutes,
+   and without `-Verb RunAs` (the setup would take the administrator for the user):
    ```powershell
    $p = Start-Process $exe -ArgumentList '/VERYSILENT','/TASKS=chatpanel' -Wait -PassThru; $p.ExitCode
    ```
-   Not 0, or Windows or the security software blocks the file: stop, say so, and point the user to IT with the "For IT"
-   section of this page. Don't unblock the file, don't use another install method or option to avoid the administrator.
-6. **Read the report** `%LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt` (its time must be from this run) and tell the user:
+   Not 0 because nobody answered the administrator window: nothing is installed, run it again when somebody is there.
+   Not 0 for another reason, or Windows or the security software blocks the file: stop, say so, and point the user to IT
+   with the "For IT" section of this page. Don't unblock the file, don't use another install method or option to avoid the
+   administrator.
+6. **Read the report** `%LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt`. No report from this run: run the command of step 2.
+   It says `SETUP STOPPED`: fix the reason it gives, then run the command of step 2. Otherwise tell the user:
    - **where the workspace is** (the full path) and which skills are in it;
    - every line marked MISSING or CHECK, with its fix. Offer to do the fixes that need no administrator.
 7. **Next for the user:** open the workspace folder in Claude Code, approve the `solid-edge` server, start Solid Edge, ask
@@ -262,15 +288,16 @@ Use one of these. 4A is the usual one.
 3. Claude Code finds `.mcp.json` and asks whether to use the **solid-edge** server: approve it. This is asked once
    per workspace. If you missed it, type `/mcp` in the Claude prompt, select `solid-edge` and enable it.
 
-### 4B. Claude Code in a terminal
+### 4B. Claude Code in a terminal or in the Claude desktop app
 
 ```powershell
 cd "D:\Design Work"
 claude
 ```
+In the desktop app: open the **Code** tab and choose your design workspace as the folder.
 Approve the `solid-edge` server when asked (or `/mcp`).
 
-### 4C. Claude desktop app (any Claude account, free ones too)
+### 4C. The normal chat of the Claude desktop app (any Claude account, free ones too)
 
 **With the installer:** tick **Use with the Claude desktop app** (the `.exe`), or answer **y** to the desktop
 question (`Install.cmd`; scripted: `-Desktop`). It adds the `solid-edge` server to the app's settings
@@ -278,8 +305,8 @@ question (`Install.cmd`; scripted: `-Desktop`). It adds the `solid-edge` server 
 and setting, and writes a `.bak` first. Uninstalling takes only that entry out. Then quit the app from the system
 tray (closing the window is not enough) and start it again.
 
-The desktop app doesn't read the workspace: no design skills, no KH rules, no default KH template (name the template
-yourself). Chat in its window beside Solid Edge.
+The normal chat doesn't read the workspace: no design skills, no KH rules, no default KH template (name the template
+yourself). The app's **Code** tab does (4B). Chat in its window beside Solid Edge.
 
 **By hand** instead: add this to `%APPDATA%\Claude\claude_desktop_config.json` (create the file if it doesn't
 exist; keep other entries in `mcpServers`), with your project path and the backslashes doubled (installed with

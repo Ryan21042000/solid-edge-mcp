@@ -63,6 +63,8 @@ long time thinking"), measured this week against the old skills. Never call the 
    untested: `dev/CLAUDE.md` status "1.0.6".
    - **User:** send IT `dev/local/IT request - Claude for Solid Edge.txt`; try the exe once on a PC with IT at hand (administrator
      prompt, report, Start menu entry, chat panel, uninstall). Then OK the merge + release.
+   - The exe was rebuilt on 12/23, 10:20 or later (link-only install, scan fixes): only the SHA-256 now in the IT request counts.
+   - Colleagues don't have the note blocks (`skills/blocks/*.dft`): the scan says so; how they get them is the parked item 7.
    - **Claude, after the OK:** merge, release v1.0.6 with the SAME exe file (its SHA-256 is in the IT request). The INSTALL.md
      link for "let Claude install it" reads `main` and the latest release, so it works only after both.
    - Also proposed: skills cleanup after the Friday comparison (casegoods build sequence written twice, drawings recipe

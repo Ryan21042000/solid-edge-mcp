@@ -365,7 +365,10 @@ eports`, never in dev docs: a panel chat had
   per-user install without admin (this PC). Shared design rules moved from `skills\CLAUDE.md` to `skills\.claude\rules\design.md`
   (Claude Code loads it by itself, checked with the CLI; it ignores CLAUDE.md inside a session scratchpad: test elsewhere).
   `workspace_setup.py` never writes into `SE MCP\skills`. FIX: template names without extension (`KH_Draft`) were refused.
-  Unit 380; setup.ps1 run from the built files (install / update / failure). NOT tested: the exe with a real administrator prompt,
+  **A colleague pasted only the GitHub link into Claude Code (12/22):** the README's top note now sends that Claude to INSTALL.md
+  "Steps for Claude". FIX: `Install.cmd` without a keyboard (started by Claude) lost the workspace and still said "finished".
+  Scan also: Solid Edge < 2025, Claude Code inside the desktop app (its Code tab reads the workspace), note blocks (`company.json`).
+  Unit 386; setup.ps1 run from the built files (install / update / failure). NOT tested: the exe with a real administrator prompt,
   uninstall, panel registration from Program Files. SmartScreen here = Block without "Run anyway": IT must sign / approve the exe
   (request text in `dev/local/`); never work around it.
 - Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is

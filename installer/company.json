@@ -2,5 +2,6 @@
   "templates": {
     "part": "Hospitality\\KH_Part.par",
     "draft": "Hospitality\\KH_Draft.dft"
-  }
+  },
+  "blocks": ["KH NOTATIONS.dft", "KH ELECTRIC.dft", "KH SCREWS.dft"]
 }

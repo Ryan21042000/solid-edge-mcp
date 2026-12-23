@@ -1,7 +1,10 @@
 """The installer's Python: skills into a workspace (workspace_setup.py) and the first-run scan (setup_check.py)."""
 import importlib.util
 import json
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -110,6 +113,12 @@ def test_the_projects_own_skills_folder_is_never_a_target():
     assert (ROOT / "skills" / RULES).read_bytes() == before and not (ROOT / "skills" / ws.MANIFEST).exists()
 
 
+def test_a_workspace_inside_a_project_copy_gets_the_skills(package, tmp_path):
+    (tmp_path / "installer").mkdir()
+    (tmp_path / "installer" / "workspace_setup.py").write_text("")
+    assert _install(package, tmp_path / "my workspace")["skills"] == list(ws.SKILLS)
+
+
 def test_real_package_has_no_developer_paths_or_missing_files():
     files = ws.package_files(ROOT / "skills", PY)
     text = {k: v.decode("utf-8") for k, v in files.items() if k.endswith(".md")}
@@ -129,6 +138,7 @@ def test_company_templates_match_the_rules():
 
 def test_scan_reports_what_is_missing_and_how_to_get_it(tmp_path, monkeypatch):
     monkeypatch.setattr(chk, "has_desktop_app", lambda: False)
+    monkeypatch.setattr(chk, "find_claude_elsewhere", lambda: None)
     monkeypatch.setattr(chk.templates, "resolve_template", lambda n, teamcenter: (_ for _ in ()).throw(ValueError("no")))
     items = {i["name"]: i for i in chk.scan(tmp_path, [r"Hospitality\KH_Part.par"], False, home=tmp_path)}
     for name in ("Claude Code", "Template KH_Part.par", "Server connection", "Skills", "Company rules"):
@@ -166,3 +176,48 @@ def test_template_name_without_extension(tmp_path, monkeypatch):
     assert templates.resolve_template(r"Mine\Sheet", True) == tmp_path / "Mine" / "Sheet.dft"
     with pytest.raises(ValueError):
         templates.resolve_template("Other", False)
+
+
+def test_solid_edge_older_than_2025_is_not_ok(monkeypatch):
+    monkeypatch.setattr(chk.se_install, "describe", lambda: {"found": True, "year": 2023, "install_dir": "x"})
+    (i,) = chk.check_solid_edge()
+    assert i["status"] == chk.MISSING and "2023" in i["detail"] and "2025" in i["fix"]
+
+
+def test_claude_code_inside_the_desktop_app_is_enough_without_the_panel(tmp_path, monkeypatch):
+    exe = tmp_path / "Claude" / "claude-code" / "2.1.355" / "3a05" / "claude.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    (i,) = chk.check_claude(tmp_path, panel=False)
+    assert i["status"] == chk.OK and "Code tab" in i["detail"]
+    (i,) = chk.check_claude(tmp_path, panel=True)   # the panel doesn't look for that copy
+    assert i["status"] == chk.WARNING and "chat panel" in i["detail"] and i["fix"]
+
+
+def test_drawing_note_blocks_are_checked(tmp_path):
+    names = json.loads((ROOT / "installer" / "company.json").read_text(encoding="utf-8"))["blocks"]
+    (i,) = chk.check_blocks(tmp_path, names)
+    assert i["status"] == chk.WARNING and all(n in i["detail"] for n in names) and str(tmp_path / "blocks") in i["fix"]
+    (tmp_path / "blocks").mkdir()
+    for n in names:
+        (tmp_path / "blocks" / n).write_text("")
+    assert chk.check_blocks(tmp_path, names)[0]["status"] == chk.OK
+    assert chk.check_blocks(tmp_path, []) == []
+
+
+@pytest.mark.parametrize("typed, folder, panel", [(None, "last", "False"), ("{tmp}\\typed\ny\nn\n", "typed", "True")])
+def test_install_cmd_without_a_keyboard_keeps_a_workspace(tmp_path, typed, folder, panel):
+    """Claude starts Install.cmd with nobody at the keyboard: no answer = the default, never an empty workspace."""
+    for d in ("installer", "last", "data"):
+        (tmp_path / d).mkdir()
+    (tmp_path / "data" / "panel_workspace.txt").write_text(str(tmp_path / "last"), encoding="utf-8")
+    shutil.copy(ROOT / "Install.cmd", tmp_path)
+    script = (ROOT / "installer" / "setup.ps1").read_text(encoding="utf-8-sig")
+    questions = script[:script.index("# ---- 1. prerequisites")]   # the test installs nothing
+    (tmp_path / "installer" / "setup.ps1").write_text(
+        questions + 'Write-Host "ANSWERS [$Workspace] [$AddIn] [$Desktop]"; exit 0\n', encoding="utf-8-sig")
+    stdin = {"stdin": subprocess.DEVNULL} if typed is None else {"input": typed.format(tmp=tmp_path)}
+    r = subprocess.run(["cmd", "/d", "/c", str(tmp_path / "Install.cmd")], capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "SE_MCP_DATA": str(tmp_path / "data")}, **stdin)
+    assert f"ANSWERS [{tmp_path / folder}] [{panel}] [False]" in r.stdout and not r.stderr.strip(), r.stdout + r.stderr

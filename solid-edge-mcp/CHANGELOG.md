@@ -7,9 +7,11 @@
   that user (new Start menu entry "Set up Claude for Solid Edge"). `/CURRENTUSER` keeps the old per-user install.
 - The setup puts seven design skills and the shared rules (`.claude\rules\design.md`) into the workspace. Updates keep or back
   up files changed on the PC and never touch the user's `CLAUDE.md`.
-- First-run scan: Solid Edge, the KH templates, Claude, .NET / WebView2 for the chat panel, workspace, skills; the report
-  says what is missing and how to get it.
-- `INSTALL.md`: "Steps for Claude" (Claude installs it for the user) and "For IT".
+- First-run scan for each user: Solid Edge 2025 or later, the KH templates, Claude Code, .NET / WebView2 for the chat panel,
+  the workspace with its skills and rules, the drawing note blocks; the report says what is missing and how to get it.
+- `INSTALL.md`: "Steps for Claude" (Claude installs it for the user; the link to the GitHub page is enough) and "For IT".
+- Fix: `Install.cmd` started by Claude (nobody at the keyboard) lost the workspace: no server connection was written, and it
+  still said "Setup finished". No answer now means the default answer.
 - Fix: a template name without its extension (`KH_Draft`) is accepted; the drawing recipes used it and were refused.
 - Chat panel 0.17.2: finds the server's Python in the new program folder.
 

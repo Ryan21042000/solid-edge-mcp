@@ -12,6 +12,7 @@ import argparse
 import datetime
 import json
 import os
+import shutil
 import sys
 import tempfile
 import winreg
@@ -22,6 +23,7 @@ from solid_edge_mcp.core import se_install
 from solid_edge_mcp.se import templates
 
 OK, WARNING, MISSING = "OK", "CHECK", "MISSING"
+MIN_YEAR = 2025
 WEBVIEW2 = r"\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 NET48 = 528040
 UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
@@ -41,8 +43,11 @@ def item(name: str, status: str, detail: str, fix: str = "") -> dict:
 
 def check_solid_edge() -> list[dict]:
     d = se_install.describe()
+    get = f"Install Solid Edge {MIN_YEAR} or later (IT)."
     if not d["found"]:
-        return [item("Solid Edge", MISSING, "not found on this PC", "Install Solid Edge 2025 or 2026 (IT).")]
+        return [item("Solid Edge", MISSING, "not found on this PC", get)]
+    if d["year"] < MIN_YEAR:
+        return [item("Solid Edge", MISSING, f"only {d['year']}; the server needs {MIN_YEAR} or later", get)]
     out = [item("Solid Edge", OK, f"{d['year']} in {d['install_dir']}")]
     try:
         winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CURRENT_USER, se_install.current().version_key))
@@ -82,21 +87,34 @@ def find_claude_code(home: Path) -> Path | None:
     return found[-1] if found else None
 
 
+def find_claude_elsewhere() -> str | None:
+    """Claude Code that can open the workspace, but in a place the chat panel doesn't look in."""
+    packages = Path(os.environ.get("LOCALAPPDATA", "")) / "Packages"
+    for app in (Path(os.environ.get("APPDATA", "")) / "Claude", *packages.glob("Claude_*/LocalCache/Roaming/Claude")):
+        if any(app.glob("claude-code/*/claude.exe")) or any(app.glob("claude-code/*/*/claude.exe")):
+            return "in the Claude desktop app (open the workspace in its Code tab)"
+    return shutil.which("claude")
+
+
 def has_desktop_app() -> bool:
     if (Path(os.environ.get("APPDATA", "")) / "Claude").is_dir():
         return True
     return any((Path(os.environ.get("LOCALAPPDATA", "")) / "Packages").glob("Claude_*"))
 
 
-def check_claude(home: Path) -> list[dict]:
-    exe, desktop = find_claude_code(home), has_desktop_app()
+def check_claude(home: Path, panel: bool) -> list[dict]:
+    exe, other = find_claude_code(home), find_claude_elsewhere()
     get = ("Install Claude Code: the \"Claude Code\" extension by Anthropic in VS Code, or claude.ai/install. "
            "It needs a paid Claude plan or an API account.")
     if exe:
         return [item("Claude Code", OK, str(exe))]
-    if desktop:
-        return [item("Claude Code", WARNING, "not found; only the Claude desktop app, which can't use the skills or the "
-                     "company rules", get)]
+    if other and panel:
+        return [item("Claude Code", WARNING, f"only {other}; the chat panel can't use that copy", get)]
+    if other:
+        return [item("Claude Code", OK, other)]
+    if has_desktop_app():
+        return [item("Claude Code", WARNING, "not found; the normal chat of the Claude desktop app can't use the skills or "
+                     "the company rules", get)]
     return [item("Claude Code", MISSING, "not found", get)]
 
 
@@ -134,6 +152,16 @@ def check_workspace(folder: Path) -> list[dict]:
     return out
 
 
+def check_blocks(folder: Path, names: list[str]) -> list[dict]:
+    """The block files the drawings skill takes its notes from. CAD files, so not part of the installer."""
+    missing = [n for n in names if not (folder / "blocks" / n).is_file()]
+    if not names:
+        return []
+    return [item("Drawing note blocks", WARNING if missing else OK,
+                 f"not in this workspace: {', '.join(missing)}" if missing else ", ".join(names),
+                 f"Only for finish and grain notes on drawings: copy them from Teamcenter into {folder / 'blocks'}.")]
+
+
 def check_old_version() -> list[dict]:
     """Before 1.0.6 the program was installed per user; its uninstaller also removes the chat panel."""
     base = Path(sys.executable).resolve()
@@ -152,13 +180,14 @@ def check_old_version() -> list[dict]:
     return []
 
 
-def scan(workspace: Path, template_names: list[str], panel: bool, home: Path | None = None) -> list[dict]:
+def scan(workspace: Path, template_names: list[str], panel: bool, home: Path | None = None,
+         blocks: list[str] | None = None) -> list[dict]:
     out = check_solid_edge()
     out += [check_template(n) for n in template_names]
-    out += check_claude(home or Path.home())
+    out += check_claude(home or Path.home(), panel)
     if panel:
         out += check_panel()
-    return out + check_workspace(workspace) + check_old_version()
+    return out + check_workspace(workspace) + check_blocks(workspace, blocks or []) + check_old_version()
 
 
 def as_text(items: list[dict], workspace: Path) -> str:
@@ -182,11 +211,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(errors="replace")   # a console code page may lack a letter of a folder name
-    names = []
-    if a.company:
-        names = list(json.loads(Path(a.company).read_text(encoding="utf-8"))["templates"].values())
+    company = json.loads(Path(a.company).read_text(encoding="utf-8")) if a.company else {}
     workspace = Path(a.workspace)
-    items = scan(workspace, names, a.panel)
+    items = scan(workspace, list(company.get("templates", {}).values()), a.panel, blocks=company.get("blocks"))
     text = as_text(items, workspace)
     if a.report:
         Path(a.report).parent.mkdir(parents=True, exist_ok=True)

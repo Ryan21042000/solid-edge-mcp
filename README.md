@@ -1,5 +1,14 @@
 # Claude in Solid Edge: MCP server + chat panel
 
+> **Installing it on a designer's PC?** Use the installer of the
+> [latest release](https://github.com/Ryan21042000/solid-edge-mcp/releases/latest), not a copy of this repository:
+> - **With Claude Code** (the link to this page is enough): ["Steps for Claude" in INSTALL.md](INSTALL.md#steps-for-claude)
+>   ([plain text](https://raw.githubusercontent.com/Ryan21042000/solid-edge-mcp/main/INSTALL.md)). They already say which
+>   version, folder and options to take, so there is nothing to ask about those.
+> - **By hand:** [Run the installer](INSTALL.md#1-run-the-installer).
+>
+> Cloning the repository and `Install.cmd` are for the developers of this project.
+
 Lets Claude (Anthropic's AI assistant) read, build and edit parts in a **running Siemens Solid Edge 2025 or 2026** session.
 A designer describes a piece in words or attaches a drawing; Claude builds the multi-body synchronous part live,
 checks it (overall size, overlaps between bodies), and edits it on request (Steering Wheel moves, Replace Face,
@@ -19,7 +28,7 @@ Two parts:
 
 ## Two ways to use it
 
-| | **Claude Code** (VS Code, the CLI, or the chat panel inside Solid Edge) | **Claude desktop app** |
+| | **Claude Code** (VS Code, the CLI, the desktop app's **Code** tab, or the chat panel inside Solid Edge) | **Claude desktop app**, normal chat |
 |---|---|---|
 | Claude account | Paid plan (Pro, Max, Team, Enterprise) or an Anthropic Console account (API billing) | Any, **free accounts too** (free usage limits run out fast on long modeling work) |
 | Where you chat | Docked in Solid Edge (chat panel) or in VS Code | The desktop app's own window, beside Solid Edge |
@@ -61,7 +70,8 @@ Full step-by-step guide with a check after each step: **[INSTALL.md](INSTALL.md)
 
 **On a user's PC:** run `SolidEdgeMCP-Setup-<version>.exe` ([latest release](https://github.com/Ryan21042000/solid-edge-mcp/releases/latest)).
 It asks for an administrator, brings its own Python, the design skills and the chat panel, downloads nothing, and ends
-with a report of anything the PC still needs. **Or let Claude do it:** paste into Claude Code:
+with a report of anything the PC still needs. **Or let Claude do it:** paste this into Claude Code (the link to this page
+alone works too):
 
 ```text
 Install Claude for Solid Edge for me. Follow the section "Steps for Claude" in
@@ -258,7 +268,7 @@ job, writing SKILL.md): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 
 ## Development
 
-- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 380 tests; run them after
+- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 386 tests; run them after
   every change.
 - **Building the installer:** `powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1` (needs Inno Setup
   6 or 7, the .NET SDK and the project venv). It runs the unit tests, then builds the private Python in

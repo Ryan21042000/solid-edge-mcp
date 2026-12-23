@@ -86,10 +86,16 @@ function Test-OtherUser {
 
 function Get-DefaultWorkspace {
     if (Test-Path $savedWorkspace) {
-        $saved = ([string](Get-Content $savedWorkspace -Raw -Encoding utf8)).Trim()
+        $saved = "$(Get-Content $savedWorkspace -Raw -Encoding utf8)".Trim()
         if ($saved -and (Test-Path $saved -PathType Container)) { return $saved }
     }
     return Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Solid Edge Claude"
+}
+
+function Read-Answer([string]$question) {
+    # "" when nobody is at the keyboard (started by Claude or a script). Read-Host then returns nothing at all, and
+    # [string](nothing) is still $null: only "$(...)" makes it an empty text.
+    return "$(Read-Host $question)".Trim()
 }
 
 function Find-Python {
@@ -242,9 +248,9 @@ if ($Ask) {
     Write-Host ""
     $default = if ($Workspace) { $Workspace } else { Get-DefaultWorkspace }
     Write-Host "Design workspace = the folder you work in with Claude (the company skills go there)."
-    if ([Console]::IsInputRedirected) {   # scripted run: typed answer
-        $answer = Read-Host "  Folder [Enter = $default]"
-        $Workspace = if ($answer.Trim()) { $answer.Trim().Trim('"') } else { $default }
+    if ([Console]::IsInputRedirected) {   # scripted run: typed answer, none = the default
+        $answer = (Read-Answer "  Folder [Enter = $default]").Trim('"')
+        $Workspace = if ($answer) { $answer } else { $default }
     } else {
         Write-Host "  Choose it in the window that opens (Cancel = $default)."
         $picked = Select-Workspace $default
@@ -253,10 +259,10 @@ if ($Ask) {
     Write-Host "  Workspace: $Workspace"
     Write-Host ""
     Write-Host "Chat panel inside Solid Edge (optional; $(if ($bundled) { 'close Solid Edge first' } else { 'needs the .NET SDK and Solid Edge closed' }))."
-    $AddIn = (Read-Host "  Install the chat panel? [y/N]").Trim() -match '^(y|yes)$'
+    $AddIn = (Read-Answer "  Install the chat panel? [y/N]") -match '^(y|yes)$'
     Write-Host ""
     Write-Host "Claude desktop app (optional; works with a free Claude account, chat in its own window)."
-    $Desktop = (Read-Host "  Use the server in the Claude desktop app too? [y/N]").Trim() -match '^(y|yes)$'
+    $Desktop = (Read-Answer "  Use the server in the Claude desktop app too? [y/N]") -match '^(y|yes)$'
 } elseif ($Pick -and -not $Workspace) {
     $default = Get-DefaultWorkspace
     $picked = Select-Workspace $default

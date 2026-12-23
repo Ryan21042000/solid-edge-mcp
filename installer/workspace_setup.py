@@ -60,7 +60,7 @@ def package_files(source: Path, python: str | None = None) -> dict[str, bytes]:
 
 def is_development_workspace(dest: Path) -> bool:
     """The skills folder of the project itself: it is the source of the skills, never a target."""
-    return (dest.parent / "installer" / "workspace_setup.py").is_file()
+    return dest.name.lower() == "skills" and (dest.parent / "installer" / "workspace_setup.py").is_file()
 
 
 def _target(dest: Path, rel: str) -> Path:
