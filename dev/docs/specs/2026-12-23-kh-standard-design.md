@@ -1,6 +1,28 @@
 # KH Standard and personal skills: design (2026-12-23)
 
-Status: approved by the user on 2026-12-24. The values in the table below are still open.
+Status: approved by the user on 2026-12-24. The values in the table below are still open. The scope grew the same day:
+
+## Update 2026-12-24: KH Design Engineer
+
+The user: "let's call this project KH Design Engineer", with KH Standards on top, modelling, drafting and docs-review; "the
+standards is also a KH Standards feature. we should combine them"; kh-vibe stays out ("just my personal work"); "go with flat
+folders and groups as headings". So approach 2 below replaces approach 1. Where the rest of this page differs, this part counts.
+
+| Heading | Skill folders in `C:\RYAN\kh-design-engineer` |
+|---|---|
+| KH Standards, on top | `kh-standards` (was `kh-standard`), with the tip-over, STURDY and ADA checks of the old `standards` skill |
+| Modelling | `casegoods`, `edit-part` (casegoods projects only) |
+| Drafting | `drawings`, `drawing-check`, `shop-drawing` |
+| Review | `docs-review` |
+
+- **No group folders:** Claude Code only finds `.claude/skills/<name>/SKILL.md`. In a test it didn't see a skill one folder deeper,
+  and the panel's import loaded 2 of 7 skills without a warning.
+- **One home for a value:** the other six skills no longer hold the KH values that are in KH Standards. They say how the work is
+  done and point there. Their lesson parts send lessons to the designer's own skill.
+- **`SE MCP\skills` is not touched.** Until the installer brings this set, there are two copies: an improvement to a skill has to be
+  made in both, and the old `standards` skill has to be unticked in the panel.
+- **After a program update** that changes the shipped skills, the designer imports the set again, because the installer writes its
+  own version of six of them. The next installer has to bring this set instead.
 
 ## Why
 
@@ -128,7 +150,7 @@ is what Claude will model for everybody. The value that isn't picked can live on
 |---|---|---|
 | Back panel | 3/8" veneered plywood, screwed to the case (Construction Standards, p. 2) | 1/2" unless told otherwise; 5/8" or 3/4" also used ("KH standard", 12/7) |
 | French cleat | 30 degrees, MDF (Furniture 101 Training, slide 31) | 45 degrees (12/3) |
-| Drawer box height | Shortest in the chart: a 5" to 7" front gets 3-1/4", 4-1/4" or 5-1/4". HOST: at most 1" less than the front (Drawers 101, p. 4) | Front minus 1-3/4", HOST too: a 6-3/4" front gets 5" (library drawers, 12/7). 5" is not in the notes workbook's list of box heights |
+| Drawer box height | Shortest in the chart: a 5" to 7" front gets 3-1/4", 4-1/4" or 5-1/4". HOST: at most 1" less than the front (Drawers 101, p. 4). Nightstand: 3-1/4", and with a front over 5" the next height, so 4-1/4" (p. 6, found 12/24) | Front minus 1-3/4", HOST too: a 6-3/4" front gets 5" (library drawers, 12/7). 5" is not in the notes workbook's list of box heights |
 | Drawer box length | Nightstand 12". Chest, dresser and desk 16" if the case is deep enough (Drawers 101, p. 6) | Longest standard slide that fits (12/7) |
 | Outside corners of wall panels and headboards | Butt joint with a 1/16" x 1/16" vein line, recommended over a miter (Edge Treatment, slide 7) | Mitered (12/3) |
 | Drawer slides, side mount (found while writing version 1) | Full extension, KV 8400, 100 lb (Drawers 101, p. 3) | The team's notes workbook has 3/4 extension as its first side mount note |

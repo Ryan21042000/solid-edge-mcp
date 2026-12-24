@@ -1,5 +1,8 @@
 # KH Standard Implementation Plan
 
+> **2026-12-24: the project is now KH Design Engineer** (`C:\RYAN\kh-design-engineer`, seven skills; see the update at the top of
+> the spec). Task 2b below is new. In Tasks 3 and 4 read `kh-design-engineer` for `kh-standard`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task (the
 > user wants no subagents unless they ask). Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -84,14 +87,27 @@ butt joint with a 1/16" vein line, vertical gap 3/32".
 - [x] Run Task 1's chats A to E on it once
 - [x] Commit locally. **Now here: the user reads version 1 and decides the open values** (six, slides were added; left-out list: `dev/docs/specs/2026-12-24-kh-standard-left-out.md`)
 
+### Task 2b: The whole set, KH Design Engineer
+
+- [x] Rename the project and the skill (`kh-standards`); merge the old `standards` skill into it (`safety-checks.md`, `stability.md`,
+  `sturdy.md`, `ada.md`, `stability_check.py`; the deck values it had and version 1 lacked are in `spec-review.md`)
+- [x] KH edition of casegoods, edit-part, drawings, drawing-check, shop-drawing, docs-review: KH values out, lessons to the
+  designer's own skill, no kh-vibe, no personal habits, no developer paths
+- [x] Fix `drawing_read.py`: dimensions with a diameter or degree sign were skipped (the copy in `SE MCP\skills` still has the bug)
+- [x] Check: sources, links, tool names, headers; both scripts with the installed Python; import with the panel's real code
+  (7 of 7) and a program update afterwards; chats A to G (`dev/scripts/kh_skills_test.py`)
+- [x] Commit locally. **Now here: the user reads the set and decides the six open values**
+
 ### Task 3: Publish 1.0 (after the user's yes on the text)
 
 - [ ] Fill in the decided values, remove OPEN, commit
-- [ ] `gh repo create kh-standard --public --source C:\RYAN\kh-standard --push`, then release 1.0
+- [ ] `gh repo create kh-design-engineer --public --source C:\RYAN\kh-design-engineer --push`, then release 1.0
 - [ ] Download the release's "Source code (zip)" and load it with the panel's import code in a throwaway workspace
 
 ### Task 4: The user's panel and the guide (after Friday 12/25)
 
-- [ ] `skills/.gitignore`: `.claude/skills/kh-standard/` and the personal skills `.claude/skills/<initials>-*/`
+- [ ] The user's panel reads `SE MCP\skills`, the source of the shipped set: importing there would overwrite six tracked skills.
+  Decide first how the two sets become one (the installer takes its skills from KH Design Engineer)
+- [ ] `skills/.gitignore`: `.claude/skills/kh-standards/` and the personal skills `.claude/skills/<initials>-*/`
 - [ ] The user imports the zip in the panel
 - [ ] `INSTALL.md` section 5: where to get KH Standard, how to make a personal skill, how to send one. Commit

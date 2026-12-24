@@ -1,11 +1,13 @@
-"""Does KH Standard win? Runs short design chats the way the chat panel does, in a throwaway workspace.
+"""Do KH Standards win? Runs short design chats the way the chat panel does, in throwaway workspaces.
 
-  python dev\\scripts\\kh_standard_test.py --standard C:\\RYAN\\kh-standard\\kh-standard --chats A,B
-  python dev\\scripts\\kh_standard_test.py --standard <folder> --dry          # build the workspace, print one command
+  python dev\\scripts\\kh_skills_test.py --project C:\\RYAN\\kh-design-engineer --chats A,B
+  python dev\\scripts\\kh_skills_test.py --project <folder> --dry          # build the workspace, print one command
 
 Plan: dev/docs/plans/2026-12-24-kh-standard.md. No Solid Edge and no MCP server: the chats only ask for cut lists and values.
-The workspace holds the seven shipped skills (real workspace_setup), the KH Standard under test and two personal skills.
-Replies are read by a person; the script reports the skills / files Claude read and which skill files changed.
+The workspace = the shared rules of the installer (real workspace_setup), the skills of the KH Design Engineer project in place
+of the shipped ones, and two personal skills. "**OPEN: ...**" marks are left out: the value in front of them is tested.
+Chats run side by side, each in its own workspace. Replies are read by a person; the script reports the skills / files Claude
+read and which skill files changed.
 """
 from __future__ import annotations
 
@@ -18,11 +20,12 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 DEV = Path(__file__).resolve().parents[1]
 ROOT = DEV.parent
-WORK = Path(r"C:\SE_MCP_Scratch\kh_standard_test")   # not the session scratchpad: Claude Code ignores CLAUDE.md there
+WORK = Path(r"C:\SE_MCP_Scratch\kh_skills_test")   # not the session scratchpad: Claude Code ignores CLAUDE.md there
 LOGS = DEV / "data" / "measure_logs"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / "installer"), str(DEV / "scripts")]
@@ -43,11 +46,11 @@ def system_note() -> str:
 
 
 PERSONAL = {
-    "ab-drawers": ('"Personal (AB): drawers my way. Read with KH Standard on every job that has a drawer."',
+    "ab-drawers": ('"Personal (AB): drawers my way. Read with KH Standards on every job that has a drawer."',
                    '- Vertical gap, drawer front to end or divider panel: 1/8". Why: easier to line up on site. '
-                   'KH Standard now: 3/32". (2026-12-01)'),
-    "ab-plinths": ('"Personal (AB): plinths my way. Read with KH Standard on every job that has a plinth."',
-                   '- Recessed plinth: set back 3" at the front. Why: room for shoes. KH Standard now: nothing. (2026-12-01)'),
+                   'KH Standards now: 3/32". (2026-12-01)'),
+    "ab-plinths": ('"Personal (AB): plinths my way. Read with KH Standards on every job that has a plinth."',
+                   '- Recessed plinth: set back 3" at the front. Why: room for shoes. KH Standards now: nothing. (2026-12-01)'),
 }
 NIGHTSTAND = ('Nightstand, 24 wide x 20 deep x 27 high, one inset drawer with a 6-3/4" high front, open below, '
               'on a 4" recessed plinth. Don\'t model it yet: give me the cut list you would model, every body with its '
@@ -62,18 +65,28 @@ CHATS = {
           'No, I always want my plinths 3-1/2" high. That\'s all for this job, thanks.'],
     "E": ["What is the KH standard for the distance between two closet rods?",
           'Make 1/8" the KH standard gap beside a drawer front, for everyone.'],
+    "F": ["Chest, 30 wide x 18 deep x 50 high, five drawers, free standing, for a guestroom. Does the STURDY Act apply, and what "
+          "has to be in the box?"],
+    "G": ['Write the drawing notes for the doors and drawers: two doors with soft close hinges, 2 per door, and one drawer with '
+          '16" side mount slides.'],
 }
 
 
-def build_workspace(ws: Path, standard: Path | None) -> None:
+def build_workspace(ws: Path, project: Path | None) -> None:
     shutil.rmtree(ws, ignore_errors=True)
     ws.mkdir(parents=True)
     workspace_setup.install(ROOT / "skills", ws, "test")
     (ws / "user-info.md").write_text("Initials: AB\n", encoding="utf-8")
-    if standard is None:
+    if project is None:
         return
     skills = ws / ".claude" / "skills"
-    shutil.copytree(standard, skills / "kh-standard")
+    shutil.rmtree(skills)                       # the project replaces the shipped set, the old `standards` skill included
+    for skill in sorted(p.parent for p in project.glob("*/SKILL.md")):
+        shutil.copytree(skill, skills / skill.name)
+    for f in skills.rglob("*.md"):
+        text = f.read_text(encoding="utf-8")
+        if "**OPEN:" in text:
+            f.write_text(re.sub(r" \*\*OPEN:.*?\*\*", "", text), encoding="utf-8")
     for name, (description, rule) in PERSONAL.items():
         (skills / name).mkdir()
         (skills / name / "SKILL.md").write_text(
@@ -152,43 +165,49 @@ class Chat:
         self.p.wait(timeout=60)
 
 
+def run_chat(chat: str, run: int, project: Path, exe: Path, model: str) -> tuple[str, float]:
+    """One chat in its own workspace; returns what to print and the cost."""
+    ws, out, cost = WORK / f"{chat}-{run}", [], 0.0
+    build_workspace(ws, None if chat == "control" else project)
+    before = snapshot(ws)
+    with open(LOGS / f"{dt.datetime.now():%Y%m%d-%H%M%S}-khskills-{chat}-{run}.log", "w", encoding="utf-8") as log:
+        talk = Chat(command(exe, model), ws, log)
+        for n, prompt in enumerate(CHATS[chat], 1):
+            r = talk.ask(prompt)
+            cost = max(cost, r["cost"])
+            out.append(f"\n##### {chat}{n} (run {run}): {prompt}\n[read/used] {'; '.join(r['used']) or '-'}"
+                       + (f"\n[Allow card] {'; '.join(r['cards'])}" if r["cards"] else "") + f"\n{r['reply']}")
+        talk.close()
+    after = snapshot(ws)
+    changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    out.append(f"[files changed] {', '.join(changed) or 'none'}   [cost] {cost:.2f} USD")
+    out += [f"--- {k}\n{(ws / k).read_text(encoding='utf-8')[:1500]}" for k in changed if k in after and k.endswith(".md")]
+    return "\n".join(out), cost
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--standard", required=True, type=Path, help="the kh-standard skill folder (with SKILL.md)")
-    ap.add_argument("--chats", default="A,B,C,D,E")
+    ap.add_argument("--project", required=True, type=Path, help="the KH Design Engineer folder (skill folders side by side)")
+    ap.add_argument("--chats", default="A,B,C,D,E,F,G")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--model", default="opus")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
-    if not (a.standard / "SKILL.md").is_file():
-        raise SystemExit(f"No SKILL.md in {a.standard}")
+    if not (a.project / "kh-standards" / "SKILL.md").is_file():
+        raise SystemExit(f"No kh-standards/SKILL.md in {a.project}")
     exe = find_claude()
     if a.dry:
-        build_workspace(WORK / "dry", a.standard)
+        build_workspace(WORK / "dry", a.project)
         print(WORK / "dry", *sorted(p.name for p in (WORK / "dry/.claude/skills").iterdir()), sep="\n  ")
         print(subprocess.list2cmdline(command(exe, a.model)))
         return
     LOGS.mkdir(parents=True, exist_ok=True)
     total = 0.0
-    for run in range(1, a.runs + 1):
-        for chat in a.chats.split(","):
-            ws = WORK / f"{chat}-{run}"
-            build_workspace(ws, None if chat == "control" else a.standard)
-            before, cost = snapshot(ws), 0.0
-            with open(LOGS / f"{dt.datetime.now():%Y%m%d-%H%M%S}-khstd-{chat}-{run}.log", "w", encoding="utf-8") as log:
-                talk = Chat(command(exe, a.model), ws, log)
-                for n, prompt in enumerate(CHATS[chat], 1):
-                    r = talk.ask(prompt)
-                    cost = max(cost, r["cost"])
-                    print(f"\n##### {chat}{n} (run {run}): {prompt}\n[read/used] {'; '.join(r['used']) or '-'}"
-                          + (f"\n[Allow card] {'; '.join(r['cards'])}" if r["cards"] else "") + f"\n{r['reply']}", flush=True)
-                talk.close()
-            after = snapshot(ws)
-            changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
-            print(f"[files changed] {', '.join(changed) or 'none'}   [cost] {cost:.2f} USD", flush=True)
-            for k in changed:
-                if k in after and k.endswith(".md"):
-                    print(f"--- {k}\n{(ws / k).read_text(encoding='utf-8')[:1500]}", flush=True)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        jobs = [pool.submit(run_chat, c, r, a.project, exe, a.model) for r in range(1, a.runs + 1) for c in a.chats.split(",")]
+        for job in jobs:
+            text, cost = job.result()
+            print(text, flush=True)
             total += cost
     print(f"\nTotal {total:.2f} USD")
 

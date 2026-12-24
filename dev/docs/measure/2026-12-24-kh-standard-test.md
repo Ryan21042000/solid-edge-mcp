@@ -24,3 +24,14 @@ chats asked for cut lists and values.
 - Cost: 0.27 USD for the cut list without KH Standard; 0.34 USD for the cut list and two more questions with it.
 - Version 1 of the real text (open values filled with the deck's values): chats A to E pass, one run, 0.88 USD.
 - Not tested: a real build in Solid Edge with KH Standard on.
+
+## The whole set: KH Design Engineer (2026-12-24)
+
+`dev/scripts/kh_skills_test.py`, the seven skills in place of the shipped ones, open values filled with the deck's values, one run
+each, 7 chats side by side in 42 s. All pass:
+
+- A to E as above. The nightstand box is now 4-1/4" x 12", because page 6 of Drawers 101 has its own rule for nightstands.
+- F (does the STURDY Act apply to a 50" chest): in scope, anti-tip device and label, says that nothing was calculated yet.
+- G (notes for doors and drawers): the KH standard wording, nothing about tipping.
+- Not tested: a real build or drawing in Solid Edge with this set, and the KH edition of drawings, drawing-check, edit-part and
+  docs-review in a chat.
