@@ -26,6 +26,13 @@ SE MCP/
   `tests/unit/test_server.py::test_instructions_and_tool_descriptions_are_generic`.
 - The package is installed editable in the venv, so every script just does `from solid_edge_mcp... import ...`
   (no sys.path hacks). New tool = add it to the right `tools/<area>.py`; new module in `core/` or `se/`.
+- **SKILLS WORK MOVED to its own workspace (user 2026-12-24): `C:\RYAN\kh-design-engineer`** = KH Design Engineer, public GitHub repo,
+  release 1.0: KH Standards on top + the KH editions of casegoods, edit-part, drawings, drawing-check, shop-drawing, docs-review; its own
+  `CLAUDE.md`, and design, plan, tests and handoff in its `dev/`. Don't develop skills here. `SE MCP\skills` (next point) = the OLD
+  set, frozen: the installer still ships it and the user's panel still reads it, until the user switches. Only the panel's lessons in it
+  are committed here ("Panel lessons <date>"); the KH workspace copies them over. Its tests use `installer\workspace_setup.py`,
+  `dev\scripts\measure_chat.py` (find_claude), `addin\SeChatAddIn\SkillStore.cs` + `ClaudeSession.cs` (SystemNote), the tool files
+  and `skills\`: a rename here breaks them there.
 - **Design skills = `SE MCP\skills\` (user decision 2026-12-10, replaces the 2026-11-30 "skills in Design
   Engineer" rule):** casegoods, seating, drawings, `/measure`, render_pages.py, the design log and the modeling
   rules (its CLAUDE.md) moved from Design Engineer into this subfolder, its OWN workspace (open it in VS Code for
@@ -378,7 +385,7 @@ eports`, never in dev docs: a panel chat had
   Unit 387; setup.ps1 run from the built files (install / update / failure). NOT tested: the exe with a real administrator prompt,
   uninstall, panel registration from Program Files. SmartScreen here = Block without "Run anyway": IT must sign / approve the exe
   (request text in `dev/local/`); never work around it.
-- Design work runs in `SE MCP\skills` (its own workspace since 2026-12-10; before: Design Engineer): modeling is
+- Design work runs in the panel on `SE MCP\skills` (the old set, until the switch to KH Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
 
