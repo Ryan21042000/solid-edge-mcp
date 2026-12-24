@@ -1291,3 +1291,15 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   real job had some; the designer drawing pages were 150 dpi scans without any text.
 - `FPDF_PageToDevice` / `FPDF_DeviceToPage` handle rotation and crop boxes; use a large virtual page (whole pixels).
 - Windows' built-in OCR on such a scan: notes good, dimensions unreliable (1 1/2 read as 1/2): not used.
+
+## G82. Reading exact faces and edges (2026-12-24, read_shape / compare_shapes)
+
+- `Face.Tag` / `Edge.Tag`: a shared edge has the same number from both faces -> pieces, holes and outlines can be chained.
+- `Face.GetNormal` points OUT of the material (bore = normal toward the axis). `GetPlaneData`'s normal does not: don't use it.
+- `Face.GetRange` / `Edge.GetRange` are ~0.008 mm loose: exact positions come from `GetPointAtParam` and `Get*Data`.
+- `GetPointAtParam` / `GetNormal` take many points per call and return (params, flat list). A full part of 31 bodies: 14 s.
+- The panel's copy of a library part by eye was wrong in three sizes while its volume differed by only 2 mm3: compare
+  surfaces, never volume alone.
+- A box with full edge rounds: corners are not in the volume formula, so such readings count as complete within 1 %;
+  compare_shapes decides.
+- Build round trip (`tests/live/live_read_shape.py`): NOT run yet, needs a session without unsaved user work.

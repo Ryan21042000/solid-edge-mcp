@@ -2,6 +2,12 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
+## Not released yet
+- `read_shape` + `compare_shapes` (130 tools): re-create an existing body from its exact faces instead of guessing from
+  pictures. Reads layers, turned profiles, tapers, holes and edge rounds, says what it could not read, and writes the
+  steps for `build_steps`; the comparison shows whether the copy is the same solid.
+- `sketch_from_points` and `revolve`: a point `[a, b, bulge]` starts a true arc.
+
 ## 1.0.5 - 2026-12-22, renewed 2026-12-23
 Renewed 2026-12-23 under the same number: the installer file of 2026-12-22 is replaced, download it again.
 - Installer: asks for an administrator and installs into `C:\Program Files\Solid Edge MCP`; each user's own part runs as

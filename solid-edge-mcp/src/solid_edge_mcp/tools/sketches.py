@@ -34,14 +34,14 @@ async def revolve(document: str, plane: str, points: list[list[float]], axis: li
     """REVOLVE a closed outline about an axis (turned parts, shafts, knobs, rings, grooves) in a scratch part.
     points: the HALF cross-section as a closed outline of [a, b] sketch points on `plane` (top/front/right or a
     plane_id from add_plane; axis mapping as in sketch_rectangle: front -> a = X, b = Z). It must lie on one
-    side of the axis (touching it is fine).
+    side of the axis (touching it is fine). [a, b, bulge] = a true arc to the next point (see sketch_from_points).
     axis: two [a, b] points on the axis line, e.g. a vertical axis at x = 0 on the front plane:
     axis=[[0, 0], [0, 100]]. angle_deg: 360 = full turn (less for a partial revolve).
     mode="add": into the NEW body started with add_body (or into existing `body`); mode="cut": removes
     material only from cut_bodies (e.g. a groove). units: mm or in (points, axis, offset).
     Returns volume vs Pappus hand calculation (area x centroid distance x angle) and check."""
     f = design._factor(units)
-    pts = [[float(p[0]) * f, float(p[1]) * f] for p in points]
+    pts = [[float(p[0]) * f, float(p[1]) * f, *map(float, p[2:3])] for p in points]
     ax = [[float(p[0]) * f, float(p[1]) * f] for p in axis]
     args = {"document": document, "plane": plane, "points": points, "axis": axis, "angle_deg": angle_deg,
             "mode": mode, "body": body, "cut_bodies": cut_bodies, "offset": offset, "units": units}
@@ -146,14 +146,16 @@ async def sketch_from_points(document: str, plane: str, points: list[list[float]
     """Closed profile through points [[x, y], ...] (closed automatically) on a reference plane of a scratch
     part; returns `profile_id` for extrude / loft. plane, offset and the sketch-to-model axis mapping are the
     same as in sketch_rectangle. units: "mm" or "in" for points and offset.
-    smooth=false (default): straight lines between the points (polygon, at least 3 points).
+    smooth=false (default): straight lines between the points (polygon, at least 3 points). A point [x, y, bulge]
+      starts a TRUE ARC to the next point: bulge = tan(arc angle / 4), + = counter-clockwise (quarter circle
+      0.41421, half circle 1); this is what read_shape returns.
     smooth=true: a SMOOTH curve through the points (B-spline, at least 4 points) - free-form and organic
       outlines: no facets. Give ~30-80 points, denser where the outline turns tightly.
     split_at (smooth only): point indices where the curve is split into separate smooth pieces joined end to
       end (index 0 is always a split). Use it for loft sections that must match point-to-point, e.g. a
       U-shaped section: [index of inner centre] or [right rim tip, inner centre, left rim tip]."""
     f = design._factor(units)
-    pts = [[float(p[0]) * f, float(p[1]) * f] for p in points]
+    pts = [[float(p[0]) * f, float(p[1]) * f, *map(float, p[2:3])] for p in points]
     args = {"document": document, "plane": plane, "points": points, "offset": offset,
             "smooth": smooth, "split_at": split_at, "units": units}
     return await _write(lambda app: part.sketch_from_points(_scratch_doc(app, document), plane, pts,

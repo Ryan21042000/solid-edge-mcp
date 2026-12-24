@@ -742,6 +742,9 @@ def sketch_from_points(doc: Any, plane: str, points_mm: list[list[float]], offse
         return _spline_profile(doc, plane, offset_mm, points_mm, split_at)
     if split_at:
         raise ValueError("split_at only applies with smooth=true.")
+    if any(len(p) > 2 and abs(float(p[2])) > 1e-9 for p in points_mm):
+        from . import sketch_exact
+        return sketch_exact.draw_bulge(doc, plane, points_mm, offset_mm)
     return _polygon_profile(doc, plane, offset_mm, points_mm)
 
 
@@ -890,7 +893,8 @@ def revolve(doc: Any, plane: str, points_mm: list[list[float]], axis_mm: list[li
     (same sketch 2D coords). mode=add: new pending body (after add_body) or existing `body`; mode=cut: only
     `cut_bodies`. The outline must lie on ONE side of the axis (it may touch it)."""
     _require_sync(doc)
-    if len(points_mm) < 3:
+    arcs = any(len(p) > 2 and abs(float(p[2])) > 1e-9 for p in points_mm)
+    if len(points_mm) < (2 if arcs else 3):
         raise ValueError("points needs at least 3 [a, b] points (closed outline, half cross-section).")
     if not axis_mm or len(axis_mm) != 2:
         raise ValueError("axis needs two [a, b] points on the axis line.")
@@ -898,7 +902,9 @@ def revolve(doc: Any, plane: str, points_mm: list[list[float]], axis_mm: list[li
     a, b = (float(axis_mm[0][0]), float(axis_mm[0][1])), (float(axis_mm[1][0]), float(axis_mm[1][1]))
     if math.dist(a, b) < 1e-6:
         raise ValueError("The two axis points are the same.")
-    side_vals = [(b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) for p in pts]
+    from .shape_geom import outline_moments, outline_points
+    side_vals = [((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / math.dist(a, b)
+                 for p in (outline_points([list(p) for p in points_mm]) if arcs else pts)]
     if min(side_vals) < -1e-6 and max(side_vals) > 1e-6:
         raise ValueError("The outline crosses the axis; give only the half cross-section on one side of it.")
     if not 0 < float(angle_deg) <= 360:
@@ -916,9 +922,13 @@ def revolve(doc: Any, plane: str, points_mm: list[list[float]], axis_mm: list[li
     rp, plane_desc = resolve_plane(doc, plane, offset_mm)
     prof = doc.ProfileSets.Add().Profiles.Add(rp)
     m_pts = [(mm_to_m(x), mm_to_m(y)) for x, y in pts]
-    lines = [prof.Lines2d.AddBy2Points(*p, *q) for p, q in zip(m_pts, m_pts[1:] + m_pts[:1])]
-    for i, ln in enumerate(lines):
-        prof.Relations2d.AddKeypoint(ln, igLineEnd, lines[(i + 1) % len(lines)], igLineStart)
+    if arcs:
+        from . import sketch_exact
+        sketch_exact.add_segments(prof, sketch_exact.bulge_segments(points_mm)[0])     # counter-clockwise
+    else:
+        lines = [prof.Lines2d.AddBy2Points(*p, *q) for p, q in zip(m_pts, m_pts[1:] + m_pts[:1])]
+        for i, ln in enumerate(lines):
+            prof.Relations2d.AddKeypoint(ln, igLineEnd, lines[(i + 1) % len(lines)], igLineStart)
     axis_line = prof.Lines2d.AddBy2Points(mm_to_m(a[0]), mm_to_m(a[1]), mm_to_m(b[0]), mm_to_m(b[1]))
     ax = prof.SetAxisOfRevolution(axis_line)
     status = prof.End(igProfileClosed)
@@ -935,14 +945,19 @@ def revolve(doc: Any, plane: str, points_mm: list[list[float]], axis_mm: list[li
         result_target = {"new_body" if pending else "added_to_body": target}
     else:
         models = [_model_named(doc, n) for n in cut_bodies]
-        mat = igRight if _signed_area(m_pts) < 0 else igLeft   # inside of the outline (see _PROFILE_CW)
+        mat = igRight if not arcs and _signed_area(m_pts) < 0 else igLeft   # inside of the outline (see _PROFILE_CW)
         models[0].RevolvedCutouts.AddFiniteMultiBodySync(1, [prof], ax, mat, igRight, ang, len(models),
                                                          [x.Body for x in models])
         result_target = {"cut_bodies": cut_bodies}
     safe(lambda: setattr(prof, "Visible", False))
     safe(lambda: setattr(doc.PMI, "ShowDimensions", False))
     after = _bodies_snapshot(doc)
-    area, dist = _pappus(pts, a, b)
+    if arcs:
+        area, ma, mb = outline_moments([list(p) for p in points_mm])
+        dist = abs((b[0] - a[0]) * (mb / area - a[1]) - (b[1] - a[1]) * (ma / area - a[0])) / math.dist(a, b)
+        area = abs(area)
+    else:
+        area, dist = _pappus(pts, a, b)
     expected = area * dist * ang
     changes = _changes(before, after)
     if mode == "add" and pending:
