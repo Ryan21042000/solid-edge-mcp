@@ -1326,14 +1326,24 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 
 - Seen in a VS Code chat: ours (11,767) stop at "add_dimension (edges =": the environments and the drawing part arrive,
   everything from "Parts are SYNCHRONOUS and MULTI-BODY" on never does. Tool descriptions arrive whole (longest 2,300).
-- So a rule that matters belongs in the tool's description or a skill. To do: shorten the instructions below 4,096, the
-  modeling workflow first.
+- So a rule that matters belongs in the tool's description or a skill. DONE
+  2026-12-24 (branch panel-lessons): 3,399 characters, modeling before drawings; a unit test keeps them below 4,096.
 
 ## G85. Modeling works only in the ACTIVE document ([LIVE], 2026-12-24, ONLINE)
 
 - extrude into a part that is open but not the active one: E_FAIL 0x80004005 right after a sketch that worked; add_panels
   fails the same way. Clean new part, so not the damage of G38 / G41. After `doc.Activate()` the same steps build.
 - Reading (read_shape, compare_shapes) worked on the part that was not active.
-- The server does not activate by itself, and the error does not say why: when the user switches to another document during a
-  build, the next step fails. Open: a clear message, or activate the part first (takes the window away from the user).
+- The server does not activate by itself (it would take the window away from the user). Since 2026-12-24 a failed write says
+  which part to make active again (`app._not_active_note`: E_FAIL + a part + another document active).
 - `add_body` before the failed extrude stays pending: the next add_body / add_panels in that part is refused.
+
+## G86. Break line of callouts, and an edit_body refusal that lost the body (2026-12-24, panel reports)
+
+- Read from the user's own callouts: `Balloon.BreakLine` True, `BreakLineDirection` False; text RIGHT of the arrow:
+  `CalloutBalloonBreaklineDirection` 0 (West) + `CalloutLeaderTextConnectionPoint` 0; text LEFT of it: 2 (East) + 4.
+  `BreakLineDistance` comes with the style and text scale (1.5 -> 3.57 mm, 1.0 -> 2.38 mm). add_annotation sets this by
+  default (break_line=true). NOT tried live yet.
+- edit_body on a pasted Part Copy body (block + turned foot): the move was refused (E_FAIL) and the body was gone from the
+  part. Cause unknown, not reproduced. edit_body now compares the bodies after a refusal and undoes only the steps the call
+  itself added; when that is not possible the error names the lost bodies. move_faces whole_body worked on such a body.

@@ -257,7 +257,30 @@ def edit_body(doc: Any, body: str, units: str = "mm", move: list[float] | None =
     # User rule (2026-11-23, again 2026-11-28 "turn that off for safer design process"): Design Intent (live rules)
     # OFF - and it STAYS off (it used to be switched back on after each edit).
     doc.SuspendLiveRules(True)
-    return _edit_body(doc, body, units, move, new_min, new_max)
+    before, steps0 = _all_boxes(doc), safe(lambda: int(doc.UndoTransactionCount()))
+    try:
+        return _edit_body(doc, body, units, move, new_min, new_max)
+    except Exception as exc:
+        note = _undo_failed_edit(doc, before, steps0)
+        if note:
+            raise RuntimeError(f"{exc} {note}") from exc
+        raise
+
+
+def _undo_failed_edit(doc: Any, before: dict, steps0: int | None) -> str | None:
+    """A refused move can leave the part changed, once even without the body (user's pasted body, 2026-12-24). Undo
+    only the steps this call added. None = nothing had changed."""
+    changed = _changed_bodies(before, _all_boxes(doc), "")
+    if not changed:
+        return None
+    steps = (safe(lambda: int(doc.UndoTransactionCount())) or 0) - (steps0 or 0)
+    if steps0 is not None and steps > 0:
+        safe(lambda: doc.Undo(steps))
+        changed = _changed_bodies(before, _all_boxes(doc), "")
+        if not changed:
+            return "The part was put back as it was before this call."
+    return (f"The refused change left these bodies changed or missing: {', '.join(changed)}. Tell the user; Undo "
+            "(Ctrl+Z) in Solid Edge may bring them back.")
 
 
 def _edit_body(doc: Any, body: str, units: str, move: list[float] | None,

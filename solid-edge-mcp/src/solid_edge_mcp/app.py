@@ -22,7 +22,8 @@ from .core.reports import log_problem
 from .core.safety import WriteRefused, log_action, require_scratch
 from .se import document as se_doc  # not `document`: tools use that name for their argument
 from .se import watch
-from .se.session import DOC_TYPES, DocumentNotFound, resolve_document
+from .core.util import safe
+from .se.session import DOC_TYPES, PART_TYPES, DocumentNotFound, resolve_document
 
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
@@ -52,125 +53,51 @@ def _elapsed(t0: float) -> tuple[int, float]:
     dt_s = time.perf_counter() - t0
     return int(dt_s * 1000), round(dt_s, 2)
 
+# Claude Code passes on only the first 4,096 characters (gotchas G84): keep it below that, modeling first. Details belong
+# in the tools' own descriptions, which arrive whole.
 INSTRUCTIONS = """\
-Tools for reading and modeling in a live Siemens Solid Edge session (2025 or later) (the user's own, possibly
-Teamcenter-managed files). The server is generic: domain rules (what to model, standard sizes, conventions)
-come from the user or the client's skills, not from the server.
-- Lengths are millimeters unless a tool takes `units` ("mm" / "in"); angles degrees, mass kg, volume mm3,
-  area mm2, density kg/m3.
-- `document` args accept a full path or a file name of an OPEN document; omit for the active document.
-- The user works in the same Solid Edge session, so the active document may change between calls.
-- Read tools never change anything. Mass properties are the values stored in the file; not recomputed.
-- TWO WORKING ENVIRONMENTS. get_session_info reports `environment` ("online" / "offline") and its rules;
-  every write result carries `environment` too. Read tools work the same in both, on every open document.
-  * ONLINE = Teamcenter on (caption e.g. "Solid Edge 2026 - Teamcenter"): new_part uses a TEAMCENTER-STORED
-    template (list_templates shows them) and keeps the part UNSAVED in memory; it returns the part's name
-    (e.g. "Part4"). The write tools change only parts that have NEVER been saved: new_part's, or a new part the
-    user opened themselves (e.g. the one open while they chat with you) - use that one instead of a new_part.
-    Saving and closing are the USER's job (they save into Teamcenter): never offer to save or close.
-    save_scratch, close_scratch, set_file_property and export are refused online. Once the user saves the
-    part it is a Teamcenter file and the write tools refuse it - UNLESS editing saved parts is allowed. The
-    user's own request to change a saved part IS their permission: don't ask first, call
-    allow_editing(confirm="EDIT SAVED PARTS", document=<part>) and go on. Never call it on your own initiative
-    (only for a change the user asked for). It lasts until Solid Edge closes, in later chats too
-    (get_session_info: saved_part_editing). A part must be checked out (not read-only). Never save, check in
-    or check out.
-  * open_from_teamcenter(item_id, revision, file) opens a Teamcenter document read-only (latest revision unless
-    one is given); only when the user asks to open one.
-  * OFFLINE = Teamcenter off: new_part uses a local template and saves the part at once in the scratch folder
-    (C:\\SE_MCP_Scratch by default); it returns the full path. The write tools change scratch files and parts
-    that have never been saved (a new part the user opened).
-    save_scratch, close_scratch, set_file_property and export (a copy into <scratch>\\exports) are available.
-  * Both: Teamcenter files and the user's SAVED documents are never changed without the user's permission
-    (allow_editing, online only), and never saved by the server. Always pass `document` explicitly
-    to write tools (the name or path new_part returned). A refusal says which environment allows the action.
-- Drawings: new_drawing(document=<saved part>, template) creates a draft for a part that has none (it reports
-  an existing one instead), then add_drawing_views(draft) places top / front / right + a shaded dimetric scaled
-  to fit the page (hidden edges off unless hidden_edges=true); add_drawing_dimensions(draft, style, text_scale,
-  round_off) adds the overall width / height / depth. add_section_view / add_detail_view add sections and
-  details of a view at MODEL positions (from the left / bottom of the bodies shown in it), on the same or another
-  sheet, finding room by sliding and only then shrinking the other views (moves reported);
-  add_component_views makes a sheet showing chosen bodies only; set_view_bodies shows / hides bodies in one view.
-  get_draft_info lists the views (names, boxes, cutting planes); include=["dimensions", "annotations", "blocks",
-  "tables", "sheets", "edges"] adds the items with ids ("dimension:20640") for edit_dimension /
-  move_drawing_items / delete_drawing_items, and the edge sides a pick can use. Editing: add_drawing_view /
-  edit_drawing_view, add_dimension (edges = {"body", "side"} or {"at": [x, y]} model position), add_annotation,
-  add_center_lines, place_block, draw_2d, edit_sheets, set_table_cells, set_drawing_properties (in memory);
-  capture_drawing shows a whole sheet - look at it after edits. Same environment rules as parts (online: the
-  draft stays unsaved; a saved checked-out drawing only after allow_editing).
-- Parts are SYNCHRONOUS and MULTI-BODY. Workflow (like Add Body, type the name, create geometry):
-    new_part(template) -> add_body("A") -> add_panel(x, y, z, width, depth, height)
-                       -> add_body("B") -> sketch_* + extrude(mode="add")  (or revolve / loft / sweep / builders)
-  Add to an existing body: extrude(mode="add", body="NAME"). Cuts: extrude(mode="cut", cut_bodies=[...])
-  removes material ONLY from the named bodies. Body names come from the user (drawing / BOM): ask, don't invent.
-- Several box bodies at once: add_panels (one call, units "mm" or "in"). Correct bodies IN PLACE with edit_body
-  (move / set sides) and set_length instead of rebuilding. check_design reports the envelope, overlaps between
-  bodies and gaps between named pairs: run it after building and after edits.
-- move_faces = the Steering Wheel: move a face / hole / body any direction, tilt or turn it about an axis,
-  copy it (copy_name); on the user's selection (use_selection=true) or body + side / at. Never rebuild for that.
-  Extend a face UP TO another body's face or a plane (angled too, no distance) = replace_face.
-  Make the WHOLE part longer / shorter ("make it 64 wide") = stretch: one call moves everything past a cut at
-  each end (all bodies together, like box-select + drag). Never resize a part body by body or face by face.
-- The user works in the same part between your steps. get_selection = what they selected ("this face", "that
-  body") with body names; check_changes = what changed since your last write (bodies added / removed / resized /
-  moved). Every write result carries `bodies_now` = each body's box after the write ([min xyz, max xyz]; loose on
-  curved bodies): use it for the next edit instead of list_bodies. Call list_bodies at the start of a chat, for
-  exact sizes of curved bodies, or when a result has `changed_outside_server` (the user edited the part: re-read
-  sizes before continuing, never undo their change without asking).
-- Symmetric models: build one side and mirror_body(body, new_name, plane="right" | "front" | "top", at=...);
-  models centred on the default planes mirror with at=0.
-- Wrong body? delete_body (dry run first). Never delete a part's only body: build the replacement first,
-  then delete the old one and rename_body the new one.
-- Angled / tilted bodies: add_plane(base, offset, tilt_deg, tilt_axis, hinge) -> plane_id, then sketch_* with
-  plane=plane_id and extrude. Convert model corner points to sketch 2D with the returned frame:
-  a = (P - origin) . sketch_x, b = (P - origin) . sketch_y. Check `normal` for which way it leans.
-- Repeats: pattern_body(body, axis, count, spacing) (each copy its own named body);
-  pattern_features(body, features=<add_holes 'features_created'>, ...) for rows / grids / circles of holes or cuts.
-- SHAPE BUILDERS (traced outlines, corners = [[a, b, radius], ...] in the plane's sketch axes - no point lists):
-  sketch_profile (smooth closed profile), profile_body (body from one view's outline + edge rounds + mirror),
-  profile_loft (loft through scaled copies of one profile: tapers, crowns, soft ends), add_rod (round bar
-  between two points, leaning ok).
-- Turned / tapered / bent shapes: revolve (half cross-section + axis), loft (sketch each section, then
-  loft(profile_ids)), sweep (section profile + polyline path with bend_radius). New body via add_body first.
-- Hollow a body (Thin Wall): thin_wall(body, thickness, open_faces=["top"]). Round tube = solid cylinder (sketch_circle
-  + extrude) then thin_wall with both end faces open. Boxes: any faces open; [] = closed shell.
-  Rectangular hollow sections: add_hollow_profile (kind "tube" = one body, "boards" = four plates).
-- Holes: add_holes(body, face, diameter, positions, depth | through) - many holes in one call, only that body.
-  Counterbore / countersink / drill-point: add_hole_feature (real SE Hole features; angles in degrees).
-  Named presets (seeded from the user's Hole 'Saved Settings'): list_hole_settings, then
-  add_hole_feature(setting="...") with just body / face / positions.
-- Longer / shorter: set_length(body, length, grow="end" | "start" | "symmetric") (plates, rods, tubes alike).
-- MANY STEPS AT ONCE: build_steps(document, steps=[{"tool": ..., args}, ...]) runs a whole planned build in one
-  call (validated first, stops at the first error, check_design at the end). Use it once the plan is agreed
-  instead of one call per step; `only=[names]` rebuilds just those bodies. Single calls stay best for exploring.
-- SUBDIVISION (smooth organic bodies from a cage): soft_block = a soft rounded block in one call; or step by step
-  subd_start -> subd_loop_cut (all loops first) -> subd_move (mode lift = extrude, tip = shape; select cage faces /
-  edges by regions, dry_run first) -> subd_crease (optional) -> subd_finish(name) = a named design body.
-- SURFACING (curve / surface network -> solid): curve_3d / cross_curve (curve_id) -> surface_patch (closed loop
-  of curves + guide wires) / extrude_surface (profile_id) / skin_surface (2 sections + guides) (surface_id) ->
-  surfaces_to_solid (intersect oversized surfaces, or stitch a closed set -> named design body) or
-  cut_with_surface (remove one side of a body). Ids live until the server restarts (list_surfaces).
-- RE-CREATE AN EXISTING BODY (reverse engineering; "copy this", "trace it", "make one like it"): read_shape(body) =
-  its exact layers, profiles, holes and rounds + a steps_file for build_steps, then compare_shapes(original, copy)
-  proves it. Never guess sizes from a screenshot.
-- PDFs: read_pdf(source, pages) = typed comments, text and page pictures in one call.
-- FREE-FORM OUTLINES in a drawing (PDF / image): trace_outline(source, page) previews the page with a grid ->
-  trace_outline(source, page, region, width / height = the drawn overall dimensions) -> check the overlay ->
-  sketch_from_points(points, smooth=true, units). Never guess such shapes from corners + radii.
-- Results carry `elapsed_s` (seconds the call spent in Solid Edge): use it to estimate how long the remaining
-  steps of a build will take.
-- Every write returns `changes` (bodies created / volume changes / unchanged). Compare against the volume you
-  expect from the dimensions after EVERY step, and use capture_view to look at the result.
-- "Rotate the model" = rotate_view: orbits the camera so all bodies turn together (middle-mouse drag);
-  it never moves geometry and leaves the view rotated.
-- add_round defaults to dry_run=true: check the matched edges first, then repeat with dry_run=false.
-  add_chamfer works the same way (on_face="top" = all edges around the top; setback2 / angle_deg for unequal).
-- measure_bodies gives the overall size of what is shown; its `reply` field is a ready-to-show table.
-- Solid Edge busy (a dialog or command open): every call waits up to 30 s for it (`busy_waited_s` in the result
-  says it waited). If it still reports busy, ask the user to finish or cancel the open dialog / command.
-- Problems are logged for the server's maintainer: every failed or refused call is logged AUTOMATICALLY (don't
-  report those). A wrong result, a model left in a bad state or a missing tool has no error: call
-  report_issue(summary, details, tool, args) once per problem, no need to ask. Never write reports anywhere else.
+Read and model in the user's live Siemens Solid Edge session. Generic: what to model, standard sizes and conventions
+come from the user or their skills. The tool descriptions hold the details.
+
+RULES
+- The user works in the same session. Pass `document` to every write tool. Modeling works only in the ACTIVE part.
+- mm unless a tool takes `units` ("mm" / "in"); degrees, kg.
+- ONLINE (Teamcenter on; get_session_info: `environment`): new parts and drawings stay unsaved in memory. Saving,
+  closing and check-in are the USER's job: never offer them. A new, never saved part the user has open: build in it,
+  no new_part. The user's request to change a SAVED part or drawing IS the permission: call
+  allow_editing(confirm="EDIT SAVED PARTS") without asking; never on your own initiative.
+- OFFLINE: new parts are saved in the scratch folder; save_scratch, close_scratch and export work there.
+- After every write compare `changes` / `check` with what you expect; `bodies_now` = every body's box, use it instead
+  of list_bodies. `changed_outside_server` = the user edited the part: read it again, never undo their change unasked.
+- "This", "that face" = get_selection. A wrong result or a missing tool: report_issue once, without asking (failed
+  calls are logged by themselves).
+
+BUILD (synchronous, one named body per piece; names come from the user or the drawing)
+- Agreed plan: build_steps runs the whole list in one call and checks it. Boxes: add_panels.
+- Other shapes: add_body(name), then sketch_* + extrude, revolve, loft or sweep. Add to a body: extrude(mode="add",
+  body=...). Cut: extrude(mode="cut", cut_bodies=[...]), only the named bodies.
+- From an outline: sketch_profile, profile_body, profile_loft; add_rod; add_hollow_profile; thin_wall (hollow, tubes).
+- Holes: add_holes; add_hole_feature (counterbore, countersink, list_hole_settings).
+- Tilted: add_plane, then sketch on its plane_id. Edges: add_round / add_chamfer (dry_run first).
+- Repeats: mirror_body, pattern_body, pattern_features. Combine or cut with bodies: union, subtract, split_body.
+- Soft or organic: soft_block, subd_start ... subd_finish. Curves and surfaces: curve_3d, surface_patch, skin_surface,
+  surfaces_to_solid, cut_with_surface.
+
+CHANGE IN PLACE, never rebuild for it
+- Whole part longer / shorter: stretch (one call; never body by body). One body: edit_body, set_length.
+- A face, hole or body moved, turned or copied: move_faces. A face up to another face or plane: replace_face.
+- Wrong body: build the replacement, delete_body the old one, rename_body.
+
+COPY AN EXISTING SHAPE: read_shape (exact sizes + steps for build_steps), then compare_shapes. Never guess sizes from a
+picture. Free-form outline in a drawing: trace_outline, then sketch_from_points. PDFs: read_pdf.
+
+CHECK: check_design (envelope, overlaps, gaps) after building and after edits; measure, measure_bodies; capture_view to
+look (show_only=[...] for certain bodies). rotate_view turns the user's view, not the model.
+
+DRAWINGS: new_drawing, add_drawing_views, add_drawing_dimensions; add_section_view, add_detail_view,
+add_component_views, set_view_bodies. get_draft_info(include=[...]) gives the ids for edit_drawing_view,
+edit_dimension, edit_callout_text, move_drawing_items, delete_drawing_items. add_dimension, add_annotation, place_block,
+set_table_cells, set_drawing_properties. Look with capture_drawing after edits.
 """
 
 mcp = MCPServer("solid-edge", instructions=INSTRUCTIONS)
@@ -235,6 +162,21 @@ def _fit_after(app: Any, result: Any, tool: str) -> None:
         pass
 
 
+_E_FAIL = "-2147467259"   # 0x80004005, also inside the messages of wrapped errors
+
+
+def _not_active_note(app: Any, document: str | None, exc: BaseException) -> str | None:
+    """Solid Edge models only in the active document and says a bare E_FAIL otherwise (gotchas G85). None = not that."""
+    if _E_FAIL not in str(exc):
+        return None
+    doc = safe(lambda: resolve_document(app, document))
+    active = safe(lambda: app.ActiveDocument.Name)
+    if doc is None or safe(lambda: doc.Type) not in PART_TYPES or active in (None, safe(lambda: doc.Name)):
+        return None
+    return (f"{doc.Name} is not the active document ({active} is), and Solid Edge models only in the active one. "
+            f"Ask the user to go back to {doc.Name}, then repeat this step.")
+
+
 IN_BATCH: contextvars.ContextVar[bool] = contextvars.ContextVar("in_batch", default=False)
 
 
@@ -253,6 +195,11 @@ async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
         snap = None
         try:
             out = fn(app)
+        except Exception as exc:
+            why = _not_active_note(app, doc_arg, exc)
+            if why:
+                raise RuntimeError(f"{why} (Solid Edge: {exc})") from exc
+            raise
         finally:
             if not batch:
                 target = out.get("document") if isinstance(out, dict) and out.get("document") else doc_arg

@@ -10,6 +10,11 @@
 - Looking at certain bodies (`capture_view` with show_only / hide_bodies, `show_bodies`) changes the screen once,
   like Show Only; bodies and sketches no longer disappear and come back one by one. An unknown name in show_only is
   refused with the list of bodies instead of an empty picture.
+- Callouts from `add_annotation` get the break line (the short horizontal line at the text) on the side of the arrow;
+  `break_line=false` leaves it out.
+- The server's instructions fit what Claude Code passes on (they were cut off after a third, before the modeling part).
+- Modeling in a part that is not the active document: the error says which part to go back to.
+- `edit_body`: when Solid Edge refuses the change and the part was altered anyway, it is put back.
 
 ## 1.0.5 - 2026-12-22, renewed 2026-12-23
 Renewed 2026-12-23 under the same number: the installer file of 2026-12-22 is replaced, download it again.

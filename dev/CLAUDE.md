@@ -396,8 +396,9 @@ eports`, never in dev docs: a panel chat had
   show_sketches are switched behind a paused screen (`safety.screen_paused`) = one redraw, looks like Show Only; Solid Edge's own
   ShowOnly takes only features and hides planes too (G83). live_capture_display 17/17 online, unit 424. Open: modeling in a part
   that is not the active document fails with a bare 0x80004005 (G85).**
-- **Claude Code passes on only the first 4,096 characters of the server instructions (G84); ours are 11,767: the modeling part
-  never arrives. Proposed 2026-12-24: shorten, modeling first.**
+- **Branch `panel-lessons` 2026-12-24: server instructions 11,767 -> 3,399 characters (Claude Code passes on only 4,096, G84;
+  keep them below, details go in the tool descriptions), a clear error for a part that is not active (G85), callout break line
+  on by default + edit_body puts the part back after a refusal (G86). Unit 438. NOT YET: live check, merge, release.**
 
 ## Standing user rules (server development; the DESIGN rules live in `skills\CLAUDE.md`)
 

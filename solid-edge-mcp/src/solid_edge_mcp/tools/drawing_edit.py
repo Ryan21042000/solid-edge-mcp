@@ -150,21 +150,22 @@ async def edit_callout_text(draft: str, item: str, text: str, sheet: str | None 
 @mcp.tool(annotations=WRITE)
 async def add_annotation(draft: str, kind: str, text: str | None = None, place_mm: list[float] | None = None,
                          view: str | None = None, edge: dict | None = None, sheet: str | None = None,
-                         text_scale: float | None = None, style: str | None = None, units: str = "mm") -> dict:
+                         text_scale: float | None = None, style: str | None = None, units: str = "mm",
+                         break_line: bool = True) -> dict:
     """Add ONE annotation to a drawing sheet. kind = "text": a text box at place_mm = [x, y] (sheet mm from the
     lower-left corner; new lines with \n). kind = "callout" (text with a leader), "balloon" (circle with text,
     e.g. an item number) or "leader" (arrow only): they point at an edge of `view` - edge = {"body": <name>,
     "side": "left" | "right" | "top" | "bottom"} or {"at": [x, y]} (model position in that view) - with the text
     at place_mm (default 15 mm right / above the edge). text_scale; style = a text style of the draft (the active
-    one is put back). Texts may use property codes like %{File Name}. Returns its id for move / delete. Same
+    one is put back). break_line (callouts): the short horizontal line between leader and text. Texts may use property codes like %{File Name}. Returns its id for move / delete. Same
     permissions as add_drawing_views; the draft is never saved."""
     from ..se import draft_annot as da
     args = {"document": draft, "kind": kind, "text": text, "place_mm": place_mm, "view": view, "edge": edge,
-            "sheet": sheet, "text_scale": text_scale, "style": style, "units": units}
+            "sheet": sheet, "text_scale": text_scale, "style": style, "units": units, "break_line": break_line}
 
     def job(app: Any) -> dict:
         return da.add_annotation(app, _draft_doc(app, draft, "add_annotation"), kind, text, place_mm, view, edge,
-                                 sheet, text_scale, style, units)
+                                 sheet, text_scale, style, units, break_line)
     return await _write(job, "add_annotation", args)
 
 
