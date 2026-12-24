@@ -388,6 +388,10 @@ eports`, never in dev docs: a panel chat had
 - Design work runs in the panel on `SE MCP\skills` (the old set, until the switch to KH Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
+- **Branch `read-shape` 2026-12-24 (user: "this is a very important tool in the future"): 130 tools = + read_shape (reverse
+  engineering: exact layers / turned / taper / holes / rounds from the faces, volume self-check, steps file) + compare_shapes;
+  true arcs [a, b, bulge] in sketch_from_points / revolve (G82). Geometry in `se/shape_geom.py`, COM in `se/shape_read.py`. Unit
+  407; read-only on a real 31-body part: all complete. NOT YET: `tests/live/live_read_shape.py` (build + compare), merge, release.**
 
 ## Standing user rules (server development; the DESIGN rules live in `skills\CLAUDE.md`)
 
