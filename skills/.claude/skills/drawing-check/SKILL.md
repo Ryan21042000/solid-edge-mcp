@@ -33,8 +33,9 @@ Then one line: "Skill updated: drawing-check - <rule>". File = this skill's Base
 
 1. **Overall dimensions** - title block W x D x H (and thickness where given) against EVERY view that shows it;
    chains add up to the overall. Missing, conflicting or mismatched = an issue.
-2. **Model number** - title block model # = the Components / Model Chart at the top of the drawing (and the file
-   name). Missing / mismatch / wrong reference.
+2. **Model number** - title block model # = the file name, and = the Components / Model Chart at the top of the
+   drawing. The Components chart is valid ONLY for a K/D product: a one-piece unit has none (one moved off the
+   sheet is fine, N/A) (user 2026-12-23). Missing / mismatch / wrong reference.
 3. **Content** - views, callouts, balloons, notes, labels, BOM / chart entries, component descriptions: part
    names, item numbers, materials, finishes, hardware the same everywhere; nothing missing, duplicated or
    contradicting a view. Hardware quantities in NOTES match the views ("2 PER DOOR, TOTAL 8").

@@ -71,12 +71,22 @@ wall hanging, tables) or when building hidden construction / decorative fronts.
   board's outer face (at=[x, y, z] per face, multi-piece body fine), then one 45 deg triangle per board per corner
   on the TOP plane (z = 0, above the plinth), extrude cut direction "reverse" through_all, cut_bodies = that board.
   Oversize the triangles past the corner (along the miter line); each removes t x t / 2 x plinth height.
-  LEVELER BLOCKS (user 2026-12-04): the user pastes THEIR standard leveler block (1-1/2 x 1-1/2 block + 1/2
-  leveler foot, one body) - use it, don't build one. It arrives as a CONSTRUCTION body ("Solid Body_1"): edit /
-  move tools refuse it, but rename_body(old="Solid Body_1", new="LEVELER BLOCK") works and leaves it a design
-  body - do that yourself, don't ask the user to toggle it. Then edit_body move into the plinth's inside corner
-  (leveler foot on the floor), edit_body new_max z = case bottom (shortens only the block, foot kept), and
-  mirror_body to the other corners. Blocks + leveler carry the overall height; plinth stays 1/4 off the floor.
+  LEVELER BLOCKS (user 2026-12-04, design traced 2026-12-24): the user pastes THEIR standard leveler block - use
+  it, don't build one. THE DESIGN (one body): wood block 1-1/2 x 1-1/2 (library height 2-7/16) + leveler foot
+  1/2" below it, centered (hex nut ~7/8" + round pad ~1-1/8" dia, rounded rim, flat floor face). Library body
+  = 2-15/16" overall (3/4 of it below the block's own origin); fits a 3" base with the block 1/16" short.
+  Block height in place = floor to case-bottom underside - 1/2. PLACES: every inside corner of the plinth +
+  front and back beside each PLINTH SUPPORT (long units: 8 for 3 sections), all ONE body (union).
+  It arrives as a CONSTRUCTION body ("Solid Body_1"): toggle_construction(to="design") + rename_body to
+  LEVELER BLOCK yourself. Move = `move_faces whole_body` one axis per step (edit_body on it was refused and
+  the rollback deleted it, 2026-12-24); top short of the case bottom = a pad (add_panels) + union. Copies =
+  move_faces copy_name, then union; check volume = n x one. Blocks + leveler carry the overall height; the
+  plinth (and metal band) stays 1/4 off the floor. Color "Black (dull)".
+  NO PASTED BLOCK = build it (measured by probes 2026-12-24; volume 95507 vs library 95505 mm3): block
+  1-1/2 x 1-1/2 x 2-7/16, bottom 1/2 above the floor; foot from the floor up, each its own add_body + extrude
+  "normal" from the top plane at its bottom z, then union all into the block: PAD dia 1-1/8 x 0.2376 with a
+  0.1186 round on both circle edges (bullnose, flat floor face dia ~0.887); HEX NUT 0.1937 tall, circumradius
+  0.415 (a corner on the X axis); WASHER dia 7/8 x 0.0687 under the block.
 - Wall-hung units: back panel inset 3/4; TOP (and bottom) BACK RAIL 3/4 x 3 behind it between the sides.
   Floor units (nightstand, user 2026-12-04): "add back rail" = ONE top BACK RAIL 3/4 x 2" H behind the inset back,
   under the top, flush with the case back.
@@ -90,6 +100,8 @@ wall hanging, tables) or when building hidden construction / decorative fronts.
   never 1/4".
 - BACK PANEL covers EVERYTHING inside: dividers and bottoms stop at the back panel's front face; one back panel
   spans between the sides (bottom of the case to the top) so no divider edge shows from the back.
+- SUBTOP: 3/4" unless the spec gives another thickness; one per section, under the top between the sides /
+  dividers (user 2026-12-24).
 - LONG units (roughly > 48-60"): add CENTER PLINTH supports (3/4, front to back inside the plinth box) under the
   full-height dividers / load points.
 - FRONT and BACK BRACES (construction suggestion, user 2026-11-29): 2" x 3/4 panels lying FLAT under the case top

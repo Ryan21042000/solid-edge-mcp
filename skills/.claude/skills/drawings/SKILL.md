@@ -59,6 +59,9 @@ scale 1, NEVER text callouts. `library="<workspace>\\blocks\\KH NOTATIONS.dft"` 
 1. ONE call: `place_block(draft, library=..., units="in", blocks=[{"block": "VENEER VERTICAL WIDE", "view": "front",
    "body": "END LEG L"}, ...])` = centred on each body. `offset=[0, -2]` clears a pull or an opening.
    (No `body` argument in the tool = server before 1.0.4: one call per block with `at`.)
+   Grain on EDGES (frame / shelf fronts, user asks "arrows on edges") = block `_ARROW`: it points UP at 0 deg (vertical
+   members); horizontal members rotation_deg=-90 so it points LEFT TO RIGHT, always (user 2026-12-23).
+   A back panel seen only through openings is refused as hidden: place it with `at` in an open bay, clear of dims (learned 2026-12-23).
 2. `fits_body: false` = take the next smaller one (EXTRA WIDE > WIDE > NARROW > EXTRA NARROW). ONE picture.
 Which block: `<MATERIAL> HORIZONTAL | VERTICAL <size>`: the grain direction of that piece from the spec / redline.
 Every name: `place_block(draft, library=...)` with no block. Other libraries: references/sheets-text.md "Blocks".
@@ -123,6 +126,7 @@ add_drawing_dimensions alone is NOT the standard (it puts the height on the righ
 - **Overall dims above / left, never right:** FRONT width ABOVE + height LEFT; RIGHT depth ABOVE; TOP width above
   + depth left. Height on the left = `add_dimension(view="front", kind="distance", edges=[{"body": <top body>,
   "side": "top"}, {"body": <floor body>, "side": "bottom"}], vertical=true, offset=<negative>)`.
+  `offset` is PAPER distance, not model: ~0.4 in (10 mm) off the view; 4 in lands 100 mm out, past the border (learned 2026-12-23).
 - **Overall height to the FLOOR:** a unit on levelers / glides = WITH them (the leveler body's bottom edge, e.g.
   "Wood Block"); no levelers = the base / leg bottom. The title block UnitSize uses the same height. Base / leg
   part dims stay to the base bottom (user 2026-12-17).
@@ -167,7 +171,8 @@ row under the header; `add_rows` adds rows at the end first; all or nothing. Kee
   - ENGINEER = the user's initials from `user-info.md` in the workspace root; missing = ask once, write
     `initials: XX` there (personal: never in git). DATE = M/D/YY.
   - The server never revises in Teamcenter: the rev only goes up because the user revised the released file.
-- **COMPONENTS CHART** (MODEL # / MODEL DESCRIPTION / MODEL SIZE) = the unit's K/D parts: one row per piece that
+- **COMPONENTS CHART** (MODEL # / MODEL DESCRIPTION / MODEL SIZE) = ONLY for a K/D product: a unit that ships in
+  one piece gets NO components chart (don't fill it; the user moves it off the sheet) (user 2026-12-23). K/D parts: one row per piece that
   ships separately (`-A` main unit, `-B` ...), its own W X D X H; DESCRIPTION = just the name (STONE TOP), no
   "(SHIPS SEPARATE)". The second chart beside the sheet ("MODEL # - LEFT OR RIGHT UNIT", on_sheet false) is for a
   HANDED product only, when the user asks.

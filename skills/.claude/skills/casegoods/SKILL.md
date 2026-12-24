@@ -214,6 +214,11 @@ for hardware. Corrections: edit_body.
     into ONE body per drawer named DRAWER (DRAWER 1, 2 ... when several), like the library drawers.
   * Teamcenter library versions exist (one body each): if the user Part Copies one in, place it
     (`edit-part` skill, "Placing a standard part") instead of building.
+- **Door FINGER GROOVE** (spec "FINGERPULL" at the door top, no pulls): a COVE R1/2" centered on the door's
+  TOP-BACK edge, full door width (1/2" off the top face and the back face; the front 1/4" of the top edge stays).
+  Method (worked 2026-12-24): sketch_circle diameter 1" on the right plane (offset 0), center (y, z) = the door's
+  back face / top face, extrude cut through_all direction "normal" (+X doors) and a 2nd circle + cut "reverse"
+  (-X doors), cut_bodies = the doors. Check: removed = pi x 0.5^2 / 4 x door W per door (user 2026-12-24).
 - Drawer fronts in a frame: recessed overlay = 1/4"-3/8" behind the frame face (true inset only when the drawing
   says so). Radius-corner fronts: frame inside radius = front radius + gap, plus a black rail / backer behind the
   curve.
@@ -263,3 +268,4 @@ shop-drawing session (one dated line each; the copying session removes them). Em
 - Metal-wrapped legs = 1/16" metal wrap over a wood core (2026-12-18).
 - Thick wood tops = hollow 3/4" veneered box, butt joints, no miters (2026-12-21).
 - Stone slab standard thickness = 3/4"; thicker edges are built up (2026-12-22).
+- Door finger groove = R1/2" cove on the door's top-back edge, full width (2026-12-24).

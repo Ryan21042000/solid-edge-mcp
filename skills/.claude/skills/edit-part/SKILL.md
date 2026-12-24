@@ -111,7 +111,11 @@ search or copy from Teamcenter yourself.
    {body, at: [x, y, z]} - or BOTH {point}; a point to a body is refused, use {body, at} instead. `at` must lie
    ON the face / edge: take the exact coordinate from bodies_now (e.g. the head's min_z), never a guess inside
    the body; a flat face of a box = `side` is simplest.
-   ORDER: LOCATE first (absolute `edit_body new_min / new_max`, not a relative move: the user may have dragged
+   A PASTED non-box part (leveler block with a turned foot): move it with `move_faces(whole_body=true)` ONE AXIS
+   per step (distance = target min - its current min from list_bodies), NEVER `edit_body`: Solid Edge refused
+   the edit_body move and the rollback DELETED the pasted body. Height short of a face (block top 1/16 under
+   the case bottom): add_panels a pad of the missing height on top + `union`, no face move (user 2026-12-24).
+   ORDER: LOCATE first (absolute `edit_body new_min / new_max` on box bodies, not a relative move: the user may have dragged
    it meanwhile), copies + union, THEN adjust the size (`stretch bodies=[it]`, cut in its stud / shank span).
    Leveler in a metal leg: the LEVELER only (no block), its top against the BOTTOM PANEL UNDERSIDE, foot below
    the leg; never stretch a stud through the panel (user 2026-12-21).
@@ -124,6 +128,9 @@ search or copy from Teamcenter yourself.
 A refused `move_faces` ROLLED BACK every edit of that turn (18 body moves). After ANY refusal run `check_design` /
 `list_bodies` before going on. An extrude-add whose start face lies ON an existing face fails (0x80004005): start
 the sketch inside the body's own material.
+Face moves (edit_body, move_faces, stretch) are refused while ANOTHER window is active (e.g. the part's draft):
+when the reply shows the active document is not the part, ask the user to switch to the part window first; only
+then fall back to delete + add_panels + union (same volume) (user 2026-12-23).
 
 ## Studying a finished body (2026-12-07)
 
