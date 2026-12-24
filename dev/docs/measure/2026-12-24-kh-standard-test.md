@@ -22,4 +22,5 @@ chats asked for cut lists and values.
 - An earlier run of D had no one to answer the Allow card, so the write was refused. Claude picked the right skill then
   too, and said that nothing was saved. In the panel the designer clicks Allow, as they do today for skill lessons.
 - Cost: 0.27 USD for the cut list without KH Standard; 0.34 USD for the cut list and two more questions with it.
+- Version 1 of the real text (open values filled with the deck's values): chats A to E pass, one run, 0.88 USD.
 - Not tested: a real build in Solid Edge with KH Standard on.

@@ -77,12 +77,12 @@ butt joint with a 1/16" vein line, vertical gap 3/32".
 
 **Interfaces:** Consumes the header and SKILL.md wording that passed Task 1.
 
-- [ ] Collect the rules from the spec's sources; sort each one: KH Standard, tool know-how (stays), or one person's habit
-- [ ] Write the files; the open values carry both numbers and the word OPEN
-- [ ] Check: every rule line ends with a source; the words "default" and "user" don't appear as a rule's reason;
+- [x] Collect the rules from the spec's sources; sort each one: KH Standard, tool know-how (stays), or one person's habit
+- [x] Write the files; the open values carry both numbers and the word OPEN
+- [x] Check: every rule line ends with a source; the words "default" and "user" don't appear as a rule's reason;
   `SkillStore.Validate` accepts the folder; every new disagreement is in the list for the user
-- [ ] Run Task 1's chats A to E on it once
-- [ ] Commit locally. **Stop: the user reads version 1 and decides the open values**
+- [x] Run Task 1's chats A to E on it once
+- [x] Commit locally. **Now here: the user reads version 1 and decides the open values** (six, slides were added; left-out list: `dev/docs/specs/2026-12-24-kh-standard-left-out.md`)
 
 ### Task 3: Publish 1.0 (after the user's yes on the text)
 
