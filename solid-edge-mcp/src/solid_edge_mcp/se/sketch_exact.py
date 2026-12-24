@@ -104,3 +104,64 @@ def draw(doc: Any, plane: str, corners_mm: list[tuple[float, float, float]], off
     info.update(lines=sum(1 for s in segs if s[0] == "line"), arcs=sum(1 for s in segs if s[0] != "line"),
                 expected_area_mm2=round(area, 3), exact=True)
     return info
+
+
+def bulge_segments(points: list[list[float]]) -> tuple[list[Seg], float, list[list[float]]]:
+    """Closed outline from [a, b] / [a, b, bulge] vertices (bulge = tan(arc angle / 4) of the segment that STARTS
+    there, + = counter-clockwise, 0 = straight) -> CCW segments, area (mm2), the CCW vertices."""
+    from .shape_geom import _arc, outline_moments
+    pts = [[float(p[0]), float(p[1]), float(p[2]) if len(p) > 2 else 0.0] for p in points]
+    if len(pts) < 2 or (len(pts) == 2 and not all(abs(p[2]) > 1e-9 for p in pts)):
+        raise ValueError("A closed outline needs at least 3 points (or 2 arcs).")
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        if math.dist(p[:2], q[:2]) < 1e-4:
+            raise ValueError(f"Two consecutive points are the same: {p[:2]}")
+    area = outline_moments(pts)[0]
+    if area < 0:
+        n = len(pts)
+        pts = [[*pts[-i % n][:2], -pts[(-i - 1) % n][2]] for i in range(n)]
+        area = -area
+    segs: list[Seg] = []
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        if abs(p[2]) < 1e-9:
+            segs.append(("line", tuple(p[:2]), tuple(q[:2])))
+        else:
+            c = _arc(p, q, p[2])[0]
+            segs.append(("arc", c, tuple(p[:2]), tuple(q[:2])) if p[2] > 0 else ("arc_rev", c, tuple(q[:2]), tuple(p[:2])))
+    return segs, area, pts
+
+
+def add_segments(prof: Any, segs: list[Seg]) -> None:
+    """Draw the segments in a profile and join them end to start."""
+    from . import part as P
+    k, objs = 1 / 1000, []
+    for s in segs:
+        if s[0] == "line":
+            obj = prof.Lines2d.AddBy2Points(s[1][0] * k, s[1][1] * k, s[2][0] * k, s[2][1] * k)
+            objs.append((obj, P.igLineStart, P.igLineEnd))
+        else:
+            _, c, a, b = s
+            obj = prof.Arcs2d.AddByCenterStartEnd(c[0] * k, c[1] * k, a[0] * k, a[1] * k, b[0] * k, b[1] * k)
+            objs.append((obj, P.igArcStart, P.igArcEnd) if s[0] == "arc" else (obj, P.igArcEnd, P.igArcStart))
+    rel = prof.Relations2d
+    for i, (obj, _, end) in enumerate(objs):
+        nobj, nstart, _ = objs[(i + 1) % len(objs)]
+        rel.AddKeypoint(obj, end, nobj, nstart)
+
+
+def draw_bulge(doc: Any, plane: str, points_mm: list[list[float]], offset_mm: float = 0.0) -> dict:
+    """Closed outline of true lines + arcs from [a, b, bulge] vertices, registered as a profile."""
+    from . import part as P
+    segs, area, _ = bulge_segments(points_mm)
+    rp, plane_desc = P.resolve_plane(doc, plane, offset_mm)
+    prof = doc.ProfileSets.Add().Profiles.Add(rp)
+    try:
+        add_segments(prof, segs)
+    except Exception:
+        safe(lambda: prof.Delete())
+        raise
+    info = P._register(doc, prof, plane_desc, len(segs))
+    P._PROFILE_AREA[info["profile_id"]] = area
+    info.update(lines=sum(1 for s in segs if s[0] == "line"), arcs=sum(1 for s in segs if s[0] != "line"),
+                expected_area_mm2=round(area, 3))
+    return info

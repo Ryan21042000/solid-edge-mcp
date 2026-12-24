@@ -213,3 +213,51 @@ async def measure(what: str, a: dict, b: dict | None = None, document: str | Non
         _require_type(doc, PART_TYPES, "measure works on parts")
         return se_measure.measure(doc, what, a, b, units)
     return await _run(job, "measure")
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def read_shape(body: str | None = None, document: str | None = None, units: str = "mm",
+                     piece: int | None = None, new_name: str | None = None, to_origin: bool = False,
+                     faces: bool = False) -> dict:
+    """REVERSE ENGINEER a body: read its EXACT design from its faces and edges (never estimate sizes from a picture)
+    and get ready-made steps to re-create it. Read-only; any open part, imported and construction bodies too.
+    To copy a body: read_shape -> build_steps(steps_file=rebuild.steps_file, units="mm") in the target part ->
+    compare_shapes(original, copy).
+    Returns per different piece (a body may hold several; equal ones are reported once with their positions):
+    - layers along `axis`, bottom to top: "straight" (outline(s) + openings, height), "turned" (profile = [radius,
+      height, bulge]), "taper" (start and end outline). Outline points are [a, b] or [a, b, bulge] in the sketch
+      plane's axes, exactly what sketch_from_points / revolve take (bulge = a true arc to the next point);
+    - edge_rounds, holes (diameter, depth, through, counterbore / countersink parts, positions);
+    - not_understood: faces that fit none of these (free-form skins, blends): model those yourself.
+    explained_volume_pct compares the reading with the real volume: 100 = nothing missed.
+    rebuild: complete (true = the steps make the whole body), left_out, steps_file. new_name names the new body;
+    to_origin=true builds one piece standing on z = 0, centred on x = y = 0, else it lands at the original place.
+    piece = only that piece of the list; faces=true adds every face with its exact data. units: "mm" or "in" for
+    the returned numbers (the steps file is always mm)."""
+    from ..se import shape_read
+
+    def job(app: Any) -> dict:
+        doc = resolve_document(app, document)
+        _require_type(doc, PART_TYPES, "read_shape works on parts")
+        return shape_read.read_shape(doc, body, units, piece, faces, new_name, to_origin)
+    return await _run(job, "read_shape")
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def compare_shapes(body_a: str | None = None, body_b: str | None = None, document_a: str | None = None,
+                         document_b: str | None = None, units: str = "mm", piece_a: int | None = None,
+                         piece_b: int | None = None, tolerance: float | None = None) -> dict:
+    """Are two bodies the SAME solid? Compares every surface (kind, size, position, area), not just volume and box.
+    Read-only; the bodies may be in different open parts, at different places, turned by 90 degrees or mirrored
+    (reported as "opposite hand", same=false). Use it after re-creating a body, and to find what differs between two
+    versions of a part: only_in_a / only_in_b / other_area list the differing surfaces with their position on a.
+    document_* omitted = the active document. piece_a / piece_b: one piece of a body that holds several (numbers
+    from read_shape). tolerance in `units` (default 0.01 mm)."""
+    from ..se import shape_read
+
+    def job(app: Any) -> dict:
+        da, db = resolve_document(app, document_a), resolve_document(app, document_b)
+        for d in (da, db):
+            _require_type(d, PART_TYPES, "compare_shapes works on parts")
+        return shape_read.compare_shapes(da, body_a, db, body_b, units, piece_a, piece_b, tolerance)
+    return await _run(job, "compare_shapes")

@@ -1291,3 +1291,49 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   real job had some; the designer drawing pages were 150 dpi scans without any text.
 - `FPDF_PageToDevice` / `FPDF_DeviceToPage` handle rotation and crop boxes; use a large virtual page (whole pixels).
 - Windows' built-in OCR on such a scan: notes good, dimensions unreliable (1 1/2 read as 1/2): not used.
+
+## G82. Reading exact faces and edges (2026-12-24, read_shape / compare_shapes)
+
+- `Face.Tag` / `Edge.Tag`: a shared edge has the same number from both faces -> pieces, holes and outlines can be chained.
+- `Face.GetNormal` points OUT of the material (bore = normal toward the axis). `GetPlaneData`'s normal does not: don't use it.
+- `Face.GetRange` / `Edge.GetRange` are ~0.008 mm loose: exact positions come from `GetPointAtParam` and `Get*Data`.
+- `GetPointAtParam` / `GetNormal` take many points per call and return (params, flat list). A full part of 31 bodies: 14 s.
+- The panel's copy of a library part by eye was wrong in three sizes while its volume differed by only 2 mm3: compare
+  surfaces, never volume alone.
+- A box with full edge rounds: corners are not in the volume formula, so such readings count as complete within 1 %;
+  compare_shapes decides.
+- Build round trip (`tests/live/live_read_shape.py`): NOT run yet, needs a session without unsaved user work.
+
+## G83. Show Only, and switching many bodies in one redraw ([LIVE], 2026-12-24, ONLINE, own unsaved parts)
+
+- `Body.Visible` body by body = one redraw each (about 43 ms per body; 17 bodies 740 ms): around every picture the user saw
+  the bodies vanish and come back one by one.
+- `PartDocument.ShowOnly / Show / Hide (NumObjects, Objects)`: with `Model` or `Body` objects, in every kind of array, there is
+  NO error and nothing useful: Show and Hide do nothing, **ShowOnly hides everything**. A single object instead of an array:
+  E_INVALIDARG.
+- They DO take FEATURES: one feature of a body shows / hides the whole body (2 ms for 17 bodies). Not used: `Model.Features`
+  is no filter (item 1 is the same feature for every body), so each feature has to be matched through its faces (19 bodies: 414 ms),
+  a cut through two bodies belongs to both, and ShowOnly also hides planes, coordinate systems and construction bodies.
+- USED: `Application.ScreenUpdating = False`, switch body by body, then True (`safety.screen_paused`): 17 bodies in 50 ms,
+  the window keeps the old picture and repaints ONCE (about 55 ms) by itself; no View.Update needed.
+- Never take the picture while paused: shaded ones are the same, wireframe / hidden-line ones differ (2,600 / 15,137 pixels).
+- The screen must come back on: `screen_paused` always ends with True and tries again when Solid Edge is busy. Should a killed
+  process leave it off, the next capture with bodies or show_bodies turns it on.
+- Spikes: `explore/show_only_forms.py`, `show_only_features.py`, `screen_pause.py`, `capture_paused.py`.
+  `live_capture_display.py` 17/17 (also: same picture with and without the pause).
+
+## G84. Claude Code passes on only the first 4,096 characters of the server instructions (2026-12-24)
+
+- Seen in a VS Code chat: ours (11,767) stop at "add_dimension (edges =": the environments and the drawing part arrive,
+  everything from "Parts are SYNCHRONOUS and MULTI-BODY" on never does. Tool descriptions arrive whole (longest 2,300).
+- So a rule that matters belongs in the tool's description or a skill. To do: shorten the instructions below 4,096, the
+  modeling workflow first.
+
+## G85. Modeling works only in the ACTIVE document ([LIVE], 2026-12-24, ONLINE)
+
+- extrude into a part that is open but not the active one: E_FAIL 0x80004005 right after a sketch that worked; add_panels
+  fails the same way. Clean new part, so not the damage of G38 / G41. After `doc.Activate()` the same steps build.
+- Reading (read_shape, compare_shapes) worked on the part that was not active.
+- The server does not activate by itself, and the error does not say why: when the user switches to another document during a
+  build, the next step fails. Open: a clear message, or activate the part first (takes the window away from the user).
+- `add_body` before the failed extrude stays pending: the next add_body / add_panels in that part is refused.

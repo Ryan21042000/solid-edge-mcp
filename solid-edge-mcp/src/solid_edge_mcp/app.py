@@ -150,6 +150,9 @@ come from the user or the client's skills, not from the server.
   of curves + guide wires) / extrude_surface (profile_id) / skin_surface (2 sections + guides) (surface_id) ->
   surfaces_to_solid (intersect oversized surfaces, or stitch a closed set -> named design body) or
   cut_with_surface (remove one side of a body). Ids live until the server restarts (list_surfaces).
+- RE-CREATE AN EXISTING BODY (reverse engineering; "copy this", "trace it", "make one like it"): read_shape(body) =
+  its exact layers, profiles, holes and rounds + a steps_file for build_steps, then compare_shapes(original, copy)
+  proves it. Never guess sizes from a screenshot.
 - PDFs: read_pdf(source, pages) = typed comments, text and page pictures in one call.
 - FREE-FORM OUTLINES in a drawing (PDF / image): trace_outline(source, page) previews the page with a grid ->
   trace_outline(source, page, region, width / height = the drawn overall dimensions) -> check the overlay ->

@@ -8,9 +8,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ..core.safety import DEFAULT_SCRATCH, quiet_alerts, unique_scratch_path
+from ..core.safety import DEFAULT_SCRATCH, quiet_alerts, screen_paused, unique_scratch_path
 from .part import _design_models
 from .session import ASSEMBLY_TYPES, DRAFT_TYPES, PART_TYPES
+from .visibility import is_visible, name_of, require_known, set_visible
 from ..core.units import si_to_user, user_to_si
 from ..core.util import enum_name, items, plain, safe
 
@@ -244,24 +245,19 @@ def _check_capture_args(display: str, hide_bodies: list[str] | None, show_only: 
 
 
 def _apply_body_filter(doc: Any, hide_bodies: list[str] | None, show_only: list[str] | None) -> tuple[list, dict]:
-    """Hide bodies for one capture. Returns (models with their original Visible, report).
-    Unknown names are reported, never guessed."""
-    names = hide_bodies or show_only or []
-    wanted = {n.lower() for n in names}
-    saved, found, hidden = [], set(), []
-    for m in _design_models(doc):
-        name = safe(lambda: m.BodyName) or ""
-        was = safe(lambda: bool(m.Body.Visible), True)
-        saved.append((m, was))
-        hit = name.lower() in wanted
-        if hit:
-            found.add(name.lower())
-        target = (was and not hit) if hide_bodies else hit   # hide_bodies leaves the others as they are
-        if was != target:
-            m.Body.Visible = target
-        if not target:
-            hidden.append(name)
-    return saved, {"hidden_in_capture": hidden, "not_found": sorted(wanted - found)}
+    """Show / hide bodies for one capture. Returns ([(model, was visible)], report).
+    Unknown names are reported, never guessed; show_only without one known body is refused."""
+    wanted = {n.lower() for n in hide_bodies or show_only or []}
+    saved = [(m, is_visible(m)) for m in _design_models(doc)]
+    names = {name_of(m).lower() for m, _ in saved}
+    if show_only:
+        require_known([m for m, _ in saved], show_only)
+        target = [(m, name_of(m).lower() in wanted) for m, _ in saved]
+    else:   # the bodies the user had hidden stay hidden
+        target = [(m, was and name_of(m).lower() not in wanted) for m, was in saved]
+    set_visible(target)
+    return saved, {"hidden_in_capture": [name_of(m) for m, _ in saved if not is_visible(m)],
+                   "not_found": sorted(wanted - names)}
 
 
 EDGE_MODES = {"wireframe", "hidden_lines"}   # sketches are hidden for these shots (when the caller allows it)
@@ -288,17 +284,6 @@ def _show_sketches(hidden: list) -> bool:
     for p in hidden:
         try:
             p.Visible = True
-        except Exception:  # noqa: BLE001 - reported in the result
-            ok = False
-    return ok
-
-
-def _restore_bodies(saved: list) -> bool:
-    ok = True
-    for m, was in saved:
-        try:
-            if bool(m.Body.Visible) != was:
-                m.Body.Visible = was
         except Exception:  # noqa: BLE001 - reported in the result
             ok = False
     return ok
@@ -339,11 +324,14 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
     restored = False
     display_restored = None
     bodies_restored = None
+    sketches_restored = None
     try:
-        if hide_bodies or show_only:
-            saved, report = _apply_body_filter(doc, hide_bodies, show_only)
-        if hide_sketches:
-            sketches = _hide_sketches(doc)
+        if hide_bodies or show_only or hide_sketches:
+            with screen_paused(doc.Application):
+                if hide_bodies or show_only:
+                    saved, report = _apply_body_filter(doc, hide_bodies, show_only)
+                if hide_sketches:
+                    sketches = _hide_sketches(doc)
         if mode != "current":
             v.RenderModeType = DISPLAY_MODES[mode]
         if view and view.lower() != "current":
@@ -363,9 +351,12 @@ def capture_view(doc: Any, width: int = 1600, height: int = 1000, view: str = "c
                 display_restored = True
             except Exception:  # noqa: BLE001
                 display_restored = False
-        if saved:
-            bodies_restored = _restore_bodies(saved)
-        sketches_restored = _show_sketches(sketches) if sketches else None
+        if saved or sketches:
+            with screen_paused(doc.Application):
+                if saved:
+                    bodies_restored = not set_visible(saved)
+                if sketches:
+                    sketches_restored = _show_sketches(sketches)
     if not path.exists():
         raise RuntimeError(f"SaveAsImage returned but no file was written at {path}")
     out = {"path": str(path), "width": width, "height": height, "view": view, "display": mode,

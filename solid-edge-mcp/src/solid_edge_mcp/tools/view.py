@@ -22,9 +22,10 @@ async def capture_view(document: str | None = None, view: str = "current", fit: 
     display: current, shaded, wireframe (every edge, inside ones too), hidden_lines (visible edges, hidden
     ones drawn faint). Use wireframe / hidden_lines to check what is hidden inside the model; sketch outlines
     are hidden for those shots too, on a part the write tools may change (else left as they are, reported).
-    hide_bodies: body names to hide for this shot only (e.g. a top or a side, to look inside);
-    show_only: the only bodies to show for this shot. Use one of the two, not both. Hiding bodies follows the
-    write tools' rules for the part (a part they may change); the display mode alone works on any part.
+    show_only: to look at certain bodies, name just those (= Show Only in PathFinder, for this shot).
+    hide_bodies: only to take a cover or two away for this shot (a top, a door, to look inside); never a list of
+    everything else. Use one of the two, not both. Both follow the write tools' rules for the part (a part they
+    may change); the display mode alone works on any part.
     The user's camera, display mode, body and sketch visibility are restored afterwards. Drafts: captured as
     shown."""
     edge_shot = display.lower() in se_doc.EDGE_MODES
@@ -110,7 +111,8 @@ async def show_bodies(document: str, bodies: list[str] | None = None, visible: b
                       only: bool = False) -> dict:
     """Show or hide design bodies of a scratch part (display only, like the eye icon in PathFinder).
     bodies=None -> all bodies. only=true -> the named bodies get `visible` and EVERY OTHER body the opposite:
-    show_bodies(doc, ["A"], only=true) isolates body A; show_bodies(doc) shows everything again.
+    show_bodies(doc, ["A"], only=true) isolates body A (= Show Only); show_bodies(doc) shows everything again.
+    Just for a picture: capture_view(show_only=["A"]), which puts everything back by itself.
     Returns the visible / hidden body names. Show everything again when done: hidden bodies are skipped
     by measure_bodies (visible_only) and invisible to the user."""
     args = {"document": document, "bodies": bodies, "visible": visible, "only": only}

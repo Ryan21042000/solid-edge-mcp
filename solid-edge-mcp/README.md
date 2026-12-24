@@ -203,6 +203,8 @@ reference, features, surfaces2, scale).
 | `list_materials` / `set_material` / `set_color` | Material Table, face / body colors |
 | `measure` | Measure distance / angle / area / length (read-only) |
 | `add_coordinate_system` / `set_attributes` / `get_attributes` | Coordinate System, Attributes |
+| `read_shape` | Reverse engineering (read-only): exact layers, turned profiles, tapers, holes and edge rounds of a body, checked against its volume, + a steps file for `build_steps` |
+| `compare_shapes` | Are two bodies the same solid? Surface by surface, also moved, turned or mirrored (read-only) |
 | `sketch_shape` | Polygon, ellipse |
 | `add_slot` / `add_groove` / `add_variable_round` | Slot, Lip (groove), Variable Round |
 | `revolve_surface` / `copy_surface` | Revolved Surface, Copy Surface |

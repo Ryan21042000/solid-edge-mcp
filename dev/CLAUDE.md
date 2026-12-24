@@ -36,7 +36,7 @@ SE MCP/
 - **Design skills = `SE MCP\skills\` (user decision 2026-12-10, replaces the 2026-11-30 "skills in Design
   Engineer" rule):** casegoods, seating, drawings, `/measure`, render_pages.py, the design log and the modeling
   rules (its CLAUDE.md) moved from Design Engineer into this subfolder, its OWN workspace (open it in VS Code for
-  design / skill sessions; `.mcp.json` = the dev venv server). Planned: shipped in the installer as pre-built skills
+  design / skill sessions; `.mcp.json` = the INSTALLED server since 1.0.5, was the dev venv). Planned: shipped in the installer as pre-built skills
   (user: "these skills are not used by the dev workspace, they are used by the server"). **Since 2026-12-11 `skills/` is TRACKED in this
   public repo (user: "just push skills to github. it's nothing confidential anymore")**; its old local git history
   is in `c:\RYAN\SE MCP backup 2026-12-11 skills-git.zip`. The company-data rule still holds for the rest of
@@ -388,6 +388,16 @@ eports`, never in dev docs: a panel chat had
 - Design work runs in the panel on `SE MCP\skills` (the old set, until the switch to KH Design Engineer): modeling is
   SELF-CONTAINED in its `casegoods` / `seating` / `drawings` skills; learning log in
   `dev\docs\solid_edge_design_log.md` (local only, not in git). Here: build the tools those sessions ask for.
+- **Branch `read-shape` 2026-12-24 (user: "this is a very important tool in the future"): 130 tools = + read_shape (reverse
+  engineering: exact layers / turned / taper / holes / rounds from the faces, volume self-check, steps file) + compare_shapes;
+  true arcs [a, b, bulge] in sketch_from_points / revolve (G82). Geometry in `se/shape_geom.py`, COM in `se/shape_read.py`. Unit
+  407; read-only on a real 31-body part: all complete. `live_read_shape.py` 10/10 online. NOT YET: merge, release.**
+  **Same branch, same day (user: "try using the Show Only option"): bodies / sketches for capture_view, show_bodies and
+  show_sketches are switched behind a paused screen (`safety.screen_paused`) = one redraw, looks like Show Only; Solid Edge's own
+  ShowOnly takes only features and hides planes too (G83). live_capture_display 17/17 online, unit 424. Open: modeling in a part
+  that is not the active document fails with a bare 0x80004005 (G85).**
+- **Claude Code passes on only the first 4,096 characters of the server instructions (G84); ours are 11,767: the modeling part
+  never arrives. Proposed 2026-12-24: shorten, modeling first.**
 
 ## Standing user rules (server development; the DESIGN rules live in `skills\CLAUDE.md`)
 
