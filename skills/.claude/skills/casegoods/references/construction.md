@@ -73,7 +73,7 @@ wall hanging, tables) or when building hidden construction / decorative fronts.
   Oversize the triangles past the corner (along the miter line); each removes t x t / 2 x plinth height.
   LEVELER BLOCKS (user 2026-12-04, design traced 2026-12-24): the user pastes THEIR standard leveler block - use
   it, don't build one. THE DESIGN (one body): wood block 1-1/2 x 1-1/2 (library height 2-7/16) + leveler foot
-  1/2" below it, centered (hex nut ~7/8" + round pad ~1-1/8" dia, rounded rim, flat floor face). Library body
+  1/2" below it, centered (7/8" dia washer, hex 23/32" across flats, round pad 1-1/8" dia with a full-round rim). Library body
   = 2-15/16" overall (3/4 of it below the block's own origin); fits a 3" base with the block 1/16" short.
   Block height in place = floor to case-bottom underside - 1/2. PLACES: every inside corner of the plinth +
   front and back beside each PLINTH SUPPORT (long units: 8 for 3 sections), all ONE body (union).
@@ -82,11 +82,11 @@ wall hanging, tables) or when building hidden construction / decorative fronts.
   the rollback deleted it, 2026-12-24); top short of the case bottom = a pad (add_panels) + union. Copies =
   move_faces copy_name, then union; check volume = n x one. Blocks + leveler carry the overall height; the
   plinth (and metal band) stays 1/4 off the floor. Color "Black (dull)".
-  NO PASTED BLOCK = build it (measured by probes 2026-12-24; volume 95507 vs library 95505 mm3): block
-  1-1/2 x 1-1/2 x 2-7/16, bottom 1/2 above the floor; foot from the floor up, each its own add_body + extrude
-  "normal" from the top plane at its bottom z, then union all into the block: PAD dia 1-1/8 x 0.2376 with a
-  0.1186 round on both circle edges (bullnose, flat floor face dia ~0.887); HEX NUT 0.1937 tall, circumradius
-  0.415 (a corner on the X axis); WASHER dia 7/8 x 0.0687 under the block.
+  NO PASTED BLOCK = build it (exact sizes read from the library block's faces 2026-12-24; the copy matched face by
+  face, volume 95505 mm3). Top-plane sketches, z from the floor, each its own add_body + extrude "normal", overlapping
+  a little so the union fuses: BLOCK 1-1/2 x 1-1/2, z 0.5 to 2.9375; WASHER dia 0.875, z 0.43125 to 0.6; HEX
+  0.71875 across flats (corner to corner 0.82994, corners on the X axis), z 0.1 to 0.45; PAD dia 1.1245, z 0 to 0.238,
+  then add_round 0.119 on both circle edges. Union all into the block.
 - Wall-hung units: back panel inset 3/4; TOP (and bottom) BACK RAIL 3/4 x 3 behind it between the sides.
   Floor units (nightstand, user 2026-12-04): "add back rail" = ONE top BACK RAIL 3/4 x 2" H behind the inset back,
   under the top, flush with the case back.
