@@ -6,30 +6,18 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
+from contextlib import nullcontext
 from pathlib import Path
 
+from PIL import Image, ImageChops
+
 from solid_edge_mcp import server
+from solid_edge_mcp.se import document as se_doc
 from solid_edge_mcp.se.part import _design_models
 from solid_edge_mcp.se.session import resolve_document
 from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
-
-
-class _Fallbacks(logging.Handler):
-    """visibility.py warns when Show Only / Show / Hide did not do it and bodies were switched one by one."""
-
-    def __init__(self) -> None:
-        super().__init__(logging.WARNING)
-        self.seen: list[str] = []
-
-    def emit(self, record: logging.LogRecord) -> None:
-        self.seen.append(record.getMessage())
-
-
-fallbacks = _Fallbacks()
-logging.getLogger("solid_edge_mcp.se.visibility").addHandler(fallbacks)
 
 
 async def call(tool: str, **args):
@@ -120,8 +108,21 @@ async def main() -> None:
     await call("show_bodies", document=doc)   # show everything again
     s = await state(doc)
     check("10 show_bodies: all visible again", all(s["visible"].values()), str(s["visible"]))
-    check("11 every show / hide took one step (no body switched by itself)", not fallbacks.seen,
-          "; ".join(fallbacks.seen)[:400])
+    check("11 the screen is on again", await server.worker.run(lambda app: bool(app.ScreenUpdating)))
+
+    # The bodies and sketches are switched behind a paused screen: the picture must be the one without the pause.
+    pause = se_doc.screen_paused
+    for kw in ({"view": "iso", "show_only": ["Shelf", "Bottom"]}, {"view": "front", "display": "wireframe", "hide_bodies": ["Top"]},
+               {"view": "iso", "display": "hidden_lines", "hide_bodies": ["SideR"]}):
+        pics = []
+        for ctx in (pause, lambda app: nullcontext()):
+            se_doc.screen_paused = ctx
+            try:
+                pics.append(Image.open((await call("capture_view", document=doc, **kw))["path"]).convert("L"))
+            finally:
+                se_doc.screen_paused = pause
+        n = sum(ImageChops.difference(*pics).histogram()[9:])
+        check(f"12 same picture with and without the pause: {kw}", n == 0, f"{n} pixels differ")
     if env == "offline":
         await call("close_scratch", document=doc)
     else:   # my own unsaved test part: close without saving (user rule 2026-12-08)

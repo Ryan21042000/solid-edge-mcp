@@ -391,9 +391,11 @@ eports`, never in dev docs: a panel chat had
 - **Branch `read-shape` 2026-12-24 (user: "this is a very important tool in the future"): 130 tools = + read_shape (reverse
   engineering: exact layers / turned / taper / holes / rounds from the faces, volume self-check, steps file) + compare_shapes;
   true arcs [a, b, bulge] in sketch_from_points / revolve (G82). Geometry in `se/shape_geom.py`, COM in `se/shape_read.py`. Unit
-  407; read-only on a real 31-body part: all complete. NOT YET: `tests/live/live_read_shape.py` (build + compare), merge, release.**
-  **Same branch, same day (user: "try using the Show Only option"): `se/visibility.py` = Show Only / Show / Hide in one step for
-  capture_view + show_bodies (G83), unit 420. NOT YET tried live: `explore/show_only_spike.py`, then `live_capture_display.py`.**
+  407; read-only on a real 31-body part: all complete. `live_read_shape.py` 10/10 online. NOT YET: merge, release.**
+  **Same branch, same day (user: "try using the Show Only option"): bodies / sketches for capture_view, show_bodies and
+  show_sketches are switched behind a paused screen (`safety.screen_paused`) = one redraw, looks like Show Only; Solid Edge's own
+  ShowOnly takes only features and hides planes too (G83). live_capture_display 17/17 online, unit 424. Open: modeling in a part
+  that is not the active document fails with a bare 0x80004005 (G85).**
 - **Claude Code passes on only the first 4,096 characters of the server instructions (G84); ours are 11,767: the modeling part
   never arrives. Proposed 2026-12-24: shorten, modeling first.**
 

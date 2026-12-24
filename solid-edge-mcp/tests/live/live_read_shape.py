@@ -20,6 +20,11 @@ async def call(_tool: str, **args):
     return json.loads(texts[-1]) if texts else None
 
 
+async def activate(name: str) -> None:
+    """Solid Edge refuses to model (0x80004005) in a part that is not the active document (gotchas G85)."""
+    await server.worker.run(lambda app: resolve_document(app, name).Activate())
+
+
 def check(label: str, ok: bool, detail: str = "") -> None:
     results.append((label, ok, detail))
     print(f"{'PASS' if ok else 'FAIL'}  {label}" + (f"  | {detail}" if detail else ""), flush=True)
@@ -68,6 +73,7 @@ async def main() -> None:
     dst = (await call("new_part", template=tpl, name="shape_copies"))["document"]
     for name, steps in ORIGINALS.items():
         t = time.perf_counter()
+        await activate(src)
         r = await call("build_steps", document=src, steps=steps, units="mm", check=False)
         if r.get("problems") or r["failed"]:
             check(f"{name} original", False, json.dumps(r)[:700])
@@ -78,6 +84,7 @@ async def main() -> None:
               "not": s["shapes"][0].get("not_understood")})[:600])
         if "steps_file" not in rb:
             continue
+        await activate(dst)
         b = await call("build_steps", document=dst, steps_file=rb["steps_file"], units="mm", check=False)
         if b.get("problems") or b["failed"]:
             check(f"{name} rebuilt", False, json.dumps(b)[:900])

@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import re
+import time
 import winreg
 from contextlib import contextmanager
 from functools import lru_cache
@@ -28,6 +30,8 @@ from typing import Any, Iterator
 
 from . import environment, se_install
 from .paths import DATA_DIR, LOG_DIR
+
+log = logging.getLogger(__name__)
 
 SE_VERSION_KEY = se_install.current().version_key  # e.g. ...\Version 226 (2026) or ...\Version 225 (2025)
 DEFAULT_SCRATCH = Path(os.environ.get("SE_MCP_SCRATCH", r"C:\SE_MCP_Scratch"))
@@ -329,6 +333,30 @@ def quiet_alerts(app: Any) -> Iterator[None]:
         yield
     finally:
         app.DisplayAlerts = old
+
+
+@contextmanager
+def screen_paused(app: Any) -> Iterator[None]:
+    """ScreenUpdating=False while many things are switched: the user sees one redraw, not one per item (gotchas G83).
+
+    Always ends with the screen ON, whatever it was before: a Solid Edge left paused looks frozen. Never take a
+    picture inside: wireframe / hidden-line pictures come out different."""
+    try:
+        app.ScreenUpdating = False
+    except Exception as exc:  # noqa: BLE001 - only the looks: the work goes on, redraw by redraw
+        log.warning("ScreenUpdating could not be paused: %s", exc)
+    try:
+        yield
+    finally:
+        for wait in (0, 0.2, 0.5, 1, 2):
+            time.sleep(wait)
+            try:
+                app.ScreenUpdating = True
+                break
+            except Exception as exc:  # noqa: BLE001 - busy: try again
+                log.warning("ScreenUpdating not back on yet: %s", exc)
+        else:
+            log.error("ScreenUpdating stayed off: Solid Edge does not redraw until it is turned on again")
 
 
 # ---- action log (rule 4) ---------------------------------------------------------

@@ -13,7 +13,7 @@ import math
 from typing import Any
 
 from . import part
-from ..core.safety import quiet_alerts
+from ..core.safety import quiet_alerts, screen_paused
 from ..core.util import safe
 from .visibility import is_visible, name_of, require_known, set_visible
 
@@ -119,22 +119,23 @@ def set_dimensions_visible(doc: Any, visible: bool) -> dict:
 def set_sketches_visible(doc: Any, visible: bool) -> dict:
     """Show / hide every sketch profile of the part (display only: e.g. the outline a failed cut leaves on screen)."""
     changed, failed = 0, 0
-    for i in range(1, doc.ProfileSets.Count + 1):
-        profs = doc.ProfileSets.Item(i).Profiles
-        for k in range(1, profs.Count + 1):
-            try:
-                p = profs.Item(k)
-                if bool(p.Visible) != bool(visible):
-                    p.Visible = bool(visible)
-                    changed += 1
-            except Exception:  # noqa: BLE001  (some profiles refuse; count them)
-                failed += 1
+    with screen_paused(doc.Application):
+        for i in range(1, doc.ProfileSets.Count + 1):
+            profs = doc.ProfileSets.Item(i).Profiles
+            for k in range(1, profs.Count + 1):
+                try:
+                    p = profs.Item(k)
+                    if bool(p.Visible) != bool(visible):
+                        p.Visible = bool(visible)
+                        changed += 1
+                except Exception:  # noqa: BLE001  (some profiles refuse; count them)
+                    failed += 1
     return {"document": doc.FullName, "sketches_visible": bool(visible), "changed": changed, "refused": failed}
 
 
 def set_bodies_visible(doc: Any, bodies: list[str] | None = None, visible: bool = True,
                        only: bool = False) -> dict:
-    """Show / hide design bodies (display only), in one step. bodies=None -> every body.
+    """Show / hide design bodies (display only), in one redraw. bodies=None -> every body.
     only=True: the named bodies get `visible`, every other body the opposite (isolate / hide the rest)."""
     models = part._design_models(doc)
     wanted = {b.lower() for b in bodies} if bodies else {name_of(m).lower() for m in models}
@@ -146,7 +147,9 @@ def set_bodies_visible(doc: Any, bodies: list[str] | None = None, visible: bool 
         if name_of(m).lower() in wanted:
             return bool(visible)
         return not visible if only else is_visible(m)
-    refused = set_visible(doc, [(m, target(m)) for m in models], only=only)
+    todo = [(m, target(m)) for m in models]
+    with screen_paused(doc.Application):
+        refused = set_visible(todo)
     out = {"document": doc.FullName, "visible": [name_of(m) for m in models if is_visible(m)],
            "hidden": [name_of(m) for m in models if not is_visible(m)]}
     if bodies:
