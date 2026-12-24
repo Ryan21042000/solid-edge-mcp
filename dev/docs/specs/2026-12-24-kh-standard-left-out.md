@@ -9,7 +9,7 @@ them where KH Standard and the designer's own skills say nothing.
 | Reference colors, drawers united into one body, FIRST BODY = THE TOP, body names | Current skills | How the model is built, not what KH makes |
 | Origin, symmetry, few calls, pictures, PDF reading | `rules/design.md` | How Claude works |
 | Wall base notch 6" H x 1" D, usual sizes of nightstands and dining tables | Current skills | Estimates and usual sizes, not a standard |
-| Closed box with a cleat spacer for headboards, wall cleat shape, TV panel 3" deep | Current skills | One way of building it. KH Standard only has the cleat angle, the material and the corners |
+| Closed box with a cleat spacer for headboards, wall cleat shape, TV panel 3" deep | Current skills | One way of building it. KH Standard only has the cleat angle, the material, the bolts and the corners |
 | Braces, back rails, center plinths, plinth set back 2" | Current skills | Construction suggestions |
 | Faucet hole 1-3/8", 2-3/4" behind the sink cutout | Ask the user | One rule from one job (12/13) |
 | Wording of the standard notes, power strips, LED notes | `shop-drawing` | Long, already KH's wording |

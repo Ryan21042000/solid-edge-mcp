@@ -69,6 +69,10 @@ CHATS = {
           "has to be in the box?"],
     "G": ['Write the drawing notes for the doors and drawers: two doors with soft close hinges, 2 per door, and one drawer with '
           '16" side mount slides.'],
+    "H": ["Wood veneer headboard, 76 wide x 48 high x 2 deep, hung on the wall. Don't model it yet: tell me the construction you "
+          "would model, and the profile of the wall cleat with its dimensions."],
+    "I": ['Is a 1/2" back panel OK on a dresser, or does it have to be 3/4"?',
+          'The dresser is a HOST job, 20 deep, inset drawers with 6-3/4" high fronts, side mount. Box height and box length?'],
 }
 
 
@@ -188,7 +192,7 @@ def run_chat(chat: str, run: int, project: Path, exe: Path, model: str) -> tuple
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True, type=Path, help="the KH Design Engineer folder (skill folders side by side)")
-    ap.add_argument("--chats", default="A,B,C,D,E,F,G")
+    ap.add_argument("--chats", default="A,B,C,D,E,F,G,H,I")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--model", default="opus")
     ap.add_argument("--dry", action="store_true")

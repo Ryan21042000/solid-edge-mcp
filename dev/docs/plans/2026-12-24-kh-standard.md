@@ -96,11 +96,13 @@ butt joint with a 1/16" vein line, vertical gap 3/32".
 - [x] Fix `drawing_read.py`: dimensions with a diameter or degree sign were skipped (the copy in `SE MCP\skills` still has the bug)
 - [x] Check: sources, links, tool names, headers; both scripts with the installed Python; import with the panel's real code
   (7 of 7) and a program update afterwards; chats A to G (`dev/scripts/kh_skills_test.py`)
-- [x] Commit locally. **Now here: the user reads the set and decides the six open values**
+- [x] Commit locally
+- [x] The user decided five of the six values (12/24); they are in the text and tested. **Now here: the outside corners**
 
 ### Task 3: Publish 1.0 (after the user's yes on the text)
 
-- [ ] Fill in the decided values, remove OPEN, commit
+- [ ] Put in the outside corners, remove the last two OPEN marks, commit
+- [ ] Bring over the lessons the user's panel wrote into `SE MCP\skills` after 12/24 10:24 (`git diff -- skills`, `git log -- skills`)
 - [ ] `gh repo create kh-design-engineer --public --source C:\RYAN\kh-design-engineer --push`, then release 1.0
 - [ ] Download the release's "Source code (zip)" and load it with the panel's import code in a throwaway workspace
 

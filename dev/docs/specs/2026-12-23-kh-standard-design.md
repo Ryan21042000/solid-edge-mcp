@@ -1,6 +1,7 @@
 # KH Standard and personal skills: design (2026-12-23)
 
-Status: approved by the user on 2026-12-24. The values in the table below are still open. The scope grew the same day:
+Status: approved by the user on 2026-12-24. Of the values in the table below only the outside corners are still open. The scope
+grew the same day:
 
 ## Update 2026-12-24: KH Design Engineer
 
@@ -146,14 +147,14 @@ personal skill unchanged.
 The KH decks and the current skills disagree here. The user decides each one before version 1 is published, because it
 is what Claude will model for everybody. The value that isn't picked can live on as a personal skill.
 
-| Point | KH deck | Current skills (user's rule) |
-|---|---|---|
-| Back panel | 3/8" veneered plywood, screwed to the case (Construction Standards, p. 2) | 1/2" unless told otherwise; 5/8" or 3/4" also used ("KH standard", 12/7) |
-| French cleat | 30 degrees, MDF (Furniture 101 Training, slide 31) | 45 degrees (12/3) |
-| Drawer box height | Shortest in the chart: a 5" to 7" front gets 3-1/4", 4-1/4" or 5-1/4". HOST: at most 1" less than the front (Drawers 101, p. 4). Nightstand: 3-1/4", and with a front over 5" the next height, so 4-1/4" (p. 6, found 12/24) | Front minus 1-3/4", HOST too: a 6-3/4" front gets 5" (library drawers, 12/7). 5" is not in the notes workbook's list of box heights |
-| Drawer box length | Nightstand 12". Chest, dresser and desk 16" if the case is deep enough (Drawers 101, p. 6) | Longest standard slide that fits (12/7) |
-| Outside corners of wall panels and headboards | Butt joint with a 1/16" x 1/16" vein line, recommended over a miter (Edge Treatment, slide 7) | Mitered (12/3) |
-| Drawer slides, side mount (found while writing version 1) | Full extension, KV 8400, 100 lb (Drawers 101, p. 3) | The team's notes workbook has 3/4 extension as its first side mount note |
+| Point | KH deck | Current skills (user's rule) | Decided (user, 12/24) |
+|---|---|---|---|
+| Back panel | 3/8" veneered plywood, screwed to the case (Construction Standards, p. 2) | 1/2" unless told otherwise; 5/8" or 3/4" also used ("KH standard", 12/7) | "1/2 is cost saving. 3/4 is common. be flexible". Written as: both are fine, 3/4" when the job doesn't say, never under 3/8" |
+| French cleat | 30 degrees, MDF (Furniture 101 Training, slide 31). Slides 31 and 32 draw it from the wall, so it is steep | 45 degrees (12/3) | 30 degrees |
+| Drawer box height | Shortest in the chart: a 5" to 7" front gets 3-1/4", 4-1/4" or 5-1/4". HOST: the top of the box at most 1" below the top of the front (Drawers 101, p. 4, picture; read wrongly at first as a difference in height). Nightstand: 3-1/4", and with a front over 5" the next height, so 4-1/4" (p. 6, found 12/24) | Front minus 1-3/4", HOST too: a 6-3/4" front gets 5" (library drawers, 12/7). That meets the HOST rule, but 5" is not a chart size | KH deck. HOST: the next chart size, so 5-1/4" |
+| Drawer box length | Nightstand 12". Chest, dresser and desk 16" if the case is deep enough (Drawers 101, p. 6) | Longest standard slide that fits (12/7) | KH deck |
+| Outside corners | Butt joint with a 1/16" x 1/16" vein line, recommended over a miter (Edge Treatment, slide 7) | Headboards and wall panels mitered (12/3). Built-up edges in one piece or mitered (11/30). Case top flush with the sides: butt joint without a line | **Open** ("where is this applied to?"). Proposal in the text: vein line on case corners, miter on the other two |
+| Drawer slides, side mount (found while writing version 1) | Full extension, KV 8400, 100 lb (Drawers 101, p. 3) | The team's notes workbook has 3/4 extension as its first side mount note | "Most cases are full extension" |
 
 More may turn up while version 1 is written. They are listed for the user the same way, never settled silently.
 

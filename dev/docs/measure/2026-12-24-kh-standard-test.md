@@ -35,3 +35,14 @@ each, 7 chats side by side in 42 s. All pass:
 - G (notes for doors and drawers): the KH standard wording, nothing about tipping.
 - Not tested: a real build or drawing in Solid Edge with this set, and the KH edition of drawings, drawing-check, edit-part and
   docs-review in a chat.
+
+## The user's decisions put in (2026-12-24)
+
+Chats A, C, G and two new ones, H and I, 5 side by side in 33 s. C, H and I ran again after two corrections. All pass:
+
+- H (headboard without a spec): 30 degree bevel from the wall, wall cleat 2" high at the wall and 2.866" at the front, mitered corners
+  (the proposal), bolts as on slide 32.
+- I (is a 1/2" back OK; HOST box): both thicknesses fine, 3/4" when the job doesn't say; HOST with a 6-3/4" front: 5-1/4" high, 16-1/4" long.
+- C: the spec's 45 degrees and miters win, with one line that KH uses 30.
+- Corrected after the first run: HOST came out as 5" in `casegoods` and 5-1/4" in KH Standards, now 5-1/4" in both. The spacer behind a
+  2" deep headboard is 5/8", because KH hangs it 1/8" off the wall (it said 1/2").
