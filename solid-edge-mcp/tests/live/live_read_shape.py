@@ -1,5 +1,5 @@
 """Live test: read_shape -> build_steps -> compare_shapes round trips on own unsaved / scratch parts.
-Makes 2 new parts (originals and copies). ONLINE they stay open: close them without saving afterwards.
+Makes 2 new parts (originals and copies) and closes them again; after a failure ONLINE they stay open to look at.
 Usage: .venv\\Scripts\\python.exe tests\\live\\live_read_shape.py"""
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import json
 import time
 
 from solid_edge_mcp import server
+from solid_edge_mcp.se.session import resolve_document
 from _templates import local_part_template, tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
@@ -86,9 +87,11 @@ async def main() -> None:
               f"{c['surfaces']} {time.perf_counter() - t:.1f} s")
     bad = [r for r in results if not r[1]]
     print(f"{len(results) - len(bad)}/{len(results)} passed. Parts: {src}, {dst}")
-    if not online:
-        for d in (src, dst):
+    for d in (src, dst):
+        if not online:
             await call("close_scratch", document=d)
+        elif not bad:   # my own unsaved test parts: close without saving (user rule 2026-12-08)
+            await server.worker.run(lambda app: resolve_document(app, d).Close(False))
 
 
 asyncio.run(main())

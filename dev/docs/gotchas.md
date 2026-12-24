@@ -1303,3 +1303,21 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - A box with full edge rounds: corners are not in the volume formula, so such readings count as complete within 1 %;
   compare_shapes decides.
 - Build round trip (`tests/live/live_read_shape.py`): NOT run yet, needs a session without unsaved user work.
+
+## G83. Show Only / Show / Hide: many bodies in one step (2026-12-24)
+
+- `Body.Visible` body by body = one redraw each: around every picture the user saw the bodies vanish and come back one
+  by one. `PartDocument.ShowOnly / Show / Hide (NumObjects, Objects)` take a list (since V20). The Siemens pages give the
+  two argument names and nothing else; no public example found.
+- `se/visibility.py` uses them for capture_view (show_only / hide_bodies) and show_bodies, reads every body back and
+  switches what is still wrong by itself (warning in server.log): a call that does nothing can't give a wrong picture.
+- Never pass an empty list: without objects these commands may act on what the user has selected.
+- NOT tried live yet. `dev/explore/show_only_spike.py` (own part, closed unsaved) answers: Model or Body objects, typed
+  or variant array, what else Show Only hides (a real part had 1 visible construction body), time against body by body.
+
+## G84. Claude Code passes on only the first 4,096 characters of the server instructions (2026-12-24)
+
+- Seen in a VS Code chat: ours (11,767) stop at "add_dimension (edges =": the environments and the drawing part arrive,
+  everything from "Parts are SYNCHRONOUS and MULTI-BODY" on never does. Tool descriptions arrive whole (longest 2,300).
+- So a rule that matters belongs in the tool's description or a skill. To do: shorten the instructions below 4,096, the
+  modeling workflow first.

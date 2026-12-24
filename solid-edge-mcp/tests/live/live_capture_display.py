@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from pathlib import Path
 
 from solid_edge_mcp import server
@@ -14,6 +15,21 @@ from solid_edge_mcp.se.session import resolve_document
 from _templates import tc_part_template  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
+
+
+class _Fallbacks(logging.Handler):
+    """visibility.py warns when Show Only / Show / Hide did not do it and bodies were switched one by one."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.seen: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.seen.append(record.getMessage())
+
+
+fallbacks = _Fallbacks()
+logging.getLogger("solid_edge_mcp.se.visibility").addHandler(fallbacks)
 
 
 async def call(tool: str, **args):
@@ -98,7 +114,14 @@ async def main() -> None:
         msg = await refused("capture_view", document=doc, **kw)
         check(label + " refused", want in msg, msg[:150])
 
+    await call("show_bodies", document=doc, bodies=["Top"], only=True)
+    s = await state(doc)
+    check("9 show_bodies only: just Top", [n for n, on in s["visible"].items() if on] == ["Top"], str(s["visible"]))
     await call("show_bodies", document=doc)   # show everything again
+    s = await state(doc)
+    check("10 show_bodies: all visible again", all(s["visible"].values()), str(s["visible"]))
+    check("11 every show / hide took one step (no body switched by itself)", not fallbacks.seen,
+          "; ".join(fallbacks.seen)[:400])
     if env == "offline":
         await call("close_scratch", document=doc)
     else:   # my own unsaved test part: close without saving (user rule 2026-12-08)

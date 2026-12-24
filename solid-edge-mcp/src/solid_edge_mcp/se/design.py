@@ -15,6 +15,7 @@ from typing import Any
 from . import part
 from ..core.safety import quiet_alerts
 from ..core.util import safe
+from .visibility import is_visible, name_of, require_known, set_visible
 
 UNITS = {"mm": 1.0, "in": 25.4}
 igQueryAll = 1
@@ -133,33 +134,23 @@ def set_sketches_visible(doc: Any, visible: bool) -> dict:
 
 def set_bodies_visible(doc: Any, bodies: list[str] | None = None, visible: bool = True,
                        only: bool = False) -> dict:
-    """Show / hide design bodies (display only, Body.Visible). bodies=None -> every body.
+    """Show / hide design bodies (display only), in one step. bodies=None -> every body.
     only=True: the named bodies get `visible`, every other body the opposite (isolate / hide the rest)."""
-    wanted = {b.lower() for b in bodies} if bodies else None
-    found: set[str] = set()
-    shown, hidden, refused = [], [], []
-    for m in part._design_models(doc):
-        name = safe(lambda: m.BodyName) or ""
-        named = wanted is None or name.lower() in wanted
-        if named:
-            found.add(name.lower())
-        elif not only:
-            if safe(lambda: bool(m.Body.Visible), True):
-                shown.append(name)
-            else:
-                hidden.append(name)
-            continue
-        target = bool(visible) if named else not bool(visible)
-        try:
-            if bool(m.Body.Visible) != target:
-                m.Body.Visible = target
-        except Exception as exc:  # noqa: BLE001
-            refused.append(f"{name}: {exc}")
-            continue
-        (shown if target else hidden).append(name)
-    out = {"document": doc.FullName, "visible": shown, "hidden": hidden}
-    if wanted is not None:
-        out["not_found"] = sorted(wanted - found)
+    models = part._design_models(doc)
+    wanted = {b.lower() for b in bodies} if bodies else {name_of(m).lower() for m in models}
+    only = only and bool(bodies)
+    if only and visible:
+        require_known(models, bodies)
+
+    def target(m: Any) -> bool:
+        if name_of(m).lower() in wanted:
+            return bool(visible)
+        return not visible if only else is_visible(m)
+    refused = set_visible(doc, [(m, target(m)) for m in models], only=only)
+    out = {"document": doc.FullName, "visible": [name_of(m) for m in models if is_visible(m)],
+           "hidden": [name_of(m) for m in models if not is_visible(m)]}
+    if bodies:
+        out["not_found"] = sorted(wanted - {name_of(m).lower() for m in models})
     if refused:
         out["refused"] = refused
     return out
