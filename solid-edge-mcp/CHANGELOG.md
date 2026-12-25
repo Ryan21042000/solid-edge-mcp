@@ -3,10 +3,12 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Not released yet
-- **Exact shapes from a 3D file** (133 tools): `open_3d_file` opens a STEP or SolidWorks file as a new part (the original is
-  only copied), `recreate_shape` models any body of another open part again with native features - sketches, extrudes, cuts,
-  holes, revolves, bent tubes, edge rounds, cuts along free-form surfaces - and compares the result with the original,
-  surface by surface and edge by edge. What is too sculpted to rebuild is copied exactly instead, and the answer says so.
+- **Exact shapes from a 3D file** (133 tools): `open_3d_file` opens a STEP, SolidWorks, Parasolid, IGES or ACIS file as a new part
+  (the original is only copied), `recreate_shape` models any body of another open part again with native features - sketches,
+  extrudes, cuts, holes, revolves, bent tubes, edge rounds, cuts along free-form surfaces - and compares the result with the
+  original, surface by surface and edge by edge. What is too sculpted to rebuild is copied exactly instead, and the answer says so.
+  Meshes have no exact faces: they are refused, or marked when they come in with a file.
+- When Solid Edge itself crashes during a call, the error says so.
 - `spline_surface`: an exact free-form surface from its B-spline numbers, run on past its edges when it has to cut.
 - `add_plane` at any point and direction; `add_round(near=[points])` picks edges by a point on them;
   `sketch_from_points(splines=[...])` draws exact B-spline curves.

@@ -151,7 +151,7 @@ Hard bans found in Phase 0:
 - pip 26 in the venv uses the Windows cert store, so plain `pip install` works. If the venv is ever rebuilt with an old pip, bootstrap with `--cert dev\certs\windows-ca-bundle.pem` (exported Windows root/CA certs). Never disable SSL or use `--trusted-host`.
 - Solid Edge 2026 (v226, build 226.00.07.004) at `C:\Solid Edge 2026\`. Type libraries are in `Program\*.tlb`. makepy cache is in `%TEMP%\gen_py\3.11` (regenerated at worker start).
 - The SolidWorks translator is installed (`Program\SW.dll`, `SW2SE.exe`, `SWDataMigration.exe`): SE opens .sldprt /
-  .sldasm. The server has NO open/import tool yet (2026-11-28); a designer STEP feeds `seating/scripts` directly.
+  .sldasm. Server: `open_3d_file` (branch shape-copy, 2026-12-25).
 - Templates: `C:\Solid Edge 2026\Template\`; company ones are in `Template\Company\` (CompanyPart.par, CompanyAssembly.asm, CompanyDraft.dft). **Default template = CompanyPart** (user rule 2026-12-01; was "user chooses each time"); the rule lives in the
   skills workspace (`skills\CLAUDE.md` + casegoods skill), never in the server (`new_part` without a template still
   returns the list). Live tests here use CompanyPart too.
@@ -396,6 +396,12 @@ eports`, never in dev docs: a panel chat had
   show_sketches are switched behind a paused screen (`safety.screen_paused`) = one redraw, looks like Show Only; Solid Edge's own
   ShowOnly takes only features and hides planes too (G83). live_capture_display 17/17 online, unit 424. Open: modeling in a part
   that is not the active document fails with a bare 0x80004005 (G85).**
+- **Branch `shape-copy` 2026-12-25 (contains `panel-lessons`; user: "imitate the ability of the 3D Build artifact ... on this
+  server", "we will merge after everything is OK"): 133 tools = + open_3d_file, recreate_shape, spline_surface** (spec
+  `docs/specs/2026-12-25-exact-shape-copy-design.md`, G87-G92): a 3D file or any body -> native editable geometry + a comparison that
+  proves it; too sculpted = copied exactly and reported. Unit 574. Live OFFLINE: 18 practice parts, 37 real files. NOT YET: Teamcenter
+  on, merge, release. **SEATING IS ON AGAIN (user 2026-12-25): next branch, padded blocks from crowned faces (`se/crown.py`,
+  `se/dome.py`), then the seating skill in the KH workspace.**
 - **Branch `panel-lessons` 2026-12-24: server instructions 11,767 -> 3,399 characters (Claude Code passes on only 4,096, G84;
   keep them below, details go in the tool descriptions), a clear error for a part that is not active (G85), callout break line
   on by default + edit_body puts the part back after a refusal (G86). Unit 438. NOT YET: live check, merge, release.**

@@ -722,6 +722,9 @@ All synchronous (ModelingModeType 1), fresh scratch part, results immediate.
   (within 0.009 mm). After the user restarted Solid Edge, the same test passed 8/8 at once.
 - So: when a loft that worked before suddenly makes no solid, and the sections are unchanged, ask the user to
   restart Solid Edge before debugging the code (the server never starts SE itself).
+- 2026-12-25: after 45 minutes of test runs with about 370 documents opened and closed, Solid Edge crashed (access violation in
+  `jutil.dll`; the call came back as 0x80010105, RPC_E_SERVERFAULT). Test in small portions; the server now says that Solid Edge
+  crashed instead of blaming the file it was opening.
 
 ## G15. No local SDK help
 
@@ -849,6 +852,7 @@ rings in captures are display seams where overlapping rings meet, present in sou
   "follow" only because they were applied after the target had moved.
 - An impossible target (end face -> a perpendicular plane): COM error -2147220995 "Object is not connected", body
   unchanged.
+- **With a face of a construction SURFACE as target it can lose every body of the part: see G92.** Flat targets never did.
 
 ## G50. One SyncLinearMove moves faces of SEVERAL design bodies ([LIVE], 2026-12-04, online unsaved parts)
 `explore/stretch_probe.py`, `tests/live/live_stretch.py` (10/10). The user's whole-part resize (video 2026-12-04):
@@ -1353,7 +1357,9 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `Documents.OpenWithTemplate(file, part template)` opens STEP and .sldprt as a new, unsaved synchronous part with real solid
   bodies in 1-4 s (35-44 MB files: 20 s). Body names are lost ("Design Body_1" ...); the file's axes stay (SolidWorks: Y up).
 - A STEP assembly comes as ONE body with several loose pieces. 2 of 45 real .sldprt files are refused by Solid Edge (E_FAIL).
-- Untried: IGES, Parasolid, and all of it ONLINE. Meshes are refused by the tool: no exact faces.
+- Parasolid (.x_t, 0.4 s), ACIS (.sat, 2 s) and IGES (8 s): exact, 0.0 difference to the original. A .jt written by Solid Edge comes
+  in as a mesh: `Model.IsFacetBody` True, one face of type igMesh without a parameter range, no edges.
+- Untried: all of it ONLINE. Mesh files (.stl, .obj ...) are refused by the tool: no exact faces.
 - The file is copied into the scratch folder first (`imports`), the original is never opened.
 
 ## G88. An exact free-form surface from its numbers ([LIVE], 2026-12-25; spline_surface)
@@ -1377,7 +1383,8 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - An added body without geometry blocks the next one with 0x807B003F: give it a block (`shape_copy.close_pending`).
 - Delete Rounds: `Model.DeleteBlends.Add(Body.CreateCollection(1, n, faces))` raises E_NOINTERFACE although it works (G67);
   one round it can't take off stops the whole set with E_FAIL, so then group by group. Face tags change with every edit.
-- Arcs made by Delete Rounds: `Edge.Geometry.GetCircleData` = E_FAIL; the circle through three of its points instead.
+- Arcs made by Delete Rounds: `Edge.Geometry.GetCircleData` = E_FAIL; the circle through three of its points instead. Ring faces
+  made by it: `GetTorusData` = E_FAIL; axis and radii from the sample points (`shape_read._torus`).
 - `Body.Volume` was up to 11 % off on thin bodies with free-form sides (area x length was right): never a proof.
 
 ## G90. Directions ([LIVE], 2026-12-25)
@@ -1385,3 +1392,22 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - A partial `revolve` starts ON the sketch plane and turns toward the plane's NORMAL, whichever way the axis is drawn.
 - A plane anywhere: `CoordinateSystems.AddByMatrix([*x,0, *y,0, *n,0, *origin m,1])` (axes as rows), then
   `RefPlanes.AddParallelByDistance(cs.Plane(4), 0.0, 2, cs.Plane(6), 4)` (add_plane with point / normal / x_dir).
+
+## G91. Areas and facets of free-form faces ([LIVE], 2026-12-25)
+
+- `Face.Area` integrates a free-form face numerically: 15 s for ONE large skin. Its facets give the same area within 0.01 % in
+  0.1 s (`shape_read._area`).
+- makepy's own `Face.GetFacetData` fails with E_INVALIDARG (the first argument out of place). What works:
+  `f._oleobj_.InvokeTypes(f._oleobj_.GetIDsOfNames("GetFacetData"), 0, 1, (24, 0), ((5, 1), (16387, 2), (24581, 3)), 5e-5,
+  pythoncom.Missing, [0.0])` -> (count, points): 9 numbers per triangle, metres.
+
+## G92. A crowned face: cut with the surface, don't replace the face ([LIVE], 2026-12-25; se/dome.py)
+
+- Replace Face (G49) with a face of a construction surface as target gives the right shape (the side walls follow, exact), but it is
+  applied later, and in two of six trials EVERY body of the part was gone afterwards (`Model.Body` = E_FAIL on all of them, for good).
+- Safe and immediate: the surface run on past the body, `Model.Subtracts.Add(1, [body], 1, [construction.Body], [side], 0, 0)`, then
+  the surface feature deleted. The body keeps the exact face.
+- Face objects die with the next modeling step (GetRange = E_FAIL): find faces again by place, never keep them.
+- `BSplineSurfaces.Add` takes a pole where one side shrinks to a point, but refuses a surface that folds over itself (E_FAIL).
+- `Rounds.Add(n, edges, radii)`: one radius per EDGE. Twelve edges of a block with six crowned sides with ONE radius: fine. Five
+  different radii in one call: "Exception occurred". So the large radii first, one call each, then the rest.
