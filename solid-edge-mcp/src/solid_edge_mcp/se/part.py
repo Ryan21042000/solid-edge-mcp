@@ -313,6 +313,12 @@ def add_body(doc: Any, name: str) -> dict:
             "note": "Body reserved. Its first geometry (add_panel / extrude mode=add) creates it."}
 
 
+def tiny_block(doc: Any, name: str) -> None:
+    """A 1 mm helper body far away from everything."""
+    add_body(doc, name)
+    extrude(doc, sketch_rectangle(doc, "top", 50000.0, 50000.0, 1.0, 1.0)["profile_id"], 1.0, "normal", "add")
+
+
 def rename_body(doc: Any, old: str, new: str) -> dict:
     m = _model_named(doc, old)
     new = (new or "").strip()

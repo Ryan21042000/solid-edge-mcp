@@ -35,6 +35,7 @@ RPC_E_SERVERCALL_RETRYLATER = -2147417846  # 0x8001010A "Call was rejected by ca
 RPC_E_DISCONNECTED = -2147417848           # 0x80010108 object disconnected from clients
 RPC_S_SERVER_UNAVAILABLE = -2147023174     # 0x800706BA RPC server unavailable (SE closed)
 RPC_S_CALL_FAILED = -2147023170            # 0x800706BE remote procedure call failed
+RPC_E_SERVERFAULT = -2147417851            # 0x80010105 the call crashed inside Solid Edge (and mostly Solid Edge with it)
 MK_E_UNAVAILABLE = -2147221021             # 0x800401E3 SE not running (not in ROT)
 DISP_E_BADINDEX = -2147352565              # 0x8002000B index/name not in collection
 
@@ -56,7 +57,7 @@ TYPELIBS = [
 SE_APP_CLSID = "{DED89DB0-45B6-11CE-B307-0800363A1E02}"  # SolidEdge.Application
 
 
-def _alive(app: Any) -> bool:
+def alive(app: Any) -> bool:
     """True if the Solid Edge object answers (a dead ROT entry raises RPC_S_SERVER_UNAVAILABLE)."""
     try:
         _ = app.Caption
@@ -95,9 +96,13 @@ def _live_app_from_rot() -> Any | None:
                 continue
         except (pywintypes.com_error, AttributeError):
             continue
-        if _alive(app):
+        if alive(app):
             return app
     return None
+
+
+CRASHED_HINT = ("Solid Edge crashed during this call. Start it again; unsaved parts are gone. After hours of work or hundreds of "
+                "documents in one session a restart beforehand helps.")
 
 
 class SolidEdgeError(RuntimeError):
@@ -237,7 +242,7 @@ class ComWorker:
                 if app is None:
                     raise describe_com_error(e) from None
                 log.info("GetActiveObject hit a dead Solid Edge entry; attached to a live one from the ROT")
-            if not _alive(app):
+            if not alive(app):
                 live = _live_app_from_rot()
                 if live is not None:
                     log.info("GetActiveObject returned a dead Solid Edge entry; attached to a live one from the ROT")
@@ -260,7 +265,10 @@ class ComWorker:
                 return
             except pywintypes.com_error as e:
                 err = describe_com_error(e)
-                if err.hresult in GONE_HRESULTS:
+                crashed = err.hresult == RPC_E_SERVERFAULT and not alive(self._app)
+                if crashed:
+                    err.hint = CRASHED_HINT
+                if err.hresult in GONE_HRESULTS or crashed:
                     self._app = None              # re-attach on the next call
                     if job.retry_busy and not reattached:   # reads only: a write may have run partly
                         log.info("Solid Edge connection lost (%s); re-attaching once", err.to_dict()["hresult"])

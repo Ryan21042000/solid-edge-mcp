@@ -220,6 +220,52 @@ def test_same_crown_in_two_faces():
         assert same(r) and r["max_diff"] < 1e-6
 
 
+def dense(b, n=41):
+    """The many points Solid Edge gives for a comparison (shape_read._dense): two to a knot span."""
+    for f in b["faces"]:
+        if f.get("nurbs"):
+            u0, u1, v0, v1 = N.domain(f["nurbs"])
+            f["dense"] = [N.point(f["nurbs"], u0 + (u1 - u0) * i / (n - 1), v0 + (v1 - v0) * j / (n - 1))
+                          for i in range(n) for j in range(n)]
+    return b
+
+
+def test_a_dent_between_the_sample_points():
+    """A large skin is stored with many poles: one of them moved leaves all 7 x 7 sample points where they were."""
+    def skin(dent=0.0):
+        s = crown_patch(32.0, spans=40)
+        s["poles"] = [list(p) for p in s["poles"]]
+        s["poles"][2 * s["nu"] + 18][2] -= dent                 # its three neighbours along y reach 90 mm, along x 14 mm
+        return s
+    up = lambda p: (0, 0, 1)
+    old, new = free(skin(), up), free(skin(6.0), up)
+    assert max(math.dist(p, q) for (p, _), (q, _) in zip(old["samples"], new["samples"])) < 0.02
+    a, b = cushion([skin()]), cushion([skin(6.0)])
+    b["faces"][-1]["area"] = a["faces"][-1]["area"]
+    assert same(compare(a, b, 0.05))                            # what the sample points alone say
+    a, b = dense(a), dense(b)
+    assert same(compare(a, copy.deepcopy(a))) and same(compare(a, dense(cushion([skin()], at=(10, 20, 30)))))
+    for x, y in ((a, b), (b, a)):
+        r = compare(x, y, 0.05)
+        assert r["only_a"] and r["only_b"] and 1.0 < r["max_diff"] < 4.0 and H < r["max_at"][2] < H + 32
+
+
+def test_a_bump_in_a_long_free_curve():
+    """An outline drawn as one spline: a bump between every fourth of its points is a difference."""
+    def board(bump=0.0):
+        s = Solid()
+        ring = [[300 * math.cos(2 * math.pi * k / 32), 200 * math.sin(2 * math.pi * k / 32)] for k in range(33)]
+        ring[6] = [c * (1 + bump / 250) for c in ring[6]]
+        lo, hi = s.face("plane", (0, 0, 0), (0, 0, -1), 1e5), s.face("plane", (0, 0, 30), (0, 0, 1), 1e5)
+        wall = s.face("other", (300, 0, 15), (1, 0, 0), 4e4, on=[True] * 8, nurbs=None,
+                      samples=[((*ring[4 * k], 15.0), (*G.unit([ring[4 * k][0] / 9, ring[4 * k][1] / 4, 0]),)) for k in range(8)])
+        for z, cap in ((0.0, lo), (30.0, hi)):
+            s.edge("other", [[*p, z] for p in ring], cap, wall)
+        return {"faces": s.faces, "edges": s.edges, "box": ([-300.0, -200.0, 0.0], [300.0, 200.0, 30.0])}
+    assert same(compare(board(), board()))
+    assert not same(compare(board(), board(3.0))) and not same(compare(board(3.0), board()))
+
+
 def test_leaning_crown_is_the_opposite_hand_of_its_mirror_image():
     """The outlines are the same: only the free-form surface tells which way round it is."""
     a, b = cushion([crown_patch(30.0, peak=0.001, order=5)]), cushion([crown_patch(30.0, peak=-0.001, order=5)])

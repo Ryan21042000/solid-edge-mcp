@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import design, nurbs, part
+from . import nurbs, part
 from . import surfacing as sf
 
 
@@ -19,12 +19,17 @@ def _add(doc: Any, s: dict) -> Any:
 
 
 def _unlock(doc: Any) -> None:
-    name = "SURFACE KEY"
-    part.add_body(doc, name)
-    sk = part.sketch_rectangle(doc, "top", 50000.0, 50000.0, 1.0, 1.0)
-    part.extrude(doc, sk["profile_id"], 1.0, "normal", "add")
-    if len(part._design_models(doc)) > 1:
-        design.delete_body(doc, name, False)
+    part.tiny_block(doc, sf.KEY)
+    sf.drop_key(doc)
+
+
+def make(doc: Any, s: dict) -> Any:
+    """The surface as a construction feature."""
+    try:
+        return _add(doc, s)
+    except Exception:  # noqa: BLE001 - see the module text
+        _unlock(doc)
+        return _add(doc, s)
 
 
 def spline_surface(doc: Any, s: dict, extend_mm: float = 0.0) -> dict:
@@ -37,11 +42,9 @@ def spline_surface(doc: Any, s: dict, extend_mm: float = 0.0) -> dict:
     if extend_mm:
         around, along = nurbs.closed(s)
         s = nurbs.extend(s, (0.0 if around else extend_mm,) * 2 + (0.0 if along else extend_mm,) * 2)
-    n0 = doc.Constructions.Count
-    try:
-        feat = _add(doc, s)
-    except Exception:  # noqa: BLE001 - see the module text
-        _unlock(doc)
-        n0 = doc.Constructions.Count
-        feat = _add(doc, s)
-    return sf._reg_surface(doc, feat, n0, "spline")
+    feat = make(doc, s)
+    out = sf._reg_surface(doc, feat, doc.Constructions.Count - 1, "spline")
+    if any(m.BodyName == sf.KEY for m in part._design_models(doc)):
+        out["note"] = (f"Solid Edge makes no surface in a part without a body, so there is a 1 mm helper body '{sf.KEY}' far away. "
+                       "surfaces_to_solid removes it; else delete_body it once the part has another body.")
+    return out

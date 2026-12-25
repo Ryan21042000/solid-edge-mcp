@@ -40,7 +40,7 @@ def world(monkeypatch):
         return v
 
     async def build(document, plan, name):
-        doc.bodies += [name] if w.build is None else [f"{name} PART B"]
+        doc.bodies += [name] if w.build is None else [f"{name} PART B", "BODY 7"]
         return w.build
 
     def sharp(s, body, d, name, spots):
@@ -52,8 +52,8 @@ def world(monkeypatch):
         d.bodies.append(name)
 
     def remove(d, names):
-        d.bodies = [b for b in d.bodies if b not in names]
-        return []
+        d.bodies = [b for b in d.bodies if b not in names or b in w.stuck]
+        return [b for b in names if b in w.stuck]
 
     def free(d, name):
         return name if name not in d.bodies else name + " 2"
@@ -71,10 +71,13 @@ def world(monkeypatch):
     monkeypatch.setattr(sc, "remove", remove)
     monkeypatch.setattr(sc, "free_name", free)
     monkeypatch.setattr(sc, "helpers", lambda d: [b for b in d.bodies if b.startswith(sc.HELPER)])
-    monkeypatch.setattr(shape3d, "_made", lambda app, d, name: {"made": [b for b in doc.bodies if b.startswith(name)]})
+    monkeypatch.setattr(sc, "bodies", lambda d: set(d.bodies))
+    monkeypatch.setattr(sc, "close_pending", lambda d: None)
+    monkeypatch.setattr(sc, "marks", lambda: "before")
+    monkeypatch.setattr(sc, "tidy", lambda d, since: w.tidied.append(since))
     monkeypatch.setattr(shape3d.part, "_model_named", lambda d, name: Model(name))
     monkeypatch.setattr(shape3d.shape_read, "compare_shapes", lambda *a, in_place: give(w.compare))
-    w.seen = {}
+    w.seen, w.stuck, w.tidied = {}, set(), []
     w.one = lambda exact=True: asyncio.run(shape3d._one("DOC", "SRC", "Seat", "SEAT", exact, 1.0, w.seen))
     return w
 
@@ -125,6 +128,26 @@ def test_whatever_goes_wrong_ends_in_the_exact_copy_with_a_reason(world, change,
     r = world.one()
     assert (r["result"], r["body"]) == ("copied exactly", "SEAT") and any(why in x for x in r["why"])
     assert world.doc.bodies == ["SEAT"]                      # no helper, no half-built body stays
+
+
+def test_bodies_that_were_there_before_stay_whatever_their_name(world):
+    world.doc.bodies, world.build = ["SEAT TOOL 9", "SEAT PART 1"], "step 1 (extrude): failed"
+    assert world.one()["body"] == "SEAT" and world.doc.bodies == ["SEAT TOOL 9", "SEAT PART 1", "SEAT"]
+
+
+def test_a_helper_that_stays_is_reported_and_surfaces_and_planes_go(world):
+    world.plan = {"ok": False, "steps": [], "why": ["3 of 9 faces"], "rounds": [], "round_sets": [[[0, 0, 0]]]}
+    world.sharp = {"ok": True, "steps": [1], "why": [], "rounds": [], "round_sets": []}
+    world.stuck = {shape3d.shape_copy.HELPER}
+    r = world.one()
+    assert r["result"] == "rebuilt" and r["leftover_bodies"] == [shape3d.shape_copy.HELPER] and world.tidied == ["before"]
+
+
+def test_a_body_that_could_not_be_read_teaches_nothing_about_the_next_one(world):
+    world.plan = {"ok": False, "steps": [], "why": ["E_FAIL"], "rounds": [], "round_sets": []}
+    assert world.one()["why"] == ["E_FAIL"] and world.seen == {}
+    world.plan = {**world.plan, "why": ["1800 faces: too many to read"]}
+    assert world.one()["why"] == ["1800 faces: too many to read"]
 
 
 def test_no_exact_copy_either_is_said_and_nothing_stays(world):

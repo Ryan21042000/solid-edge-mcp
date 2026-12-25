@@ -7,6 +7,8 @@ then in the quarter turns and mirror images that fit the sizes. In each position
   edges     where two different surfaces meet there must be an edge on the other body too. This catches what
             surfaces can't: the same planes trimmed another way
   areas     surfaces that belong together have the same area.
+  skins     when all that fits, every free-form face is measured once more at points between all its knots ("dense"): the
+            7 x 7 sample points can miss a dent in a large skin
 A free-form face without spline data (nurbs) is known by its sample points only: it matches where those coincide, else
 its distance is unknown (None), never guessed."""
 from __future__ import annotations
@@ -38,7 +40,8 @@ def _box_gap(x: dict, p: Any) -> float:
 
 
 def _edge(e: dict) -> dict:
-    """An edge with 9 points to check, its box, and how far its chords may be off the real curve."""
+    """An edge with 9 points to check (a free curve: all it has), its middle, its box, and how far its chords may be off the
+    real curve."""
     pts = e["pts"]
     n = len(pts)
     if e["kind"] == "line":
@@ -48,8 +51,9 @@ def _edge(e: dict) -> dict:
         nine = [pts[round(k * (n - 1) / 8)] for k in range(9)]
         off = max((math.dist(b, [(i + j) / 2 for i, j in zip(a, c)]) for a, b, c in zip(pts, pts[1:], pts[2:])), default=0.0)
     lo, hi = _box(pts)
-    return {"pts": pts, "closed": e["closed"], "nine": nine, "chord": 1.5 * off / 4, "lo": lo, "hi": hi, "faces": [],
-            "size": math.dist(lo, hi), "length": sum(map(math.dist, pts, pts[1:]))}
+    return {"pts": pts, "closed": e["closed"], "check": pts if e["kind"] == "other" and n > 9 else nine, "mid": nine[4],
+            "chord": 1.5 * off / 4, "lo": lo, "hi": hi, "faces": [], "size": math.dist(lo, hi),
+            "length": sum(map(math.dist, pts, pts[1:]))}
 
 
 def _face(f: dict, edges: list[dict]) -> dict:
@@ -244,7 +248,7 @@ def _points(f: dict, inner: bool) -> list[tuple[Any, Any]]:
     """(point, outward normal) on a face: its samples, for a flat one points of its outline (and inside)."""
     if f["own"]:
         return f["own"]
-    feet = [_gap(f, p)[2:0:-1] for e in f["edges"] for p in e["nine"]] or [(f["f"]["pt"], f["f"]["n"])]
+    feet = [_gap(f, p)[2:0:-1] for e in f["edges"] for p in e["check"]] or [(f["f"]["pt"], f["f"]["n"])]
     return feet + ([(p, f["f"]["n"]) for p in _inner_points(f)] if inner and f["kind"] == "plane" else [])
 
 
@@ -288,7 +292,7 @@ def _smooth(e: dict, p: Any) -> Any:
 
 def _check_edge(e: dict, y: dict, go: Any, turn: Any, tol: float, full: bool) -> tuple:
     worst, last, fine, known = (0.0, None), None, True, True
-    for p in e["nine"]:
+    for p in e["check"]:
         q = go(p)
         for o in ([last] if last else []) + [o for o in y["edges"] if o is not last]:
             if _box_gap(o, q) <= o["chord"] + REACH * tol:
@@ -364,9 +368,29 @@ def _areas(bodies: tuple, links: list[tuple], wrong: set, tol: float) -> list[tu
     out = [(g, d) for g in _groups(nodes, links) if not wrong & set(g) for d in [differs(g)] if d]
     if out:                                                 # a smooth edge may lie a little beside its twin
         seams = [((k, e["faces"][0]["surface"]), (k, f["surface"])) for k in (0, 1) for e in bodies[k]["edges"]
-                 for f in e["faces"][1:] if _smooth(e, e["nine"][4])]
+                 for f in e["faces"][1:] if _smooth(e, e["mid"])]
         chains = [g for g in _groups(nodes, links + seams) if not wrong & set(g) and not differs(g)]
         out = [(g, d) for g, d in out if not any(g[0] in c for c in chains)]
+    return out
+
+
+# ---- skins ------------------------------------------------------------------------------------
+def _skins(ways: tuple, links: list[tuple], tol: float) -> list[tuple]:
+    """Free-form surfaces that lie off the other body somewhere between their sample points: [(side, index, distance, where)]"""
+    out = []
+    for k, (x, y, go, _) in enumerate(ways):
+        for i, s in enumerate(x["surfaces"]):
+            pts = [p for f in s["faces"] for p in f["f"].get("dense") or []]
+            if not pts:
+                continue
+            there = [go(p) for p in pts]
+            on = {j for (a, b), (c, j) in links if (a, b) == (k, i) and c != k}
+            faces = [f for j in on for f in y["surfaces"][j]["faces"]]
+            gaps = [nurbs.distances(f["patch"], there, tol) if f["patch"] else [_gap(f, q)[0] for q in there] for f in faces]
+            near = [min(g) for g in zip(*gaps)]
+            if near and max(near) > tol:
+                d = max(near)
+                out.append((k, i, d, pts[near.index(d)]))
     return out
 
 
@@ -441,8 +465,13 @@ def _fit(a: dict, b: dict, t: dict, tol: float, full: bool, best: dict | None = 
     ea, eb = t["entries"]
     off = [[{**e[i], "off": failed[c] if failed[c] is None else round(failed[c], 6)} for c in sorted(failed)
             for i in [c[2]] if c[0] == k and c[1] == "surfaces"] for k, e in enumerate((ea, eb))]
-    mids = [[x["edges"][c[2]]["nine"][4] for c in sorted(failed) if c[0] == k and c[1] == "edges"][:12]
+    mids = [[x["edges"][c[2]]["mid"] for c in sorted(failed) if c[0] == k and c[1] == "edges"][:12]
             for k, x in enumerate((a, b))]
+    if not failed and not areas:
+        for k, i, d, p in _skins(ways, links, tol):
+            off[k].append({**(ea, eb)[k][i], "off": round(d, 6)})
+            failed[(k, "surfaces", i)] = d
+            worst = max(worst, (d, p if k == 0 else ways[1][2](p)), key=lambda w: w[0])
     diff = round(worst[0], 6) if known or worst[0] > tol else None
     odd = {n for g, _ in areas for n in g if n[0] == 0}
     return {"bad": len(failed) + len(areas), "matched": len(ea) - len(off[0]) - len(odd), "only_a": off[0], "only_b": off[1],
@@ -461,7 +490,7 @@ def compare(a: dict, b: dict, tol: float = 0.01, in_place: bool = False) -> dict
     edges_a, edges_b = their middle points, at most 12 each. max_diff = the largest distance measured (0.0 = none, None =
     it can't be told), max_at = where (None without a difference).
     PLACES: edges_a, edges_b and max_at are on body a, as a lies. "at" of a surface is on b (a put in place by
-    turn + shift, as shape_geom.compare does)."""
+    turn + shift)."""
     turns = _turns(a["box"], b["box"], tol)
     if in_place:
         turns = [{**t, "shift": [0.0, 0.0, 0.0]} for t in turns if t["plain"]][:1]

@@ -224,11 +224,13 @@ async def read_shape(body: str | None = None, document: str | None = None, units
     To copy a body: read_shape -> build_steps(steps_file=rebuild.steps_file, units="mm") in the target part ->
     compare_shapes(original, copy).
     Returns per different piece (a body may hold several; equal ones are reported once with their positions):
-    - layers along `axis`, bottom to top: "straight" (outline(s) + openings, height), "turned" (profile = [radius,
-      height, bulge]), "taper" (start and end outline). Outline points are [a, b] or [a, b, bulge] in the sketch
+    - layers along `axis` (tilted: a direction), bottom to top: "straight" (outline(s) + openings, height), "turned" (profile =
+      [radius, height, bulge]), "taper" (start and end outline). Outline points are [a, b] or [a, b, bulge] in the sketch
       plane's axes, exactly what sketch_from_points / revolve take (bulge = a true arc to the next point);
-    - edge_rounds, holes (diameter, depth, through, counterbore / countersink parts, positions);
-    - not_understood: faces that fit none of these (free-form skins, blends): model those yourself.
+    - or stock + cuts (a simple block and what is taken off it), or a bent rod / tube (runs: straights and bends);
+      joined_from = several of these joined; features = pads, pockets and so on found on top;
+    - edge_rounds, edge_chamfers, holes (diameter, depth, through, counterbore / countersink parts, positions);
+    - not_understood: faces that fit none of these (free-form skins, blends): recreate_shape copies those.
     explained_volume_pct compares the reading with the real volume: 100 = nothing missed.
     rebuild: complete (true = the steps make the whole body), left_out, steps_file. new_name names the new body;
     to_origin=true builds one piece standing on z = 0, centred on x = y = 0, else it lands at the original place.

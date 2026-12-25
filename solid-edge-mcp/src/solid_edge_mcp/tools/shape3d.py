@@ -16,8 +16,9 @@ from ..se.session import PART_TYPES, resolve_document
 
 @mcp.tool(annotations=WRITE)
 async def open_3d_file(path: str, template: str) -> dict:
-    """Open a 3D FILE (STEP, SolidWorks .sldprt, Parasolid, IGES, ...) as a new part with real solid bodies. The original
-    file is only copied, never changed; the new part is not saved. template: a part template (.par) as for new_part.
+    """Open a 3D FILE (STEP, SolidWorks .sldprt; also what else Solid Edge can translate: Parasolid, IGES, ...) as a new part
+    with real solid bodies. The original file is only copied, never changed; the new part is not saved. template: a part
+    template (.par) as for new_part.
     Meshes (.stl, .obj) are refused: they have no exact faces.
     To get native, editable geometry: new_part, then recreate_shape(document=<new part>, source_document=<this part>).
     Returns document, bodies (names, sizes, positions). The file's own axes stay: SolidWorks files are often Y-up."""
@@ -76,8 +77,9 @@ async def recreate_shape(document: str, source_document: str, bodies: list[str] 
     source (default all; 2-30 s each, a call stops after about 3 minutes and lists the rest in not_done_yet); names: what to call them here.
     A body too sculpted to rebuild, or whose rebuild isn't identical, is copied exactly instead (same shape, one plain body
     without sketches); exact_copy=false leaves it out.
-    Returns per body: result "rebuilt" (identical, max_difference) | "copied exactly" + why | "not made" + why, and the
-    number of steps. Bodies land at their original place. The source part is not changed."""
+    Returns per body: result "rebuilt" (identical, max_difference) | "copied exactly" + why | "not made" + why, the number of
+    steps, leftover_bodies if a helper could not be removed. Bodies land at their original place. The source part is not
+    changed."""
     f = design._factor(units)
 
     def start(app: Any) -> tuple[str, list[str]]:
@@ -125,14 +127,16 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
         try:
             return await job
         except Exception as e:  # noqa: BLE001
-            return {"ok": False, "why": [f"{type(e).__name__}: {e}"[:200]], "round_sets": [], "rounds": []}
+            return {"ok": False, "why": [("" if isinstance(e, ToolError) else f"{type(e).__name__}: ") + f"{e}"[:200]],
+                    "round_sets": [], "rounds": []}
     nm = await _run(lambda app: shape_copy.free_name(both(app)[1], name), "recreate_shape")
+    before = shape_copy.marks()
     plan = await attempt(_run(lambda app: shape_copy.plan(both(app)[0], body, nm), "recreate_shape"))
     why, own = list(plan["why"]), []
     tries: list[tuple] = [(0, None)] if plan["ok"] else []
     tries += enumerate(plan["round_sets"], 1)
-    sign = plan.get("sign")
-    twin = seen.get(sign)
+    sign = plan.get("sign")                                  # None = not even read: like nothing else
+    twin = seen.get(sign) if sign else None
     if twin:
         tries = [t for t in tries if t[0] == twin["stage"]]
         why += [w for w in twin["why"] if w not in why]
@@ -148,19 +152,21 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
                 if plan.get("stuck"):
                     break                                    # more rounds at once can't come off either
                 continue
+        had = await _run(lambda app: shape_copy.bodies(both(app)[1]), "recreate_shape")
         problem = await _build(document, plan, nm)
         if problem is None:
             r = await attempt(_run(lambda app: shape_read.compare_shapes(*_pair(app, source, body, document, nm), in_place=True),
                                    "recreate_shape"))
             if r.get("same"):
-                seen[sign] = {"stage": stage, "why": []}
-                await _write(lambda app: {"document": document, "left": shape_copy.remove(both(app)[1], own)},
-                             "recreate_shape", {**args, "stage": "clean up"})
+                if sign:
+                    seen[sign] = {"stage": stage, "why": []}
+                left = await _write(lambda app: _clean(both(app)[1], own, before), "recreate_shape", {**args, "stage": "clean up"})
                 return {"body": nm, "result": "rebuilt", "steps": len(plan["steps"]) + len(plan["rounds"]),
-                        **({"max_difference": round(r["max_difference"] / f, 6)} if "max_difference" in r else {})}
+                        **({"max_difference": round(r["max_difference"] / f, 6)} if "max_difference" in r else {}),
+                        **{k: v for k, v in left.items() if k == "leftover_bodies"}}
             problem = _difference(r) if "same" in r else f"the comparison failed: {r['why'][0]}"
         why.append(problem)
-        left = await _write(lambda app: _made(app, document, nm), "recreate_shape", {**args, "stage": "after a failed build"})
+        left = await _write(lambda app: _made(app, document, had), "recreate_shape", {**args, "stage": "after a failed build"})
         own += [n for n in left["made"] if n not in own]
         break                                                # taking rounds off again would not help a failed build
 
@@ -173,16 +179,15 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
                 shape_copy.exact_copy(src, body, doc, keep)
             except Exception as e:  # noqa: BLE001 - the other bodies still get their turn
                 res["no_copy"] = f"no exact copy either: {e}"[:200]
-        left = shape_copy.remove(doc, own)
+        res.update(_clean(doc, own, before))
         if exact and "no_copy" not in res:
             nm2 = shape_copy.free_name(doc, nm)
             part._model_named(doc, keep).BodyName = nm2
             res.update(body=nm2)
-        if left:
-            res["leftover_bodies"] = left
         return res
     res = await _write(finish, "recreate_shape", {**args, "stage": "exact copy" if exact else "clean up"})
-    seen.setdefault(sign, {"stage": None, "why": why})
+    if sign:
+        seen.setdefault(sign, {"stage": None, "why": why})
     why = why[:4] + ([res["no_copy"]] if "no_copy" in res else [])
     return {**{k: v for k, v in res.items() if k in ("body", "leftover_bodies")},
             "result": "copied exactly" if "body" in res else "not made", "why": why}
@@ -206,11 +211,15 @@ def _pair(app: Any, source: str, body: str, document: str, name: str) -> tuple:
     return resolve_document(app, source), body, resolve_document(app, document), name
 
 
-def _made(app: Any, document: str, name: str) -> dict:
-    """The bodies a failed build left behind."""
+def _made(app: Any, document: str, had: set[str]) -> dict:
+    """The bodies a failed build left behind: those that were not there before it, whatever they are called."""
     doc = _scratch_doc(app, document)
     shape_copy.close_pending(doc)
-    made = [m.BodyName for m in part._design_models(doc)
-            if m.BodyName == name or any(m.BodyName.startswith(f"{name} {k} ") for k in ("PART", "TOOL", "PIECE", "RUN", "BORE"))
-            or m.BodyName == f"{name} BORE"]
-    return {"document": document, "made": made}
+    return {"document": document, "made": sorted(shape_copy.bodies(doc) - had)}
+
+
+def _clean(doc: Any, own: list[str], before: tuple) -> dict:
+    """Helper bodies, planes and surfaces go."""
+    left = shape_copy.remove(doc, own)
+    shape_copy.tidy(doc, before)
+    return {"document": doc.FullName, **({"leftover_bodies": left} if left else {})}

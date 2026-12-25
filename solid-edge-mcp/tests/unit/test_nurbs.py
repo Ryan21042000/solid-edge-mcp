@@ -336,3 +336,20 @@ def test_a_closed_surface_grows_along_its_open_direction_only():
     u0, u1, v0, v1 = N.domain(e)
     assert N.point(e, u0, v0)[2] < -20 and N.point(e, u0, v1)[2] > 420
     assert N.closed(e) == (True, False) and math.dist(N.point(e, u0, v0), N.point(e, u1, v0)) < 1e-9
+
+
+def test_distances_of_many_points_equal_the_exact_one():
+    import random
+    rnd = random.Random(3)
+    s = poly_surface([0, 1], [0, 1], [[5, 0.1, -0.002], [0.05, 0, 0], [-0.001, 0, 0]], knots(-100, 100, 4, 9), knots(-60, 60, 4, 5), 4, 4)
+    tube = quarter_cylinder(10.0, 20.0)
+    for srf, box in ((s, ((-130, 130), (-80, 80), (-40, 60))), (tube, ((-5, 20), (-5, 20), (-5, 25)))):
+        pts = [[rnd.uniform(*b) for b in box] for _ in range(200)] + [N.point(srf, *(
+            a + (b - a) * rnd.random() for a, b in (N.domain(srf)[:2], N.domain(srf)[2:]))) for _ in range(60)]
+        want = [N.closest(srf, p)[3] for p in pts]
+        got = N.distances(srf, pts, 1e9)                        # the array part alone
+        assert max(got[200:]) < 1e-9
+        assert sum(abs(a - b) < 1e-6 for a, b in zip(got, want)) > 245 and all(a > b - 1e-6 for a, b in zip(got, want))
+        top = N.distances(srf, pts, 0.01)                       # with closest() for the worst five
+        assert sorted(top)[-1] == pytest.approx(max(want), abs=1e-6) or max(top) >= max(want) - 1e-6
+    assert N.distances(s, []) == []

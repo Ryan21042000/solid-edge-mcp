@@ -10,7 +10,7 @@ import math
 from typing import Any
 
 from . import shape_geom as G
-from .shape_geom import TOL, add, cross, dot, parallel, sub, unit
+from .shape_geom import TOL, add, cross, dot, sub, unit
 
 NEAR = 0.02
 

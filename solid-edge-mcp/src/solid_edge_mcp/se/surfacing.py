@@ -18,6 +18,7 @@ from . import part
 from ..core.util import safe
 
 igNatural = 113
+KEY = "SURFACE KEY"         # the helper body of spline_surface in a part that has no body yet
 
 _CURVES: dict[str, tuple[str, Any, str, list]] = {}    # C id -> (doc FullName, feature, kind, end points m)
 _SURFACES: dict[str, tuple[str, Any, int, str]] = {}   # S id -> (doc FullName, feature, construction index, kind)
@@ -327,12 +328,22 @@ def surfaces_to_solid(doc: Any, sids: list[str], name: str, method: str = "inter
         raise RuntimeError(f"expected one new design body, got {len(models)}")
     m = models[0]
     m.BodyName = name
+    drop_key(doc)
+    m = part._model_named(doc, name)
     for feat, _, _ in items:
         safe(lambda feat=feat: setattr(feat, "Visible", False))
     hide_curves(doc)
     lo, hi = m.Body.GetExactRange([0.0] * 3, [0.0] * 3)[:2]
     return {"design_body": {"name": name, "volume_mm3": round(part.body_volume(m.Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)],
                             "faces": safe(lambda: m.Body.Faces(1).Count)}, "method": method}
+
+
+def drop_key(doc: Any) -> None:
+    """The helper body of spline_surface goes as soon as there is another one."""
+    names = [m.BodyName for m in part._design_models(doc)]
+    if KEY in names and len(names) > 1:
+        from .design import delete_body
+        delete_body(doc, KEY, False)
 
 
 def cut_with_surface(doc: Any, body: str, sid: str, remove_toward: list[float]) -> dict:

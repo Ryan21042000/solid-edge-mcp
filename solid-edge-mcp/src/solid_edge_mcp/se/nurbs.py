@@ -10,6 +10,8 @@ import math
 from bisect import bisect_right
 from typing import Any
 
+import numpy as np
+
 from .shape_geom import cross, dot, sub
 
 
@@ -179,6 +181,80 @@ def closest(s: dict, p: Any, guess: tuple[float, float] | None = None) -> tuple[
         if best is None or r[3] < best[3]:
             best = r
     return best
+
+
+def _many_basis(t: np.ndarray, order: int, u: np.ndarray) -> tuple[np.ndarray, ...]:
+    """_basis for many u at once: (first poles, values, first and second derivatives), one row per u."""
+    deg = order - 1
+    span = np.clip(np.searchsorted(t, u, side="right") - 1, deg, len(t) - order - 1)
+
+    def slopes(c: np.ndarray, d: int) -> np.ndarray:
+        out = np.zeros((len(u), d + 1))
+        for j in range(d):
+            i = span - d + 1 + j
+            q = d * c[:, j] / (t[i + d] - t[i])
+            out[:, j] -= q
+            out[:, j + 1] += q
+        return out
+
+    levels = [np.ones((len(u), 1))]
+    for d in range(1, order):
+        new = np.zeros((len(u), d + 1))
+        for j in range(d):
+            i = span - d + 1 + j
+            q = levels[-1][:, j] / (t[i + d] - t[i])
+            new[:, j] += (t[i + d] - u) * q
+            new[:, j + 1] += (u - t[i]) * q
+        levels.append(new)
+    second = slopes(slopes(levels[-3], deg - 1), deg) if deg > 1 else np.zeros((len(u), order))
+    return span - deg, levels[-1], slopes(levels[-2], deg), second
+
+
+def distances(s: dict, pts: Any, enough: float = 0.0) -> list[float]:
+    """How far each of many points is from the patch. Where that is more than `enough`, closest() has the last word (until
+    five such points are certain: then the rest stays an upper bound)."""
+    s, p = prepare(s), np.asarray(pts, float).reshape(-1, 3)
+    if not len(p):
+        return []
+    g, poles = s["grid"], np.array(s["lifted"], float).reshape(s["nv"], s["nu"], 4)
+    ku, kv, nodes = np.array(s["ku"]), np.array(s["kv"]), np.array(g["nodes"])
+    near = np.concatenate([np.argmin(((q[:, None] - nodes) ** 2).sum(2), axis=1) for q in np.array_split(p, len(p) // 400 + 1)])
+    u, v = np.array(g["us"])[near % len(g["us"])], np.array(g["vs"])[near // len(g["us"])]
+    best = np.full(len(p), np.inf)
+    for _ in range(12):
+        (i, a0, a1, a2), (j, b0, b1, b2) = _many_basis(ku, s["ou"], u), _many_basis(kv, s["ov"], v)
+        w = poles[(j[:, None] + np.arange(s["ov"]))[:, :, None], (i[:, None] + np.arange(s["ou"]))[:, None, :]]
+        h, hu, hv, huu, huv, hvv = (np.einsum("mj,mi,mjik->mk", b, a, w) for b, a in (
+            (b0, a0), (b0, a1), (b1, a0), (b0, a2), (b1, a1), (b2, a0)))
+        q = h[:, :3] / h[:, 3:]
+        su, sv = ((x[:, :3] - x[:, 3:] * q) / h[:, 3:] for x in (hu, hv))
+        suu, svv = ((x[:, :3] - 2 * y[:, 3:] * d - x[:, 3:] * q) / h[:, 3:] for x, y, d in ((huu, hu, su), (hvv, hv, sv)))
+        suv = (huv[:, :3] - hu[:, 3:] * sv - hv[:, 3:] * su - huv[:, 3:] * q) / h[:, 3:]
+        r = q - p
+        best = np.minimum(best, np.linalg.norm(r, axis=1))
+        gu, gv = (r * su).sum(1), (r * sv).sum(1)
+        a, b, c = (su * su).sum(1), (su * sv).sum(1), (sv * sv).sum(1)
+        stop_u = (u <= ku[0]) & (gu >= 0) | (u >= ku[-1]) & (gu <= 0)
+        stop_v = (v <= kv[0]) & (gv >= 0) | (v >= kv[-1]) & (gv <= 0)
+        aa, bb, cc = a + (r * suu).sum(1), b + (r * suv).sum(1), c + (r * svv).sum(1)
+        bowl = (aa > 0) & (aa * cc - bb * bb > 1e-12 * np.abs(aa * cc))
+        aa, bb, cc = np.where(bowl, aa, a), np.where(bowl, bb, b), np.where(bowl, cc, c)
+        aa, bb, gu = np.where(stop_u, 1.0, aa), np.where(stop_u | stop_v, 0.0, bb), np.where(stop_u, 0.0, gu)
+        cc, gv = np.where(stop_v, 1.0, cc), np.where(stop_v, 0.0, gv)
+        det = aa * cc - bb * bb
+        ok = np.abs(det) > 1e-300
+        du = np.where(ok, (bb * gv - cc * gu) / np.where(ok, det, 1.0), 0.0)
+        dv = np.where(ok, (bb * gu - aa * gv) / np.where(ok, det, 1.0), 0.0)
+        u, v = np.clip(u + du, ku[0], ku[-1]), np.clip(v + dv, kv[0], kv[-1])
+        if (np.sqrt(a) * np.abs(du) + np.sqrt(c) * np.abs(dv)).max() < 1e-9:
+            break
+    certain = 0
+    for k in np.argsort(-best):
+        if best[k] <= enough or certain == 5:
+            break
+        best[k] = min(best[k], closest(s, p[k].tolist())[3])
+        certain += bool(best[k] > enough)
+    return best.tolist()
 
 
 def _solve(a: float, b: float, c: float, gu: float, gv: float, free_u: bool, free_v: bool) -> tuple[float, float] | None:

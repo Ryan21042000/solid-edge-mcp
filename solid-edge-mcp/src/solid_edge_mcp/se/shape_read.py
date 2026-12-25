@@ -23,8 +23,10 @@ from ..core.util import safe
 
 FACE_KINDS = {-1909484335: "plane", -114972029: "cylinder", -114972031: "cone", -114972025: "torus",
               -114972027: "sphere"}
+MESH_FACE = -2071771273
 IG_LINE, IG_CIRCLE = 167551109, 167551105
 MAX_FACES = 1500
+MOST_POINTS = 97            # along one side of a free-form face, two per knot span up to that
 
 
 def find_body(doc: Any, name: str | None) -> tuple[str, Any]:
@@ -58,7 +60,7 @@ def _edge(e: Any, tag: int) -> dict:
     g = e.Geometry
     t = safe(lambda: g.Type)
     t0, t1 = e.GetParamExtents()
-    n = 2 if t == IG_LINE else 33
+    n = 2 if t == IG_LINE else 33 if t == IG_CIRCLE else min(max(33, 2 * (safe(lambda: g.GetNumPoles()) or 0) + 1), 257)
     pts = [_mm(p) for p in _triples(e.GetPointAtParam(n, [t0 + (t1 - t0) * i / (n - 1) for i in range(n)], [0.0] * 3 * n))]
     out = {"id": tag, "kind": "line" if t == IG_LINE else "circle" if t == IG_CIRCLE else "other", "pts": pts,
            "closed": math.dist(pts[0], pts[-1]) < 1e-4, "faces": []}
@@ -117,14 +119,31 @@ def _torus(g: Any, pts: list) -> tuple:
         return base, ax, math.dist(tube, base), r2
 
 
+def _dense(f: Any, s: dict) -> list[list[float]]:
+    """Points of a free-form face two to a knot span, where they lie on the face: a dent between two of its 7 x 7 sample
+    points shows here."""
+    lo, hi = f.GetParamRange([0.0] * 2, [0.0] * 2)[:2]
+    nu, nv = (min(2 * len(set(k)) - 1, MOST_POINTS) for k in (s["ku"], s["kv"]))
+    if nu <= 7 and nv <= 7:
+        return []
+    uv = [v for i in range(nu) for j in range(nv)
+          for v in (lo[0] + (hi[0] - lo[0]) * i / (nu - 1), lo[1] + (hi[1] - lo[1]) * j / (nv - 1))]
+    k = nu * nv
+    on = f.GetParamOnFace(k, uv, [False] * k)[-1]
+    return [_mm(p) for p, ok in zip(_triples(f.GetPointAtParam(k, uv, [0.0] * 3 * k)), on) if ok]
+
+
 def _loop_edges(lp: Any) -> list[int]:
     es = lp.Edges
     return [int(es.Item(i).Tag) for i in range(1, es.Count + 1)]
 
 
-def _face(f: Any, tag: int) -> dict:
+def _face(f: Any, tag: int, dense: bool = False) -> dict:
     g = f.Geometry
-    kind = FACE_KINDS.get(safe(lambda: g.Type), "other")
+    t = safe(lambda: g.Type)
+    if t == MESH_FACE:
+        raise ValueError("This body is a mesh (triangles): it has no exact faces to read. A STEP file of the same model has them.")
+    kind = FACE_KINDS.get(t, "other")
     lo, hi = f.GetParamRange([0.0] * 2, [0.0] * 2)[:2]
     n = 1 if kind == "plane" else 7
     grid = [(i / (n - 1), j / (n - 1)) for i in range(n) for j in range(n)] if n > 1 else [(0.5, 0.5)]
@@ -139,6 +158,8 @@ def _face(f: Any, tag: int) -> dict:
         out["on"] = [bool(v) for v in on] if on is not None else [True] * k
     if kind == "other":
         out["nurbs"] = safe(lambda: _nurbs(g))
+        if dense and out["nurbs"]:
+            out["dense"] = _dense(f, out["nurbs"])
         out["round"] = safe(lambda: _round_radius(f, k, uv))
     loops = f.Loops
     if safe(lambda: loops.Count, 1) > 1:
@@ -161,8 +182,9 @@ def _face(f: Any, tag: int) -> dict:
     return out
 
 
-def extract(body: Any) -> tuple[list[dict], dict[int, dict]]:
-    """Every face and edge of a Body as plain numbers (mm)."""
+def extract(body: Any, dense: bool = False) -> tuple[list[dict], dict[int, dict]]:
+    """Every face and edge of a Body as plain numbers (mm). dense: with the many points of free-form faces that a comparison
+    wants."""
     fs = body.Faces(1)
     if fs.Count > MAX_FACES:
         raise ValueError(f"The body has {fs.Count} faces; read_shape reads up to {MAX_FACES} (meshes and sculpted "
@@ -171,7 +193,7 @@ def extract(body: Any) -> tuple[list[dict], dict[int, dict]]:
     for i in range(1, fs.Count + 1):
         f = fs.Item(i)
         tag = int(f.Tag)
-        d = _face(f, tag)
+        d = _face(f, tag, dense)
         fe = f.Edges
         for k in range(1, (fe.Count if fe is not None else 0) + 1):
             e = fe.Item(k)
@@ -231,7 +253,7 @@ def _layer_out(x: dict, f: float) -> dict:
                                      len(b["segments"])} for b in x["bevels"]]
     elif x["type"] == "turned":
         out["center"] = _n(x["center"], f)
-        out["profile_radius_height"] = _pts_out(x["profile"], f)
+        out["profile_radius_height"] = _pts_out(x.get("profile") or x["outline"], f)
     elif x["type"] == "taper":
         out["start"] = [_shape_out({"pts": lp["start"]}, f) for lp in x["loops"]]
         out["end"] = [_shape_out({"pts": lp["end"]}, f) for lp in x["loops"]]
@@ -375,7 +397,8 @@ def read_shape(doc: Any, body: str | None = None, units: str = "mm", piece: int 
     good = all(r["complete"] for r in readings) if alone else pct is None or abs(pct - 100) < (2.0 if approx else 0.01)
     out["shapes"] = []
     steps: list[dict] = []
-    missing: list[str] = [] if good else [f"the reading explains {pct:.3f} % of the body's volume"]
+    missing: list[str] = [] if good else [f"the reading explains {pct:.3f} % of the body's volume"] if pct is not None else [
+        "the piece could not be read completely"]
     names: list[str] = []
     base_name = (new_name or name).strip()
     for k, (g, r) in enumerate(zip(groups, readings), start=1):
@@ -427,19 +450,17 @@ def read_shape(doc: Any, body: str | None = None, units: str = "mm", piece: int 
 # ---- compare --------------------------------------------------------------------
 def _side(doc: Any, body: str | None, piece: int | None) -> dict:
     name, b = find_body(doc, body)
-    fcs, edges = extract(b)
-    pieces = G.split_pieces(fcs, edges)
-    lo, hi = part.body_range(b)
-    box, vol = ([v * 1000 for v in lo], [v * 1000 for v in hi]), part.body_volume(b) * 1e9
-    if piece is not None:
-        groups = G.group_identical(pieces, edges)
+    fcs, edges = extract(b, dense=True)
+    vol = part.body_volume(b) * 1e9
+    if piece is not None:                                # counted as read_shape counts them, closed hollows included
+        groups = pieces_of(fcs, edges)
         if not 1 <= piece <= len(groups):
             raise ValueError(f"'{name}' has {len(groups)} different pieces; piece {piece} doesn't exist.")
-        fcs, box = groups[piece - 1]["faces"], groups[piece - 1]["box"]
-        vol = vol if len(pieces) == 1 else vol / len(pieces) if len(groups) == 1 else None
-    if piece is None:                                    # Solid Edge's own box is ~0.01 mm loose on free-form bodies
-        box = G.piece_box(fcs, edges)
-    return {"name": name, "document": doc.FullName, "faces": fcs, "edges": edges, "box": box, "volume": vol}
+        g, count = groups[piece - 1], sum(len(x["at"]) for x in groups)
+        fcs = g["faces"] + [f for h in g["hollows"] for f in h]
+        vol = vol / count if len(groups) == 1 else None
+    return {"name": name, "document": doc.FullName, "faces": fcs, "edges": edges, "volume": vol,
+            "box": G.piece_box(fcs, edges)}              # Solid Edge's own is ~0.01 mm loose on free-form bodies
 
 
 def _surface_out(s: dict, f: float, back: Any = None) -> dict:

@@ -12,7 +12,7 @@ import math
 import time
 from typing import Any
 
-from . import design, faces as se_faces, part, shape_read
+from . import design, faces as se_faces, part, shape_read, surfacing
 from . import shape_features as F
 from . import shape_geom as G
 from .shape_geom import parallel
@@ -36,7 +36,7 @@ def find_rounds(faces: list[dict], edges: dict[int, dict]) -> list[dict]:
     big = 0.25 * math.dist(*G.piece_box(faces, edges))
     out = []
     for f in faces:
-        if f["kind"] == "plane" or (f["kind"] != "other" or f.get("round")) and round_radius(f) > big:
+        if f["kind"] in ("plane", "cone") or (f["kind"] != "other" or f.get("round")) and round_radius(f) > big:
             continue
         if f["kind"] == "torus" or f["kind"] == "sphere":
             out.append(f)
@@ -169,14 +169,18 @@ def exact_copy(src: Any, body: str, doc: Any, name: str) -> str:
     part.add_body(doc, name)
     close_pending(doc)
     m = part._model_named(doc, name)
-    with quiet_alerts(doc.Application):
-        m.ReplaceBodyByTag(b.Tag)
-    got = _measures(part._model_named(doc, name).Body)
-    if got["faces"] != want["faces"] or max(abs(p - q) for p, q in zip(got["box"], want["box"])) > 1e-3 or \
-            abs(got["volume"] - want["volume"]) > 1e-6 * abs(want["volume"]):
+    try:
+        with quiet_alerts(doc.Application):
+            m.ReplaceBodyByTag(b.Tag)
+        got = _measures(part._model_named(doc, name).Body)
+        why = f"{want['faces']} faces -> {got['faces']}"
+        good = got["faces"] == want["faces"] and max(abs(p - q) for p, q in zip(got["box"], want["box"])) <= 1e-3 and \
+            abs(got["volume"] - want["volume"]) <= 1e-6 * abs(want["volume"])
+    except Exception as e:  # noqa: BLE001
+        good, why = False, f"{e}"[:120]
+    if not good:
         left = remove(doc, [name])
-        raise RuntimeError(f"Solid Edge did not copy the body '{body}' ({want['faces']} faces -> {got['faces']})"
-                           + (f"; left behind: {left}" if left else "."))
+        raise RuntimeError(f"Solid Edge did not copy the body '{body}' ({why})" + (f"; left behind: {left}" if left else "."))
     return name
 
 
@@ -199,16 +203,34 @@ def helpers(doc: Any) -> list[str]:
     return [n for n in (safe(lambda m=m: m.BodyName) for m in part._design_models(doc)) if n and n.startswith(HELPER)]
 
 
+def bodies(doc: Any) -> set[str]:
+    return {safe(lambda m=m: m.BodyName) or "" for m in part._design_models(doc)}
+
+
 def remove(doc: Any, names: list[str]) -> list[str]:
     """Delete own bodies; returns the ones that stay (Solid Edge can't lose its only body)."""
-    left = []
-    have = {safe(lambda m=m: m.BodyName) for m in part._design_models(doc)}
     for n in names:
-        if n in have:
+        if n in bodies(doc):
+            safe(lambda n=n: design.delete_body(doc, n, False))
+    have = bodies(doc)
+    return [n for n in names if n in have]
+
+
+def marks() -> tuple[set[str], set[str]]:
+    """The surfaces and planes made so far."""
+    return set(surfacing._SURFACES), set(part._PLANES)
+
+
+def tidy(doc: Any, before: tuple[set[str], set[str]]) -> int:
+    """Delete the surfaces and planes that steps have made since marks(): the finished body doesn't need them. Returns how
+    many could not be deleted."""
+    left = 0
+    for table, old in ((surfacing._SURFACES, before[0]), (part._PLANES, before[1])):
+        for k in [k for k in reversed(list(table)) if k not in old and table[k][0].lower() == doc.FullName.lower()]:
             try:
-                design.delete_body(doc, n, False)
+                table.pop(k)[1].Delete()
             except Exception:  # noqa: BLE001
-                left.append(n)
+                left += 1
     return left
 
 

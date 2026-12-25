@@ -1241,22 +1241,6 @@ def _near(a: dict, b: dict, tol: float = 0.01) -> bool:
         all(abs(x - y) < lim for x, y in zip(a["key"][3:], b["key"][3:]))
 
 
-def match(sa: list[dict], sb: list[dict], tol: float) -> tuple[int, list[dict], list[dict], list[tuple]]:
-    """(matched, only in a, only in b, same surface but another area)."""
-    left, only_a, area, n = list(sb), [], [], 0
-    for s in sa:
-        hit = next((o for o in left if o["kind"] == s["kind"] and o["outer"] == s["outer"] and _near(s, o, tol)), None)
-        if hit is None:
-            only_a.append(s)
-            continue
-        left.remove(hit)
-        if abs(hit["area"] - s["area"]) > max(1e-3 * s["area"], 0.5 * tol * math.sqrt(s["area"]) * 4):
-            area.append((s, hit))
-        else:
-            n += 1
-    return n, only_a, left, area
-
-
 def turns() -> list[tuple[list[list[float]], int]]:
     """The 48 axis-aligned turns / mirror images, no turn first, mirror images last: (rows, determinant)."""
     out = []
@@ -1265,25 +1249,3 @@ def turns() -> list[tuple[list[list[float]], int]]:
             m = [[float(sg[i]) if j == perm[i] else 0.0 for j in range(3)] for i in range(3)]
             out.append((m, round(dot(m[0], cross(m[1], m[2])))))
     return sorted(out, key=lambda x: (-x[1], -sum(x[0][i][i] for i in range(3))))
-
-
-def compare(a: dict, b: dict, tol: float = 0.01) -> dict:
-    """a, b = {faces, box}. Lines the two up by their boxes, tries the turns, returns the best fit."""
-    size_b = sub(b["box"][1], b["box"][0])
-    sb = surfaces(b["faces"])
-    best = None
-    for m, det in turns():
-        c = [[dot(row, p) for row in m] for p in a["box"]]
-        lo, hi = [min(x) for x in zip(*c)], [max(x) for x in zip(*c)]
-        plain = all(m[i][i] == 1 for i in range(3))
-        if not plain and any(abs(h - q - s) > max(tol, 0.05) for h, q, s in zip(hi, lo, size_b)):
-            continue
-        shift = sub(b["box"][0], lo)
-        n, oa, ob, ar = match(surfaces(a["faces"], m, shift), sb, tol)
-        bad = len(oa) + len(ob) + len(ar)
-        if best is None or bad < best["bad"]:
-            best = {"bad": bad, "matched": n, "only_a": oa, "only_b": ob, "area": ar, "turn": m, "det": det,
-                    "plain": plain, "shift": shift, "surfaces_a": n + len(oa) + len(ar), "surfaces_b": len(sb)}
-        if bad == 0:
-            break
-    return best

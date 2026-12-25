@@ -219,32 +219,6 @@ def test_identical_pieces_are_found_once():
 ELL = [[0, 0], [100, 0], [100, 20], [30, 20], [30, 60], [0, 60]]
 
 
-def test_compare_same_moved_turned_mirrored():
-    a = Solid().prism(ELL, 0, 20).hole(80, 10, 6, depth=5)
-    moved = Solid().prism([[x + 7, y - 3] for x, y in ELL], 11, 31).hole(87, 7, 6, depth=5)
-    r = G.compare(a.side(), moved.side())
-    assert r["bad"] == 0 and r["plain"]
-    turned = Solid().prism([[-y, x] for x, y in ELL], 0, 20).hole(-10, 80, 6, depth=5)
-    r = G.compare(a.side(), turned.side())
-    assert r["bad"] == 0 and not r["plain"] and r["det"] == 1
-    mirrored = Solid().prism([[-x, y] for x, y in ELL][::-1], 0, 20).hole(-80, 10, 6, depth=5)
-    r = G.compare(a.side(), mirrored.side())
-    assert r["bad"] == 0 and r["det"] == -1
-
-
-def test_compare_finds_the_changed_hole():
-    a = Solid().prism(ELL, 0, 20).hole(80, 10, 6)
-    b = Solid().prism(ELL, 0, 20).hole(80, 10, 6.5)
-    r = G.compare(a.side(), b.side())
-    assert {s["kind"] for s in r["only_a"]} == {"cylinder"} and r["only_b"][0]["size"] == [3.25]
-
-
-def test_compare_ignores_split_faces():
-    a = Solid().prism(RECT, 0, 20)
-    b = Solid().prism([[0, 0], [40, 0], [100, 0], [100, 60], [0, 60]], 0, 20)
-    assert G.compare(a.side(), b.side())["bad"] == 0
-
-
 def test_tools_say_how_to_copy_a_body():
     tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
     assert "compare_shapes" in tools["read_shape"].description

@@ -2,7 +2,8 @@
 
 The file itself is never opened: a copy in the scratch folder is, so a translator can't write anything beside the original.
 [LIVE 2026-12-25] Documents.OpenWithTemplate(file, part template) makes a new synchronous part with one design body per
-solid (1-4 s; 20 s for a 40 MB file). Body names of the file are lost. Two of 30 real files failed with E_FAIL."""
+solid (1-4 s; 20 s for a 40 MB file). Body names of the file are lost. Two of 30 real files failed with E_FAIL. Parasolid (.x_t),
+ACIS (.sat) and IGES come in exact as well; a .jt written by Solid Edge itself came in as a mesh (Model.IsFacetBody)."""
 from __future__ import annotations
 
 import shutil
@@ -12,6 +13,7 @@ from typing import Any
 from . import part, templates
 from .design import _construction_bodies
 from ..core import environment
+from ..core.com_worker import alive
 from ..core.safety import quiet_alerts, register_tc_new_doc, require_allowed, unique_scratch_path
 from ..core.util import safe
 
@@ -46,6 +48,8 @@ def open_3d_file(app: Any, path: str, template: str) -> dict:
         with quiet_alerts(app):
             doc = app.Documents.OpenWithTemplate(str(copy), str(tpl))
     except Exception as e:  # noqa: BLE001
+        if not alive(app):
+            raise                                            # Solid Edge itself is gone: the worker says so, not the file
         raise RuntimeError(f"Solid Edge can't open {src.name} ({e}). Try a STEP file of the same model.") from e
     if doc is None and app.Documents.Count > n0:
         doc = app.ActiveDocument
@@ -61,7 +65,8 @@ def open_3d_file(app: Any, path: str, template: str) -> dict:
         lo, hi = part.body_range(m.Body)
         bodies.append({"name": safe(lambda m=m: m.BodyName), "faces": m.Body.Faces(1).Count,
                        "size_mm": [round((b - a) * 1000, 3) for a, b in zip(lo, hi)],
-                       "min_mm": [round(a * 1000, 3) for a in lo]})
+                       "min_mm": [round(a * 1000, 3) for a in lo],
+                       **({"mesh": True} if safe(lambda m=m: m.IsFacetBody) else {})})
     cons = [safe(lambda c=c: c.BodyName) or safe(lambda c=c: c.Name) for c in _construction_bodies(doc)]
     out = {"document": doc.FullName or doc.Name, "source": str(src), "environment": env, "saved": False, "bodies": bodies,
            "next": "recreate_shape (native rebuild in another part), read_shape, or work on these bodies directly."}
@@ -69,4 +74,7 @@ def open_3d_file(app: Any, path: str, template: str) -> dict:
         out["construction_bodies"] = cons
     if not bodies:
         out["note"] = "No solid bodies in the file (surfaces or a mesh only)."
+    elif any("mesh" in b for b in bodies):
+        out["note"] = ("Bodies marked mesh are triangles without exact faces: they can't be read or rebuilt. Ask for a STEP file of "
+                       "the same model.")
     return out
