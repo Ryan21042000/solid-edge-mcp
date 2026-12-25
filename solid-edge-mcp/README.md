@@ -121,6 +121,12 @@ profile), `skin_surface` (2 sections + guides) -> `surfaces_to_solid` (intersect
 surfaces, or stitch a closed set; ends as a named design body) or `cut_with_surface` (remove one side of a body).
 `list_surfaces` lists the ids (C1 / S1, valid until the server restarts). Live test: `tests/live/live_surfacing.py`.
 
+**Exact shapes** (copy a 3D file or another part's body): `open_3d_file` (STEP, SolidWorks .sldprt: a new unsaved part; the
+original is only copied) -> `new_part` -> `recreate_shape(document, source_document)`. Every body is read face by face, built
+again with native features and compared with the original (`max_difference`, normally below 0.01 mm). A body too sculpted for
+that is copied exactly as one plain body, and the answer says which and why. Inside one part: `read_shape` (sizes + steps) ->
+`build_steps` -> `compare_shapes`. Meshes (.stl, .obj) are refused.
+
 ### Two working environments (2026-11-27)
 
 The server works in one of two environments, decided by Solid Edge's title bar (`src/solid_edge_mcp/core/environment.py`

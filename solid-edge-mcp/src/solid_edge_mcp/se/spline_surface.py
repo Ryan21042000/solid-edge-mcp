@@ -33,8 +33,10 @@ def spline_surface(doc: Any, s: dict, extend_mm: float = 0.0) -> dict:
             (s["w"] and len(s["w"]) != n):
         raise ValueError(f"poles must hold nu x nv = {n} points (u runs fastest), knots_u nu + order_u = {s['nu'] + s['ou']} "
                          f"values, knots_v nv + order_v = {s['nv'] + s['ov']}, weights {n} or none.")
+    s = nurbs.clamp(s)                                       # knots running past the seam of a closed surface: E_FAIL
     if extend_mm:
-        s = nurbs.extend(s, extend_mm)
+        around, along = nurbs.closed(s)
+        s = nurbs.extend(s, (0.0 if around else extend_mm,) * 2 + (0.0 if along else extend_mm,) * 2)
     n0 = doc.Constructions.Count
     try:
         feat = _add(doc, s)

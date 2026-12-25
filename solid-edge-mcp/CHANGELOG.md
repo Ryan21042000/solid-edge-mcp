@@ -3,7 +3,16 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Not released yet
-- `read_shape` + `compare_shapes` (130 tools): re-create an existing body from its exact faces instead of guessing from
+- **Exact shapes from a 3D file** (133 tools): `open_3d_file` opens a STEP or SolidWorks file as a new part (the original is
+  only copied), `recreate_shape` models any body of another open part again with native features - sketches, extrudes, cuts,
+  holes, revolves, bent tubes, edge rounds, cuts along free-form surfaces - and compares the result with the original,
+  surface by surface and edge by edge. What is too sculpted to rebuild is copied exactly instead, and the answer says so.
+- `spline_surface`: an exact free-form surface from its B-spline numbers, run on past its edges when it has to cut.
+- `add_plane` at any point and direction; `add_round(near=[points])` picks edges by a point on them;
+  `sketch_from_points(splines=[...])` draws exact B-spline curves.
+- `compare_shapes` is stricter: distances between the surfaces instead of only their kind, free-form ones included, and
+  edges; it reports `max_difference`.
+- `read_shape` + `compare_shapes`: re-create an existing body from its exact faces instead of guessing from
   pictures. Reads layers, turned profiles, tapers, holes and edge rounds, says what it could not read, and writes the
   steps for `build_steps`; the comparison shows whether the copy is the same solid.
 - `sketch_from_points` and `revolve`: a point `[a, b, bulge]` starts a true arc.

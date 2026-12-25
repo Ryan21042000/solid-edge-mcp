@@ -53,7 +53,10 @@ async def _build(document: str, plan: dict, name: str) -> str | None:
     steps = list(plan["steps"])
     for r in plan["rounds"]:
         steps.append({"tool": "add_round", "body": name, "radius": r["radius"], "near": r["near"], "dry_run": False})
-    out = await build_steps(document, steps=steps, units="mm", check=False)
+    try:
+        out = await build_steps(document, steps=steps, units="mm", check=False)
+    except (ToolError, ValueError, RuntimeError) as e:
+        return f"the steps could not run: {e}"[:300]
     if out.get("problems"):
         return "; ".join(out["problems"])[:300]
     if out["failed"]:
@@ -111,12 +114,15 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
     def both(app: Any) -> tuple[Any, Any]:
         return resolve_document(app, source), _scratch_doc(app, document)
 
-    def read(app: Any) -> dict:
-        src, doc = both(app)
-        nm = shape_copy.free_name(doc, name)
-        return {"name": nm, **shape_copy.plan(src, body, nm)}
-    plan = await _run(read, "recreate_shape")
-    nm, why, own = plan["name"], list(plan["why"]), []
+    async def attempt(job: Any) -> dict:
+        """One stage of the rebuild. What goes wrong in it is a reason for the exact copy, not the end of the call."""
+        try:
+            return await job
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "why": [f"{type(e).__name__}: {e}"[:200]], "round_sets": [], "rounds": []}
+    nm = await _run(lambda app: shape_copy.free_name(both(app)[1], name), "recreate_shape")
+    plan = await attempt(_run(lambda app: shape_copy.plan(both(app)[0], body, nm), "recreate_shape"))
+    why, own = list(plan["why"]), []
     tries = [None] if plan["ok"] else []
     tries += plan["round_sets"]
     for which in tries:
@@ -124,20 +130,20 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
             def sharp(app: Any, which: list = which) -> dict:
                 src, doc = both(app)
                 return shape_copy.plan_without_rounds(src, body, doc, nm, which)
-            plan = await _write(sharp, "recreate_shape", {**args, "stage": "rounds off"})
-            own.append(plan["helper"])
+            plan = await attempt(_write(sharp, "recreate_shape", {**args, "stage": "rounds off"}))
+            own = await _run(lambda app: shape_copy.helpers(both(app)[1]), "recreate_shape")
             if not plan["ok"]:
                 why += [w for w in plan["why"] if w not in why]
                 continue
         problem = await _build(document, plan, nm)
         if problem is None:
-            r = await _run(lambda app: shape_read.compare_shapes(*_pair(app, source, body, document, nm)), "recreate_shape")
-            if r["same"]:
+            r = await attempt(_run(lambda app: shape_read.compare_shapes(*_pair(app, source, body, document, nm)), "recreate_shape"))
+            if r.get("same"):
                 await _write(lambda app: {"document": document, "left": shape_copy.remove(both(app)[1], own)},
                              "recreate_shape", {**args, "stage": "clean up"})
                 return {"body": nm, "result": "rebuilt", "steps": len(plan["steps"]) + len(plan["rounds"]),
                         **({"max_difference": round(r["max_difference"] / f, 6)} if "max_difference" in r else {})}
-            problem = _difference(r)
+            problem = _difference(r) if "same" in r else f"the comparison failed: {r['why'][0]}"
         why.append(problem)
         left = await _write(lambda app: _made(app, document, nm), "recreate_shape", {**args, "stage": "after a failed build"})
         own += [n for n in left["made"] if n not in own]
@@ -148,9 +154,12 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
         res: dict[str, Any] = {"document": document}
         keep = shape_copy.free_name(doc, HELPER_COPY)
         if exact:
-            shape_copy.exact_copy(src, body, doc, keep)
+            try:
+                shape_copy.exact_copy(src, body, doc, keep)
+            except Exception as e:  # noqa: BLE001 - the other bodies still get their turn
+                res["no_copy"] = f"no exact copy either: {e}"[:200]
         left = shape_copy.remove(doc, own)
-        if exact:
+        if exact and "no_copy" not in res:
             nm2 = shape_copy.free_name(doc, nm)
             part._model_named(doc, keep).BodyName = nm2
             res.update(body=nm2)
@@ -158,8 +167,9 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
             res["leftover_bodies"] = left
         return res
     res = await _write(finish, "recreate_shape", {**args, "stage": "exact copy" if exact else "clean up"})
-    res = {k: v for k, v in res.items() if k in ("body", "leftover_bodies")}
-    return {**res, "result": "copied exactly" if exact else "not made", "why": why[:4]}
+    why = why[:4] + ([res["no_copy"]] if "no_copy" in res else [])
+    return {**{k: v for k, v in res.items() if k in ("body", "leftover_bodies")},
+            "result": "copied exactly" if "body" in res else "not made", "why": why}
 
 
 HELPER_COPY = "EXACT COPY"

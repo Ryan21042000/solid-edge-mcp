@@ -6,14 +6,17 @@ STOCK over the whole length; every face that is not on the stock's surface belon
   trim  a flat cut, everything on its outer side is gone                        {pt, n}
   cut   a closed outline cut along a direction (notch, dado, cope, slot)        {a, b, d, lp, from, to}
   round a cut by a turned shape: a ball, or a bent round tube                   {base, axis, u, profile}
-  skin  a cut along a free-form surface                                         {nurbs, pt, n}
+  skin  a cut along a free-form surface, run on until it crosses the stock      {nurbs, pt, n, reach}
+A piece without any constant outline (a tapered leg, a crowned seat) gets a plain block as its stock: read(block=True).
 Coordinates are the frame's (u, v, w); a cut's outline point (x, y) at depth t is x*a + y*b + t*d."""
 from __future__ import annotations
 
 import math
 from typing import Any
 
-from . import shape_curve
+import numpy as np
+
+from . import nurbs, shape_curve
 from . import shape_geom as G
 from .shape_geom import ATOL, FULL, TOL, cross, dot, parallel, sub, unit
 from .shape_geom import add as add_
@@ -53,9 +56,7 @@ def _poly(lp: dict) -> list:
 
 
 # ---- the stock ----------------------------------------------------------------
-def _on(f: dict) -> list:
-    flags = f.get("on") or [True] * len(f["samples"])
-    return [s for s, ok in zip(f["samples"], flags) if ok]
+_on = G.on_face
 
 
 def points_of(f: dict, es: dict[int, dict]) -> list:
@@ -71,23 +72,36 @@ def _wall_on(f: dict, es: dict[int, dict], loops: list[dict]) -> bool:
     return any(all(gap(p, lp) < NEAR for p in pts) for lp in loops)
 
 
-def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
+PAST = 0.5          # mm a stock runs on past an end that is cut off anyway
+CROWN = 5.0         # the same with free-form cuts (a crown may rise above its sample points), and a block's margin
+REACHES = (10.0, 25.0, 60.0, 120.0)     # mm a free-form surface may run on to cross the stock
+
+
+def read(piece: list[dict], edges: dict[int, dict], fr: tuple, block: bool = False) -> dict | None:
     """The stock along the frame's w and its cuts; None = no constant outline that holds the whole piece."""
     r = G.analyze(piece, edges, fr)
     straight = [x for x in r["layers"] if x["type"] == "straight"]
     _, used = G.find_holes(piece, edges)
     faces, es = G.to_frame([f for f in piece if f["id"] not in used], edges, fr)
-    if not straight:
+    body = [p for f in faces for p in points_of(f, es)]
+    if block:
+        (x0, y0, _), (x1, y1, _) = ([m(p[k] for p in body) for k in range(3)] for m in (min, max))
+        box = [[x0 - CROWN, y0 - CROWN, 0.0], [x1 + CROWN, y0 - CROWN, 0.0], [x1 + CROWN, y1 + CROWN, 0.0], [x0 - CROWN, y1 + CROWN, 0.0]]
+        straight = [{"type": "straight", "from": 0.0, "to": 0.0, "loops": [
+            {"pts": box, "free": None, "exact": None, "area": G.outline_moments(box)[0]}]}]
+    elif not straight:
         straight = _from_walls(faces, es)
         if not straight:
             return None
-    body = [p for f in faces for p in points_of(f, es)]
     lo, hi = min(p[2] for p in body), max(p[2] for p in body)
     base = max(straight, key=lambda x: (round(sum(lp["area"] for lp in x["loops"]), 1), x["to"] - x["from"]))
     loops = [lp for lp in base["loops"]]
     outer = [(lp, _poly(lp)) for lp in loops if lp["area"] > 0]
-    if any(not any(G.inside(p, poly) for _, poly in outer) and min(gap(p, lp) for lp, _ in outer) > NEAR
-           for p in {(round(q[0], 4), round(q[1], 4)) for q in body}):
+    xyz = np.array(body, float)
+    flat = np.unique(xyz[:, :2].round(4), axis=0)
+    for _, poly in outer:
+        flat = flat[~_within(flat, np.array(poly))]
+    if any(min(gap(p, lp) for lp, _ in outer) > NEAR for p in flat.tolist()):
         return None
     end = {f["id"]: 0 if f["n"][2] < 0 else 1 for f in faces if f["kind"] == "plane" and parallel(f["n"], (0, 0, 1)) and
            abs(f["pt"][2] - (lo if f["n"][2] < 0 else hi)) < NEAR}
@@ -96,9 +110,18 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
     open_ids: list[int] = []
     voids = [(lp, _poly(lp)) for lp in loops if lp["area"] < 0]
 
-    def in_stock(p: Any) -> bool:
-        return lo + NEAR < p[2] < hi - NEAR and any(G.inside(p, poly) for _, poly in outer) and not any(
+    def in_stock(p: Any, past: float = -NEAR) -> bool:
+        return lo - past < p[2] < hi + past and any(G.inside(p, poly) for _, poly in outer) and not any(
             G.inside(p, poly) for _, poly in voids) and all(gap(p, lp) > NEAR for lp in loops)
+    around = {"es": es, "body": body, "xyz": xyz, "in_stock": in_stock, "faces": {f["id"]: f for f in faces}}
+    if block:                                                # every face a cut of its own; the quick ones first
+        for f in sorted(left.values(), key=lambda f: (f["kind"] != "plane", len((f.get("nurbs") or {}).get("poles", [])))):
+            got = _solve([f], around)
+            if got:
+                cuts += got
+                del left[f["id"]]
+            elif f.get("nurbs"):
+                return None
     while left:
         stack, grp = [next(iter(left))], []
         while stack:
@@ -106,7 +129,9 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
             if k in left:
                 grp.append(left.pop(k))
                 stack += [h for e in grp[-1]["edges"] for h in es[e]["faces"] if h in left]
-        got = _solve(grp, es, body, in_stock)
+        got = _solve(grp, around)
+        if block and not got:
+            return None
         cuts += got or []
         open_ids += [] if got else [f["id"] for f in grp]
     holes = []
@@ -122,7 +147,7 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
     mid, z = (lo + hi) / 2, {f["id"]: f["pt"][2] for f in faces}
     flush = [k in end.values() or any(c["op"] == "round" and (z[c["faces"][0]] > mid) == bool(k) for c in cuts) for k in (0, 1)]
     return {"stock": {"from": lo, "to": hi, "loops": loops, "square": flush}, "cuts": cuts, "frame": fr, "holes": holes, "open": sorted(open_ids),
-            "approx": free, "steps": 1 + len(loops) + 2 * len(cuts)}
+            "approx": free, "block": block, "steps": 1 + len(loops) + 2 * len(cuts)}
 
 
 def _from_walls(faces: list[dict], es: dict[int, dict]) -> list[dict]:
@@ -142,25 +167,54 @@ def _from_walls(faces: list[dict], es: dict[int, dict]) -> list[dict]:
 
 
 # ---- the cuts -----------------------------------------------------------------
-def _solve(grp: list[dict], es: dict[int, dict], body: list, in_stock: Any) -> list[dict] | None:
+def _solve(grp: list[dict], around: dict) -> list[dict] | None:
+    es, body, in_stock = around["es"], around["body"], around["in_stock"]
     if len(grp) == 1 and grp[0]["kind"] == "plane":
         f = grp[0]
         if all(dot(sub(p, f["pt"]), f["n"]) < NEAR for p in body):
             return [{"op": "trim", "pt": list(f["pt"]), "n": list(f["n"]), "faces": [f["id"]]}]
-    one = _profile_cut(grp, es, body, in_stock) or _round_cut(grp, body)
+    one = _profile_cut(grp, es, around["xyz"], in_stock) or _round_cut(grp, body)
     if one:
         return [one]
     if len(grp) == 1:
         f = grp[0]
-        return [{"op": "skin", "nurbs": f["nurbs"], "pt": f["pt"], "n": f["n"], "faces": [f["id"]]}] if f["kind"] == "other" and f.get("nurbs") and \
-            not f.get("round") else None
+        if f["kind"] != "other" or not f.get("nurbs") or (f.get("round") and G.smooth_edges(f, around["faces"], es)):
+            return None                                      # an edge round goes back on as a round
+        return _skin(f, body, in_stock)
     out: list[dict] = []                                     # cuts that meet: each face on its own
     for f in grp:
-        got = _solve([f], es, body, in_stock)
+        got = _solve([f], around)
         if not got:
             return None
         out += got
     return out
+
+
+def _skin(f: dict, body: list, in_stock: Any) -> list[dict] | None:
+    """A cut along the face's own surface, run on as far as it takes to leave the stock on all sides; the whole piece has
+    to lie on its inner side."""
+    s = nurbs.clamp(f["nurbs"])
+    cu, cv = nurbs.closed(s)
+    pts = body if len(body) <= 90 else body[::len(body) // 90 + 1]
+    for reach in REACHES:
+        try:
+            e = nurbs.extend(s, (0.0 if cu else reach,) * 2 + (0.0 if cv else reach,) * 2)
+        except ValueError:
+            return None
+        u0, u1, v0, v1 = nurbs.domain(e)
+        rim = [] if cu else [nurbs.point(e, u, v0 + (v1 - v0) * k / 24) for u in (u0, u1) for k in range(25)]
+        rim += [] if cv else [nurbs.point(e, u0 + (u1 - u0) * k / 24, v) for v in (v0, v1) for k in range(25)]
+        if any(in_stock(p, CROWN) for p in rim):
+            continue
+        g = nurbs.prepare(e)
+        u, v, _, _ = nurbs.closest(g, f["pt"])
+        way = 1.0 if dot(nurbs.normal(g, u, v), f["n"]) > 0 else -1.0
+        for p in pts:
+            u, v, q, d = nurbs.closest(g, p)
+            if d > NEAR and way * dot(sub(p, q), nurbs.normal(g, u, v)) > 0.05 * d:
+                return None                                  # part of the piece is on the side that goes
+        return [{"op": "skin", "nurbs": s, "pt": f["pt"], "n": f["n"], "reach": reach, "faces": [f["id"]]}]
+    return None
 
 
 def _round_cut(grp: list[dict], body: list) -> dict | None:
@@ -208,7 +262,7 @@ def _directions(grp: list[dict]) -> list:
     return sorted(out, key=lambda d: not any(parallel(a, d) for a in AXES))
 
 
-def _profile_cut(grp: list[dict], es: dict[int, dict], body: list, in_stock: Any) -> dict | None:
+def _profile_cut(grp: list[dict], es: dict[int, dict], xyz: Any, in_stock: Any) -> dict | None:
     """The whole group as ONE outline cut along a direction, with a flat floor at one or both ends or through."""
     for d in _directions(grp):
         a = next((list(x) for x in AXES if abs(dot(x, d)) < ATOL), None) or unit(cross(d, AXES[0] if abs(d[0]) < 0.9 else AXES[1]))
@@ -223,15 +277,18 @@ def _profile_cut(grp: list[dict], es: dict[int, dict], body: list, in_stock: Any
         chains = _chains(walls, le)
         if len(up) > 1 or len(down) > 1 or not chains or len(chains) != 1:
             continue
-        pts = [[dot(p, x) for x in (a, b, d)] for p in body]
+        pts = xyz @ np.array([a, b, d], float).T
+        ends = [pts.min(0).tolist(), pts.max(0).tolist()]
         own = [p for f in fs for p in points_of(f, le)]
-        for lp in _closed(chains[0], pts, own):
-            poly = _poly(lp)
-            inside = [p[2] for p in pts if G.inside(p, poly) and gap(p, lp) > NEAR]
-            for reach in (pts, own):
+        for lp in _closed(chains[0], ends, own):
+            inside = pts[_within(pts[:, :2], np.array(_poly(lp)))]
+            for reach in (ends, own):
                 t0 = min(up) if up else min(p[2] for p in reach) - 1.0
                 t1 = min(down) if down else max(p[2] for p in reach) + 1.0
-                if t1 - t0 > TOL and not any(t0 + NEAR < t < t1 - NEAR for t in inside) and not _through_solid(
+                if t1 - t0 <= TOL:
+                    continue
+                deep = inside[(inside[:, 2] > t0 + NEAR) & (inside[:, 2] < t1 - NEAR)]
+                if not any(gap(p, lp) > NEAR for p in deep.tolist()) and not _through_solid(
                         lp, (a, b, d), max(t0, min(p[2] for p in own)), min(t1, max(p[2] for p in own)), in_stock):
                     return {"op": "cut", "a": a, "b": b, "d": list(d), "lp": lp, "from": t0, "to": t1,
                             "through": not floors, "faces": [f["id"] for f in grp]}
@@ -383,7 +440,6 @@ def _around(p: Any, q: Any, x0: float, x1: float, y0: float, y1: float) -> list[
 def volume(r: dict, n: int = 60) -> float:
     """What the reading explains, counted on a grid (about 0.5 %; a sanity check, compare_shapes is the proof). Cuts along
     a free-form surface are left out: with one the figure is too big."""
-    import numpy as np
     st = r["stock"]
     polys = [(np.array(_poly(lp)), lp["area"] > 0) for lp in st["loops"]]
     allp = np.vstack([p for p, outer in polys if outer])
@@ -397,7 +453,7 @@ def volume(r: dict, n: int = 60) -> float:
     flat = np.stack(np.meshgrid(ax[0], ax[1], indexing="ij"), -1).reshape(-1, 2)
     keep = np.zeros(len(flat), bool)
     for poly, _ in polys:
-        keep ^= _within(np, flat, poly)
+        keep ^= _within(flat, poly)
     if not keep.any():
         return 0.0
     cell = sum(lp["area"] for lp in st["loops"]) * size[2] / (int(keep.sum()) * num[2])
@@ -408,14 +464,14 @@ def volume(r: dict, n: int = 60) -> float:
         q = grid - np.array(base)
         t = q @ np.array(axis)
         x = np.sqrt(np.maximum(0.0, (q * q).sum(1) - t * t))
-        solid[_within(np, np.stack([x, t], 1), np.array(G.outline_points(profile)))] = False
+        solid[_within(np.stack([x, t], 1), np.array(G.outline_points(profile)))] = False
     for c in r["cuts"]:
         if c["op"] == "trim":
             solid &= (grid - np.array(c["pt"])) @ np.array(c["n"]) <= 0
         elif c["op"] == "cut":
             q = grid @ np.array([c["a"], c["b"], c["d"]]).T
             deep = (q[:, 2] > c["from"]) & (q[:, 2] < c["to"]) & solid
-            solid[deep] &= ~_within(np, q[deep][:, :2], np.array(_poly(c["lp"])))
+            solid[deep] &= ~_within(q[deep][:, :2], np.array(_poly(c["lp"])))
         elif c["op"] == "round":
             turned(c["base"], c["axis"], c["profile"])
     for h in r["holes"]:
@@ -426,7 +482,8 @@ def volume(r: dict, n: int = 60) -> float:
     return float(cell * int(solid.sum()))
 
 
-def _within(np: Any, q: Any, poly: Any) -> Any:
+def _within(q: Any, poly: Any) -> Any:
+    """Which of the points q lie inside the polygon."""
     out = np.zeros(len(q), bool)
     for a, b in zip(poly, np.roll(poly, -1, 0)):
         if a[1] != b[1]:

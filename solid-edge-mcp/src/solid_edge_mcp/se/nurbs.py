@@ -244,9 +244,10 @@ def _creep(s: dict, p: Any, u: float, v: float) -> tuple[float, float, list[floa
 
 
 # ---- a new surface out of one ----------------------------------------------------------
-def _blossom(row: list[tuple], t: list[float], deg: int, args: list[float]) -> list[float]:
-    """The last polynomial piece of a curve, its `deg` parameters taken apart: every pole is such a value."""
-    span = len(row) - 1
+def _blossom(row: list[tuple], t: list[float], deg: int, args: list[float], span: int | None = None) -> list[float]:
+    """A polynomial piece of a curve (the last one, or the one from knot `span` on), its `deg` parameters taken apart:
+    every pole is such a value."""
+    span = len(row) - 1 if span is None else span
     d = [list(row[span - deg + j]) for j in range(deg + 1)]
     for r, x in enumerate(args, start=1):
         for j in range(deg, r - 1, -1):
@@ -254,6 +255,43 @@ def _blossom(row: list[tuple], t: list[float], deg: int, args: list[float]) -> l
             a = (x - t[i]) / (t[i + deg - r + 1] - t[i])
             d[j] = [(1 - a) * p + a * q for p, q in zip(d[j - 1], d[j])]
     return d[deg]
+
+
+def _clamped(rows: list[list], t: list[float], order: int) -> tuple[list[list], list[float]]:
+    """The same curves with `order` equal knots at each end (a closed surface comes with knots running past its seam)."""
+    n, deg = len(t) - order, order - 1
+    a, b = t[deg], t[n]
+    if t[0] == a and t[-1] == b:
+        return rows, t
+    t2 = [a] * order + [x for x in t[order:n] if a < x < b] + [b] * order
+    out: list[list] = [[] for _ in rows]
+    for j in range(len(t2) - order):
+        m = next(i for i in range(j, j + order) if t2[i + 1] > t2[i])                    # a real stretch this pole works on
+        span = min(max(bisect_right(t, t2[m]) - 1, deg), n - 1)
+        for row, new in zip(rows, out):
+            new.append(_blossom(row, t, deg, t2[j + 1:j + order], span))
+    return out, t2
+
+
+def clamp(s: dict) -> dict:
+    """The same surface in the form all functions here expect: `order` equal knots at each end, nothing outside."""
+    nu, poles = s["nu"], _lift(s["poles"], s["w"])
+    rows, ku = _clamped([poles[k:k + nu] for k in range(0, len(poles), nu)], list(s["ku"]), s["ou"])
+    cols, kv = _clamped([list(c) for c in zip(*rows)], list(s["kv"]), s["ov"])
+    if ku == list(s["ku"]) and kv == list(s["kv"]):
+        return s
+    new = [c[j] for j in range(len(cols[0])) for c in cols]
+    return {"ou": s["ou"], "ov": s["ov"], "nu": len(cols), "nv": len(cols[0]), "ku": ku, "kv": kv,
+            "poles": [[x / w, y / w, z / w] for x, y, z, w in new], "w": s["w"] and [p[3] for p in new]}
+
+
+def closed(s: dict) -> tuple[bool, bool]:
+    """(u, v): does the surface close up in this direction, its last side lying on its first (a leg, a tube)?"""
+    nu, nv, p = s["nu"], s["nv"], s["poles"]
+    size = max(math.dist(p[0], q) for q in p) or 1.0
+    same = lambda a, b: math.dist(p[a], p[b]) < 1e-7 * size                                             # noqa: E731
+    return (nu > 2 and all(same(j * nu, j * nu + nu - 1) for j in range(nv)),
+            nv > 2 and all(same(i, (nv - 1) * nu + i) for i in range(nu)))
 
 
 def _run_on(rows: list[list], t: list[float], order: int, by: float) -> tuple[list[list], list[float]]:

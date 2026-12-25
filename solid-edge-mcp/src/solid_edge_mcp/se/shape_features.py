@@ -14,13 +14,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from . import shape_cuts
+from . import nurbs, shape_cuts
 from . import shape_geom as G
 from . import shape_pipe
 from .shape_geom import FRAMES, add, cross, dot, parallel, sub, unit
 
-REACH = 10.0        # mm a free-form cutting surface runs on past its own edges
-PAST = 0.5          # mm a stock runs on past an end that is cut off anyway (shape_cuts closes its cuts farther out)
+
+MOST_SKINS = 12     # a plain block is tried up to this many free-form faces
 
 
 # ---- shells -------------------------------------------------------------------
@@ -28,7 +28,7 @@ def _signed_volume(shell: list[dict]) -> float:
     """Rough volume; its SIGN says whether the faces look out of a solid (+) or into a hollow (-)."""
     c, v = shell[0]["pt"], 0.0
     for f in shell:
-        s = shape_cuts._on(f) or f["samples"] or [(f["pt"], f["n"])]
+        s = G.on_face(f) or f["samples"] or [(f["pt"], f["n"])]
         h = dot(sub(f["pt"], c), f["n"]) if f["kind"] == "plane" else sum(dot(sub(p, c), n) for p, n in s) / len(s)
         v += f["area"] * h / 3
     return v
@@ -57,9 +57,12 @@ def solids(faces: list[dict], edges: dict[int, dict]) -> list[dict]:
 
 
 def tidy(faces: list[dict]) -> list[dict]:
-    """A free-form face that is really a piece of a ball (both curvatures the same everywhere) as a sphere."""
+    """A free-form face that is really a piece of a ball (both curvatures the same everywhere) as a sphere; every B-spline
+    in the standard form."""
     out = []
     for f in faces:
+        if f.get("nurbs"):
+            f = dict(f, nurbs=nurbs.clamp(f["nurbs"]))
         r, s = f.get("round"), f["samples"]
         if f["kind"] == "other" and r and len(s) > 3:
             for k in (r, -r):
@@ -185,14 +188,20 @@ def solid(piece: list[dict], edges: dict[int, dict], volume: float | None = None
     if best["complete"]:
         return best
     top = (True, len(best["obstacles"]) or 1, best["steps"])
-    for plane, fr in G.candidate_frames(piece):
-        r = shape_cuts.read(piece, edges, fr)
-        if r is None:
-            continue
-        rank = (bool(r["open"]), len(r["open"]), r["steps"])
-        if rank < top:
-            top = rank
-            best = {**r, "plane": plane, "frame": fr, "obstacles": r["open"], "complete": not r["open"]}
+    frames = G.candidate_frames(piece)
+    for block in (False, True):                              # a plain block only when nothing else explains every face
+        if block:
+            if not top[0] or not 0 < sum(bool(f.get("nurbs")) for f in piece) <= MOST_SKINS:
+                break
+            frames = [max(frames, key=lambda c: _end_area(piece, edges, c[1][2]))]
+        for plane, fr in frames:
+            r = shape_cuts.read(piece, edges, fr, block)
+            if r is None:
+                continue
+            rank = (bool(r["open"]), len(r["open"]), r["steps"])
+            if rank < top:
+                top = rank
+                best = {**r, "plane": plane, "frame": fr, "obstacles": r["open"], "complete": not r["open"]}
     if "stock" in best:
         best["volume"] = shape_cuts.volume(best)
         best["explained_pct"] = pct = 100 * best["volume"] / volume if volume else None
@@ -200,6 +209,13 @@ def solid(piece: list[dict], edges: dict[int, dict], volume: float | None = None
         best["complete"] = best["complete"] and (not volume or abs(pct - 100) < 2.0 or (best["skins"] and pct > 98))
         best["sampled"] = True
     return best
+
+
+def _end_area(piece: list[dict], edges: dict[int, dict], w: Any) -> float:
+    """Area of the flat faces that close the piece at its ends along w."""
+    t = [dot(p, w) for f in piece for p in shape_cuts.points_of(f, edges)]
+    return sum(f["area"] for f in piece if f["kind"] == "plane" and parallel(f["n"], w) and
+               min(dot(f["pt"], w) - min(t), max(t) - dot(f["pt"], w)) < G.TOL)
 
 
 def _count(r: dict) -> int:
@@ -222,8 +238,9 @@ def read(piece: list[dict], edges: dict[int, dict], volume: float | None, hollow
             continue
         alone = volume if not feats and not hollows else None
         bases = [solid(p, es, alone) for p in G.split_pieces(rest, es)]
+        # put back in the opposite order: a pad on a pocket's floor came off before the pocket; closed hollows last
         features = [{"mode": f["mode"], "through": f["mouths"] > 1, "kind": "cutout" if f["mode"] == "cut" else "pad",
-                     "solid": solid(f["faces"], f["edges"], None, prefer=f["n"])} for f in feats] + inner
+                     "solid": solid(f["faces"], f["edges"], None, prefer=f["n"])} for f in reversed(feats)] + inner
         parts = bases + [f["solid"] for f in features]
         total = sum(b["volume"] for b in bases) + \
             sum((1 if f["mode"] == "add" else -1) * f["solid"]["volume"] for f in features)
@@ -313,7 +330,7 @@ def solid_steps(r: dict, name: str, move: Any) -> tuple[list[dict], list[str]]:
     (u, v, w), st = r["frame"], r["stock"]
     steps: list[dict] = [{"tool": "add_body", "name": name}]
     missing: list[str] = []
-    past = 5.0 if any(c["op"] == "skin" for c in r["cuts"]) else PAST        # a crown may rise above its sample points
+    past = shape_cuts.CROWN if any(c["op"] == "skin" for c in r["cuts"]) else shape_cuts.PAST
     lo, hi = st["from"] - (0 if st["square"][0] else past), st["to"] + (0 if st["square"][1] else past)
     for i, lp in enumerate(sorted(st["loops"], key=lambda q: -q["area"])):
         s, way = sketch_steps(lp, u, v, w, lo, move)
@@ -335,7 +352,7 @@ def solid_steps(r: dict, name: str, move: Any) -> tuple[list[dict], list[str]]:
             g = c["nurbs"]
             steps.append({"tool": "spline_surface", "order_u": g["ou"], "order_v": g["ov"], "count_u": g["nu"], "count_v": g["nv"],
                           "poles": [[round(q, 9) for q in add(model(p), move)] for p in g["poles"]], "knots_u": g["ku"],
-                          "knots_v": g["kv"], "weights": g["w"], "extend": REACH})
+                          "knots_v": g["kv"], "weights": g["w"], "extend": c["reach"]})
             steps.append({"tool": "cut_with_surface", "body": name, "surface": f"${len(steps)}.surface_id",
                           "remove_toward": [round(q, 6) for q in model(c["n"])]})
         else:
@@ -383,7 +400,7 @@ def steps_for(r: dict, name: str, move: Any = (0.0, 0.0, 0.0)) -> tuple[list[dic
         append(steps, st)
         missing += why
     k = 0
-    for f in sorted(r["features"], key=lambda f: f["mode"] != "add"):
+    for f in r["features"]:
         if f["mode"] == "cut" and len(names) > 1:
             steps.append({"tool": "union", "bodies": list(names)})
             names = [name]

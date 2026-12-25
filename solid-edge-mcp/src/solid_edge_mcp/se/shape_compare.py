@@ -372,7 +372,9 @@ def _areas(bodies: tuple, links: list[tuple], wrong: set, tol: float) -> list[tu
 
 # ---- one position ------------------------------------------------------------------------------
 def _turns(a: tuple, b: tuple, tol: float) -> list[dict]:
-    """The positions that fit the sizes best, no turn first (it only has to fit roughly: two versions of one part)."""
+    """The positions that fit the sizes best, no turn first (it only has to fit roughly: two versions of one part). Bodies
+    that already lie in the same place are compared as they lie, before lining them up: a free-form body's box is only
+    as good as its sample points."""
     size = sub(b[1], b[0])
     out = []
     for m, det in G.turns():
@@ -382,7 +384,10 @@ def _turns(a: tuple, b: tuple, tol: float) -> list[dict]:
         out.append({"turn": m, "det": det, "shift": sub(b[0], lo), "plain": all(m[i][i] == 1 for i in range(3)),
                     "off": max(off), "near": all(d <= max(5.0, 5 * tol, 0.25 * s) for d, s in zip(off, size))})
     best = min(t["off"] for t in out)
-    return [t for t in out if t["near"] and (t["plain"] or t["off"] <= best + max(tol, 0.05))]
+    out = [t for t in out if t["near"] and (t["plain"] or t["off"] <= best + max(tol, 0.05))]
+    if out and out[0]["plain"] and 0 < max(map(abs, out[0]["shift"])) < 0.2:
+        out.insert(0, {**out[0], "shift": [0.0, 0.0, 0.0]})
+    return out
 
 
 def _place(a: dict, b: dict, t: dict, tol: float) -> dict:
@@ -462,8 +467,7 @@ def compare(a: dict, b: dict, tol: float = 0.01) -> dict | None:
         return None
     xa, xb = _index(a), _index(b)
     best = None
-    first = [turns.pop(0)] if turns[0]["plain"] else []
-    for places in (first, turns):
+    for places in ([t for t in turns if t["plain"]], [t for t in turns if not t["plain"]]):
         for t in sorted((_place(xa, xb, t, tol) for t in places), key=lambda t: t["alone"]):
             r = _fit(xa, xb, t, tol, False, best)
             if r and (best is None or r["bad"] < best["bad"]):

@@ -211,6 +211,50 @@ def describe(pts: list) -> dict:
     return {"shape": name, "arc_radii": radii, **out}
 
 
+def circle_through(p: Any, q: Any, s: Any) -> tuple[list[float], list[float], float]:
+    """(center, axis, radius) of the circle through three points in space."""
+    a, b = sub(q, p), sub(s, p)
+    n = cross(a, b)
+    k = [(dot(a, a) * v - dot(b, b) * u) / (2 * dot(n, n)) for u, v in zip(a, b)]
+    c = add(p, cross(k, n))
+    return c, unit(n), math.dist(c, p)
+
+
+# ---- faces --------------------------------------------------------------------
+def on_face(f: dict) -> list:
+    """The sample points that lie on the trimmed face (its parameter range is a box that can be larger)."""
+    flags = f.get("on") or [True] * len(f["samples"])
+    return [s for s, ok in zip(f["samples"], flags) if ok]
+
+
+def normal_near(f: dict, p: Any) -> list[float]:
+    """A face's normal at a point of its edge."""
+    if f["kind"] == "plane":
+        return f["n"]
+    if f["kind"] in ("cylinder", "sphere", "torus"):
+        def out(q: Any) -> list[float]:
+            d = sub(q, f["base"])
+            if f["kind"] != "sphere":
+                flat = add(d, f["axis"], -dot(d, f["axis"]))
+                d = flat if f["kind"] == "cylinder" else sub(d, [v * f["r"] for v in unit(flat)])
+            return unit(d)
+        s, n = min(f["samples"], key=lambda q: math.dist(q[0], p))
+        return out(p) if dot(out(s), n) > 0 else [-v for v in out(p)]
+    return min(f["samples"], key=lambda q: math.dist(q[0], p))[1]
+
+
+def smooth_edges(f: dict, by_id: dict[int, dict], edges: dict[int, dict]) -> int:
+    """How many of a face's edges run smoothly into the neighbour: an edge round has two, a cut has none."""
+    out = 0
+    for e in (edges[k] for k in f["edges"] if k in edges):
+        mid = e["pts"][len(e["pts"]) // 2] if len(e["pts"]) > 2 else [(a + b) / 2 for a, b in zip(*e["pts"])]
+        for h in e["faces"]:
+            if h != f["id"] and h in by_id:
+                lim = 0.9 if by_id[h]["kind"] == "other" else 0.9999 if f["kind"] == "cylinder" else 0.99
+                out += dot(normal_near(by_id[h], mid), normal_near(f, mid)) > lim
+    return out
+
+
 # ---- pieces -------------------------------------------------------------------
 def split_pieces(faces: list[dict], edges: dict[int, dict]) -> list[list[dict]]:
     """Faces joined by shared edges = one piece."""
@@ -237,7 +281,13 @@ def split_pieces(faces: list[dict], edges: dict[int, dict]) -> list[list[dict]]:
 def piece_box(piece: list[dict], edges: dict[int, dict]) -> tuple[list[float], list[float]]:
     pts: list = []
     for f in piece:
-        pts += [s[0] for s in f["samples"]] + [f["pt"]]
+        pts += [s[0] for s in on_face(f)] + ([f["pt"]] if f["kind"] == "plane" else [])
+        if f["kind"] == "sphere" and f["samples"]:           # its farthest points, if the face covers them
+            on = f.get("on") or [True] * len(f["samples"])
+            for d in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, -1, 0), (0, 0, -1)):
+                p = add(f["base"], d, f["r"])
+                if min(zip((math.dist(s[0], p) for s in f["samples"]), on), key=lambda q: q[0])[1]:
+                    pts.append(p)
         for e in (edges[k] for k in f["edges"]):
             pts += e["pts"]
             if e["kind"] == "circle" and e["closed"]:
@@ -562,8 +612,11 @@ def _poles(f: dict, es: dict[int, dict], live: set[int]) -> list[float]:
         return []
     if not rings:
         return [z - r, z + r]
-    mean = sum(p[2] for p, _ in f["samples"]) / max(1, len(f["samples"]))
-    return [z + r] if mean > rings[0] else [z - r]
+    up = f["area"] / (2 * math.pi * r)                       # height of the cap: which side of its ring is it?
+    if abs(abs(rings[0] - z) - 0) > 1e-3 * r:
+        return [z + r] if abs(z + r - rings[0] - up) < abs(rings[0] - z + r - up) else [z - r]
+    on = on_face(f) or f["samples"]
+    return [z + r] if sum(p[2] for p, _ in on) / max(1, len(on)) > rings[0] else [z - r]
 
 
 def analyze(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict:
@@ -578,7 +631,7 @@ def analyze(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict:
         ts = [p[2] for e in f["edges"] if e in live for p in es[e]["pts"]]
         along = f["kind"] == "sphere" or (f["kind"] in REVOLVED and parallel(f["axis"], (0, 0, 1)))
         if along or f["kind"] == "other":
-            ts += [p[2] for p, _ in f["samples"]]
+            ts += [p[2] for p, _ in (on_face(f) or f["samples"])]
         if f["kind"] == "plane" and parallel(f["n"], (0, 0, 1)):
             ts = [f["pt"][2]]
             lv.append(ts[0])

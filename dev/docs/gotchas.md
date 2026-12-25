@@ -1347,3 +1347,41 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - edit_body on a pasted Part Copy body (block + turned foot): the move was refused (E_FAIL) and the body was gone from the
   part. Cause unknown, not reproduced. edit_body now compares the bodies after a refusal and undoes only the steps the call
   itself added; when that is not possible the error names the lost bodies. move_faces whole_body worked on such a body.
+
+## G87. Opening a 3D file as a part ([LIVE], 2026-12-25, OFFLINE; open_3d_file)
+
+- `Documents.OpenWithTemplate(file, part template)` opens STEP and .sldprt as a new, unsaved synchronous part with real solid
+  bodies in 1-4 s (35-44 MB files: 20 s). Body names are lost ("Design Body_1" ...); the file's axes stay (SolidWorks: Y up).
+- A STEP assembly comes as ONE body with several loose pieces. 2 of 45 real .sldprt files are refused by Solid Edge (E_FAIL).
+- Untried: IGES, Parasolid, and all of it ONLINE. Meshes are refused by the tool: no exact faces.
+- The file is copied into the scratch folder first (`imports`), the original is never opened.
+
+## G88. An exact free-form surface from its numbers ([LIVE], 2026-12-25; spline_surface)
+
+- `Constructions.BSplineSurfaces.Add(poles m, weights, knots u, knots v, nu, nv, order u, order v, False, False, 1)`: the
+  same surface back within 1e-9 mm.
+- E_FAIL when the part has no solid feature yet, or after another surface: a tiny block made and deleted again frees it.
+- A closed surface (tapered leg, tube) comes out of `GetBSplineData` with knots running PAST the seam: `Add` refuses those with
+  E_FAIL, periodic flags or not. With the knots brought to `order` equal ones at each end (`nurbs.clamp`) it works.
+- `cut_with_surface` needs a surface that leaves the body on all sides: run it on first (`nurbs.extend`, only along the open
+  directions). A leg = a block cut once by its closed side surface.
+- `sketch_from_points(splines=...)`: `BSplineCurves2d.Add` takes poles + knots exactly as well.
+
+## G89. Copying and preparing a body ([LIVE], 2026-12-25; recreate_shape)
+
+- **`Models.AddBodyByTag(tag)` works only in a part without any body.** With one there it adds nothing, raises nothing and
+  RETURNS THE FIRST BODY: renaming "the copy" renamed somebody else's body. `CopyConstructions.AddBodyByTag` gives a
+  construction.
+- What works every time: `add_body`, a 1 mm block, then **`Model.ReplaceBodyByTag(tag)`** on that model: the block becomes the
+  exact body (tag of a body in ANOTHER open part). Moves, cuts and save + reopen are fine. Check faces, box and volume after.
+- An added body without geometry blocks the next one with 0x807B003F: give it a block (`shape_copy.close_pending`).
+- Delete Rounds: `Model.DeleteBlends.Add(Body.CreateCollection(1, n, faces))` raises E_NOINTERFACE although it works (G67);
+  one round it can't take off stops the whole set with E_FAIL, so then group by group. Face tags change with every edit.
+- Arcs made by Delete Rounds: `Edge.Geometry.GetCircleData` = E_FAIL; the circle through three of its points instead.
+- `Body.Volume` was up to 11 % off on thin bodies with free-form sides (area x length was right): never a proof.
+
+## G90. Directions ([LIVE], 2026-12-25)
+
+- A partial `revolve` starts ON the sketch plane and turns toward the plane's NORMAL, whichever way the axis is drawn.
+- A plane anywhere: `CoordinateSystems.AddByMatrix([*x,0, *y,0, *n,0, *origin m,1])` (axes as rows), then
+  `RefPlanes.AddParallelByDistance(cs.Plane(4), 0.0, 2, cs.Plane(6), 4)` (add_plane with point / normal / x_dir).

@@ -2,8 +2,8 @@
 
 The order of work (tools/shape3d.py drives it):
 1. plan(): read the source body. Everything understood -> build steps.
-2. plan_without_rounds(): else copy the body into the target part as a helper (Models.AddBodyByTag, exact), take its edge
-   rounds off with Solid Edge's own Delete Rounds, read the sharp body, note which edge had which radius.
+2. plan_without_rounds(): else copy the body into the target part as a helper (exact_copy), take its edge rounds off with
+   Solid Edge's own Delete Rounds, read the sharp body, note which edge had which radius.
 3. The steps run, the rounds go back on, compare() proves the result.
 4. Not identical -> the exact copy stays and the attempt goes."""
 from __future__ import annotations
@@ -14,35 +14,17 @@ from typing import Any
 from . import design, faces as se_faces, part, shape_read
 from . import shape_features as F
 from . import shape_geom as G
-from .shape_geom import add, cross, dot, parallel, sub, unit
+from .shape_geom import parallel
 from ..core.safety import quiet_alerts
 from ..core.util import safe
 
 HELPER = "SHAPE HELPER"
+SCULPTED = 30       # a piece with more free-form faces isn't even tried (reading takes 10-20 s, nothing ever came of it)
 
 
 # ---- which faces are rounds (pure geometry) --------------------------------------
 def round_radius(f: dict) -> float:
     return f["r2"] if f["kind"] == "torus" else f["r"] if f["kind"] in ("cylinder", "sphere") else abs(f["round"])
-
-
-def _normal_near(f: dict, p: Any) -> list[float]:
-    """A face's normal at a point of its edge."""
-    if f["kind"] == "plane":
-        return f["n"]
-    if f["kind"] in ("cylinder", "sphere", "torus"):
-        d = sub(p, f["base"])
-        if f["kind"] != "sphere":
-            flat = add(d, f["axis"], -dot(d, f["axis"]))
-            d = flat if f["kind"] == "cylinder" else sub(d, [v * f["r"] for v in unit(flat)])
-        d = unit(d)
-        s, n = min(f["samples"], key=lambda q: math.dist(q[0], p))
-        k = sub(s, f["base"])
-        if f["kind"] != "sphere":
-            fl = add(k, f["axis"], -dot(k, f["axis"]))
-            k = fl if f["kind"] == "cylinder" else sub(k, [v * f["r"] for v in unit(fl)])
-        return d if dot(k, n) > 0 else [-v for v in d]
-    return min(f["samples"], key=lambda q: math.dist(q[0], p))[1]
 
 
 def find_rounds(faces: list[dict], edges: dict[int, dict]) -> list[dict]:
@@ -51,25 +33,37 @@ def find_rounds(faces: list[dict], edges: dict[int, dict]) -> list[dict]:
     by_id = {f["id"]: f for f in faces}
     out = []
     for f in faces:
-        if f["kind"] == "torus" or (f["kind"] == "other" and f.get("round")) or f["kind"] == "sphere":
+        if f["kind"] == "torus" or f["kind"] == "sphere":
             out.append(f)
-        elif f["kind"] == "cylinder" and f["sweep"] < math.pi - 0.02:
-            smooth = 0
-            for e in (edges[k] for k in f["edges"]):
-                mid = e["pts"][len(e["pts"]) // 2] if len(e["pts"]) > 2 else [(a + b) / 2 for a, b in zip(*e["pts"])]
-                for h in e["faces"]:
-                    if h != f["id"] and h in by_id:
-                        lim = 0.9 if by_id[h]["kind"] == "other" else 0.9999
-                        smooth += dot(_normal_near(by_id[h], mid), _normal_near(f, mid)) > lim
-            if smooth >= 2:
-                out.append(f)
+        elif f["kind"] == "other" and f.get("round") and G.smooth_edges(f, by_id, edges):
+            out.append(f)
+        elif f["kind"] == "cylinder" and f["sweep"] < math.pi - 0.02 and G.smooth_edges(f, by_id, edges) >= 2:
+            out.append(f)
     return out
+
+
+def joined(rounds: list[dict], edges: dict[int, dict]) -> list[list[dict]]:
+    """Rounds that touch each other belong together; the smallest group first."""
+    left = {f["id"]: f for f in rounds}
+    out = []
+    while left:
+        stack, group = [next(iter(left))], []
+        while stack:
+            k = stack.pop()
+            if k in left:
+                group.append(left.pop(k))
+                stack += [h for e in group[-1]["edges"] for h in edges[e]["faces"] if h in left]
+        out.append(group)
+    return sorted(out, key=len)
 
 
 def round_sets(faces: list[dict], edges: dict[int, dict], reading: dict | None) -> list[list[dict]]:
     """What to take off, most careful first: not the ones an outline explains anyway (cylinders along the reading's
-    axis), then all."""
+    axis), then all. Nothing when so many free-form faces stay that the sharp body couldn't be read either."""
     every = find_rounds(faces, edges)
+    ids = {f["id"] for f in every}
+    if sum(f["kind"] == "other" and f["id"] not in ids for f in faces) > F.MOST_SKINS:
+        return []
     b = reading["bases"][0] if reading and reading["bases"] else None
     w = b["frame"][2] if b and b.get("frame") else None
     some = [f for f in every if not (w and f["kind"] == "cylinder" and parallel(f["axis"], w))]
@@ -100,6 +94,9 @@ def rounded_edges(sharp: dict[int, dict], before: dict[int, dict], rounds: list[
 # ---- plans -----------------------------------------------------------------------
 def _plan(faces: list[dict], edges: dict[int, dict], volume: float, name: str) -> dict:
     groups = shape_read.pieces_of(faces, edges)
+    free = max(sum(f["kind"] == "other" for f in g["faces"]) for g in groups)
+    if free > SCULPTED:
+        return {"ok": False, "steps": [], "why": [f"{free} free-form faces: too sculpted to rebuild"], "readings": [], "names": []}
     alone = sum(len(g["at"]) for g in groups) == 1
     steps: list[dict] = []
     names: list[str] = []
@@ -111,8 +108,11 @@ def _plan(faces: list[dict], edges: dict[int, dict], volume: float, name: str) -
         # the comparison afterwards is the proof: a volume that is a little off (Solid Edge's own figure is, on free-form
         # bodies) doesn't stop an attempt, a face nothing explains does
         pct = r["explained_pct"]
-        if r["obstacles"] or not r["bases"] or (not r["complete"] and pct is not None and not 80 < pct < 125):
-            missing.append(f"{len(r['obstacles'])} of {len(g['faces'])} faces fit no simple feature")
+        if r["obstacles"] or not r["bases"]:
+            missing.append(f"{len(r['obstacles'])} of {len(g['faces']) + sum(map(len, g['hollows']))} faces fit no simple feature")
+            continue
+        if not r["complete"] and pct is not None and not 80 < pct < 125:
+            missing.append(f"the features found give {pct:.0f} % of the body's volume")
             continue
         for at in g["at"]:
             nm = name if not names else f"{name} PIECE {len(names) + 1}"
@@ -137,6 +137,10 @@ def free_name(doc: Any, name: str) -> str:
 def plan(src: Any, body: str, name: str) -> dict:
     """Read the source body (nothing is changed)."""
     nm, b = shape_read.find_body(src, body)
+    n = b.Faces(1).Count
+    if n > shape_read.MAX_FACES:
+        return {"ok": False, "steps": [], "why": [f"{n} faces: too many to read"], "names": [], "rounds": [], "round_sets": [],
+                "faces": n}
     faces, edges = shape_read.extract(b)
     p = _plan(faces, edges, part.body_volume(b) * 1e9, name)
     p["rounds"] = []
@@ -150,21 +154,43 @@ def plan(src: Any, body: str, name: str) -> dict:
 
 
 def exact_copy(src: Any, body: str, doc: Any, name: str) -> str:
-    """The body of another open part as an exact copy (a plain body without history)."""
+    """The body of another open part as an exact copy (a plain body without history).
+    Models.AddBodyByTag only works in an empty part: with a body there it adds nothing and returns the FIRST body, without
+    any error (G89). So: a new body with a tiny block, whose geometry is then replaced."""
     _, b = shape_read.find_body(src, body)
-    before = {safe(lambda m=m: m.BodyName) for m in part._design_models(doc)}
-    m = doc.Models.AddBodyByTag(b.Tag)
-    m = m if m is not None else next(x for x in part._design_models(doc) if x.BodyName not in before)
-    m.BodyName = name
+    want = _measures(b)
+    close_pending(doc)
+    part.add_body(doc, name)
+    close_pending(doc)
+    m = part._model_named(doc, name)
+    with quiet_alerts(doc.Application):
+        m.ReplaceBodyByTag(b.Tag)
+    got = _measures(part._model_named(doc, name).Body)
+    if got["faces"] != want["faces"] or max(abs(p - q) for p, q in zip(got["box"], want["box"])) > 1e-3 or \
+            abs(got["volume"] - want["volume"]) > 1e-6 * abs(want["volume"]):
+        left = remove(doc, [name])
+        raise RuntimeError(f"Solid Edge did not copy the body '{body}' ({want['faces']} faces -> {got['faces']})"
+                           + (f"; left behind: {left}" if left else "."))
     return name
 
 
+def _measures(b: Any) -> dict:
+    """Number of faces, box (mm) and volume (m3) of a body, fresh from Solid Edge."""
+    lo, hi = b.GetRange([0.0] * 3, [0.0] * 3)
+    return {"faces": b.Faces(1).Count, "box": [v * 1000 for v in (*lo, *hi)], "volume": part.body_volume(b)}
+
+
 def close_pending(doc: Any) -> None:
-    """A build that stopped right after add_body: give the empty body a small block, else Solid Edge refuses the next
-    new body (0x807B003F)."""
+    """An added body that has no geometry yet (a build that stopped there): give it a tiny block, else Solid Edge refuses the
+    next new body (0x807B003F)."""
     if doc.FullName in part._PENDING_BODY:
         sk = part.sketch_rectangle(doc, "top", 0.0, 0.0, 1.0, 1.0)
         part.extrude(doc, sk["profile_id"], 1.0, "normal", "add")
+
+
+def helpers(doc: Any) -> list[str]:
+    """The helper copies in the part."""
+    return [n for n in (safe(lambda m=m: m.BodyName) for m in part._design_models(doc)) if n and n.startswith(HELPER)]
 
 
 def remove(doc: Any, names: list[str]) -> list[str]:
@@ -180,6 +206,29 @@ def remove(doc: Any, names: list[str]) -> list[str]:
     return left
 
 
+def _take_off(doc: Any, name: str, rounds: list[dict]) -> int:
+    """Solid Edge's own Delete Rounds on these faces; the number of faces the body has afterwards (as before = it can't)."""
+    m = part._model_named(doc, name)
+    fs = m.Body.Faces(1)
+    n0 = fs.Count
+    items = []
+    for f in (fs.Item(i) for i in range(1, n0 + 1)):
+        lo, hi = f.GetParamRange([0.0] * 2, [0.0] * 2)[:2]
+        p = [v * 1000 for v in shape_read._triples(f.GetPointAtParam(1, [(a + b) / 2 for a, b in zip(lo, hi)], [0.0] * 3))[0]]
+        if any(math.dist(p, r["pt"]) < 0.01 for r in rounds):    # face tags change with every edit, places don't
+            items.append(f)
+    if not items:
+        return n0
+    se_faces._activate(m)
+    try:
+        with quiet_alerts(doc.Application):
+            m.DeleteBlends.Add(m.Body.CreateCollection(1, len(items), items))
+    except Exception:  # noqa: BLE001 - E_NOINTERFACE although it worked (G67); judged by the result
+        pass
+    safe(lambda: se_faces._commit(doc, name))
+    return part._model_named(doc, name).Body.Faces(1).Count
+
+
 def plan_without_rounds(src: Any, body: str, doc: Any, name: str, spots: list) -> dict:
     """The body with the rounds at `spots` taken off (on a helper copy in the target part), read again."""
     helper = exact_copy(src, body, doc, free_name(doc, HELPER))
@@ -188,21 +237,15 @@ def plan_without_rounds(src: Any, body: str, doc: Any, name: str, spots: list) -
     rounds = [f for f in find_rounds(faces, edges) if any(math.dist(f["pt"], q) < 0.01 for q in spots)]
     if not rounds:
         return {"ok": False, "why": ["the edge rounds were not found again"], "helper": helper}
-    ids = {f["id"] for f in rounds}
-    fs = m.Body.Faces(1)
-    items = [f for f in (fs.Item(i) for i in range(1, fs.Count + 1)) if int(f.Tag) in ids]
-    se_faces._activate(m)
-    err = None
-    try:
-        with quiet_alerts(doc.Application):
-            m.DeleteBlends.Add(m.Body.CreateCollection(1, len(items), items))
-    except Exception as e:  # noqa: BLE001 - E_NOINTERFACE although it worked (G67); judged by the result
-        err = e
-    safe(lambda: se_faces._commit(doc, helper))
+    groups = joined(rounds, edges)
+    n = _take_off(doc, helper, rounds)
+    if n >= len(faces) and len(groups) > 1:                  # one that Solid Edge can't take off stops all of them
+        for g in groups:
+            n = _take_off(doc, helper, g)
+    if n >= len(faces):
+        return {"ok": False, "why": ["Solid Edge can't take the edge rounds off"], "helper": helper}
     m = part._model_named(doc, helper)
     sharp, es = shape_read.extract(m.Body)
-    if len(sharp) >= len(faces):
-        return {"ok": False, "why": [f"Solid Edge can't take the edge rounds off ({str(err)[:120]})"], "helper": helper}
     p = _plan(sharp, es, part.body_volume(m.Body) * 1e9, name)
     p.pop("readings")
     p.update(helper=helper, rounds=rounded_edges(es, edges, rounds), faces=len(faces))

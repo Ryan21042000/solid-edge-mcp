@@ -10,7 +10,7 @@ import json
 import math
 from typing import Any
 
-from . import part
+from . import nurbs, part
 from . import shape_compare
 from . import shape_features as F
 from . import shape_geom as G
@@ -60,8 +60,12 @@ def _edge(e: Any, tag: int) -> dict:
     out = {"id": tag, "kind": "line" if t == IG_LINE else "circle" if t == IG_CIRCLE else "other", "pts": pts,
            "closed": math.dist(pts[0], pts[-1]) < 1e-4, "faces": []}
     if t == IG_CIRCLE:
-        c, ax, r = g.GetCircleData([0.0] * 3, [0.0] * 3)
-        out.update(center=_mm(c), axis=[float(v) for v in ax], r=float(r) * 1000)
+        try:
+            c, ax, r = g.GetCircleData([0.0] * 3, [0.0] * 3)
+            out.update(center=_mm(c), axis=[float(v) for v in ax], r=float(r) * 1000)
+        except Exception:  # noqa: BLE001 - E_FAIL on arcs that Delete Rounds has made (G89): the points say it all
+            c, ax, r = G.circle_through(pts[0], pts[len(pts) // 3], pts[2 * len(pts) // 3])
+            out.update(center=c, axis=ax, r=r)
     return out
 
 
@@ -70,8 +74,8 @@ def _nurbs(g: Any) -> dict | None:
     (ou, ov), (nu, nv), (ku, kv), rational = g.GetBSplineInfo([0] * 2, [0] * 2, [0] * 2)[:4]
     n = nu * nv
     poles, us, vs, w = g.GetBSplineData(n, ku, kv, n, [0.0] * 3 * n, [0.0] * ku, [0.0] * kv, [0.0] * n)
-    return {"ou": ou, "ov": ov, "nu": nu, "nv": nv, "ku": list(us), "kv": list(vs),
-            "poles": [_mm(poles[i:i + 3]) for i in range(0, 3 * n, 3)], "w": list(w) if rational else None}
+    return nurbs.clamp({"ou": ou, "ov": ov, "nu": nu, "nv": nv, "ku": list(us), "kv": list(vs),
+                        "poles": [_mm(poles[i:i + 3]) for i in range(0, 3 * n, 3)], "w": list(w) if rational else None})
 
 
 def _round_radius(f: Any, k: int, uv: list[float]) -> float | None:
