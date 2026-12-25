@@ -1,103 +1,78 @@
-# Handoff: 1.0.5 waits for the administrator test with IT; the skills work moved out (as of 2026-12-24, 10:39)
+# Handoff: panel-lessons waits for its live check; free-form shapes are being built on shape-copy (as of 2026-12-25, 09:45)
 
-**Skills work:** in its own workspace `C:\RYAN\kh-design-engineer` since 2026-12-24 (user). Its handoff: `dev\docs\handoff.md` there.
+**TWO SESSIONS SHARE THIS FOLDER.** "Claude 3D build availability" works on branch `shape-copy` with uncommitted files. Check
+ListAgents and `git status` first. Don't switch branches, stash or commit its files while it runs.
 
-Company names in tracked files are placeholders; the real names are in `dev/local/company.md` (gitignored). User
-2026-12-13: nothing is confidential - commit / push without asking. Still never commit drawings / CAD files.
+Skills work: own workspace `C:\RYAN\kh-design-engineer`, handoff in its `dev\docs\handoff.md`. Company names here are placeholders
+(real ones: `dev/local/company.md`). Never commit drawings / CAD files. The repo is public, every commit is pushed.
 
 ## 1. The goal
-A generic Solid Edge MCP server (tools only), the chat panel inside Solid Edge and an installer. Two things now:
-- colleagues install it themselves, or let Claude do it from the GitHub link, with IT involved;
-- panel jobs FASTER and CHEAPER ("I prefer Claude to jump right into action instead of long time thinking"), measured this
-  week against the old skills.
-
-Never call the server done / ready.
+A generic Solid Edge MCP server (tools only), the chat panel inside Solid Edge and an installer that colleagues or their Claude can
+run. Now also: re-create any existing shape exactly (user: "a very important tool in the future"; it may bring back the parked
+seating work), and practise modeling on real parts. Never call the server done / ready.
 
 ## 2. Current state
-- **Published:** GitHub release v1.0.5 = Latest, renewed 2026-12-23 under the same number (user: "update the current version.
-  don't go up yet"). Exe 38.8 MB, sha256 6d3ab64d...: server 1.0.5 (128 tools), panel 0.17.2, the 7 old skills, KH rules, first-run
-  scan; asks for an administrator. Nothing in the server, panel or installer has changed since.
-- **On this PC:** still the 1.0.5 of 2026-12-22, per user (panel 0.17.1). The user installs new versions themselves.
-- **Skills:** `skills/` = the old set, frozen. The panel reads it live from this working tree and writes its lessons into it; the
-  installer ships it. The KH set (public repo kh-design-engineer, release 1.0) is not in the panel or the installer yet.
-- **Checked for the renewed 1.0.5:** 387 unit tests; the user's part run from the built files in throwaway folders (skills,
-  rules, report); download + checksum from the live page; two new Claude chats with only the GitHub link planned the right steps
-  (they only read, one sample each).
-- **Untested:** the exe with a real administrator window, the part that then runs as the designer, Start menu entry, uninstall,
-  panel from Program Files, the desktop app's Code tab with the workspace; panel 0.17.1 / 0.17.2, `read_pdf` and `mirror_part`
-  in a panel chat. No full live regression for 1.0.4 / 1.0.5 (own live tests of the new tools passed on 12/22).
-- **IT request:** the text has the right file name + SHA-256; not known here whether the user has sent it.
-- **Test week, 12/22 only** (`panel_tasks.py`): 22 messages, $0.37 / 0.78 min each (old skills $0.50 / 1.21 min); the one "model
-  to match spec" chat $2.51 / 6.6 min (old $7.33 / 19.6 min). Small sample.
-- **Git:** only `main`, local = GitHub. Tag v1.0.5 = 863a139 = what the exe was built from; after it only docs in `dev/` and
-  panel lessons in `skills/`. Untracked in the root, leave alone, never commit: the SOW .docx and `OPPOSITE HANDED UNIT.mp4`.
+- **Published:** GitHub release v1.0.5 = Latest (renewed 12/23, sha256 6d3ab64d..., tag 863a139). Nothing of 12/24 - 12/25 is in it.
+- **On this PC:** the panel runs the installed 1.0.5 of 12/22 (panel 0.17.1), so it has none of the work below. VS Code chats use the
+  dev venv (`.mcp.json`): code on disk after a /mcp reconnect.
+- **main (59d7c87, pushed):** `read_shape` + `compare_shapes` (130 tools), true arcs, bodies / sketches shown and hidden in one redraw.
+  Live online: live_read_shape 10/10, live_capture_display 17/17. Unit 424.
+- **panel-lessons (e479546, pushed, NOT merged):** section 4. Unit 438. NOT tried in Solid Edge.
+- **shape-copy (starts at e479546, so it contains panel-lessons; other session):** user's request of 12/25: match what the "3D Builds"
+  artifact does (3D file or body -> exact editable model). In progress; its own notes at 09:37: 198 of 479 pieces of the seating
+  test files read completely. Ask that session for its state.
+- **Solid Edge (12/25, 09:40):** Teamcenter OFF, no document open. The user gave Solid Edge to the other session for testing.
+- **Uncommitted, not ours to mix in:** six files in `skills/` = the panel's lessons of 12/24 (commit alone, as "Panel lessons").
+  Never commit: the SOW .docx, `OPPOSITE HANDED UNIT.mp4`.
+- **Untested:** the exe with a real administrator prompt, uninstall, panel from Program Files; `read_pdf` / `mirror_part` in the panel.
 
 ## 3. Files involved
-Installer:
-- `installer/SolidEdgeMCP.iss`: the exe (administrator, Program Files; Settings > Apps marks it "(all users)").
-- `installer/setup.ps1`: each user's part (workspace, server connection, skills, panel, scan). Run by the exe as the designer, by
-  Start menu > Set up Claude for Solid Edge, and by `Install.cmd` (developers).
-- `installer/workspace_setup.py`: skills + rules into a workspace; keeps or backs up changed files; never writes into
-  `SE MCP\skills`. The tests of the KH set use it too.
-- `installer/setup_check.py` + `company.json`: the scan; the KH template and note block names. Report: `<data>\setup_report.txt`.
-- `installer/build_exe.ps1`: tests + build, 80 s. Tests: `solid-edge-mcp/tests/unit/test_installer_scripts.py`.
-- `INSTALL.md` (designers first, "Steps for Claude", "For IT", developers last), the note at the top of `README.md`.
-- `dev/local/IT request - Claude for Solid Edge.txt` (local only). `dist/SolidEdgeMCP-Setup-1.0.5-2026-12-22.exe` = the old
-  file, kept to go back.
+- `solid-edge-mcp/src/solid_edge_mcp/app.py`: INSTRUCTIONS (keep below 4,096 characters), `_not_active_note`.
+- `core/safety.py` `screen_paused`; `se/visibility.py`; `se/document.py` capture_view; `se/design.py` edit_body + `_undo_failed_edit`.
+- `se/draft_annot.py` `set_break_line`, `tools/drawing_edit.py` add_annotation.
+- `se/shape_geom.py`, `se/shape_read.py`: read_shape. Other session: `nurbs.py`, `shape_curve.py`, `shape_cuts.py`, `shape_features.py`.
+- Tests: `tests/unit/test_panel_lessons.py`, `test_capture_display.py`; `tests/live/live_read_shape.py`, `live_capture_display.py`.
+- `dev/docs/gotchas.md` G82 - G86, `dev/CLAUDE.md` status, `solid-edge-mcp/CHANGELOG.md` ("Not released yet").
+- Spikes (local only): `dev/explore/show_only_forms.py`, `show_only_features.py`, `screen_pause.py`, `capture_paused.py`,
+  `inactive_extrude.py`.
+- Installer: `installer/` (SolidEdgeMCP.iss, setup.ps1, workspace_setup.py, setup_check.py, build_exe.ps1), `INSTALL.md`,
+  `dev/local/IT request - Claude for Solid Edge.txt`, `dist/SolidEdgeMCP-Setup-1.0.5-2026-12-22.exe` (to go back).
+- Panel logs: `%LOCALAPPDATA%\SolidEdgeMCP\logs\problems.log`; chats under `...\claude\projects\C--RYAN-SE-MCP-skills`.
 
-Skills, server, measuring:
-- `skills/.claude/rules/design.md`: the rules of every chat (KH templates ALWAYS, PDFs, origin); shipped. `skills/blocks/*.dft`: the
-  user's note blocks (local only, not in git, not in the exe).
-- `dev/CLAUDE.md` status, `dev/docs/gotchas.md` (G78 - G81 = 12/22), `solid-edge-mcp/CHANGELOG.md`.
-- `dev/scripts/panel_tasks.py [day]`, `step_breakdown.py`, `panel_usage.py`; `dev/docs/plans/2026-12-14-measuring-plan.md` (weekly
-  report goes there), `2026-12-21-skill-upgrade.md` (plan + failed calls to fix).
-
-## 4. What changed (12/23 and 12/24)
-- 12/23, from the 12/22 meeting (cmd failed, exe without administrator, skills folder hard to set up, KH template not used): the exe
-  asks for an administrator, every user gets a first-run scan, the setup brings the skills + KH rules, Claude can install it for a
-  user from the GitHub link. 1.0.5 renewed under the same number.
-- 12/24: the KH skill set was written, published and moved out; its design, plan, test notes and test script left this repo (git
-  history keeps them). `dev/CLAUDE.md` points to the new workspace.
-- 12/24: the panel's lessons of 12/23 and 12/24 committed (ce1485b).
+## 4. What changed (12/24)
+- Bodies are switched behind a paused screen: 17 bodies in 0.05 s instead of 0.74 s, one redraw. read-shape merged.
+- panel-lessons: instructions 11,767 -> 3,399 characters; an error that names the part to make active again; callout break line on by
+  default (values read from the user's own callouts; new callouts only); edit_body undoes its own steps after a refusal that changed
+  the part, or names the lost bodies.
+- User's corrections on the nightstand job of 12/24: base twice, drawer box attachment twice, drawer slides note missing, no K/D note
+  for a stone top only, "TO MATCH" in material descriptions. The drawing rules are in the panel's skills; modeling is the weak side.
 
 ## 5. What failed and why (ruled out)
-- **The colleague's install on 12/22:** the real error was never seen. Known: the old page sent Claude to the old exe (no skills, no
-  KH rule), and `Install.cmd` lost the workspace without a keyboard (fixed). Started inside the ZIP window it can't find its files.
-- **SmartScreen on company PCs = Block, no "Run anyway":** the exe isn't signed, IT must sign or approve it. Never work around it.
-- **"Run as administrator" / `-Verb RunAs`:** the setup then sees the administrator instead of the designer and skips the user's
-  part. Start it with a normal double-click.
-- PowerShell `Read-Host` without a keyboard returns nothing, and `[string]` of that is still `$null`: only `"$(...)"` makes it text.
-- `cmd /c Install.cmd` from Claude's shell = "not recognized": give the full path. Claude Code ignores `CLAUDE.md` inside a session
-  scratchpad: test skills / rules in another temp folder.
-- `git merge` doesn't run the auto-push hook: push main by hand after a merge.
-- Git for Windows is optional for Claude Code (its docs), so the scan doesn't ask for it.
-- From 12/22, still true: Solid Edge crashed once in live_mirror_part (cause not proven): live tests only with the user's work
-  saved, ask first. Mirrored copies G79, sheet tabs G80. OCR on scans misreads fractions: Claude reads the picture.
+- **Solid Edge's ShowOnly / Show / Hide:** ignore Model and Body objects without an error, ShowOnly then hides everything. Features
+  work, but ShowOnly also hides planes and matching features to bodies is slow (G83).
+- **Pausing the screen for the whole capture:** wireframe / hidden-line pictures come out different. Pause only while switching.
+- **Modeling in a part that is not active:** E_FAIL 0x80004005 (G85). Tests with two parts must activate the right one.
+- **The lost leveler block (12/24 10:17):** cause unknown, never reproduced; the undo is a safety net, not a proven cure.
+- **Colleague's install of 12/22:** the real error was never seen. SmartScreen blocks the unsigned exe on company PCs: IT must sign
+  or approve it, never work around it. No "Run as administrator" (the setup then skips the user's part).
+- `git merge` doesn't run the auto-push hook: push main by hand. `python -` without input hangs: always `</dev/null`.
+- Solid Edge crashed once in a live test (12/22): live tests only with the user's work saved.
 
 ## 6. Next step
-1. **User:** send IT the request text (it replaces any earlier copy; the 1.0.6 file is gone).
-2. **User + IT:** try the exe on ONE PC: administrator window, report, Start menu entry, chat panel, uninstall. Only then the other
-   colleagues. Whoever has the 1.0.5 file from before 12/23 downloads it again (same name).
-3. **User:** ask the colleague what failed on 12/22 (their chat in Claude Code) and paste it here.
-4. **Claude, if step 2 fails:** fix and renew (step 5), or go back: upload the old file under the release's file name
-   (`gh release upload v1.0.5 <file> --clobber`), tag back to f513a34. Main keeps the work, but README and `INSTALL.md` describe
-   the new file: correct them too.
-5. **Claude, for every change to a shipped file** (`installer/`, README, INSTALL, WORKSPACE_GUIDE, skills, server, panel):
-   keep the old exe under its date, build from main with the same number, push main, move the tag, `gh release upload
-   --clobber`, notes, then the new SHA-256 into the IT request; the user sends it again. So collect small changes.
-6. **User:** in the panel, try a redline PDF ("list every comment") and an opposite unit (save open work first). One new chat per
-   job; some small jobs on Sonnet / Haiku for the comparison.
-7. **Claude, Friday 12/25:** weekly report (step_breakdown since 2026-12-18T06:25 vs the baseline, panel_usage, model per job type,
-   PDF rounds before / after `read_pdf`; before: 3 to 9) into the measuring plan. The daily check is on hold.
-8. **User, after the report:** model per task type, and how the two skill sets become one (step 3 of the KH handoff). **Claude, after
-   that decision:** the installer takes its skills from kh-design-engineer, `INSTALL.md` section 5, all in one renewed exe.
-9. **Claude, ask first (live test on a scratch part):** a pasted leveler block was gone after Solid Edge refused `edit_body` on it
-   (12/24 10:17, `<data>\logs\problems.log`). Cause open: the server's `edit_body` has no undo of its own (`se/design.py`), so look at
-   what Solid Edge does. At least the reply has to say that the body is missing.
-10. **Claude, after that:** the failed calls of 12/22 (list in the skill-upgrade plan, nothing built), then "learn from the user's
-    manual edits" (brainstorm + spec with the user first, own branch).
-11. **Claude, when the version number goes up:** take the "before 23 December 2026" notes out of `INSTALL.md`.
+1. **User:** OK for the live check of panel-lessons (asked 12/24, not answered), at a moment when the other session isn't testing.
+2. **Claude, after that:** on own test documents, closed unsaved: a callout with the text left and right of the arrow, the message for
+   an inactive part, edit_body after a refusal. Correct G86.
+3. **User OK, then Claude:** merge panel-lessons into main. shape-copy already contains it: agree with that session on the order.
+4. **Other session:** finish and commit shape-copy, live tests, merge after the user's OK.
+5. **User:** about 5 finished parts to practise on, easy to hard, one curved or upholstered, with drawing / PDF. The nightstand of 12/24
+   is a good first one. **Claude:** build from the drawing without looking at the model, compare, write down each lesson.
+6. **Claude:** commit the panel's lessons in `skills/` on their own once the folder is free; the KH workspace copies them.
+7. **User decides:** a renewed 1.0.5 exe so the panel gets all this. Then: old exe kept under its date, build from main, push, move the
+   tag, `gh release upload --clobber`, notes, new SHA-256 in the IT request.
+8. **User + IT:** send the IT request, try the exe on ONE PC (administrator window, report, Start menu, panel, uninstall).
+9. **Claude, Friday 12/25:** weekly report (`step_breakdown.py` since 2026-12-18T06:25 against the baseline, `panel_usage.py`, PDF rounds
+   before / after `read_pdf`) into `dev/docs/plans/2026-12-14-measuring-plan.md`. Then the user decides the model per task type and how
+   the two skill sets become one.
+10. **Claude, later:** the failed calls of 12/22 (skill-upgrade plan), "learn from the user's manual edits" (spec with the user first).
 
-Parked, don't start unasked: a note library for other users (colleagues have no note blocks: the scan tells them to copy them from
-Teamcenter; in the exe they would be public on GitHub), `mesh_to_design`, slow server tools. Don't ask again: the swatch label
-wording on 5265A05AXX. The skills cleanup question of 12/23 is settled by the KH set.
+Parked, don't start unasked: note library for other users, `mesh_to_design`, slow server tools.
