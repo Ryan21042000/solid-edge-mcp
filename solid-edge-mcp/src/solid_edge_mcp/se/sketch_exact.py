@@ -131,6 +131,66 @@ def bulge_segments(points: list[list[float]]) -> tuple[list[Seg], float, list[li
     return segs, area, pts
 
 
+def spline_segments(points: list[list[float]], splines: list[dict]) -> tuple[list[Seg], float]:
+    """bulge_segments with exact B-splines: each spline {at, degree, poles, knots, weights} is the segment that starts at
+    points[at] -> CCW segments (("spline", curve) for those) and the area (mm2)."""
+    from . import shape_curve
+    from .shape_geom import outline_moments
+    pts = [[float(p[0]), float(p[1]), float(p[2]) if len(p) > 2 else 0.0] for p in points]
+    n = len(pts)
+    curves: dict[int, dict] = {}
+    for s in splines:
+        i, deg = int(s["at"]), int(s["degree"])
+        c = {"degree": deg, "poles": [[float(v) for v in p[:2]] for p in s["poles"]],
+             "knots": [float(v) for v in s["knots"]],
+             "weights": [float(v) for v in s["weights"]] if s.get("weights") else None}
+        k = len(c["poles"])
+        if not 0 <= i < n or i in curves:
+            raise ValueError(f"splines: at={i} must be the index of one of the {n} points, once.")
+        if k < deg + 1 or len(c["knots"]) != k + deg + 1 or (c["weights"] and len(c["weights"]) != k):
+            raise ValueError(f"splines at={i}: degree {deg} with {k} poles needs {k + deg + 1} knots (all of them, the "
+                             "repeated end knots included) and one weight per pole, or no weights.")
+        ends = (pts[i][:2], pts[(i + 1) % n][:2])
+        if math.dist(c["poles"][0], ends[0]) > 0.05 or math.dist(c["poles"][-1], ends[1]) > 0.05:
+            raise ValueError(f"splines at={i}: the first and last pole must be points[{i}] and the next point.")
+        c["poles"][0], c["poles"][-1] = list(ends[0]), list(ends[1])
+        curves[i] = c
+    if n == 1 and curves:
+        closed = shape_curve.sample(curves[0], 16)[1][:-1]
+        flip = outline_moments([[*p, 0.0] for p in closed])[0] < 0
+        c = shape_curve.reverse(curves[0]) if flip else curves[0]
+        return [("spline", c)], abs(outline_moments([[*p, 0.0] for p in closed])[0])
+    poly: list[list[float]] = []
+    for i, p in enumerate(pts):
+        poly += [[*q, 0.0] for q in shape_curve.sample(curves[i], 16)[1][:-1]] if i in curves else [p]
+    area = outline_moments(poly)[0]
+    order = [(pts[i], pts[(i + 1) % n], curves.get(i)) for i in range(n)]
+    if area < 0:
+        order = [([*q[:2], -p[2]], p, shape_curve.reverse(c) if c else None) for p, q, c in reversed(order)]
+    segs: list[Seg] = []
+    for p, q, c in order:
+        if c:
+            segs.append(("spline", c))
+        elif abs(p[2]) < 1e-9:
+            segs.append(("line", tuple(p[:2]), tuple(q[:2])))
+        else:
+            from .shape_geom import _arc
+            m = _arc(p, q, p[2])[0]
+            segs.append(("arc", m, tuple(p[:2]), tuple(q[:2])) if p[2] > 0 else ("arc_rev", m, tuple(q[:2]), tuple(p[:2])))
+    return segs, abs(area)
+
+
+def _spline(prof: Any, c: dict) -> Any:
+    """BSplineCurves2d.Add from poles (2026-12-25, explore/spline_profile*_spike.py): ALL knots; weights only as a real
+    double array; its keypoints 0 / 1 are the start and the end."""
+    args: list[Any] = [c["degree"], len(c["poles"]), [v / 1000 for p in c["poles"] for v in p], c["knots"]]
+    if c.get("weights"):
+        import pythoncom
+        from win32com.client import VARIANT
+        args.append(VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, c["weights"]))
+    return prof.BSplineCurves2d.Add(*args)
+
+
 def add_segments(prof: Any, segs: list[Seg]) -> None:
     """Draw the segments in a profile and join them end to start."""
     from . import part as P
@@ -139,14 +199,35 @@ def add_segments(prof: Any, segs: list[Seg]) -> None:
         if s[0] == "line":
             obj = prof.Lines2d.AddBy2Points(s[1][0] * k, s[1][1] * k, s[2][0] * k, s[2][1] * k)
             objs.append((obj, P.igLineStart, P.igLineEnd))
+        elif s[0] == "spline":
+            objs.append((_spline(prof, s[1]), P.igLineStart, P.igLineEnd))
         else:
             _, c, a, b = s
             obj = prof.Arcs2d.AddByCenterStartEnd(c[0] * k, c[1] * k, a[0] * k, a[1] * k, b[0] * k, b[1] * k)
             objs.append((obj, P.igArcStart, P.igArcEnd) if s[0] == "arc" else (obj, P.igArcEnd, P.igArcStart))
     rel = prof.Relations2d
-    for i, (obj, _, end) in enumerate(objs):
+    for i, (obj, _, end) in enumerate(objs if len(objs) > 1 else []):
         nobj, nstart, _ = objs[(i + 1) % len(objs)]
         rel.AddKeypoint(obj, end, nobj, nstart)
+
+
+def draw_splines(doc: Any, plane: str, points_mm: list[list[float]], splines: list[dict], offset_mm: float = 0.0) -> dict:
+    """Closed outline of true lines, arcs and exact B-splines, registered as a profile."""
+    from . import part as P
+    segs, area = spline_segments(points_mm, splines)
+    rp, plane_desc = P.resolve_plane(doc, plane, offset_mm)
+    prof = doc.ProfileSets.Add().Profiles.Add(rp)
+    try:
+        add_segments(prof, segs)
+    except Exception:
+        safe(lambda: prof.Delete())
+        raise
+    info = P._register(doc, prof, plane_desc, len(segs))
+    P._PROFILE_AREA[info["profile_id"]] = area
+    count = lambda *kinds: sum(1 for s in segs if s[0] in kinds)                                        # noqa: E731
+    info.update(lines=count("line"), arcs=count("arc", "arc_rev"), splines=count("spline"),
+                expected_area_mm2=round(area, 3))
+    return info
 
 
 def draw_bulge(doc: Any, plane: str, points_mm: list[list[float]], offset_mm: float = 0.0) -> dict:

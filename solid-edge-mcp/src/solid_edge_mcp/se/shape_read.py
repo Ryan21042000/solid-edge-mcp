@@ -63,6 +63,30 @@ def _edge(e: Any, tag: int) -> dict:
     return out
 
 
+def _nurbs(g: Any) -> dict | None:
+    """The B-spline behind a free-form face, poles in mm with u running fastest."""
+    (ou, ov), (nu, nv), (ku, kv), rational = g.GetBSplineInfo([0] * 2, [0] * 2, [0] * 2)[:4]
+    n = nu * nv
+    poles, us, vs, w = g.GetBSplineData(n, ku, kv, n, [0.0] * 3 * n, [0.0] * ku, [0.0] * kv, [0.0] * n)
+    return {"ou": ou, "ov": ov, "nu": nu, "nv": nv, "ku": list(us), "kv": list(vs),
+            "poles": [_mm(poles[i:i + 3]) for i in range(0, 3 * n, 3)], "w": list(w) if rational else None}
+
+
+def _round_radius(f: Any, k: int, uv: list[float]) -> float | None:
+    """Radius (mm) when one of the two curvatures is the same all over the face = a rolling-ball round; + convex."""
+    r = f.GetCurvatures(k, uv, [0.0] * 3 * k, [0.0] * k, [0.0] * k)
+    for cs in (r[-2], r[-1]):
+        lo, hi = min(cs), max(cs)
+        if lo * hi > 0 and abs(hi - lo) < 1e-4 * abs(hi):
+            return 2000.0 / (lo + hi)
+    return None
+
+
+def _loop_edges(lp: Any) -> list[int]:
+    es = lp.Edges
+    return [int(es.Item(i).Tag) for i in range(1, es.Count + 1)]
+
+
 def _face(f: Any, tag: int) -> dict:
     g = f.Geometry
     kind = FACE_KINDS.get(safe(lambda: g.Type), "other")
@@ -75,6 +99,16 @@ def _face(f: Any, tag: int) -> dict:
     nrm = _triples(f.GetNormal(k, uv, [0.0] * 3 * k))
     out = {"id": tag, "kind": kind, "area": float(f.Area) * 1e6, "pt": pts[k // 2], "n": nrm[k // 2], "edges": [],
            "samples": list(zip(pts, nrm)) if kind != "plane" else [], "sweep": 0.0}
+    if kind != "plane":
+        on = safe(lambda: f.GetParamOnFace(k, uv, [False] * k)[-1])
+        out["on"] = [bool(v) for v in on] if on is not None else [True] * k
+    if kind == "other":
+        out["nurbs"] = safe(lambda: _nurbs(g))
+        out["round"] = safe(lambda: _round_radius(f, k, uv))
+    loops = f.Loops
+    if safe(lambda: loops.Count, 1) > 1:
+        out["loops"] = [{"outer": bool(lp.IsOuterLoop), "edges": _loop_edges(lp)}
+                        for lp in (loops.Item(i) for i in range(1, loops.Count + 1))]
     z = [0.0] * 3
     if kind == "cylinder":
         b, ax, r = g.GetCylinderData(z, z)

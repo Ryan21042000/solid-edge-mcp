@@ -350,6 +350,10 @@ def resolve_plane(doc: Any, plane: str, offset_mm: float = 0.0) -> tuple[Any, st
             raise ValueError(f"Plane {pid} belongs to {owner}, not {doc.FullName}.")
         if not offset_mm:
             return rp, f"{pid} ({desc})"
+        if pid in _PLANE_FRAMES:
+            o, n, x = _PLANE_FRAMES[pid]
+            return (_frame_plane(doc, [a + offset_mm * b for a, b in zip(o, n)], n, x),
+                    f"{pid} ({desc}) offset {offset_mm} mm")
         side = igNormalSide if offset_mm > 0 else igReverseNormalSide
         return (doc.RefPlanes.AddParallelByDistance(rp, mm_to_m(abs(offset_mm)), side),
                 f"{pid} ({desc}) offset {offset_mm} mm")
@@ -461,6 +465,48 @@ def plane_frame(doc: Any, rp: Any) -> dict:
             "sketch_x": [round(a - b, 12) for a, b in zip(px, o)],
             "sketch_y": [round(a - b, 12) for a, b in zip(py, o)],
             "normal": [round(v, 12) for v in n]}
+
+
+# plane ids made from a point and directions: (point mm, normal, sketch x direction)
+_PLANE_FRAMES: dict[str, tuple[list[float], list[float], list[float]]] = {}
+
+
+def _frame_plane(doc: Any, point_mm: list[float], n: list[float], x: list[float]) -> Any:
+    """Reference plane through a point with given normal and sketch x direction, exact to 1e-9 mm (2026-12-25,
+    explore/csplane2_spike.py): parallel (distance 0) to the XY face of a temporary coordinate system
+    (CoordinateSystem.Plane(4)), its XZ face (6) as pivot gives sketch x = x. The plane stays without it."""
+    y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]]
+    cs = doc.CoordinateSystems.AddByMatrix([*x, 0.0, *y, 0.0, *n, 0.0, *(mm_to_m(v) for v in point_mm), 1.0])
+    try:
+        return doc.RefPlanes.AddParallelByDistance(cs.Plane(4), 0.0, igNormalSide, cs.Plane(6), igPivotEnd)
+    finally:
+        safe(lambda: cs.Delete())
+
+
+def add_plane_at(doc: Any, point_mm: list[float], normal: list[float], x_dir: list[float] | None = None) -> dict:
+    """Reference plane through any point, square to any direction. Sketch (0, 0) = the point."""
+    _require_sync(doc)
+    if len(point_mm or []) != 3 or len(normal or []) != 3 or (x_dir is not None and len(x_dir) != 3):
+        raise ValueError("point, normal and x_dir are [x, y, z].")
+    ln = math.sqrt(sum(v * v for v in normal))
+    if ln < 1e-12:
+        raise ValueError("normal must not be [0, 0, 0].")
+    n = [v / ln for v in normal]
+    x = list(x_dir) if x_dir else ([1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 1.0, 0.0])
+    k = sum(a * b for a, b in zip(x, n))
+    x = [a - k * b for a, b in zip(x, n)]                        # the part of x_dir that lies in the plane
+    lx = math.sqrt(sum(v * v for v in x))
+    if lx < 1e-6:
+        raise ValueError("x_dir must not run along the normal.")
+    x = [v / lx for v in x]
+    rp = _frame_plane(doc, point_mm, n, x)
+    pid = f"PL{next(_plane_ids)}"
+    desc = f"through {[round(v, 3) for v in point_mm]} mm, normal {[round(v, 6) for v in n]}"
+    _PLANES[pid] = (doc.FullName, rp, desc)
+    _PLANE_FRAMES[pid] = (list(point_mm), n, x)
+    return {"document": doc.FullName, "plane_id": pid, "description": desc, **plane_frame(doc, rp),
+            "use": f"sketch_* with plane='{pid}', then extrude (normal = along 'normal'). Sketch point (a, b) lands at "
+                   "origin + a*sketch_x + b*sketch_y."}
 
 
 def add_plane(doc: Any, base: str, offset_mm: float = 0.0, tilt_deg: float = 0.0, tilt_axis: str | None = None,
@@ -737,7 +783,13 @@ def _split_closed_spline(prof: Any, pts: list[tuple[float, float]], idx: list[in
 
 
 def sketch_from_points(doc: Any, plane: str, points_mm: list[list[float]], offset_mm: float = 0.0,
-                       smooth: bool = False, split_at: list[int] | None = None) -> dict:
+                       smooth: bool = False, split_at: list[int] | None = None,
+                       splines: list[dict] | None = None) -> dict:
+    if splines:
+        if smooth or split_at:
+            raise ValueError("splines give the exact curves: leave smooth and split_at out.")
+        from . import sketch_exact
+        return sketch_exact.draw_splines(doc, plane, points_mm, splines, offset_mm)
     if smooth:
         return _spline_profile(doc, plane, offset_mm, points_mm, split_at)
     if split_at:

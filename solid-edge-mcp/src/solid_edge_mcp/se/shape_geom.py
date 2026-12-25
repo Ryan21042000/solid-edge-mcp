@@ -16,6 +16,8 @@ import itertools
 import math
 from typing import Any
 
+from . import shape_curve
+
 TOL = 2e-3          # mm: two positions are the same
 ATOL = 1e-5         # directions
 FULL = 2 * math.pi - 1e-3
@@ -342,6 +344,8 @@ def to_frame(piece: list[dict], edges: dict[int, dict], fr: tuple) -> tuple[list
         for k in ("base", "axis"):
             if f.get(k) is not None:
                 g[k] = loc(f[k])
+        if f.get("nurbs"):
+            g["nurbs"] = dict(f["nurbs"], poles=[loc(p) for p in f["nurbs"]["poles"]])
         fs.append(g)
         for e in f["edges"]:
             if e not in need:
@@ -378,7 +382,7 @@ def _at(e: dict, h: float) -> tuple[float, float]:
 
 def _segments(faces: list[dict], edges: dict[int, dict], live: set[int], a: float, b: float) -> list[tuple] | None:
     """The outline pieces at mid height, each running with the material on its LEFT:
-    (start, end, bulge | [points], start edge id, end edge id). None = can't be read."""
+    (start, end, bulge | [points], start edge id, end edge id[, exact curve]). None = can't be read."""
     h = (a + b) / 2
     segs: list[tuple] = []
     for f in faces:
@@ -413,22 +417,31 @@ def _segments(faces: list[dict], edges: dict[int, dict], live: set[int], a: floa
                 bul = math.tan(((t[0] - s[0]) % (2 * math.pi)) / 4)
                 segs.append((s[1], t[1], bul, s[2], t[2]) if sgn > 0 else (t[1], s[1], -bul, t[2], s[2]))
         else:                                                    # a free curve swept straight along the axis
-            flat = [edges[k] for k in f["edges"] if k in live and
-                    max(p[2] for p in edges[k]["pts"]) - min(p[2] for p in edges[k]["pts"]) < TOL]
-            low = [e for e in flat if abs(e["pts"][0][2] - min(x["pts"][0][2] for x in flat)) < TOL] if flat else []
-            if len(low) != 1 or len(hits) not in (0, 2):
+            if len(hits) not in (0, 2):
                 return None
-            pts = [tuple(p[:2]) for p in low[0]["pts"]]
+            curve = shape_curve.directrix(f["nurbs"]) if f.get("nurbs") else None
+            if curve and hits:
+                curve = shape_curve.between(curve, hits[0][0], hits[1][0])
+            if curve:
+                pts = [tuple(p) for p in shape_curve.sample(curve)[1]]
+            else:
+                flat = [edges[k] for k in f["edges"] if k in live and
+                        max(p[2] for p in edges[k]["pts"]) - min(p[2] for p in edges[k]["pts"]) < TOL]
+                low = [e for e in flat if abs(e["pts"][0][2] - min(x["pts"][0][2] for x in flat)) < TOL] if flat else []
+                if len(low) != 1:
+                    return None
+                pts = [tuple(p[:2]) for p in low[0]["pts"]]
             k = min(range(len(f["samples"])), key=lambda i: min(math.dist(f["samples"][i][0][:2], q) for q in pts))
             sp, sn = f["samples"][k]
             j = min(range(len(pts) - 1), key=lambda i: math.dist(pts[i], sp[:2]) + math.dist(pts[i + 1], sp[:2]))
             t = (pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1])
             if t[1] * sn[0] - t[0] * sn[1] < 0:
                 pts.reverse()
+                curve = shape_curve.reverse(curve) if curve else None
             ids = (None, None)
             if hits:
                 ids = tuple(min(hits, key=lambda x: math.dist(x[0], p))[1] for p in (pts[0], pts[-1]))
-            segs.append((pts[0], pts[-1], pts, *ids))
+            segs.append((pts[0], pts[-1], pts, *ids, curve))
     return segs
 
 
@@ -447,18 +460,23 @@ def _chain(segs: list[tuple]) -> list[list[tuple]] | None:
 
 
 def _loop_out(loop: list[tuple]) -> dict:
-    """{pts, free}: free = "closed" (one smooth closed curve), "mixed" (curves approximated by short lines), None."""
+    """{pts, free}: free = "closed" (one smooth closed curve), "mixed" (with free curves, pts follow them in short
+    lines), None. exact = {points, splines} for sketch_from_points when every free curve is known exactly."""
     free = [s for s in loop if isinstance(s[2], list)]
+    exact = None
+    if free and all(len(s) > 5 and s[5] for s in free):
+        exact = {"points": [[*s[0], 0.0 if isinstance(s[2], list) else s[2]] for s in loop],
+                 "splines": [{"at": i, **s[5]} for i, s in enumerate(loop) if isinstance(s[2], list)]}
     if len(loop) == 1 and free:
         pts = [[*p, 0.0] for p in loop[0][2][:-1]]
-        return {"pts": pts, "free": "closed"}
+        return {"pts": pts, "free": "closed", "exact": exact}
     pts = []
     for s in loop:
         if isinstance(s[2], list):
             pts += [[*p, 0.0] for p in s[2][:-1]]
         else:
             pts.append([*s[0], s[2]])
-    return {"pts": simplify(pts), "free": "mixed" if free else None}
+    return {"pts": simplify(pts), "free": "mixed" if free else None, "exact": exact}
 
 
 def _radius_at(f: dict, t: float, side: float) -> float | None:
@@ -525,6 +543,19 @@ def _constant(f: dict) -> bool:
     return f["kind"] == "other" and bool(f["samples"]) and all(abs(n[2]) < 1e-4 for _, n in f["samples"])
 
 
+def _poles(f: dict, es: dict[int, dict], live: set[int]) -> list[float]:
+    """Heights of the poles a spherical face covers (its samples don't reach them)."""
+    z, r = f["base"][2], f["r"]
+    rings = [sum(p[2] for p in es[e]["pts"]) / len(es[e]["pts"]) for e in f["edges"] if e in live and
+             max(p[2] for p in es[e]["pts"]) - min(p[2] for p in es[e]["pts"]) < TOL]
+    if len(rings) != len([e for e in f["edges"] if e in live]) or len(rings) > 1:
+        return []
+    if not rings:
+        return [z - r, z + r]
+    mean = sum(p[2] for p, _ in f["samples"]) / max(1, len(f["samples"]))
+    return [z + r] if mean > rings[0] else [z - r]
+
+
 def analyze(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict:
     """Read one piece along the frame's normal: {layers, holes, unresolved, volume, approx}."""
     holes, used = find_holes(piece, edges)
@@ -543,12 +574,15 @@ def analyze(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict:
             lv.append(ts[0])
         if not ts:
             ts = [f["pt"][2]]
+        if f["kind"] == "sphere":
+            ts += _poles(f, es, live)
         span[f["id"]] = (min(ts), max(ts))
         if along:
             lv += span[f["id"]]
     for e in (es[k] for k in live):
         t = [p[2] for p in e["pts"]]
         lv += [min(t), max(t)] if e["closed"] else [t[0], t[-1]]
+    lv += [min(a for a, _ in span.values()), max(b for _, b in span.values())]     # a round end can bulge past its edges
     lv = _levels(lv)
     layers: list[dict] = []
     for a, b in zip(lv, lv[1:]):
@@ -731,30 +765,45 @@ def _volume(x: dict) -> float:
 
 
 def candidate_frames(piece: list[dict]) -> list[tuple[str | None, tuple]]:
-    """The three model directions, then the piece's own (tilted) directions, largest faces first."""
-    out: list[tuple[str | None, tuple]] = [(k, v) for k, v in FRAMES.items()]
-    seen = [v[2] for v in FRAMES.values()]
-    dirs = [(f["area"], f["n"] if f["kind"] == "plane" else f["axis"]) for f in piece
-            if f["kind"] == "plane" or f["kind"] in ("cylinder", "cone")]
-    for _, d in sorted(dirs, key=lambda x: -x[0]):
-        if len(out) >= 9:
-            break
+    """The three model directions, then the piece's own (tilted) ones: the direction the most side area runs along
+    first (a leaning leg with ends cut level shows it only as the crossing of its side planes)."""
+    planes = sorted((f for f in piece if f["kind"] == "plane"), key=lambda f: -f["area"])
+    dirs = [f["n"] for f in planes] + [f["axis"] for f in piece if f["kind"] in ("cylinder", "cone")]
+    big: list[Any] = []
+    for f in planes:
+        if len(big) < 6 and not any(parallel(f["n"], n, 1e-4) for n in big):
+            big.append(f["n"])
+    for i, m in enumerate(big):
+        for n in big[i + 1:]:
+            c = cross(m, n)
+            if dot(c, c) > 1e-4:
+                dirs.append(unit(c))
+    seen: list[Any] = [v[2] for v in FRAMES.values()]
+    own: list[tuple[float, Any]] = []
+    for d in dirs:
         if any(parallel(d, s, 1e-4) for s in seen):
             continue
         w = unit(d if max(d, key=abs) > 0 else [-v for v in d])
-        side = next((f["n"] for f in sorted(piece, key=lambda f: -f["area"])
-                     if f["kind"] == "plane" and abs(dot(f["n"], w)) < 1e-4), None)
-        u = unit(side) if side else unit(cross((0, 0, 1) if abs(w[2]) < 0.9 else (1, 0, 0), w))
-        out.append((None, (u, cross(w, u), w)))
         seen.append(w)
+        side = sum(f["area"] for f in piece if (f["kind"] == "plane" and abs(dot(f["n"], w)) < ATOL) or
+                   (f["kind"] == "cylinder" and parallel(f["axis"], w)))
+        end = sum(f["area"] for f in planes if parallel(f["n"], w))
+        own.append((side + 0.5 * end, w))
+    out: list[tuple[str | None, tuple]] = [(k, v) for k, v in FRAMES.items()]
+    for _, w in sorted(own, key=lambda x: -x[0])[:6]:
+        side_n = next((f["n"] for f in planes if abs(dot(f["n"], w)) < 1e-4), None)
+        u = unit(side_n) if side_n else unit(cross((0, 0, 1) if abs(w[2]) < 0.9 else (1, 0, 0), w))
+        u = unit(add(u, w, -dot(u, w)))
+        out.append((None, (u, cross(w, u), w)))
     return out
 
 
-def best_reading(piece: list[dict], edges: dict[int, dict], volume: float | None) -> dict:
-    """The axis that explains the piece best. Adds plane (None = tilted), frame, explained_pct, complete."""
+def best_reading(piece: list[dict], edges: dict[int, dict], volume: float | None, prefer: Any = None) -> dict:
+    """The axis that explains the piece best. Adds plane (None = tilted), frame, explained_pct, complete.
+    prefer = a direction to take when it explains the piece (a pocket is read from its mouth)."""
     best = None
-    for plane, fr in candidate_frames(piece):
-        if plane is None and best and best["complete"]:
+    for plane, fr in sorted(candidate_frames(piece), key=lambda c: not (prefer and parallel(c[1][2], prefer))):
+        if plane is None and best and best["complete"] and best["plane"]:
             break
         r = analyze(piece, edges, fr)
         pct = 100 * r["volume"] / volume if volume else None
@@ -764,6 +813,8 @@ def best_reading(piece: list[dict], edges: dict[int, dict], volume: float | None
         rank = (not r["complete"], bool(r["unresolved"]), round(off, 1), r["approx"], r["steps"])
         if best is None or rank < best["rank"]:
             best = {**r, "rank": rank}
+        if prefer and r["complete"] and parallel(fr[2], prefer):
+            break
     return best
 
 
@@ -779,13 +830,45 @@ def _sketch(plane: str, offset: float, lp: dict) -> dict:
         return {"tool": "sketch_circle", "plane": plane, "offset": round(offset, 6), "cx": round(c[0], 6),
                 "cy": round(c[1], 6), "diameter": round(c[2], 6)}
     s = {"tool": "sketch_from_points", "plane": plane, "offset": round(offset, 6), "points": _rnd(lp["pts"])}
-    if lp.get("free") == "closed":
+    if lp.get("exact"):
+        s["points"] = _rnd(lp["exact"]["points"])
+        s["splines"] = [{**c, "poles": _rnd(c["poles"]), "knots": [round(k, 12) for k in c["knots"]]}
+                        for c in lp["exact"]["splines"]]
+    elif lp.get("free") == "closed":
         s["smooth"] = True
     return s
 
 
+def moved(lp: dict, du: float, dv: float) -> dict:
+    """An outline moved in its sketch plane."""
+    out = {**lp, "pts": [[p[0] + du, p[1] + dv, *p[2:]] for p in lp["pts"]]}
+    if lp.get("exact"):
+        out["exact"] = {"points": [[p[0] + du, p[1] + dv, *p[2:]] for p in lp["exact"]["points"]],
+                        "splines": [{**c, "poles": [[p[0] + du, p[1] + dv] for p in c["poles"]]}
+                                    for c in lp["exact"]["splines"]]}
+    return out
+
+
 def _side_plane(w: Any) -> str:
     return "right" if abs(w[1]) > 0.5 else "front"       # a sketch plane that contains the axis
+
+
+def _is_model(w: Any) -> bool:
+    return any(parallel(w, v[2]) for v in FRAMES.values())
+
+
+def _free_plane(point: Any, normal: Any, x_dir: Any) -> dict:
+    return {"tool": "add_plane", "point": [round(v, 6) for v in point], "normal": [round(v, 12) + 0.0 for v in normal],
+            "x_dir": [round(v, 12) + 0.0 for v in x_dir]}
+
+
+def revolve_steps(center3: Any, w: Any, u: Any, outline: list, before: int) -> list[dict]:
+    """Revolve an outline [r, t, bulge] about the axis through center3 along w; on a leaning axis it is drawn on a plane
+    of its own (x = u, square to w). before = number of steps already there."""
+    if _is_model(w):
+        return [_revolve(center3, w, outline)]
+    return [_free_plane(center3, cross(u, w), u),
+            {"tool": "revolve", "plane": f"${before + 1}.plane_id", "points": _rnd(outline), "axis": [[0.0, 0.0], [0.0, 100.0]]}]
 
 
 def _revolve(center3: Any, w: Any, outline: list) -> dict:
@@ -804,14 +887,16 @@ def _revolve(center3: Any, w: Any, outline: list) -> dict:
 
 def build_steps_for(r: dict, name: str, move: Any = (0.0, 0.0, 0.0)) -> tuple[list[dict], list[str]]:
     """(steps for build_steps in mm, what they leave out). The steps make ONE body called `name`, at the original
-    place + move."""
+    place + move. A leaning piece is sketched on a plane of its own (add_plane)."""
     missing: list[str] = []
-    if r["plane"] is None:
-        return [], ["the piece is tilted: no steps for angled planes (use its layers with add_plane / add_rod)"]
     plane, (u, v, w) = r["plane"], r["frame"]
-    mu, mv, mw = dot(move, u), dot(move, v), dot(move, w)
     steps: list[dict] = []
     bodies: list[str] = []
+    if plane is None:
+        steps.append(_free_plane(move, w, u))
+        plane, (mu, mv, mw) = "$1.plane_id", (0.0, 0.0, 0.0)
+    else:
+        mu, mv, mw = dot(move, u), dot(move, v), dot(move, w)
 
     def shift(pts: list) -> list:
         return [[p[0] + mu, p[1] + mv, *p[2:]] for p in pts]
@@ -827,7 +912,8 @@ def build_steps_for(r: dict, name: str, move: Any = (0.0, 0.0, 0.0)) -> tuple[li
         elif x["type"] == "turned":
             new_body()
             c3 = [sum(k) for k in zip([x["center"][0] * q for q in u], [x["center"][1] * q for q in v], move)]
-            steps.append({**_revolve(c3, w, turned_outline(x)), "mode": "add"})
+            steps += revolve_steps(c3, w, u, turned_outline(x), len(steps))
+            steps[-1]["mode"] = "add"
         elif x["type"] == "taper":
             for lp in x["loops"]:
                 new_body()
@@ -841,25 +927,23 @@ def build_steps_for(r: dict, name: str, move: Any = (0.0, 0.0, 0.0)) -> tuple[li
             polys = [outline_points(lp["pts"]) for lp in outer]
             for i, lp in enumerate(outer):
                 b = new_body()
-                steps.append(_sketch(plane, a, {**lp, "pts": shift(lp["pts"])}))
+                steps.append(_sketch(plane, a, moved(lp, mu, mv)))
                 steps.append({"tool": "extrude", "mode": "add", "profile_id": f"${len(steps)}.profile_id",
                               "distance": round(h, 6)})
                 for q in inner:
                     own = [k for k, poly in enumerate(polys) if inside(outline_points(q["pts"])[0], poly)]
                     if own and min(own, key=lambda k: outer[k]["area"]) == i:
-                        steps.append(_sketch(plane, a, {**q, "pts": shift(q["pts"])}))
+                        steps.append(_sketch(plane, a, moved(q, mu, mv)))
                         steps.append({"tool": "extrude", "mode": "cut", "profile_id": f"${len(steps)}.profile_id",
                                       "through_all": True, "cut_bodies": [b]})
                 for rd in x.get("rounds", []):
                     steps += _round_steps(rd, lp["pts"], b, r["frame"], move)
-                if lp.get("free") == "mixed":
+                if lp.get("free") == "mixed" and not lp.get("exact"):
                     missing.append("a free curve joined to lines is approximated by short straight lines")
     if len(bodies) > 1:
         steps.append({"tool": "union", "bodies": list(bodies)})
     for hole in r["holes"]:
-        s, why = _hole_steps(hole, name, move, len(steps))
-        steps += s
-        missing += why
+        steps += hole_steps(hole, name, move, len(steps))
     return steps, missing
 
 
@@ -878,26 +962,34 @@ def _round_steps(rd: dict, pts: list, body: str, fr: tuple, move: Any) -> list[d
     return out
 
 
-def _hole_steps(h: dict, name: str, move: Any, before: int) -> tuple[list[dict], list[str]]:
+def hole_steps(h: dict, name: str, move: Any, before: int) -> list[dict]:
+    """A round hole of any depth profile and direction, cut into the body `name`."""
     w = h["axis"]
-    plane = next((k for k, v in FRAMES.items() if parallel(v[2], w)), None)
-    if plane is None:
-        return [], [f"a tilted hole D{h['parts'][0]['d1']:.3f} mm"]
-    u, v, n = FRAMES[plane]
     steps: list[dict] = []
     s0 = add(h["start"], move)
+    plane = next((k for k, v in FRAMES.items() if parallel(v[2], w)), None)
+    side = unit(cross(w, (0, 0, 1) if abs(w[2]) < 0.9 else (1, 0, 0)))
+    own = None
+    if plane is None and any(abs(p["d1"] - p["d2"]) < TOL for p in h["parts"]):
+        steps.append(_free_plane(s0, w, side))
+        own = f"${before + 1}.plane_id"
     for p in h["parts"]:
         if abs(p["d1"] - p["d2"]) < TOL:
-            s = add(s0, w, p["from"])
-            steps.append({"tool": "sketch_circle", "plane": plane, "offset": round(dot(s, n), 6),
-                          "cx": round(dot(s, u), 6), "cy": round(dot(s, v), 6), "diameter": round(p["d1"], 6)})
+            if own:
+                at = {"plane": own, "offset": round(p["from"], 6), "cx": 0.0, "cy": 0.0}
+            else:
+                u, v, n = FRAMES[plane]
+                s = add(s0, w, p["from"])
+                at = {"plane": plane, "offset": round(dot(s, n), 6), "cx": round(dot(s, u), 6), "cy": round(dot(s, v), 6)}
+            steps.append({"tool": "sketch_circle", **at, "diameter": round(p["d1"], 6)})
             steps.append({"tool": "extrude", "mode": "cut", "profile_id": f"${before + len(steps)}.profile_id",
                           "distance": round(p["to"] - p["from"], 6), "cut_bodies": [name],
-                          "direction": "normal" if dot(w, n) > 0 else "reverse"})
+                          "direction": "normal" if own or dot(w, FRAMES[plane][2]) > 0 else "reverse"})
         else:
             prof = [[p["d1"] / 2, p["from"], 0.0], [p["d2"] / 2, p["to"], 0.0]]
-            steps.append({**_revolve(s0, w, turned_outline({"profile": prof})), "mode": "cut", "cut_bodies": [name]})
-    return steps, []
+            steps += revolve_steps(s0, w, side, turned_outline({"profile": prof}), before + len(steps))
+            steps[-1].update(mode="cut", cut_bodies=[name])
+    return steps
 
 
 # ---- compare -------------------------------------------------------------------
