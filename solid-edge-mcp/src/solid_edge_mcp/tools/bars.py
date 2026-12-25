@@ -15,7 +15,8 @@ async def add_bar(document: str, name: str, path: list[list[float]], size: Any =
     """BAR ALONG A PATH in one call, one named native body: rods, tapered posts, bent or hollow tubes, mitred frames, curved rails whose
     section grows, leans or twists on the way.
     path: the middle line [[x, y, z], ...]. 2 points = straight. More points: corners rounded with bend_radius (one, or one per inner
-    corner; 0 = mitred), or smooth=true = one smooth curve through all points. Last point = first point: a closed ring.
+    corner; 0 = mitred), or smooth=true = one smooth curve through all points (long stretches between tight corners: bend_radius is
+    better). Last point = first point: a closed ring.
     section: "round" or "rect" with size = diameter or [width, height]; sizes = one per path point (a taper; with smooth=true any change
     along the way). Or an own outline [[a, b] or [a, b, bulge], ...] around the path, without size; or a list of outlines, one per path
     point. Looking along the path, width / a runs to the right and height / b up; up = that direction (default z; y for an upright bar).
@@ -41,9 +42,10 @@ async def section_body(document: str, name: str, sections: list[list[list[float]
     panels, any shape that changes along the way.
     sections: [[[x, y, z], ...], ...]; every section has the same number of points, in the same order, from the same starting place: point
     k of one section runs to point k of the next. The body passes through all points.
-    corners: the indices of the points where an edge runs along the body (4-point sections: all 4); between two corners the outline is one
-    smooth curve. Left out or []: smooth outlines all around. A flat section makes a flat end face; one that isn't flat needs 4 corners.
-    loop=true: the last section runs back into the first (a ring). round_edges / round_ends: radii of the edges along the body / around the
+    corners: the indices (from 0) of the points where an edge runs along the body; between two corners the outline is one smooth curve.
+    []: smooth outlines all around; left out: the same, but 3- and 4-point sections have an edge at every point.
+    A flat section makes a flat end face; one that isn't flat needs 4 corners.
+    loop=true, or the first section once more at the end: a ring. round_edges / round_ends: radii of the edges along the body / around the
     two end faces. A bar along a path with a simple section: add_bar.
     Returns the real `box`, the number of `faces` and `check`: "LOOK" lists what differs in `problems`."""
     args = {"document": document, "name": name, "sections": sections, "corners": corners, "loop": loop, "round_edges": round_edges,

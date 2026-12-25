@@ -206,6 +206,7 @@ reference, features, surfaces2, scale).
 
 | Tool | Solid Edge command |
 |---|---|
+| `cut_boxes` | Box-shaped cuts through any number of bodies in one step: notches, grooves, rebates, openings |
 | `subtract` / `intersect` / `split_body` | Subtract / Intersect bodies, Split a body by a plane or a surface |
 | `scale_body` | Scale Body (uniform or per axis, about a fixed point) |
 | `offset_faces` / `resize_hole` / `resize_rounds` | Offset Face, Resize Hole, Resize Rounds |

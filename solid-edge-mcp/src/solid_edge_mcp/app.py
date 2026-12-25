@@ -12,7 +12,7 @@ import time
 from typing import Any, Callable
 
 from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.types import ToolAnnotations
 
 from .core import environment
@@ -81,6 +81,7 @@ BUILD (synchronous, one named body per piece; names come from the user or the dr
 - Holes: add_holes; add_hole_feature (counterbore, countersink, list_hole_settings).
 - Tilted: add_plane, then sketch on its plane_id. Edges: add_round / add_chamfer (dry_run first).
 - Repeats: mirror_body, pattern_body, pattern_features. Combine or cut with bodies: union, subtract, split_body.
+  Notches, grooves, openings: cut_boxes.
 - Soft or organic: soft_block, dome_face, pad_face, subd_start ... subd_finish. Curves and surfaces: curve_3d, surface_patch,
   skin_surface, surfaces_to_solid, cut_with_surface.
 
@@ -114,8 +115,16 @@ class Server(MCPServer):
             missing = sorted(set(tool.parameters.get("required") or []) - set(given))
             if unknown or missing:
                 said = [f"unknown argument(s) {unknown}"] * bool(unknown) + [f"missing argument(s) {missing}"] * bool(missing)
-                raise ToolError(f"{name}: {', '.join(said)}. It takes {list(takes)}. Nothing was done.")
-        return await super().call_tool(name, arguments, context)
+                e = ToolError(f"{name}: {', '.join(said)}. It takes {list(takes)}. Nothing was done.")
+                _log_problem(e, name, given)
+                raise e
+        try:
+            return await super().call_tool(name, arguments, context)
+        except UnexpectedToolError as e:                     # the library keeps the reason to itself when a tool's own lines raise
+            if e.__cause__ is None:
+                raise
+            _log_problem(e.__cause__, name, arguments)
+            raise ToolError(f"Error executing tool {name}: {_tool_error(e.__cause__, name)}") from e.__cause__
 
 
 mcp = Server("solid-edge", instructions=INSTRUCTIONS)

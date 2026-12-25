@@ -267,6 +267,15 @@ def skin_surface(doc: Any, sections: list[tuple[str, list]], guides_m: list[list
     each guide must start on section 1 and end on section 2 at exactly one of the section points)."""
     if len(sections) != 2:
         raise ValueError("guides work with exactly 2 sections; leave them out for a skin through more")
+    for base, pts in sections:                               # everything is looked at before anything is drawn
+        axis = _PLANE_NORMAL_AXIS[base]
+        if len({round(p[axis], 6) for p in pts}) != 1:
+            raise ValueError(f"a {base} section's points must share coordinate {'xyz'[axis]} (got {sorted({round(p[axis] * 1000, 3) for p in pts})} mm)")
+    for k, g in enumerate(guides_m):
+        for q, (_, pts), n in ((g[:1], sections[0], 1), (g[-1:], sections[1], 2)):
+            if len(g) < 2 or min(math.dist(q[0], p) for p in pts) > 1e-5:
+                raise ValueError(f"guide {k}: it must run from a point of section 1 to a point of section 2; its {'start' if n == 1 else 'end'} "
+                                 f"is no point of section {n}")
     cons = doc.Constructions
     n0 = cons.Count
     guides = [_first(cons.KeyPointCurves.AddEx(len(g), [0] * len(g), [None] * len(g), [0] * len(g),

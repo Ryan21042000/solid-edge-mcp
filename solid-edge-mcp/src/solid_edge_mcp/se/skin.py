@@ -13,12 +13,16 @@ import numpy as np
 from .nurbs import _many_basis, clamp
 
 FLAT = 1e-3                 # mm: a section this flat gets a flat end face
+NEAR = 0.05                 # mm: an end section this close to a plane is one with rounded coordinates: it is put into the plane
 
 
-def params(points: np.ndarray) -> np.ndarray:
-    """Chord length parameters 0..1 along axis 0, averaged over axis 1: points (n, m, 3) or (n, 3)."""
+def params(points: np.ndarray, power: float = 1.0) -> np.ndarray:
+    """Chord length parameters 0..1 along axis 0, averaged over axis 1: points (n, m, 3) or (n, 3). power 0.5: steps by the root
+    of the chords, for curves with tight places between long stretches."""
     p = points.reshape(len(points), -1, 3)
-    d = np.linalg.norm(np.diff(p, axis=0), axis=2)
+    if not np.isfinite(p).all():
+        raise ValueError("every coordinate must be a finite number")
+    d = np.linalg.norm(np.diff(p, axis=0), axis=2) ** power
     total = d.sum(0)
     use = total > 1e-9
     if not use.any():
@@ -86,11 +90,14 @@ def body(sections: Any, corners: list[int], loop: bool = False, at: Any = None) 
     """{"sides": [surface], "caps": [end face at the first section, at the last]} for sections (s, n, 3), 2 or more.
     corners: the points where an edge runs along the body (none = one round smooth side). A cap of None is flat: Solid Edge
     closes it. loop: the last section runs back into the first, no ends. at: the parameters of the sections (0 ... 1)."""
-    p = np.asarray(sections, float)
+    p = np.array(sections, float)
     if len(p) < (3 if loop else 2):
         raise ValueError(f"a body needs at least {3 if loop else 2} sections")
     if len(corners) == 1:
         raise ValueError("one corner makes no side: give 2 or more corners, or none for a smooth outline")
+    for i in () if loop else (0, -1):
+        if FLAT <= flat(p[i]) < NEAR:
+            p[i] = _flattened(p[i])
     ends = [] if loop else [flat(p[0]) < FLAT, flat(p[-1]) < FLAT]
     if not all(ends) and len(corners) != 4:
         raise ValueError("an end section that doesn't lie in one plane needs exactly 4 corners")
@@ -141,6 +148,13 @@ def flat(points: Any) -> float:
     return float(np.abs(q @ np.linalg.svd(q, full_matrices=False)[2][2]).max())
 
 
+def _flattened(p: np.ndarray) -> np.ndarray:
+    """The points moved into their best plane."""
+    q = p - p.mean(0)
+    n = np.linalg.svd(q, full_matrices=False)[2][2]
+    return p - (q @ n)[:, None] * n
+
+
 def normal(points: Any) -> np.ndarray:
     """The normal of a closed outline, right-handed to the way its points go round."""
     p = np.asarray(points, float)
@@ -152,7 +166,7 @@ def normal(points: Any) -> np.ndarray:
 def _loop_curve(t: np.ndarray, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(knots, poles) of the closed smooth curve through points at t (t[0] = 0, the period is 1): points (n, ...)."""
     n = len(t)
-    k = np.concatenate([t[-3:] - 1, t, t[:4] + 1])
+    k = np.concatenate([t - 1, t, t + 1, t + 2])[n - 3:2 * n + 4]
     b = basis(k, 4, t)
     m = b[:, 3:].copy()
     m[:, n - 3:] += b[:, :3]

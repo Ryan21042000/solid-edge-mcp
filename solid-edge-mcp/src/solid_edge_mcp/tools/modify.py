@@ -19,6 +19,17 @@ async def subtract(document: str, targets: list[str], tools: list[str], keep_too
 
 
 @mcp.tool(annotations=WRITE)
+async def cut_boxes(document: str, targets: list[str], boxes: list[dict], units: str = "mm") -> dict:
+    """CUT box-shaped volumes out of bodies in one step: notches, grooves, rebates, rectangular openings and pockets.
+    targets: the bodies to cut (only these are touched). boxes: [{"x", "y", "z" (lowest corner), "width" (X), "depth" (Y),
+    "height" (Z)}, ...] in model coordinates; every box is taken out of every target it reaches. Let a box stand out
+    past an open side, so that no thin skin is left. Rounded or tilted cuts: sketch + extrude(mode="cut").
+    Returns removed_mm3 per body, the result boxes and check (ok / MISMATCH / NO CHANGE for a body no box reaches)."""
+    args = {"document": document, "targets": targets, "boxes": boxes, "units": units}
+    return await _write(lambda app: booleans.cut_boxes(_scratch_doc(app, document), targets, boxes, units), "cut_boxes", args)
+
+
+@mcp.tool(annotations=WRITE)
 async def intersect(document: str, target: str, tools: list[str] | str | None = None, tool: str | None = None,
                     units: str = "mm") -> dict:
     """INTERSECT bodies (Solid Edge Intersect): the TARGET keeps only the volume it shares with every body in `tools`

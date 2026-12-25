@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from . import part
@@ -60,11 +61,14 @@ def subtract(doc: Any, targets: list[str] | str, tools: list[str] | str, keep_to
     with quiet_alerts(doc.Application):
         for t in tnames:
             for k in knames:
+                if any(a >= d or c >= b for a, b, c, d in zip(*before[t][:2], *before[k][:2])):
+                    per[f"{t} - {k}"] = "no change: the tool does not reach the target"
+                    continue
                 tm, km = part._model_named(doc, t), part._model_named(doc, k)
-                v0 = _all_boxes(doc)[t][2]
+                v0 = part.body_volume(tm.Body)
                 try:
                     tm.Subtracts.Add(1, [tm.Body], 1, [km.Body], [0], SUBTRACT_BODY_TOOL, 0)
-                    per[f"{t} - {k}"] = round(v0 - _all_boxes(doc)[t][2], 2)
+                    per[f"{t} - {k}"] = round((v0 - part.body_volume(part._model_named(doc, t).Body)) * 1e9, 2)
                 except Exception as e:  # noqa: BLE001 - a tool that misses the target errors; report, go on
                     per[f"{t} - {k}"] = ("no change: the tool does not reach the target" if "-2147467259" in str(e)
                                          else f"no change: {str(e)[:120]}")
@@ -87,6 +91,47 @@ def subtract(doc: Any, targets: list[str] | str, tools: list[str] | str, keep_to
     if not keep_tools and len(tools_gone) != len(knames):
         out["tools_not_deleted"] = [k for k in knames if k in after]
     return out
+
+
+def cut_boxes(doc: Any, targets: list[str] | str, boxes: list[dict], units: str = "mm") -> dict:
+    """Take box-shaped volumes out of bodies: notches, grooves, rebates, openings."""
+    part._require_sync(doc)
+    _pending_check(doc)
+    f = _factor(units)
+    names = [safe(lambda m=m: m.BodyName) for m in _names(doc, targets, "targets")]
+    if not boxes:
+        raise ValueError("boxes is empty.")
+    sizes = []
+    for i, b in enumerate(boxes, 1):
+        try:
+            v = [float(b[k]) * f for k in ("x", "y", "z", "width", "depth", "height")]
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(f"Box {i} needs numeric x, y, z, width, depth, height.") from None
+        if not all(math.isfinite(q) for q in v) or min(v[3:]) <= 0:
+            raise ValueError(f"Box {i}: width, depth and height must be more than 0.")
+        sizes.append(v)
+    have = _all_boxes(doc)
+    miss = [i for i, v in enumerate(sizes, 1) if not any(all(p < hi and p + s > lo for p, s, lo, hi in zip(v[:3], v[3:], *have[n][:2]))
+                                                         for n in names)]
+    if len(miss) == len(sizes):
+        raise ValueError(f"No box reaches any of {names}: nothing was cut. Check corners, sizes and units.")
+    tools = []
+    try:
+        for i, v in enumerate(sizes, 1):
+            if i in miss:
+                continue
+            tools.append(f"BOX CUTTER {i}")
+            part.add_body(doc, tools[-1])
+            part.add_panel(doc, *v)
+        out = subtract(doc, names, tools, False, units)
+    except Exception:
+        part._PENDING_BODY.pop(doc.FullName, None)
+        for n in tools:
+            safe(lambda n=n: _delete_entities(doc, [part._model_named(doc, n).Body]))
+        raise
+    for k in ("tools", "tools_kept", "tools_deleted", "per_pair_mm3"):
+        out.pop(k, None)
+    return {**out, "boxes": len(sizes), **({"boxes_that_reach_nothing": miss} if miss else {})}
 
 
 def intersect(doc: Any, target: str, tools: list[str] | str, units: str = "mm") -> dict:

@@ -16,6 +16,9 @@ from .padding import sides_of as _outline_sides
 ROUND = 24                  # points around a round section: the skin then misses the circle by 0.001 % of the radius
 MISS = 0.01                 # mm the skin may lie off the true section between two stations
 STEP = 10.0                 # deg of turn from one station to the next, to begin with
+TWIST = 45.0                # deg the section may turn about the path from one station to the next, to begin with
+WILD = 1.5                  # the curve between two points may be this many times longer than the straight line (a half circle: 1.57)
+MOST = 14                   # passes: every one halves the gaps that are still too wide
 CLEAR = 0.2                 # sine of the smallest angle between the path and `up`
 
 
@@ -53,13 +56,29 @@ class Path:
     def __init__(self, points: Any, loop: bool = False) -> None:
         p = np.asarray(points, float)
         self.loop = loop
-        t = skin.params(np.concatenate([p, p[:1]]))[:-1] if loop else skin.params(p)
-        self.knots, self.order, self.poles = skin._solved(p, t, loop)
         self.t = np.linspace(0, 1, 200 * len(p) + 1)
-        run = np.linalg.norm(np.diff(self._on(self.t), axis=0), axis=1)
-        self.run = np.concatenate([[0.0], np.cumsum(run)])
+        t = self._through(p, 1.0)
+        if self._longest(p, t) > WILD:                       # a tight corner between long stretches: steps by the root tame it
+            t = self._through(p, 0.5)
         self.length = float(self.run[-1])
         self.at = np.interp(t, self.t, self.run) / self.length
+
+    def _through(self, p: np.ndarray, power: float) -> np.ndarray:
+        """Lays the curve through the points, steps = chords ** power. Returns the points' parameters."""
+        t = skin.params(np.concatenate([p, p[:1]]), power)[:-1] if self.loop else skin.params(p, power)
+        self.knots, self.order, self.poles = skin._solved(p, t, self.loop)
+        q = self._on(self.t)
+        way = np.diff(q, axis=0)
+        back = np.flatnonzero((way[:-1] * way[1:]).sum(1) < 0)
+        if len(back):
+            raise ValueError(f"the path turns straight back near {q[back[0] + 1].round(1).tolist()} mm.")
+        self.run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(way, axis=1))])
+        return t
+
+    def _longest(self, p: np.ndarray, t: np.ndarray) -> float:
+        """How many times longer than the straight line the curve is between two neighbouring points, at the worst place."""
+        q, at = (np.concatenate([p, p[:1]]), np.append(t, 1.0)) if self.loop else (p, t)
+        return float((np.diff(np.interp(at, self.t, self.run)) / np.linalg.norm(np.diff(q, axis=0), axis=1)).max())
 
     def _on(self, t: np.ndarray, d: int = 0) -> np.ndarray:
         return skin.basis(self.knots, self.order, np.minimum(t, 1 - 1e-12) if self.loop else t, d) @ self.poles
@@ -91,7 +110,7 @@ def directions(path: Path, s: np.ndarray, up: Any = None) -> tuple[np.ndarray, n
         raise ValueError("this closed path turns every way: give `up`, a direction that is never along the path.")
     dense = np.linspace(0, 1, 2001)
     _, ways = path(dense)
-    b = np.eye(3)[int(np.argmin(abs(ways[0])))]
+    b = next(e for e in np.eye(3)[::-1] if np.linalg.norm(np.cross(ways[0], e)) > CLEAR)
     held = []
     for x in ways:
         b = b - (b @ x) * x
@@ -104,11 +123,16 @@ def directions(path: Path, s: np.ndarray, up: Any = None) -> tuple[np.ndarray, n
 
 
 # ---- cross-sections ------------------------------------------------------------------
-def outline(points: list) -> tuple[np.ndarray, list[int]]:
-    """An outline [[a, b] or [a, b, bulge], ...] as points and which of them are its corners."""
+def pieces(points: list) -> list[int]:
+    """Into how many pieces outline() cuts each side."""
+    return [max(3, math.ceil(math.degrees(abs(s["sweep"])) / 7.5)) if "c" in s else 1 for s in _outline_sides([list(p) for p in points])]
+
+
+def outline(points: list, cut: list[int] | None = None) -> tuple[np.ndarray, list[int]]:
+    """An outline [[a, b] or [a, b, bulge], ...] as points and which of them are its corners. cut: pieces per side, for outlines
+    that belong together."""
     pts, corners = [], []
-    for s in _outline_sides([list(p) for p in points]):
-        n = max(3, math.ceil(math.degrees(abs(s["sweep"])) / 7.5)) if "c" in s else 1
+    for s, n in zip(_outline_sides([list(p) for p in points]), cut or pieces(points)):
         corners.append(len(pts))
         pts += [_side_at(s, k / n) for k in range(n)]
     return np.array(pts), corners
@@ -132,9 +156,20 @@ def sections(path: Path, shapes: np.ndarray, turns: np.ndarray, s: np.ndarray, u
     p, _ = path(s)
     a, b = directions(path, s, up)
     q = np.repeat(shapes, len(s), 0) if len(shapes) == 1 else pchip(path.at, shapes, np.clip(s, 0, 1), path.loop)
-    t = np.radians(np.repeat(turns, len(s)) if len(turns) == 1 else pchip(path.at, turns, np.clip(s, 0, 1), path.loop))[:, None]
+    t = np.radians(_turned_by(path, turns, s))[:, None]
     a, b = np.cos(t) * a - np.sin(t) * b, np.cos(t) * b + np.sin(t) * a
     return p[:, None] + q[..., :1] * a[:, None] + q[..., 1:] * b[:, None]
+
+
+def _turned_by(path: Path, turns: np.ndarray, s: np.ndarray) -> np.ndarray:
+    """The turn (degrees) at s. A ring may come with one more value, for its closing point: the first one, or full turns more."""
+    if len(turns) == 1:
+        return np.repeat(turns, len(s))
+    full = turns[-1] - turns[0] if path.loop and len(turns) > len(path.at) else 0.0
+    y, x, q = turns[:len(path.at)], path.at, np.clip(s, 0, 1)
+    if not path.loop:
+        return pchip(x, y, q)
+    return pchip(np.concatenate([x - 1, x, x + 1]), np.concatenate([y - full, y, y + full]), q)
 
 
 def along(path: Path, shapes: np.ndarray, corners: list[int], turns: np.ndarray, up: Any = None,
@@ -147,9 +182,11 @@ def along(path: Path, shapes: np.ndarray, corners: list[int], turns: np.ndarray,
         gaps = np.append(s, 1.0) if path.loop else s
         ways = path(gaps)[1]
         turn = np.degrees(np.arccos(np.clip((ways[:-1] * ways[1:]).sum(1), -1, 1)))
+        if len(turns) > 1:
+            turn = np.maximum(turn, abs(np.diff(_turned_by(path, turns, gaps))) * STEP / TWIST)
         s = np.unique(np.concatenate([np.linspace(a, b, max(2, math.ceil(t / STEP) + 1)) for a, b, t in zip(gaps, gaps[1:], turn)]))
         s = s[s < 1 - 1e-12] if path.loop else s
-    for go in range(7):
+    for go in range(MOST):
         rings = sections(path, shapes, turns, s, up)
         if len(s) < (3 if path.loop else 2):
             s = np.linspace(0, 1, 5)[:4]
@@ -160,10 +197,39 @@ def along(path: Path, shapes: np.ndarray, corners: list[int], turns: np.ndarray,
         mid = (gaps[:-1] + gaps[1:]) / 2
         want, have = sections(path, shapes, turns, mid, up), _at_points(b, corners, len(rings[0]), (mid - lo) / (hi - lo))
         off = np.linalg.norm(want - have, axis=2).max(1)
-        if (off <= MISS).all():
+        if (off <= MISS).all() or go == MOST - 1:
             break
         s = np.unique(np.concatenate([s, mid[off > MISS]]))
     return {**b, "sections": rings, "s": s, "off": float(off.max())}
+
+
+def meets_itself(path: Path, shapes: np.ndarray, turns: np.ndarray, up: Any = None) -> list[float] | None:
+    """A place where the bar runs through another part of itself, or None. Parts closer along the path than half a turn as tight as the
+    section is wide can't meet: the skin folds there first (skin.folds)."""
+    reach = float(np.linalg.norm(shapes, axis=2).max())
+    n = int(np.clip(math.ceil(3 * path.length / reach), 24, 400))
+    s = np.arange(n) / n if path.loop else np.linspace(0, 1, n)
+    p, w = path(s)
+    rings = sections(path, shapes, turns, s, up)
+    x = rings.reshape(-1, 3)
+    past = x @ w.T - (p * w).sum(1)                          # how far every point lies past every station's plane
+    j = np.arange(n if path.loop else n - 1)
+    j1 = (j + 1) % n
+    gap = abs(np.repeat(s, rings.shape[1])[:, None] - s[j])
+    gap = np.minimum(gap, 1 - gap) if path.loop else gap
+    i, k = np.nonzero((past[:, j] > 0) & (past[:, j1] <= 0) & (gap * path.length > math.pi * reach + 2 * path.length / n))
+    if not len(i):
+        return None
+    t = (past[i, j[k]] / (past[i, j[k]] - past[i, j1[k]]))[:, None]
+    mid, way = (1 - t) * p[j[k]] + t * p[j1[k]], (1 - t) * w[j[k]] + t * w[j1[k]]
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    ring = (1 - t[:, None]) * rings[j[k]] + t[:, None] * rings[j1[k]]
+    d = mid[:, None] + 0.98 * (ring - mid[:, None]) - x[i][:, None]
+    d -= (d * way[:, None]).sum(2)[..., None] * way[:, None]
+    e = np.roll(d, -1, 1)
+    round_it = np.arctan2((np.cross(d, e) * way[:, None]).sum(2), (d * e).sum(2)).sum(1)
+    hit = abs(round_it) > math.pi
+    return [round(float(c), 1) for c in x[i[hit][0]]] if hit.any() else None
 
 
 def _at_points(b: dict, corners: list[int], n: int, v: np.ndarray) -> np.ndarray:
