@@ -1,0 +1,172 @@
+"""3D files and exact shapes: open_3d_file, recreate_shape, spline_surface."""
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from mcp.server.mcpserver.exceptions import ToolError
+
+from .batch import build_steps
+from ..app import WRITE, _require_type, _run, _scratch_doc, _write, mcp
+from ..core.safety import quiet_alerts
+from ..se import design, import3d, part, shape_copy, shape_read, spline_surface as se_spline
+from ..se.session import PART_TYPES, resolve_document
+
+
+@mcp.tool(annotations=WRITE)
+async def open_3d_file(path: str, template: str) -> dict:
+    """Open a 3D FILE (STEP, SolidWorks .sldprt, Parasolid, IGES, ...) as a new part with real solid bodies. The original
+    file is only copied, never changed; the new part is not saved. template: a part template (.par) as for new_part.
+    Meshes (.stl, .obj) are refused: they have no exact faces.
+    To get native, editable geometry: new_part, then recreate_shape(document=<new part>, source_document=<this part>).
+    Returns document, bodies (names, sizes, positions). The file's own axes stay: SolidWorks files are often Y-up."""
+    return await _write(lambda app: import3d.open_3d_file(app, path, template), "open_3d_file",
+                        {"path": path, "template": template})
+
+
+@mcp.tool(annotations=WRITE)
+async def spline_surface(document: str, order_u: int, order_v: int, count_u: int, count_v: int, poles: list[list[float]],
+                         knots_u: list[float], knots_v: list[float], weights: list[float] | None = None,
+                         extend: float = 0.0, units: str = "mm") -> dict:
+    """SURFACING: an EXACT free-form surface from its B-spline numbers (as in a STEP file or read_shape's steps file).
+    order = degree + 1; count_u x count_v poles [x, y, z], u running fastest (index j * count_u + i); knots: count + order
+    values; weights only for a rational surface (poles are the real points, not multiplied by them).
+    extend: the surface runs on past all four sides by this length, so that it crosses a body completely.
+    Returns surface_id for cut_with_surface / surfaces_to_solid."""
+    f = design._factor(units)
+    s = {"ou": order_u, "ov": order_v, "nu": count_u, "nv": count_v, "ku": [float(k) for k in knots_u],
+         "kv": [float(k) for k in knots_v], "poles": [[float(c) * f for c in p] for p in poles],
+         "w": [float(w) for w in weights] if weights else None}
+
+    def job(app: Any) -> dict:
+        doc = _scratch_doc(app, document)
+        with quiet_alerts(app):
+            return {"document": doc.FullName, **se_spline.spline_surface(doc, s, extend * f)}
+    return await _write(job, "spline_surface", {"document": document, "poles": len(poles), "extend": extend, "units": units})
+
+
+async def _build(document: str, plan: dict, name: str) -> str | None:
+    """Run a plan; None = built, else what went wrong."""
+    steps = list(plan["steps"])
+    for r in plan["rounds"]:
+        steps.append({"tool": "add_round", "body": name, "radius": r["radius"], "near": r["near"], "dry_run": False})
+    out = await build_steps(document, steps=steps, units="mm", check=False)
+    if out.get("problems"):
+        return "; ".join(out["problems"])[:300]
+    if out["failed"]:
+        bad = next(s for s in out["steps"] if not s["ok"])
+        return f"step {bad['n']} ({bad['tool']}): {bad['error']}"[:300]
+    return None
+
+
+@mcp.tool(annotations=WRITE)
+async def recreate_shape(document: str, source_document: str, bodies: list[str] | None = None,
+                         names: list[str] | None = None, exact_copy: bool = True, units: str = "mm") -> dict:
+    """MODEL THE EXACT SHAPE of bodies from ANOTHER open part (e.g. one opened with open_3d_file) in the part `document`:
+    reads every face, rebuilds the body with native features (sketches, extrudes, cuts, holes, revolves, bends, rounds, cuts
+    along free-form surfaces), then compares the result with the original, surface by surface.
+    `document` must be the ACTIVE part (new_part makes it active; make it after opening the source). bodies: names in the
+    source (default all; 5-30 s each, so do a big file in a few calls); names: what to call them here.
+    A body too sculpted to rebuild, or whose rebuild isn't identical, is copied exactly instead (same shape, one plain body
+    without sketches); exact_copy=false leaves it out.
+    Returns per body: result "rebuilt" (identical, max_difference) | "copied exactly" + why | "not made" + why, and the
+    number of steps. Bodies land at their original place. The source part is not changed."""
+    f = design._factor(units)
+
+    def start(app: Any) -> tuple[str, list[str]]:
+        doc, src = _scratch_doc(app, document), resolve_document(app, source_document)
+        for d in (doc, src):
+            _require_type(d, PART_TYPES, "recreate_shape works on parts")
+        if doc.FullName == src.FullName:
+            raise ValueError("source_document must be another part than document. Inside one part: read_shape + build_steps.")
+        have = [m.BodyName for m in part._design_models(src)]
+        want = bodies or have
+        bad = [b for b in want if b.lower() not in {h.lower() for h in have}]
+        if bad:
+            raise ValueError(f"No body named {bad} in {src.Name}. Bodies: {have}")
+        return src.FullName, want
+    src_name, want = await _run(start, "recreate_shape")
+    if names and len(names) != len(want):
+        raise ToolError(f"names needs {len(want)} entries, one per body.")
+    out = []
+    for body, name in zip(want, names or want):
+        t0 = time.perf_counter()
+        out.append({"source_body": body, **await _one(document, src_name, body, name, exact_copy, f)})
+        out[-1]["elapsed_s"] = round(time.perf_counter() - t0, 1)
+    done = [r["result"] for r in out]
+    return {"document": document, "source_document": src_name, "units": units, "rebuilt": done.count("rebuilt"),
+            "copied_exactly": done.count("copied exactly"), "not_made": done.count("not made"), "bodies": out}
+
+
+async def _one(document: str, source: str, body: str, name: str, exact: bool, f: float) -> dict:
+    args = {"document": document, "source": source, "body": body, "name": name}
+
+    def both(app: Any) -> tuple[Any, Any]:
+        return resolve_document(app, source), _scratch_doc(app, document)
+
+    def read(app: Any) -> dict:
+        src, doc = both(app)
+        nm = shape_copy.free_name(doc, name)
+        return {"name": nm, **shape_copy.plan(src, body, nm)}
+    plan = await _run(read, "recreate_shape")
+    nm, why, own = plan["name"], list(plan["why"]), []
+    tries = [None] if plan["ok"] else []
+    tries += plan["round_sets"]
+    for which in tries:
+        if which is not None:
+            def sharp(app: Any, which: list = which) -> dict:
+                src, doc = both(app)
+                return shape_copy.plan_without_rounds(src, body, doc, nm, which)
+            plan = await _write(sharp, "recreate_shape", {**args, "stage": "rounds off"})
+            own.append(plan["helper"])
+            if not plan["ok"]:
+                why += [w for w in plan["why"] if w not in why]
+                continue
+        problem = await _build(document, plan, nm)
+        if problem is None:
+            r = await _run(lambda app: shape_read.compare_shapes(*_pair(app, source, body, document, nm)), "recreate_shape")
+            if r["same"]:
+                await _write(lambda app: {"document": document, "left": shape_copy.remove(both(app)[1], own)},
+                             "recreate_shape", {**args, "stage": "clean up"})
+                return {"body": nm, "result": "rebuilt", "steps": len(plan["steps"]) + len(plan["rounds"]),
+                        **({"max_difference": round(r["max_difference"] / f, 6)} if "max_difference" in r else {})}
+            problem = f"the rebuild is not identical ({r['result']})"
+        why.append(problem)
+        left = await _write(lambda app: _made(app, document, nm), "recreate_shape", {**args, "stage": "after a failed build"})
+        own += [n for n in left["made"] if n not in own]
+        break                                                # taking rounds off again would not help a failed build
+
+    def finish(app: Any) -> dict:
+        src, doc = both(app)
+        res: dict[str, Any] = {"document": document}
+        keep = shape_copy.free_name(doc, HELPER_COPY)
+        if exact:
+            shape_copy.exact_copy(src, body, doc, keep)
+        left = shape_copy.remove(doc, own)
+        if exact:
+            nm2 = shape_copy.free_name(doc, nm)
+            part._model_named(doc, keep).BodyName = nm2
+            res.update(body=nm2)
+        if left:
+            res["leftover_bodies"] = left
+        return res
+    res = await _write(finish, "recreate_shape", {**args, "stage": "exact copy" if exact else "clean up"})
+    res = {k: v for k, v in res.items() if k in ("body", "leftover_bodies")}
+    return {**res, "result": "copied exactly" if exact else "not made", "why": why[:4]}
+
+
+HELPER_COPY = "EXACT COPY"
+
+
+def _pair(app: Any, source: str, body: str, document: str, name: str) -> tuple:
+    return resolve_document(app, source), body, resolve_document(app, document), name
+
+
+def _made(app: Any, document: str, name: str) -> dict:
+    """The bodies a failed build left behind."""
+    doc = _scratch_doc(app, document)
+    shape_copy.close_pending(doc)
+    made = [m.BodyName for m in part._design_models(doc)
+            if m.BodyName == name or any(m.BodyName.startswith(f"{name} {k} ") for k in ("PART", "TOOL", "PIECE", "RUN", "BORE"))
+            or m.BodyName == f"{name} BORE"]
+    return {"document": document, "made": made}

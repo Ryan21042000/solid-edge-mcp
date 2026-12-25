@@ -1255,14 +1255,47 @@ def find_edges(doc: Any, body: str, parallel_to: str | None = None,
     return out
 
 
+def edges_near(doc: Any, body: str, points_mm: list[list[float]], reach_mm: float = 0.2) -> list[tuple[Any, dict]]:
+    """The edge at each point (straight or curved), every edge once. A point with no edge in reach is an error."""
+    found = [(e, d, safe(lambda e=e: _edge_line(e)) or []) for e, d in find_edges(doc, body)]
+    out: list[tuple[Any, dict]] = []
+    seen: set[int] = set()
+    for p in points_mm:
+        gaps = [min((_gap_to(p, a, b) for a, b in zip(ln, ln[1:])), default=math.inf) for _, _, ln in found]
+        k = min(range(len(gaps)), key=gaps.__getitem__) if gaps else None
+        if k is None or gaps[k] > reach_mm:
+            raise ValueError(f"near: no edge of '{body}' at {[round(v, 3) for v in p]}"
+                             + (f" (the nearest is {gaps[k]:.3f} mm away)." if k is not None else "."))
+        if k not in seen:
+            seen.add(k)
+            out.append(found[k][:2])
+    return out
+
+
+def _edge_line(e: Any, n: int = 65) -> list[list[float]]:
+    t0, t1 = e.GetParamExtents()
+    r = e.GetPointAtParam(n, [t0 + (t1 - t0) * i / (n - 1) for i in range(n)], [0.0] * 3 * n)
+    flat = r[-1] if isinstance(r[0], (tuple, list)) else r
+    return [[float(v) * 1000 for v in flat[i:i + 3]] for i in range(0, 3 * n, 3)]
+
+
+def _gap_to(p: list[float], a: list[float], b: list[float]) -> float:
+    d = [y - x for x, y in zip(a, b)]
+    ln = sum(v * v for v in d)
+    t = max(0.0, min(1.0, sum((q - x) * v for q, x, v in zip(p, a, d)) / ln)) if ln else 0.0
+    return math.dist(p, [x + t * v for x, v in zip(a, d)])
+
+
 def add_round(doc: Any, body: str, radius_mm: float, parallel_to: str | None = None,
-              within_bbox_mm: dict | None = None, dry_run: bool = True) -> dict:
+              within_bbox_mm: dict | None = None, dry_run: bool = True, near_mm: list[list[float]] | None = None) -> dict:
     _require_sync(doc)
-    if not (parallel_to or within_bbox_mm):
-        raise ValueError("Give at least one selector: parallel_to and/or within_bbox_mm.")
+    if not (parallel_to or within_bbox_mm or near_mm):
+        raise ValueError("Give at least one selector: near, parallel_to and/or within_bbox_mm.")
+    if near_mm and (parallel_to or within_bbox_mm):
+        raise ValueError("near picks the edges by itself; don't combine it with parallel_to or a box.")
     if radius_mm <= 0:
         raise ValueError("radius must be > 0")
-    found = find_edges(doc, body, parallel_to, within_bbox_mm)
+    found = edges_near(doc, body, near_mm) if near_mm else find_edges(doc, body, parallel_to, within_bbox_mm)
     result = {"document": doc.FullName, "body": body, "radius_mm": radius_mm, "edge_count": len(found),
               "edges": [d for _, d in found]}
     if dry_run:

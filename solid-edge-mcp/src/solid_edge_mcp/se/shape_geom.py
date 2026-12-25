@@ -500,7 +500,10 @@ def _turned(faces: list[dict], a: float, b: float) -> dict | None:
         return None
     if any(f["kind"] != f0["kind"] or abs(f.get("r", 0) - f0.get("r", 0)) > TOL and f["kind"] != "cone" for f in faces):
         return None
-    if sum(f["sweep"] for f in faces) < FULL or radial(f0) < -1e-6:
+    if f0["kind"] == "sphere":
+        if dot(sub(f0["pt"], f0["base"]), f0["n"]) < 0 or not any(f.get("round_about") for f in faces):
+            return None
+    elif sum(f["sweep"] for f in faces) < FULL or radial(f0) < -1e-6:
         return None
     h = (a + b) / 2
     side = 1.0
@@ -547,7 +550,7 @@ def _poles(f: dict, es: dict[int, dict], live: set[int]) -> list[float]:
     """Heights of the poles a spherical face covers (its samples don't reach them)."""
     z, r = f["base"][2], f["r"]
     rings = [sum(p[2] for p in es[e]["pts"]) / len(es[e]["pts"]) for e in f["edges"] if e in live and
-             max(p[2] for p in es[e]["pts"]) - min(p[2] for p in es[e]["pts"]) < TOL]
+             max(p[2] for p in es[e]["pts"]) - min(p[2] for p in es[e]["pts"]) < 5 * TOL]
     if len(rings) != len([e for e in f["edges"] if e in live]) or len(rings) > 1:
         return []
     if not rings:
@@ -576,6 +579,8 @@ def analyze(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict:
             ts = [f["pt"][2]]
         if f["kind"] == "sphere":
             ts += _poles(f, es, live)
+            f["round_about"] = all(max(p[2] for p in es[e]["pts"]) - min(p[2] for p in es[e]["pts"]) < 5 * TOL
+                                   for e in f["edges"] if e in live)      # its own axis says nothing: a ball has none
         span[f["id"]] = (min(ts), max(ts))
         if along:
             lv += span[f["id"]]

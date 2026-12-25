@@ -11,6 +11,7 @@ import math
 from typing import Any
 
 from . import part
+from . import shape_features as F
 from . import shape_geom as G
 from .design import _construction_bodies, _factor
 from ..core.safety import unique_scratch_path
@@ -240,12 +241,71 @@ def _face_out(d: dict, f: float) -> dict:
     return out
 
 
+def _dir_out(d: Any) -> list[float]:
+    return [round(v, 6) + 0.0 for v in d]
+
+
 def _axis_text(r: dict) -> Any:
     if r["plane"] is None:
-        return {"direction": [round(v, 6) + 0.0 for v in r["frame"][2]],
-                "sketch_x": [round(v, 6) + 0.0 for v in r["frame"][0]],
-                "sketch_y": [round(v, 6) + 0.0 for v in r["frame"][1]], "tilted": True}
+        return {"direction": _dir_out(r["frame"][2]), "sketch_x": _dir_out(r["frame"][0]),
+                "sketch_y": _dir_out(r["frame"][1]), "tilted": True}
     return {"top": "+Z (sketch plane top)", "front": "-Y (sketch plane front)", "right": "+X (sketch plane right)"}[r["plane"]]
+
+
+def _cut_out(c: dict, r: dict, f: float) -> dict:
+    u, v, w = r["frame"]
+    model = lambda q: [q[0] * u[i] + q[1] * v[i] + q[2] * w[i] for i in range(3)]                       # noqa: E731
+    if c["op"] == "trim":
+        return {"cut": "flat, everything beyond it is gone", "point": _n(model(c["pt"]), f), "outward": _dir_out(model(c["n"]))}
+    if c["op"] == "round":
+        return {"cut": "round (a ball or a ring)", "center": _n(model(c["base"]), f), "axis": _dir_out(model(c["axis"]))}
+    if c["op"] == "skin":
+        return {"cut": "along a free-form surface"}
+    return {"cut": "outline, through" if c["through"] else "outline, to a depth", "direction": _dir_out(model(c["d"])),
+            "outline": _shape_out(c["lp"], f), **({} if c["through"] else {"depth": _n(c["to"] - c["from"], f)})}
+
+
+def _solid_out(r: dict, f: float) -> dict:
+    """One simple solid in words and numbers."""
+    if "pipe" in r:
+        runs = [{"straight": _n(math.dist(x["a"], x["b"]), f), "from": _n(x["a"], f), "to": _n(x["b"], f)} if x["kind"] == "line" else
+                {"bend_radius": _n(x["radius"], f), "angle_deg": round(math.degrees(x["angle"]), 4), "from": _n(x["a"], f),
+                 "to": _n(x["b"], f)} for x in r["pipe"]]
+        return {"type": "bent tube" if r["d_in"] else "bent rod", "diameter": _n(r["d"], f), "closed_loop": r["closed"],
+                **({"inside_diameter": _n(r["d_in"], f)} if r["d_in"] else {}), "length": _n(r["length"], f), "runs": runs[:30]}
+    out: dict[str, Any] = {"axis": _axis_text(r)}
+    if "layers" in r:
+        out["layers"] = [_layer_out(x, f) for x in r["layers"][:30]]
+        if len(r["layers"]) > 30:
+            out["layers_not_shown"] = len(r["layers"]) - 30
+    else:
+        st = r["stock"]
+        out["stock"] = _layer_out({"type": "straight", "from": st["from"], "to": st["to"], "loops": st["loops"]}, f)
+        out["cuts"] = [_cut_out(c, r, f) for c in r["cuts"][:30]]
+    if r["holes"]:
+        out["holes"] = _group_holes(r["holes"], f)
+    return out
+
+
+def _reading_out(r: dict, f: float) -> dict:
+    out = _solid_out(r["bases"][0], f)
+    if len(r["bases"]) > 1:
+        out = {"joined_from": [_solid_out(b, f) for b in r["bases"]]}
+    if r["features"]:
+        feats = []
+        for x in r["features"][:40]:
+            d = _solid_out(x["solid"], f)
+            feats.append({"feature": x["kind"], **({"through": x["through"]} if x["mode"] == "cut" else {}), **d})
+        out["features"] = feats
+    return out
+
+
+def pieces_of(faces: list[dict], edges: dict[int, dict]) -> list[dict]:
+    """The body's different pieces: [{faces, hollows, box, at: [offset of every equal one]}]."""
+    ps = F.solids(faces, edges)
+    by_id = {p["faces"][0]["id"]: p for p in ps}
+    every = [p["faces"] + [f for h in p["hollows"] for f in h] for p in ps]
+    return [{**by_id[g["faces"][0]["id"]], "at": g["at"]} for g in G.group_identical(every, edges)]
 
 
 def read_shape(doc: Any, body: str | None = None, units: str = "mm", piece: int | None = None, faces: bool = False,
@@ -255,46 +315,43 @@ def read_shape(doc: Any, body: str | None = None, units: str = "mm", piece: int 
     fcs, edges = extract(b)
     lo, hi = part.body_range(b)
     volume = part.body_volume(b) * 1e9
-    pieces = G.split_pieces(fcs, edges)
-    groups = G.group_identical(pieces, edges)
+    groups = pieces_of(fcs, edges)
+    count = sum(len(g["at"]) for g in groups)
     kinds: dict[str, int] = {}
     for d in fcs:
         kinds[d["kind"]] = kinds.get(d["kind"], 0) + 1
     out: dict[str, Any] = {
         "document": doc.FullName, "body": name, "units": units, "size": _n([(q - p) * 1000 for p, q in zip(lo, hi)], f),
         "min": _n(_mm(lo), f), "max": _n(_mm(hi), f), f"volume_{units}3": round(volume / f ** 3, 4), "faces": kinds,
-        "pieces": len(pieces)}
+        "pieces": count}
     if piece is not None:
         if not 1 <= piece <= len(groups):
             raise ValueError(f"piece must be 1 to {len(groups)} (the different pieces of the body).")
         groups = [groups[piece - 1]]
     # one piece = the body's own volume; several = one shared check at the end
-    alone = len(pieces) == 1
-    readings = [G.best_reading(g["faces"], edges, volume if alone else None) for g in groups]
+    alone = count == 1
+    readings = [F.read(g["faces"], edges, volume if alone else None, g["hollows"]) for g in groups]
     total = sum(r["volume"] * len(g["at"]) for r, g in zip(readings, groups))
     approx = any(r["approx"] for r in readings)
     pct = 100 * total / volume if volume and piece is None else None
-    good = pct is None or abs(pct - 100) < (1.0 if approx else 0.01)
+    good = all(r["complete"] for r in readings) if alone else pct is None or abs(pct - 100) < (2.0 if approx else 0.01)
     out["shapes"] = []
     steps: list[dict] = []
     missing: list[str] = [] if good else [f"the reading explains {pct:.3f} % of the body's volume"]
     names: list[str] = []
     base_name = (new_name or name).strip()
     for k, (g, r) in enumerate(zip(groups, readings), start=1):
-        s: dict[str, Any] = {"axis": _axis_text(r), "layers": [_layer_out(x, f) for x in r["layers"][:30]]}
+        s: dict[str, Any] = _reading_out(r, f)
         if len(groups) > 1 or len(g["at"]) > 1:
             s = {"piece": k, "count": len(g["at"]), "min": _n(g["box"][0], f),
                  "size": _n(G.sub(g["box"][1], g["box"][0]), f), **s}
             if len(g["at"]) > 1:
                 s["copies_moved_by"] = _n(g["at"][1:], f)
-        if len(r["layers"]) > 30:
-            s["layers_not_shown"] = len(r["layers"]) - 30
-        if r["holes"]:
-            s["holes"] = _group_holes(r["holes"], f)
-        if r["unresolved"]:
-            ids = {i for x in r["unresolved"] for i in x["faces"]}
-            s["not_understood"] = [_face_out(d, f) for d in g["faces"] if d["id"] in ids and
-                                   not (d["kind"] == "plane" and max(map(abs, d["n"])) > 1 - 1e-9)][:15]
+        if r["obstacles"]:
+            ids = set(r["obstacles"])
+            s["not_understood"] = [_face_out(d, f) for d in g["faces"] if d["id"] in ids][:15]
+            if "layer or face" not in " ".join(missing):
+                missing.append(f"{len(ids)} faces fit nothing (not_understood)")
         out["shapes"].append(s)
         origin = [-(g["box"][0][0] + g["box"][1][0]) / 2, -(g["box"][0][1] + g["box"][1][1]) / 2, -g["box"][0][2]]
         spots = [origin] if to_origin else g["at"]
@@ -302,10 +359,8 @@ def read_shape(doc: Any, body: str | None = None, units: str = "mm", piece: int 
             continue
         for at in spots:
             nm = base_name if not names else f"{base_name} PIECE {len(names) + 1}"
-            st, why = G.build_steps_for(r, nm, at)
-            shift = len(steps)
-            for x in st:
-                steps.append({kk: _shift_refs(v, shift) for kk, v in x.items()})
+            st, why = F.steps_for(r, nm, at)
+            F.append(steps, st)
             if st:
                 names.append(nm)
             missing += [w for w in why if w not in missing]
@@ -318,6 +373,7 @@ def read_shape(doc: Any, body: str | None = None, units: str = "mm", piece: int 
     rb: dict[str, Any] = {"complete": not missing and bool(steps), "steps": len(steps)}
     if missing:
         rb["left_out"] = missing
+        rb["hint"] = "recreate_shape also handles edge rounds and copies sculpted shapes exactly."
     if steps:
         path = unique_scratch_path("shapes", base_name, ".json")
         path.write_text(json.dumps({"units": "mm", "steps": steps}, indent=1), encoding="utf-8")
@@ -328,15 +384,6 @@ def read_shape(doc: Any, body: str | None = None, units: str = "mm", piece: int 
             rb["note"] = "to_origin: the steps make ONE piece (the first), standing on z = 0, centred on x = y = 0."
     out["rebuild"] = rb
     return out
-
-
-def _shift_refs(v: Any, by: int) -> Any:
-    if isinstance(v, list):
-        return [_shift_refs(x, by) for x in v]
-    if isinstance(v, str) and v.startswith("$") and "." in v:
-        n, rest = v[1:].split(".", 1)
-        return f"${int(n) + by}.{rest}" if n.isdigit() else v
-    return v
 
 
 # ---- compare --------------------------------------------------------------------

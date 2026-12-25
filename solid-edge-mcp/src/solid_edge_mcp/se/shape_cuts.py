@@ -6,7 +6,7 @@ STOCK over the whole length; every face that is not on the stock's surface belon
   trim  a flat cut, everything on its outer side is gone                        {pt, n}
   cut   a closed outline cut along a direction (notch, dado, cope, slot)        {a, b, d, lp, from, to}
   round a cut by a turned shape: a ball, or a bent round tube                   {base, axis, u, profile}
-  skin  a cut along a free-form surface                                         {face}
+  skin  a cut along a free-form surface                                         {nurbs, pt, n}
 Coordinates are the frame's (u, v, w); a cut's outline point (x, y) at depth t is x*a + y*b + t*d."""
 from __future__ import annotations
 
@@ -102,10 +102,19 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
         got = _solve(grp, es, body)
         cuts += got or []
         open_ids += [] if got else [f["id"] for f in grp]
+    holes = []
+    for h in r["holes"]:                                     # a bore right along the stock = a tube
+        if h["through"] and len(h["parts"]) == 1 and abs(h["parts"][0]["d1"] - h["parts"][0]["d2"]) < TOL and \
+                parallel(h["axis"], fr[2]):
+            c, rad = [dot(h["start"], fr[0]), dot(h["start"], fr[1])], h["parts"][0]["d1"] / 2
+            loops.append({"pts": [[c[0] + rad, c[1], -1.0], [c[0] - rad, c[1], -1.0]], "free": None, "exact": None,
+                          "area": -math.pi * rad * rad})
+        else:
+            holes.append(h)
     free = any(lp.get("free") for lp in loops)
     mid, z = (lo + hi) / 2, {f["id"]: f["pt"][2] for f in faces}
     flush = [k in end.values() or any(c["op"] == "round" and (z[c["faces"][0]] > mid) == bool(k) for c in cuts) for k in (0, 1)]
-    return {"stock": {"from": lo, "to": hi, "loops": loops, "square": flush}, "cuts": cuts, "frame": fr, "holes": r["holes"], "open": sorted(open_ids),
+    return {"stock": {"from": lo, "to": hi, "loops": loops, "square": flush}, "cuts": cuts, "frame": fr, "holes": holes, "open": sorted(open_ids),
             "approx": free, "steps": 1 + len(loops) + 2 * len(cuts)}
 
 
@@ -120,7 +129,7 @@ def _solve(grp: list[dict], es: dict[int, dict], body: list) -> list[dict] | Non
         return [one]
     if len(grp) == 1:
         f = grp[0]
-        return [{"op": "skin", "face": f["id"], "faces": [f["id"]]}] if f["kind"] == "other" and f.get("nurbs") and \
+        return [{"op": "skin", "nurbs": f["nurbs"], "pt": f["pt"], "n": f["n"], "faces": [f["id"]]}] if f["kind"] == "other" and f.get("nurbs") and \
             not f.get("round") else None
     out: list[dict] = []                                     # cuts that meet: each face on its own
     for f in grp:
