@@ -1156,8 +1156,9 @@ def _fillet_path(pts: list[tuple[float, float]], r: float) -> tuple[list[tuple],
 
 def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, bend_radius_mm: float = 0.0,
           offset_mm: float = 0.0, body: str | None = None) -> dict:
-    """Sweep the closed section profile `section_id` along an open path (polyline on `plane`, corners rounded at
-    bend_radius_mm) into the pending new body (add_body) or `body`."""
+    """Sweep the closed section profile `section_id` along a path (polyline on `plane`, corners rounded at bend_radius_mm) into
+    the pending new body (add_body) or `body`. The last point = the first one: a closed ring ([LIVE 2026-12-25] lines, bends and
+    mitres all close cleanly when the path starts inside a straight run)."""
     import pythoncom
     from win32com.client import VARIANT
     _require_sync(doc)
@@ -1167,6 +1168,7 @@ def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, ben
     for a, b in zip(pts, pts[1:]):
         if math.dist(a, b) < 1e-6:
             raise ValueError(f"Two consecutive path points are the same: {a}")
+    closed = len(pts) > 3 and math.dist(pts[0], pts[-1]) < 1e-6
     segs, length = _fillet_path(pts, float(bend_radius_mm or 0.0))
     entry = _PROFILES.get(section_id)
     if entry is None:
@@ -1195,9 +1197,9 @@ def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, ben
             else:  # Arcs2d go counter-clockwise from start to end: draw t2 -> t1 and connect reversed
                 obj = prof.Arcs2d.AddByCenterStartEnd(c[0] * k, c[1] * k, t2[0] * k, t2[1] * k, t1[0] * k, t1[1] * k)
                 objs.append((obj, igArcEnd, igArcStart))
-    for (a, _, a_end), (b, b_start, _) in zip(objs, objs[1:]):
+    for (a, _, a_end), (b, b_start, _) in zip(objs, objs[1:] + (objs[:1] if closed else [])):
         prof.Relations2d.AddKeypoint(a, a_end, b, b_start)
-    status = prof.End(0)  # open path
+    status = prof.End(1 if closed else 0)
     if status != 0:
         safe(lambda: setattr(prof, "Visible", False))
         raise RuntimeError(f"Sweep path is not valid (Profile.End status={status}).")
@@ -1293,15 +1295,19 @@ def _gap_to(p: list[float], a: list[float], b: list[float]) -> float:
 
 
 def add_round(doc: Any, body: str, radius_mm: float, parallel_to: str | None = None,
-              within_bbox_mm: dict | None = None, dry_run: bool = True, near_mm: list[list[float]] | None = None) -> dict:
+              within_bbox_mm: dict | None = None, dry_run: bool = True, near_mm: list[list[float]] | None = None,
+              sharp: bool = False) -> dict:
+    from . import dome                                        # it builds on this module
     _require_sync(doc)
-    if not (parallel_to or within_bbox_mm or near_mm):
-        raise ValueError("Give at least one selector: near, parallel_to and/or within_bbox_mm.")
-    if near_mm and (parallel_to or within_bbox_mm):
-        raise ValueError("near picks the edges by itself; don't combine it with parallel_to or a box.")
+    if not (parallel_to or within_bbox_mm or near_mm or sharp):
+        raise ValueError("Give at least one selector: near, sharp, parallel_to and/or within_bbox_mm.")
+    if near_mm and (parallel_to or within_bbox_mm or sharp):
+        raise ValueError("near picks the edges by itself; don't combine it with sharp, parallel_to or a box.")
     if radius_mm <= 0:
         raise ValueError("radius must be > 0")
     found = edges_near(doc, body, near_mm) if near_mm else find_edges(doc, body, parallel_to, within_bbox_mm)
+    if sharp:
+        found = [x for x in found if (safe(lambda x=x: dome._turn(x[0])) or 0.0) > 3]
     result = {"document": doc.FullName, "body": body, "radius_mm": radius_mm, "edge_count": len(found),
               "edges": [d for _, d in found]}
     if dry_run:
@@ -1312,8 +1318,15 @@ def add_round(doc: Any, body: str, radius_mm: float, parallel_to: str | None = N
         raise ValueError("No edges matched the selectors; nothing to round.")
     before = _bodies_snapshot(doc)
     edges = [e for e, _ in found]
-    # Verified: one edge per set, one radius per set ([[all edges]] as ONE set rounds only the first edge).
-    _model_named(doc, body).Rounds.Add(len(edges), edges, [mm_to_m(radius_mm)] * len(edges))
+    if sharp:
+        lines = [_edge_line(e) for e in edges]
+        lost, _ = dome.round_edges(doc, body, [(radius_mm, ln, f"the edge at {[round(v, 1) for v in ln[len(ln) // 2]]}") for ln in lines])
+        if len(lost) == len(edges):
+            raise RuntimeError(f"Solid Edge refused a radius of {radius_mm:g} mm on all {len(edges)} edges: try a smaller one.")
+        result.update({"check": "LOOK" if lost else "ok"}, **({"problems": [f"still sharp: {x} mm" for x in lost]} if lost else {}))
+    else:
+        # Verified: one edge per set, one radius per set ([[all edges]] as ONE set rounds only the first edge).
+        _model_named(doc, body).Rounds.Add(len(edges), edges, [mm_to_m(radius_mm)] * len(edges))
     result.update({"dry_run": False, "changes": _changes(before, _bodies_snapshot(doc)),
                    "body_after": _body_info(_model_named(doc, body))})
     return result

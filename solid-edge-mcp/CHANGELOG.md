@@ -3,6 +3,15 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Not released yet
+- **Soft and curved shapes, designed in Solid Edge** (137 tools), all of them native bodies that can be edited afterwards:
+  `soft_block` (a block with crowned faces and rounded edges; replaces the old subdivision version, 1-4 s instead of 10),
+  `dome_face` (a crown on a face), `pad_face` (an even, crowned layer that follows a face of another body), `add_bar` (round, square or any
+  section along a path: tapered, bent, curved, twisted, closed ring, hollow, ends cut to any direction; `add_rod` uses it too),
+  `section_body` (one smooth solid through any number of cross-sections).
+- `add_round(sharp=true)`: every edge that is still sharp. `intersect` takes several tools and works inside `build_steps`.
+- `build_steps(only=[...])` also makes the helper bodies again that the wanted ones use up.
+- The boxes in `bodies_now` are exact on free-form bodies (they were up to an inch too large).
+- Unknown or missing arguments are refused with a clear text instead of being ignored.
 - **Exact shapes from a 3D file** (133 tools): `open_3d_file` opens a STEP, SolidWorks, Parasolid, IGES or ACIS file as a new part
   (the original is only copied), `recreate_shape` models any body of another open part again with native features - sketches,
   extrudes, cuts, holes, revolves, bent tubes, edge rounds, cuts along free-form surfaces - and compares the result with the

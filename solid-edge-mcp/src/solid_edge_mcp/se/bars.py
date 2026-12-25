@@ -1,0 +1,470 @@
+"""add_bar, section_body: bars along a path and bodies through cross-sections (gotchas G93).
+
+[LIVE 2026-12-25] The API has no loft or BlueSurf through 3 or more free sections. Exact B-spline sides that share their edge
+curves, flat ends from Surface By Boundaries and one stitch give the same: a closed native body in about a second, with one face
+per side, and its edges take rounds. Straight, tapered and bent bars are made of planes, cylinders, cones and tori."""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import numpy as np
+
+from . import booleans, design, part, shape_copy, shape_read, skin, spine
+from . import spline_surface as sp
+from . import surfacing as sf
+from . import dome
+from .design import _all_boxes, _body_out, _factor
+from .subdivision import direction
+from ..core.util import safe
+
+
+# ---- surfaces -> body ---------------------------------------------------------------
+def _end_edges(s: dict, feat: Any, end: int) -> list[Any]:
+    """The edges of a side at the first (0) or last (-1) section."""
+    us, vs = skin.spans(s)
+    u = np.unique(np.concatenate([np.linspace(a, b, 41) for a, b in zip(us, us[1:])]))
+    line = skin.sampled(s, u, vs[[end]])[0].tolist()
+    es = feat.Edges(1)
+    return [e for e in (es.Item(i) for i in range(1, es.Count + 1)) if all(dome._on(p, line) for p in dome._three(e))]
+
+
+def close_up(doc: Any, name: str, b: dict) -> None:
+    """Sides and end faces of skin.body -> one named design body."""
+    cons = doc.Constructions
+    n0, solids, feats = cons.Count, {i for i, _ in sf._solids(doc)}, []
+    try:
+        sides = skin.halves(b["sides"][0]) if len(b["sides"]) == 1 and not b["caps"] else b["sides"]
+        for s in sides:
+            feats.append(sp.make(doc, s))
+        for end, cap in zip((0, -1), b["caps"]):
+            if cap is None:
+                ring = [e for s, f in zip(sides, feats) for e in _end_edges(s, f, end)]
+                feats.append(sf._first(cons.SurfaceByBoundaries.Add(len(ring), ring)))
+            else:
+                feats.append(sp.make(doc, cap))
+        bodies = [cons.Item(i).Body for i in range(n0 + 1, cons.Count + 1)]
+        if len(bodies) > 1:
+            cons.StitchSurfaces.Add(len(bodies), bodies, True, 1e-5)
+        new = [x for i, x in sf._solids(doc) if i not in solids]
+        if not new:
+            raise RuntimeError("the sides don't close to a solid")
+        names = {m.BodyName for m in part._design_models(doc)}
+        doc.Models.ToggleToDesigns.Add(1, [new[-1]])
+        made = [m for m in part._design_models(doc) if m.BodyName not in names]
+        if len(made) != 1:
+            raise RuntimeError(f"expected one new body, found {len(made)}")
+        made[0].BodyName = name
+    except Exception:
+        for f in reversed(feats):
+            safe(lambda f=f: f.Delete())
+        raise
+    finally:
+        safe(lambda: sf.drop_key(doc))
+
+
+def _same_volume(doc: Any, name: str, want: float) -> None:
+    """[LIVE 2026-12-25] Body.Volume is up to 1 % off on spline faces, the sum over the shells is exact (and fast on these)."""
+    m = part._model_named(doc, name)
+    v = part.body_volume(m.Body) * 1e9
+    if abs(v - want) > 1e-3 * want:
+        v = part.body_volume(m.Body, exact=True) * 1e9
+    if abs(v - want) > 1e-3 * want:
+        raise RuntimeError(f"its volume is {v:.0f} mm3 instead of {want:.0f}")
+
+
+def _new_name(doc: Any, name: str) -> str:
+    """The checks of add_body for a body that comes from surfaces."""
+    part._require_sync(doc)
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("Body name is required.")
+    if doc.FullName in part._PENDING_BODY:
+        raise ValueError(f"Body '{part._PENDING_BODY[doc.FullName]}' was added but has no geometry yet. Create its geometry first.")
+    if name.lower() in {n.lower() for n in shape_copy.bodies(doc)}:
+        raise ValueError(f"A body named '{name}' already exists.")
+    return name
+
+
+# ---- edges -----------------------------------------------------------------------------
+def _in_plane(pts: list, planes: list[tuple]) -> bool:
+    return any(all(abs(sum((a - b) * c for a, b, c in zip(p, at, n))) < 0.02 for p in pts) for at, n in planes)
+
+
+def round_all(doc: Any, name: str, long: float, ends: float, end_planes: list[tuple], keep: list[tuple] = ()) -> tuple[list[str], int]:
+    """Round the edges along the body (radius `long`) and around its end faces (`ends`); edges in the planes `keep` stay."""
+    def radius(e: dict) -> float:
+        three = [*e["ends"], e["mid"]]
+        return 0.0 if _in_plane(three, list(keep)) else ends if _in_plane(three, end_planes) else long
+    todo = [(radius(e), shape_read._edge(e["e"], 0)["pts"], f"the edge at {[round(v, 1) for v in e['mid']]}")
+            for e in dome._edges_now(doc, name) if dome._sharp(e)]
+    lost, _ = dome.round_edges(doc, name, todo)
+    return lost, sum(1 for e in dome._edges_now(doc, name) if radius(e) and dome._sharp(e))
+
+
+# ---- bars --------------------------------------------------------------------------------
+def _sketch(doc: Any, plane: str, shape: dict, ex: Any, ey: Any, a: Any, b: Any, move: tuple[float, float] = (0.0, 0.0)) -> list:
+    """The section in the axes ex, ey of a sketch plane (a, b = right and up of the section): points with bulges."""
+    m = [[float(np.dot(d, e)) for d in (a, b)] for e in (ex, ey)]
+    turn = 1 if m[0][0] * m[1][1] - m[0][1] * m[1][0] > 0 else -1
+    pts = shape["pts"] if shape["kind"] != "round" else [[-shape["w"] / 2, 0.0, 1.0], [shape["w"] / 2, 0.0, 1.0]]
+    return [[m[0][0] * p[0] + m[0][1] * p[1] + move[0], m[1][0] * p[0] + m[1][1] * p[1] + move[1],
+             *([turn * p[2]] if len(p) > 2 and p[2] else [])] for p in pts]
+
+
+def _section_sketch(doc: Any, shape: dict, p: Any, way: Any, a: Any, b: Any) -> str:
+    """The section drawn square to the path at p: profile id."""
+    pl = part.add_plane_at(doc, list(map(float, p)), list(map(float, way)), list(map(float, a)))
+    if shape["kind"] == "round":
+        return part.sketch_circle(doc, pl["plane_id"], 0.0, 0.0, shape["w"])["profile_id"]
+    return part.sketch_from_points(doc, pl["plane_id"], _sketch(doc, pl["plane_id"], shape, a, np.cross(way, a), a, b))["profile_id"]
+
+
+def _shape_at(section: Any, size: Any) -> dict:
+    """One section as numbers: {"kind", "w", "h", "pts"}."""
+    if not isinstance(section, str):
+        return {"kind": "outline", "pts": [[float(v) for v in p] for p in section]}
+    w, h = (float(x) for x in (size if isinstance(size, (list, tuple)) else (size, size)))
+    if min(w, h) <= 0:
+        raise ValueError("a section's width and height must be > 0.")
+    if section == "round" and abs(w - h) < 1e-9:
+        return {"kind": "round", "w": w, "h": h}
+    if section == "round":
+        return {"kind": "oval", "w": w, "h": h}
+    return {"kind": "rect", "w": w, "h": h, "pts": [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]}
+
+
+def _straight(doc: Any, name: str, p: list, shapes: list[dict], a: Any, b: Any) -> None:
+    """A straight bar with one section, or two different ones at its ends."""
+    p0, p1 = (np.asarray(x, float) for x in p)
+    way = (p1 - p0) / np.linalg.norm(p1 - p0)
+    length = float(np.linalg.norm(p1 - p0))
+    part.add_body(doc, name)
+    if len(shapes) == 1:
+        part.extrude(doc, _section_sketch(doc, shapes[0], p0, way, a, b), length, "normal", "add")
+    elif shapes[0]["kind"] == "round":
+        pl = part.add_plane_at(doc, list(p0), list(b), list(a))      # sketch x = a, sketch y = b x a = way
+        r0, r1 = shapes[0]["w"] / 2, shapes[1]["w"] / 2
+        part.revolve(doc, pl["plane_id"], [[0.0, 0.0], [r0, 0.0], [r1, length], [0.0, length]], [[0.0, 0.0], [0.0, length]], 360.0)
+    else:
+        part.loft(doc, [_section_sketch(doc, s, q, way, a, b) for s, q in zip(shapes, (p0, p1))])
+
+
+def _bent(doc: Any, name: str, runs: list[dict], shape: dict, a: Any, b: Any, radii: list[float], points: list, loop: bool) -> None:
+    """A bar with round or mitred corners, one section all the way."""
+    corners = [r for r in runs if r["kind"] != "line"]
+    flat = all(np.linalg.norm(np.cross(corners[0]["axis"], c["axis"])) < 1e-9 for c in corners)
+    lines = [i for i, r in enumerate(runs) if r["kind"] == "line"]
+    if flat and len(set(radii)) == 1 and lines:              # one native sweep
+        i, start, q = 0, points[0], list(points)
+        if loop:                                             # it starts inside the longest run
+            i = max(lines, key=lambda k: float(np.linalg.norm(runs[k]["b"] - runs[k]["a"])))
+            start = (runs[i]["a"] + runs[i]["b"]) / 2
+            k = max(range(len(points)), key=lambda j: _between(start, points[j], points[(j + 1) % len(points)]))
+            q = [start, *points[k + 1:], *points[:k + 1], start]
+            for r in runs[:i]:
+                if r["kind"] != "line":
+                    a, b = (spine.turned(v, r["axis"], r["angle"]) for v in (a, b))
+        w, ax = runs[i]["way"], corners[0]["axis"]
+        part.add_body(doc, name)
+        section = _section_sketch(doc, shape, start, w, a, b)
+        pl = part.add_plane_at(doc, list(map(float, start)), list(map(float, ax)), list(map(float, w)))
+        y = np.cross(ax, w)
+        part.sweep(doc, pl["plane_id"], [[float((np.asarray(x) - start) @ w), float((np.asarray(x) - start) @ y)] for x in q],
+                   section, radii[0])
+        return
+    apart = loop or any(r["kind"] == "mitre" for r in runs)
+    size = max(math.hypot(*q[:2]) for q in (shape["pts"] if "pts" in shape else [[shape["w"] / 2, 0.0]]))
+    names: list[str] = []
+    bodies = [r for r in runs if r["kind"] != "mitre"]
+    for i, r in enumerate(runs):
+        if r["kind"] == "mitre":
+            a, b = (spine.turned(v, r["axis"], r["angle"]) for v in (a, b))
+            continue
+        here = name if not names or not apart else f"{name} RUN {len(names) + 1}"
+        if apart or not names:
+            part.add_body(doc, here)
+        into = None if apart or not names else name
+        names.append(here)
+        if r["kind"] == "line":
+            before, after = runs[i - 1] if i or loop else None, runs[(i + 1) % len(runs)] if i + 1 < len(runs) or loop else None
+            more = [size * math.tan(m["angle"] / 2) + 1 if m and m["kind"] == "mitre" else 0.0 for m in (before, after)]
+            start = r["a"] - more[0] * r["way"]
+            part.extrude(doc, _section_sketch(doc, shape, start, r["way"], a, b), float(np.linalg.norm(r["b"] - r["a"])) + sum(more),
+                         "normal", "add", body=into)
+            for m, side, e in ((before, -1, more[0]), (after, 1, more[1])):
+                if e:
+                    cut_end(doc, here, m["at"], side * m["normal"], size, m["angle"] / 2, e)
+        else:
+            u = (r["a"] - r["center"]) / r["radius"]
+            pl = part.add_plane_at(doc, list(r["center"]), list(r["way"]), list(u))
+            pts = _sketch(doc, pl["plane_id"], shape, u, np.cross(r["way"], u), a, b, (r["radius"], 0.0))
+            part.revolve(doc, pl["plane_id"], pts, [[0.0, 0.0], [0.0, 100.0]], math.degrees(r["angle"]), mode="add", body=into)
+            a, b = (spine.turned(v, r["axis"], r["angle"]) for v in (a, b))
+    if len(names) > 1 and apart:
+        design.union(doc, names)
+    if len(bodies) != len(names):
+        raise RuntimeError("a run is missing")
+
+
+def _between(p: Any, a: Any, b: Any) -> float:
+    """1 when p lies on the straight way from a to b, less elsewhere."""
+    return float(np.linalg.norm(b - a) / (np.linalg.norm(p - a) + np.linalg.norm(b - p)))
+
+
+def cut_end(doc: Any, name: str, at: Any, out: Any, size: float, lean: float, more: float) -> None:
+    """Cut a bar's end along the plane at `at`: what lies past it in the direction `out` goes. size = how far the section reaches
+    from the path, lean = the angle between path and `out`, more = how far the bar runs on past the point."""
+    half, deep = size / math.cos(lean) + 2, more * math.cos(lean) + size * math.sin(lean) + 2
+    pl = part.add_plane_at(doc, list(map(float, at)), list(map(float, out)))
+    sk = part.sketch_rectangle(doc, pl["plane_id"], -half, -half, 2 * half, 2 * half)
+    part.extrude(doc, sk["profile_id"], deep, "normal", "cut", cut_bodies=[name])
+
+
+def _pairs(v: Any, f: float) -> Any:
+    return [float(x) * f for x in v] if isinstance(v, (list, tuple)) else float(v) * f
+
+
+def _plan(path: list, size: Any, sizes: list | None, section: Any, turn: Any, smooth: bool, bend_radius: Any, up: Any, ends: Any,
+          wall: float, f: float) -> dict:
+    """Everything add_bar needs to know before Solid Edge does anything (mm)."""
+    if not path or len(path) < 2 or any(len(p) != 3 for p in path):
+        raise ValueError("path must be a list of 2 or more points [x, y, z].")
+    p = np.array([[float(c) * f for c in q] for q in path])
+    if (np.linalg.norm(np.diff(p, axis=0), axis=1) < 1e-4).any():
+        raise ValueError("two neighbouring points of the path are the same.")
+    loop = len(p) > 3 and float(np.linalg.norm(p[0] - p[-1])) < 1e-4
+    given = len(p)
+    p = p[:-1] if loop else p
+    own = not isinstance(section, str)
+    if not own and section not in ("round", "rect"):
+        raise ValueError("section must be 'round', 'rect' or an outline [[a, b], ...].")
+    if own and (size is not None or sizes is not None):
+        raise ValueError("a section given as an outline has its size already: leave size and sizes out.")
+    if not own and (size is None) == (sizes is None):
+        raise ValueError("give size (one for the whole bar) or sizes (one for each point of the path).")
+    several = own and bool(section) and isinstance(section[0][0], (list, tuple))
+    if own:
+        raw = [[[float(q[0]) * f, float(q[1]) * f, *map(float, q[2:3])] for q in o] for o in (section if several else [section])]
+    else:
+        raw = [_pairs(s, f) for s in (sizes if sizes is not None else [size])]
+    what = "outlines in section" if own else "sizes"
+    if (several or sizes is not None) and len(raw) not in (len(p), given):
+        raise ValueError(f"{what}: one for each of the {len(p)} points of the path, got {len(raw)}.")
+    raw = raw[:len(p)] if len(raw) > 1 else raw
+    kinds = [_shape_at(o if own else section, None if own else o) for o in raw]
+    nums = [spine.shape(o if own else section, None if own else o) for o in raw]
+    if len({(len(n[0]), tuple(n[1])) for n in nums}) > 1:
+        raise ValueError("every outline in section needs the same number of points, arcs at the same places.")
+    shapes = np.array([n[0] for n in nums])
+    turns = [float(t) for t in turn] if isinstance(turn, (list, tuple)) else [float(turn or 0)]
+    if len(turns) not in (1, len(p), given):
+        raise ValueError(f"turn: one number, or one for each of the {len(p)} points of the path, got {len(turns)}.")
+    turns = turns[:len(p)]
+    if len(shapes) > 1 and (abs(shapes - shapes[0]) < 1e-9).all():
+        shapes, kinds = shapes[:1], kinds[:1]
+    if len(set(turns)) == 1:
+        turns = turns[:1]
+    changing = len(shapes) > 1 or len(turns) > 1
+    straight = len(p) == 2
+    if changing and not (straight or smooth):
+        raise ValueError("a section that changes along the way needs a straight bar or smooth=true (a curve through the points).")
+    if wall and (own or wall * 2 * f >= min(min(s["w"], s["h"]) for s in kinds)):
+        raise ValueError("wall must be thinner than half the section, and goes with 'round' or 'rect' only.")
+    reach = float(np.linalg.norm(shapes, axis=2).max())
+    out = {"p": p, "loop": loop, "kinds": kinds, "shapes": shapes, "corners": nums[0][1], "turns": turns, "changing": changing,
+           "smooth": bool(smooth) and not straight, "straight": straight, "reach": reach, "up": None if up is None else direction(up)}
+    if out["smooth"]:
+        out["path"] = spine.Path(p, loop)
+        ways = out["path"](np.array([0.0, 1.0]))[1]
+    else:
+        out["runs"] = [] if straight else spine.bends(p, _pairs(bend_radius, f) if bend_radius else 0.0, loop)
+        ways = [spine._unit(p[1] - p[0]), spine._unit(p[-1] - p[-2])]
+    if loop and ends != "square":
+        raise ValueError("a closed path has no ends.")
+    out["ends"] = [] if loop else _ends(ends, p, ways, reach)
+    out["fits"] = _expected(out)
+    return out
+
+
+def _ends(ends: Any, p: np.ndarray, ways: Any, reach: float) -> list[dict]:
+    """[{"at", "out", "lean", "more"}] for the start and the end: more = how far the bar has to run on before the cut."""
+    two = list(ends) if isinstance(ends, (list, tuple)) and len(ends) == 2 else [ends, ends]
+    out = []
+    for e, at, way in zip(two, (p[0], p[-1]), (-np.asarray(ways[0]), np.asarray(ways[1]))):
+        n = way if e in (None, "square") else np.array(direction("z" if e == "level" else e))
+        n = n if n @ way >= 0 else -n
+        c = min(1.0, float(n @ way))
+        if c < 0.3:
+            raise ValueError("an end cut that runs almost along the bar: choose another direction for `ends`.")
+        lean = math.acos(c)
+        out.append({"at": at, "out": n, "lean": lean, "more": reach * math.tan(lean) + 1 if lean > 1e-6 else 0.0})
+    return out
+
+
+def _expected(pl: dict) -> float | None:
+    """The volume the bar must have (mm3) before its edges are rounded; None = not known beforehand."""
+    if pl["smooth"] or len(pl["turns"]) > 1:
+        return None                                          # comes with the skins
+    pts = pl["shapes"]
+    area = [abs(float(np.sum(o[:, 0] * np.roll(o[:, 1], -1) - np.roll(o[:, 0], -1) * o[:, 1]))) / 2 for o in pts]
+    if pl["kinds"][0]["kind"] in ("round", "oval"):
+        area = [math.pi / 4 * k["w"] * k["h"] for k in pl["kinds"]]
+    elif pl["kinds"][0]["kind"] == "outline":
+        return None
+    if pl["straight"]:
+        length = float(np.linalg.norm(pl["p"][1] - pl["p"][0]))
+        if len(area) == 1:
+            return area[0] * length
+        (a, b), (c, d) = ((k["w"], k["h"]) for k in pl["kinds"])
+        return length / 6 * (area[0] + area[1] + 4 * area[0] * ((a + c) / 2) * ((b + d) / 2) / (a * b))
+    return area[0] * sum(float(np.linalg.norm(r["b"] - r["a"])) if r["kind"] == "line" else r["radius"] * r["angle"]
+                         for r in pl["runs"] if r["kind"] != "mitre")
+
+
+def _build(doc: Any, name: str, pl: dict, less: float, more: list[float]) -> float | None:
+    """One solid bar: its sections smaller by `less` all around, running on by `more` past each end. Returns the volume its skins
+    enclose when it is made of them."""
+    kinds = pl["kinds"]
+    if less:
+        kinds = [_shape_at(k["kind"] if k["kind"] != "oval" else "round", [k["w"] - 2 * less, k["h"] - 2 * less]) for k in kinds]
+    shapes = pl["shapes"] if not less else np.array([spine.shape("rect" if k["kind"] == "rect" else "round", [k["w"], k["h"]])[0] for k in kinds])
+    p = pl["p"]
+    skinned = pl["smooth"] or len(pl["turns"]) > 1 or kinds[0]["kind"] == "oval" or \
+        (len(kinds) > 1 and kinds[0]["kind"] == "outline" and any(len(q) > 2 and q[2] for q in kinds[0]["pts"]))
+    if skinned:
+        path = pl.get("path") or spine.Path(p, pl["loop"])
+        b = spine.along(path, shapes, pl["corners"], np.array(pl["turns"]), pl["up"], tuple(more) if more else (0.0, 0.0))
+        at = skin.folds(b)
+        if at:
+            raise ValueError(f"the bar folds over itself near {at} mm: the path bends tighter there than the section is wide. Move the "
+                             "points apart, or make the section narrower.")
+        close_up(doc, name, b)
+        return skin.volume(b)
+    a, b = spine.first_directions(spine._unit(p[1] - p[0]), pl["up"], pl["turns"][0])
+    if pl["straight"]:
+        way = spine._unit(p[1] - p[0])
+        length = float(np.linalg.norm(p[1] - p[0]))
+        q = [p[0] - more[0] * way, p[1] + more[1] * way]
+        if len(kinds) > 1:
+            grow = lambda k, t: [(1 - t) * x + t * y for x, y in zip(kinds[0]["pts"][k], kinds[1]["pts"][k])]   # noqa: E731
+            t0, t1 = -more[0] / length, 1 + more[1] / length
+            if kinds[0]["kind"] == "round":
+                w = [k["w"] for k in kinds]
+                kinds = [{**kinds[0], "w": w[0] + t * (w[1] - w[0])} for t in (t0, t1)]
+            else:
+                kinds = [{**kinds[0], "pts": [grow(i, t) for i in range(len(kinds[0]["pts"]))]} for t in (t0, t1)]
+            if min(k.get("w", 1) for k in kinds) <= 0:
+                raise ValueError("the bar runs to a point before its cut end: use ends='square'.")
+        _straight(doc, name, q, kinds, a, b)
+        return None
+    runs = [dict(r) for r in pl["runs"]]
+    q = [np.array(x) for x in p]
+    if more:
+        q[0], q[-1] = p[0] - more[0] * runs[0]["way"], p[-1] + more[1] * runs[-1]["way"]
+        runs[0]["a"], runs[-1]["b"] = q[0], q[-1]
+    radii = [r["radius"] if r["kind"] == "arc" else 0.0 for r in runs if r["kind"] != "line"]
+    _bent(doc, name, runs, kinds[0], a, b, radii, q, pl["loop"])
+    return None
+
+
+def add_bar(doc: Any, name: str, path: list, size: Any = None, sizes: list | None = None, section: Any = "round", turn: Any = 0.0,
+            smooth: bool = False, bend_radius: Any = 0.0, up: Any = None, ends: Any = "square", wall: float = 0.0,
+            round_edges: float = 0.0, round_ends: float = 0.0, units: str = "mm") -> dict:
+    f = _factor(units)
+    name = _new_name(doc, name)
+    pl = _plan(path, size, sizes, section, turn, smooth, bend_radius, up, ends, float(wall or 0), f)
+    wall, long, tip = (float(x or 0) * f for x in (wall, round_edges, round_ends))
+    if wall and tip:
+        raise ValueError("round_ends doesn't go with wall: round the ends of a tube with add_round.")
+    before, marks = _all_boxes(doc), shape_copy.marks()
+    cuts = [e for e in pl["ends"] if e["more"]]
+    more = [e["more"] for e in pl["ends"]]
+    end_planes = [(e["at"], e["out"]) for e in pl["ends"]]
+    bore = f"{name} BORE"
+    step, lost, sharp = "the bar", [], None
+    try:
+        enclosed = _build(doc, name, pl, 0.0, more)
+        want = pl["fits"] if pl["fits"] is not None else enclosed if not cuts else None
+        if want is not None and not cuts:
+            _same_volume(doc, name, want)
+        for e in cuts:
+            step = "the cut at an end"
+            cut_end(doc, name, e["at"], e["out"], pl["reach"] * (1.5 if pl["changing"] else 1.0), e["lean"], e["more"])
+        if long or tip:
+            step = "the rounds"
+            keep = [(r["at"], r["normal"]) for r in pl.get("runs", []) if r["kind"] == "mitre"]
+            lost, sharp = round_all(doc, name, long, tip, end_planes, keep)
+        if wall:
+            step = "the hollow"
+            _build(doc, bore, pl, wall, [m + 2 for m in more])
+            booleans.subtract(doc, [name], [bore], keep_tools=False)
+    except Exception as e:
+        shape_copy.close_pending(doc)
+        left = shape_copy.remove(doc, [n for n in shape_copy.bodies(doc) if n not in before])
+        shape_copy.tidy(doc, marks)
+        if isinstance(e, ValueError):
+            raise
+        raise RuntimeError(f"Solid Edge refused {step} ({f'{e}'[:200]}). " + (f"Still there, unfinished: {left}." if left
+                           else "Nothing was left behind.")) from e
+    shape_copy.tidy(doc, marks)
+    return report(doc, name, before, f, lost, sharp, units, _pieces(doc, name))
+
+
+def _pieces(doc: Any, name: str) -> list[str]:
+    n = design._piece_count(part._model_named(doc, name))
+    return [f"it is {n} separate pieces"] if n not in (None, 1) else []
+
+
+def report(doc: Any, name: str, before: dict, f: float, lost: list[str], sharp: int | None, units: str, more: list[str] = ()) -> dict:
+    after = _all_boxes(doc)
+    others = [n for n in before if n != sf.KEY and (n not in after or abs(before[n][2] - after[n][2]) > 0.5 + 1e-6 * before[n][2])]
+    problems = [f"still sharp: {x}" for x in lost] + [f"changed: {n}" for n in others] + list(more)
+    out = {"document": doc.FullName, "body": name, "units": units, "box": _body_out(name, after[name], f),
+           "faces": safe(lambda: part._model_named(doc, name).Body.Faces(1).Count)}
+    if sharp is not None:
+        out["sharp_edges_left"] = sharp
+    out["check"] = "LOOK" if problems else "ok"
+    if problems:
+        out["problems"] = problems
+    return out
+
+
+# ---- bodies through sections -----------------------------------------------------------------
+def section_body(doc: Any, name: str, sections: list, corners: list[int] | None = None, loop: bool = False, round_edges: float = 0.0,
+                 round_ends: float = 0.0, units: str = "mm") -> dict:
+    f = _factor(units)
+    name = _new_name(doc, name)
+    rings = [[[float(c) * f for c in p] for p in s] for s in sections or []]
+    if len(rings) < 2 or any(len(p) != 3 for s in rings for p in s):
+        raise ValueError("sections: 2 or more closed outlines, each a list of points [x, y, z].")
+    rings = [s[:-1] if len(s) > 3 and math.dist(s[0], s[-1]) < 1e-4 else s for s in rings]
+    if len({len(s) for s in rings}) > 1 or len(rings[0]) < 3:
+        raise ValueError(f"every section needs the same number of points (3 or more), point for point along the body: got "
+                         f"{[len(s) for s in rings]}.")
+    n = len(rings[0])
+    cs = sorted({int(c) % n for c in (corners if corners is not None else range(n) if n == 4 else [])})
+    if n < 4 and not cs:
+        cs = list(range(n))
+    b = skin.body(rings, cs, bool(loop))
+    at = skin.folds(b)
+    if at:
+        raise ValueError(f"the body folds over itself near {[round(v / f, 3) for v in at]}: give the points of all sections in the same "
+                         "order, starting at the same place, and keep sections from crossing each other.")
+    want = skin.volume(b)
+    if want < 1:
+        raise ValueError("the sections enclose nothing.")
+    before = _all_boxes(doc)
+    try:
+        close_up(doc, name, b)
+        _same_volume(doc, name, want)
+    except Exception as e:
+        left = shape_copy.remove(doc, [x for x in shape_copy.bodies(doc) if x not in before])
+        raise RuntimeError(f"Solid Edge can't close these sections to a body ({f'{e}'[:200]}). " + (f"Still there: {left}." if left else
+                           "Nothing was left behind.")) from e
+    long, tip = float(round_edges or 0) * f, float(round_ends or 0) * f
+    lost, sharp = [], None
+    if long or tip:
+        planes = [] if loop else [(np.mean(s, 0).tolist(), skin.normal(s).tolist()) for s in (rings[0], rings[-1])]
+        lost, sharp = round_all(doc, name, long, tip, planes)
+    return report(doc, name, before, f, lost, sharp, units, _pieces(doc, name))

@@ -210,12 +210,9 @@ def _many_basis(t: np.ndarray, order: int, u: np.ndarray) -> tuple[np.ndarray, .
     return span - deg, levels[-1], slopes(levels[-2], deg), second
 
 
-def distances(s: dict, pts: Any, enough: float = 0.0) -> list[float]:
-    """How far each of many points is from the patch. Where that is more than `enough`, closest() has the last word (until
-    five such points are certain: then the rest stays an upper bound)."""
-    s, p = prepare(s), np.asarray(pts, float).reshape(-1, 3)
-    if not len(p):
-        return []
+def _nearest(s: dict, p: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Newton for many points at once from the nearest grid points of a prepared patch: (u, v, distance there, smallest
+    distance on the way)."""
     g, poles = s["grid"], np.array(s["lifted"], float).reshape(s["nv"], s["nu"], 4)
     ku, kv, nodes = np.array(s["ku"]), np.array(s["kv"]), np.array(g["nodes"])
     near = np.concatenate([np.argmin(((q[:, None] - nodes) ** 2).sum(2), axis=1) for q in np.array_split(p, len(p) // 400 + 1)])
@@ -227,11 +224,12 @@ def distances(s: dict, pts: Any, enough: float = 0.0) -> list[float]:
         h, hu, hv, huu, huv, hvv = (np.einsum("mj,mi,mjik->mk", b, a, w) for b, a in (
             (b0, a0), (b0, a1), (b1, a0), (b0, a2), (b1, a1), (b2, a0)))
         q = h[:, :3] / h[:, 3:]
+        far, at = np.linalg.norm(q - p, axis=1), (u, v)
         su, sv = ((x[:, :3] - x[:, 3:] * q) / h[:, 3:] for x in (hu, hv))
         suu, svv = ((x[:, :3] - 2 * y[:, 3:] * d - x[:, 3:] * q) / h[:, 3:] for x, y, d in ((huu, hu, su), (hvv, hv, sv)))
         suv = (huv[:, :3] - hu[:, 3:] * sv - hv[:, 3:] * su - huv[:, 3:] * q) / h[:, 3:]
         r = q - p
-        best = np.minimum(best, np.linalg.norm(r, axis=1))
+        best = np.minimum(best, far)
         gu, gv = (r * su).sum(1), (r * sv).sum(1)
         a, b, c = (su * su).sum(1), (su * sv).sum(1), (sv * sv).sum(1)
         stop_u = (u <= ku[0]) & (gu >= 0) | (u >= ku[-1]) & (gu <= 0)
@@ -248,6 +246,28 @@ def distances(s: dict, pts: Any, enough: float = 0.0) -> list[float]:
         u, v = np.clip(u + du, ku[0], ku[-1]), np.clip(v + dv, kv[0], kv[-1])
         if (np.sqrt(a) * np.abs(du) + np.sqrt(c) * np.abs(dv)).max() < 1e-9:
             break
+    return *at, far, best
+
+
+def project(s: dict, pts: Any, enough: float = 0.01) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(u, v, distance) of the patch's nearest point to each of many points; where that is farther than `enough` closest()
+    has the last word."""
+    s, p = prepare(s), np.asarray(pts, float).reshape(-1, 3)
+    u, v, far, _ = (x.copy() for x in _nearest(s, p))
+    for k in np.flatnonzero(far > enough):
+        a, b, _, d = closest(s, p[k].tolist())
+        if d < far[k]:
+            u[k], v[k], far[k] = a, b, d
+    return u, v, far
+
+
+def distances(s: dict, pts: Any, enough: float = 0.0) -> list[float]:
+    """How far each of many points is from the patch. Where that is more than `enough`, closest() has the last word (until
+    five such points are certain: then the rest stays an upper bound)."""
+    s, p = prepare(s), np.asarray(pts, float).reshape(-1, 3)
+    if not len(p):
+        return []
+    best = _nearest(s, p)[3]
     certain = 0
     for k in np.argsort(-best):
         if best[k] <= enough or certain == 5:

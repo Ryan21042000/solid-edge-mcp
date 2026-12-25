@@ -19,13 +19,16 @@ async def subtract(document: str, targets: list[str], tools: list[str], keep_too
 
 
 @mcp.tool(annotations=WRITE)
-async def intersect(document: str, target: str, tool: str, units: str = "mm") -> dict:
-    """INTERSECT two bodies (Solid Edge Intersect): the TARGET keeps only the volume it shares with the TOOL (e.g. a
-    plan-view outline body intersected with a side-view outline body = a shape cut in two views). The tool body is
-    USED UP (it disappears); the target keeps its name. Refused when the two don't overlap. units: "mm" / "in".
-    Returns the volume before / after, the result box, check (ok / MISMATCH) and other_bodies_changed."""
-    args = {"document": document, "target": target, "tool": tool, "units": units}
-    return await _write(lambda app: booleans.intersect(_scratch_doc(app, document), target, tool, units),
+async def intersect(document: str, target: str, tools: list[str] | str | None = None, tool: str | None = None,
+                    units: str = "mm") -> dict:
+    """INTERSECT bodies (Solid Edge Intersect): the TARGET keeps only the volume it shares with every body in `tools`
+    (e.g. a plan-view outline body intersected with a side-view outline body = a shape cut in two views). The tool
+    bodies are USED UP (they disappear); the target keeps its name. Refused when they don't overlap. units: "mm" / "in".
+    Returns the volume before / after, the result box, check (ok / MISMATCH) and other_bodies_changed.
+    tool: the old name of `tools`, one body."""
+    names = [tools] if isinstance(tools, str) else list(tools or []) + ([tool] if tool else [])
+    args = {"document": document, "target": target, "tools": names, "units": units}
+    return await _write(lambda app: booleans.intersect(_scratch_doc(app, document), target, names, units),
                         "intersect", args)
 
 

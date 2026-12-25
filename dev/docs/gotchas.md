@@ -1411,3 +1411,30 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `BSplineSurfaces.Add` takes a pole where one side shrinks to a point, but refuses a surface that folds over itself (E_FAIL).
 - `Rounds.Add(n, edges, radii)`: one radius per EDGE. Twelve edges of a block with six crowned sides with ONE radius: fine. Five
   different radii in one call: "Exception occurred". So the large radii first, one call each, then the rest.
+
+## G93. Soft and curved bodies from exact surfaces ([LIVE], 2026-12-25; se/dome.py, pads.py, bars.py, skin.py)
+
+- **More than about 255 poles in one direction: `BSplineSurfaces.Add` = E_FAIL (252 fine, 256 refused), and after a few of these
+  tries Solid Edge crashed (heap corruption c0000374).** `spline_surface.MOST` = 250 is checked before the call. 90 x 94 poles: fine.
+- The next surface is refused until something is extruded (G88). A 0.2 mm pin INSIDE a body that is there already frees it, changes
+  nothing, stays out of PathFinder and takes 0.1 s (`spline_surface._unlock`); it fits into the 1 mm helper block too.
+- Solid from surfaces: `Constructions.StitchSurfaces.Add(n, bodies, True, 1e-5)`, then `Models.ToggleToDesigns.Add(1, [solid body])` = a
+  design body with exactly these faces. This replaces the loft with 3+ sections that the API doesn't offer.
+- Flat ends: `Constructions.SurfaceByBoundaries.Add(n, edges)` makes a real plane from 1 closed edge or from 4 edges of 4 surfaces and
+  stitches without a gap. More than 4 edges: untried.
+- One surface closed both ways (a ring) makes no solid: cut it into two halves (`skin.halves`).
+- `AddSweptProtrusion` with a closed path: the path starts inside a straight run and ends with `Profile.End(1)`; round, rectangular and
+  mitred rings, about 1 s. Planar open sweeps come out with exact faces.
+- An even layer on a face: `Models.AddBody`, then `Model.Thickens.Add(2, thickness, 1, [face])` on the model that owns the face: its sides
+  stand square on the face, free-form faces included (0.1 s).
+- Rounds: the largest radius first, one call for each radius. A call can leave some of its edges out WITHOUT an error: look at every
+  edge again. Beside a crowned face a round goes up to about 0.35 x the crown's own radius of curvature.
+- `Model.Blends.AddVariable` around all edges of a face with one radius for each vertex works even where the corners' own radius is smaller
+  than the rim's (rounds of their own leave sharp mitres there).
+- `Face.GetParamAtPoint`: E_FAIL on faces made by a round between two crowned faces; on faces that close in a ring it can answer with
+  the opposite side. Check the point, else search (`dome._param`).
+- `Body.GetRange` is up to 25 mm too large on free-form bodies, `Body.GetExactRange` is right and takes 1 ms. `Body.Volume` is up to 1 %
+  off there, the sum over the shells is exact (`part.body_volume`).
+- Mesh files from a mesh modeller arrive as "Solid Mesh Body_n" (construction) or "Design Mesh Body_n" (design body, `IsFacetBody`); each has one
+  face whose `GetFacetData` gives all triangles at once.
+

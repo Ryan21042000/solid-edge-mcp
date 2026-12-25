@@ -89,7 +89,19 @@ def subtract(doc: Any, targets: list[str] | str, tools: list[str] | str, keep_to
     return out
 
 
-def intersect(doc: Any, target: str, tool: str, units: str = "mm") -> dict:
+def intersect(doc: Any, target: str, tools: list[str] | str, units: str = "mm") -> dict:
+    """Keep only the volume the target and every tool have in common, one tool after the other."""
+    names = [safe(lambda m=m: m.BodyName) for m in _names(doc, [target, *([tools] if isinstance(tools, str) else tools)], "intersect", 2)]
+    out, before = {}, None
+    for tool in names[1:]:
+        out = _intersect(doc, names[0], tool, units)
+        before = out["volume_before_mm3"] if before is None else before
+        if out["check"] != "ok":
+            break
+    return {**out, "volume_before_mm3": before}
+
+
+def _intersect(doc: Any, target: str, tool: str, units: str = "mm") -> dict:
     """Keep only the volume the target and the tool have in common (Solid Edge Intersect). The tool body is used
     up (it disappears); the target keeps its name."""
     part._require_sync(doc)

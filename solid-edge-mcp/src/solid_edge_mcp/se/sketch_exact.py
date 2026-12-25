@@ -183,6 +183,8 @@ def spline_segments(points: list[list[float]], splines: list[dict]) -> tuple[lis
 def _spline(prof: Any, c: dict) -> Any:
     """BSplineCurves2d.Add from poles (2026-12-25, explore/spline_profile*_spike.py): ALL knots; weights only as a real
     double array; its keypoints 0 / 1 are the start and the end."""
+    if len(c["poles"]) > 250:                                # a surface with more than 255 brings Solid Edge down: not tried here
+        raise ValueError(f"the curve has {len(c['poles'])} poles: more than Solid Edge takes. Split it.")
     args: list[Any] = [c["degree"], len(c["poles"]), [v / 1000 for p in c["poles"] for v in p], c["knots"]]
     if c.get("weights"):
         import pythoncom

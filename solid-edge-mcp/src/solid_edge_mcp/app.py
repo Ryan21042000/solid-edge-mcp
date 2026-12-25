@@ -76,12 +76,13 @@ BUILD (synchronous, one named body per piece; names come from the user or the dr
 - Agreed plan: build_steps runs the whole list in one call and checks it. Boxes: add_panels.
 - Other shapes: add_body(name), then sketch_* + extrude, revolve, loft or sweep. Add to a body: extrude(mode="add",
   body=...). Cut: extrude(mode="cut", cut_bodies=[...]), only the named bodies.
-- From an outline: sketch_profile, profile_body, profile_loft; add_rod; add_hollow_profile; thin_wall (hollow, tubes).
+- From an outline: sketch_profile, profile_body, profile_loft; add_hollow_profile; thin_wall (hollow).
+- Rods, tapered or bent tubes, curved bars: add_bar. Smooth through cross-sections: section_body.
 - Holes: add_holes; add_hole_feature (counterbore, countersink, list_hole_settings).
 - Tilted: add_plane, then sketch on its plane_id. Edges: add_round / add_chamfer (dry_run first).
 - Repeats: mirror_body, pattern_body, pattern_features. Combine or cut with bodies: union, subtract, split_body.
-- Soft or organic: soft_block, subd_start ... subd_finish. Curves and surfaces: curve_3d, surface_patch, skin_surface,
-  surfaces_to_solid, cut_with_surface.
+- Soft or organic: soft_block, dome_face, pad_face, subd_start ... subd_finish. Curves and surfaces: curve_3d, surface_patch,
+  skin_surface, surfaces_to_solid, cut_with_surface.
 
 CHANGE IN PLACE, never rebuild for it
 - Whole part longer / shorter: stretch (one call; never body by body). One body: edit_body, set_length.
@@ -101,7 +102,23 @@ edit_dimension, edit_callout_text, move_drawing_items, delete_drawing_items. add
 set_table_cells, set_drawing_properties. Look with capture_drawing after edits.
 """
 
-mcp = MCPServer("solid-edge", instructions=INSTRUCTIONS)
+
+class Server(MCPServer):
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        """Refuse arguments the tool doesn't have. The library drops them without a word (seen live 2026-12-25: a dome under
+        its old name was ignored and the block came out flat)."""
+        tool = next((t for t in self._tool_manager.list_tools() if t.name == name), None)
+        if tool is not None:
+            takes, given = tool.parameters.get("properties") or {}, arguments or {}
+            unknown = sorted(set(given) - set(takes))
+            missing = sorted(set(tool.parameters.get("required") or []) - set(given))
+            if unknown or missing:
+                said = [f"unknown argument(s) {unknown}"] * bool(unknown) + [f"missing argument(s) {missing}"] * bool(missing)
+                raise ToolError(f"{name}: {', '.join(said)}. It takes {list(takes)}. Nothing was done.")
+        return await super().call_tool(name, arguments, context)
+
+
+mcp = Server("solid-edge", instructions=INSTRUCTIONS)
 worker = ComWorker()
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False,

@@ -24,7 +24,7 @@ SUMMARY_KEYS = ("new_body", "added_to_body", "cut_bodies", "changes", "volume_ch
                 "check", "problems", "rounds", "round_errors", "edge_count", "mirror", "renamed", "body_removed",
                 "profile_id", "plane_id", "features_created", "built", "dry_run", "would_delete_features",
                 "deleted_features", "removed_mm3", "expected_removed_mm3", "volume_after_mm3", "expected_mm3",
-                "surface_id", "curve_id", "design_body", "removed_side", "pending_body")
+                "surface_id", "curve_id", "design_body", "removed_side", "pending_body", "box", "sharp_edges_left")
 
 
 def _result_payload(r: Any) -> Any:
@@ -169,18 +169,43 @@ def _prepare(steps: list[dict], document: str, units: str | None, schemas: dict)
         label = step.get("label") or ", ".join(names) or args.get("body") or ""
         calls.append({"n": i, "tool": tool, "label": label, "args": args, "names": names, "refs": refs,
                       "optional": bool(step.get("optional")),
-                      "owner": None if names or args.get("body") else owner})
+                      "owner": None if names or _changes(args) else owner})
     return calls, problems
+
+
+def _listed(v: Any) -> set[str]:
+    return {v} if isinstance(v, str) else {x for x in v if isinstance(x, str)} if isinstance(v, list) else set()
+
+
+def _changes(args: dict) -> set[str]:
+    """The bodies a step changes."""
+    return set().union(*(_listed(args.get(k)) for k in ("body", "target", "targets", "cut_bodies")), _listed((args.get("bodies") or [])[:1]))
+
+
+def _used_up(tool: str, args: dict) -> set[str]:
+    """The bodies that are gone after a step: a rebuild has to make them again."""
+    if tool == "union":
+        return _listed((args.get("bodies") or [])[1:])
+    if tool == "intersect" or tool == "subtract" and args.get("keep_tools") is False:
+        return _listed(args.get("tools")) | _listed(args.get("tool"))
+    return set()
 
 
 def _select_only(calls: list[dict], wanted: set[str]) -> tuple[list[dict], list[str]]:
     """Steps that (re)build the `wanted` bodies: creating / changing them, the unnamed steps after their add_body,
-    and every step those reference. Multi-panel steps keep just the wanted panels."""
-    keep = {c["n"] for c in calls
-            if set(c["names"]) & wanted or c["args"].get("body") in wanted or c["owner"] in wanted}
+    every step those reference, and the steps of the bodies they use up or make again (a mirrored copy). Steps on
+    several bodies (panels, targets) keep just the wanted ones. `wanted` grows by those bodies."""
     by_n = {c["n"]: c for c in calls}
-    direct = set(keep)
-    todo = list(keep)
+    direct: set[int] = set()
+    while True:
+        new = {c["n"] for c in calls if (set(c["names"]) | _changes(c["args"]) | {c["owner"]}) & wanted}
+        for n in new:
+            c = by_n[n]
+            wanted |= _used_up(c["tool"], c["args"]) | (set() if isinstance(c["args"].get("panels"), list) else set(c["names"]))
+        if new == direct:
+            break
+        direct = new
+    keep, todo = set(direct), list(direct)
     while todo:
         for n in by_n[todo.pop()]["refs"]:
             if n not in keep:
@@ -191,6 +216,9 @@ def _select_only(calls: list[dict], wanted: set[str]) -> tuple[list[dict], list[
     for c in calls:
         if c["n"] not in keep:
             continue
+        for k in ("targets", "cut_bodies"):
+            if c["n"] in direct and isinstance(c["args"].get(k), list):
+                c["args"][k] = [n for n in c["args"][k] if n in wanted]
         if isinstance(c["args"].get("panels"), list):
             c["args"]["panels"] = [p for p in c["args"]["panels"] if p.get("name") in wanted]
             c["names"] = [p["name"] for p in c["args"]["panels"]]
@@ -227,9 +255,8 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
     - Use an earlier step's result: any argument value "$<step number>.<field>" (dotted for nested fields / list
       indexes), e.g. sketch at step 3 then {"tool": "extrude", "profile_id": "$3.profile_id", ...} or
       {"tool": "loft", "profile_ids": ["$3.profile_id", "$4.profile_id"]}; plane ids: "$2.plane_id".
-    - only=[body names]: rebuild just the steps that create those bodies (name / new_name / mirror_name / panel
-      names, or `body` for steps that change one), the unnamed steps after their add_body (sketches, extrudes)
-      and the steps those reference: each such body is deleted first, then its steps run again.
+    - only=[body names]: rebuild just those bodies: each is deleted, then the steps that create or change it run
+      again, with the steps they reference and the helper bodies they use up.
     - check=true: check_design at the end (expected_size optional, in `units`).
     Returns per step: n, tool, label, ok, elapsed_s, result summary or error; plus totals. Progress is shown per
     step on Solid Edge's status bar ("SE MCP build: step 3/12: add_panels ...") and sent as MCP progress."""
@@ -245,9 +272,14 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
     if problems:
         return {"document": document, "ran": 0, "problems": problems, "note": "nothing was run"}
 
+    fitted: list[str] = []
     if only is not None:
         wanted = set(only)
+        every = calls
         calls, problems = _select_only(calls, wanted)
+        run = {c["n"] for c in calls}
+        fitted = sorted({b for c in every if c["n"] not in run and
+                         (_listed(c["args"].get("tools")) | _listed(c["args"].get("to_body"))) & wanted for b in _changes(c["args"])})
         if problems:
             return {"document": document, "ran": 0, "problems": problems, "note": "nothing was run"}
         if not calls:
@@ -318,6 +350,9 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
             out["not_run"] = [f"{c['n']}. {c['tool']} {c['label']}".rstrip() for c in calls[len(results):]]
         if rebuilt:
             out["rebuilt"] = rebuilt
+        if fitted:
+            out["fitted_to_the_old_shape"] = fitted
+            out["note"] = "These bodies were cut or fitted to a rebuilt one: add them to `only` if that matters."
         if check:
             args = {"document": document}
             if units:

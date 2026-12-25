@@ -1,14 +1,17 @@
 """Shape builders: traced profiles (corners + radii), profile bodies, scaled profile lofts, rods."""
 from __future__ import annotations
 
+from typing import Any
+
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ..se import design
+from ..se import bars, design
 from ..se import shapes
-from ..app import WRITE, mcp
+from ..app import WRITE, _scratch_doc, _write, mcp
+from ..core.safety import quiet_alerts
 from .bodies import add_body, list_bodies, mirror_body
 from .finishing import add_round
-from .sketches import extrude, loft, sketch_circle, sketch_from_points
+from .sketches import extrude, loft, sketch_from_points
 
 
 # ---- shape builders: data in (corners, stations), no point lists ------------------------------------------------
@@ -149,35 +152,22 @@ async def profile_loft(document: str, name: str, plane: str, corners: list[list[
 
 @mcp.tool(annotations=WRITE)
 async def add_rod(document: str, name: str, start: list[float], end: list[float], diameter: float,
-                  mirror_name: str | None = None, mirror_plane: str = "right", units: str = "mm") -> dict:
-    """ROUND ROD / BAR / PIN between two model points (x, y, z), vertical or leaning. Built as a loft between two
-    circles on planes square to the rod's main axis (a leaning rod keeps round sections square to that axis:
-    fine for small leans). Hollow it afterwards with thin_wall for a tube. mirror_name makes a mirrored copy
-    (mirror_plane right/front/top). units: mm or in."""
-    f = design._factor(units)
-    p0 = [float(v) * f for v in start]
-    p1 = [float(v) * f for v in end]
-    d = [b - a for a, b in zip(p0, p1)]
-    ax = max(range(3), key=lambda i: abs(d[i]))
-    if abs(d[ax]) < 1e-6:
-        raise ToolError("add_rod: start and end are the same point.")
-    plane = {0: "right", 1: "front", 2: "top"}[ax]
+                  end_diameter: float | None = None, mirror_name: str | None = None, mirror_plane: str = "right",
+                  units: str = "mm") -> dict:
+    """ROUND ROD / BAR / PIN between two model points (x, y, z), upright or leaning, as one native body. The ends are square to x, y
+    or z, whichever the rod runs along most (an upright leaning one stands flat). diameter is measured square to the rod;
+    end_diameter = a tapered rod (diameter at start, end_diameter at end). mirror_name makes a mirrored copy (mirror_plane
+    right/front/top). Bent, hollow, square or curved: add_bar."""
+    args = {"document": document, "name": name, "start": start, "end": end, "diameter": diameter, "end_diameter": end_diameter,
+            "mirror_name": mirror_name, "mirror_plane": mirror_plane, "units": units}
 
-    def sk(p):   # (sketch a, b, offset) for the plane square to the main axis
-        if ax == 0:
-            return p[1], p[2], p[0]
-        if ax == 1:
-            return p[0], p[2], -p[1]
-        return p[0], p[1], p[2]
-    await add_body(document, name)
-    ids = []
-    for p in (p0, p1):
-        a, b, off = sk(p)
-        ids.append((await sketch_circle(document, plane, a, b, diameter * f, off))["profile_id"])
-    r = await loft(document, ids, None)
-    out = {"document": document, "body": name, "axis": "xyz"[ax],
-           "volume_mm3": next((x.get("volume_mm3") for x in r.get("bodies", []) if x.get("name") == name), None)}
-    if mirror_name:
-        await mirror_body(document, name, mirror_name, mirror_plane)
-        out["mirror"] = mirror_name
-    return out
+    def job(app: Any) -> dict:
+        doc = _scratch_doc(app, document)
+        d = [abs(b - a) for a, b in zip(start, end)]
+        with quiet_alerts(app):
+            out = bars.add_bar(doc, name, [start, end], sizes=[diameter, end_diameter or diameter], ends="xyz"[d.index(max(d))], units=units)
+            if mirror_name:
+                m = design.mirror_body(doc, name, mirror_name, mirror_plane)
+                out["mirror"] = {"body": mirror_name, "check": m["check"]}
+        return out
+    return await _write(job, "add_rod", args)
