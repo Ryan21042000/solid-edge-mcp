@@ -165,6 +165,14 @@ def test_cushion_rounds_are_found_and_told_apart():
     assert all(not (f["kind"] == "cylinder" and G.parallel(f["axis"], (0, 0, 1))) for f in first)     # plan corners stay
 
 
+def test_a_bowed_side_is_no_edge_round():
+    faces, edges, _ = load("cushion")
+    f = next(f for f in shape_copy.find_rounds(faces, edges) if f["kind"] == "cylinder")
+    size = math.dist(*G.piece_box(faces, edges))
+    bowed = [dict(x, r=0.6 * size) if x is f else x for x in faces]
+    assert f["id"] not in {x["id"] for x in shape_copy.find_rounds(bowed, edges)}
+
+
 def test_edges_get_the_radius_of_the_round_that_sat_on_them():
     def edge(i, a, b):
         return {"id": i, "kind": "line", "pts": [a, b], "closed": False, "faces": []}

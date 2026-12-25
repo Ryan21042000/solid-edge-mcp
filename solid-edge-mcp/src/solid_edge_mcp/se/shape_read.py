@@ -10,6 +10,9 @@ import json
 import math
 from typing import Any
 
+import numpy as np
+import pythoncom
+
 from . import nurbs, part
 from . import shape_compare
 from . import shape_features as F
@@ -88,6 +91,32 @@ def _round_radius(f: Any, k: int, uv: list[float]) -> float | None:
     return None
 
 
+def _area(f: Any, kind: str) -> float:
+    """Area in mm2. Face.Area integrates a free-form face numerically: 15 s for ONE skin of a cushion. Its facets, at most
+    0.05 mm off the skin, give the same figure within 0.01 % in 0.1 s (makepy's own GetFacetData fails: gotchas G91)."""
+    if kind == "other":
+        got = safe(lambda: f._oleobj_.InvokeTypes(f._oleobj_.GetIDsOfNames("GetFacetData"), 0, 1, (24, 0),
+                                                  ((5, 1), (16387, 2), (24581, 3)), 5e-5, pythoncom.Missing, [0.0]))
+        if got and got[0]:
+            p = np.array(got[1], float).reshape(-1, 3, 3) * 1000
+            return float(np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1).sum() / 2)
+    return float(f.Area) * 1e6
+
+
+def _torus(g: Any, pts: list) -> tuple:
+    """(center, axis, ring radius, tube radius) in mm. GetTorusData fails with E_FAIL on faces that Delete Rounds made: then
+    from the 7 x 7 sample points, which run round the axis first."""
+    z = [0.0] * 3
+    try:
+        b, ax, r, r2 = g.GetTorusData(z, z)
+        return _mm(b), [float(v) for v in ax], float(r) * 1000, float(r2) * 1000
+    except pythoncom.com_error:
+        c, ax, _ = G.circle_through(pts[0], pts[14], pts[28])
+        tube, _, r2 = G.circle_through(pts[0], pts[2], pts[4])
+        base = G.add(c, ax, G.dot(G.sub(tube, c), ax))
+        return base, ax, math.dist(tube, base), r2
+
+
 def _loop_edges(lp: Any) -> list[int]:
     es = lp.Edges
     return [int(es.Item(i).Tag) for i in range(1, es.Count + 1)]
@@ -103,7 +132,7 @@ def _face(f: Any, tag: int) -> dict:
     k = len(grid)
     pts = [_mm(p) for p in _triples(f.GetPointAtParam(k, uv, [0.0] * 3 * k))]
     nrm = _triples(f.GetNormal(k, uv, [0.0] * 3 * k))
-    out = {"id": tag, "kind": kind, "area": float(f.Area) * 1e6, "pt": pts[k // 2], "n": nrm[k // 2], "edges": [],
+    out = {"id": tag, "kind": kind, "area": _area(f, kind), "pt": pts[k // 2], "n": nrm[k // 2], "edges": [],
            "samples": list(zip(pts, nrm)) if kind != "plane" else [], "sweep": 0.0}
     if kind != "plane":
         on = safe(lambda: f.GetParamOnFace(k, uv, [False] * k)[-1])
@@ -124,8 +153,8 @@ def _face(f: Any, tag: int) -> dict:
         out.update(base=_mm(b), axis=[float(v) for v in ax], r=float(r) * 1000, r2=abs(math.degrees(half)),
                    sweep=hi[0] - lo[0])
     elif kind == "torus":
-        b, ax, r, r2 = g.GetTorusData(z, z)
-        out.update(base=_mm(b), axis=[float(v) for v in ax], r=float(r) * 1000, r2=float(r2) * 1000, sweep=hi[0] - lo[0])
+        b, ax, r, r2 = _torus(g, pts)
+        out.update(base=b, axis=ax, r=r, r2=r2, sweep=hi[0] - lo[0])
     elif kind == "sphere":
         b, r = g.GetSphereData(z)
         out.update(base=_mm(b), axis=[0.0, 0.0, 1.0], r=float(r) * 1000, sweep=hi[0] - lo[0])

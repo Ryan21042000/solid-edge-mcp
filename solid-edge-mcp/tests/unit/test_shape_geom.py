@@ -4,9 +4,11 @@ import itertools
 import math
 
 import pytest
+import pythoncom
 
 from solid_edge_mcp import server
 from solid_edge_mcp.se import shape_geom as G
+from solid_edge_mcp.se import shape_read
 from solid_edge_mcp.se.sketch_exact import bulge_segments
 from solid_edge_mcp.tools import batch
 
@@ -256,6 +258,22 @@ def test_circle_through_three_points_in_space():
     at = lambda a: [c[i] + r * (math.cos(a) * u[i] + math.sin(a) * v[i]) for i in range(3)]             # noqa: E731
     c2, ax2, r2 = G.circle_through(at(0.1), at(0.9), at(1.7))
     assert math.dist(c, c2) < 1e-9 and abs(r - r2) < 1e-9 and G.parallel(ax, ax2)
+
+
+@pytest.mark.parametrize("turn, tube, start", [(2 * math.pi, math.pi / 2, 0.3), (math.pi / 2, math.pi, -1.0), (0.4, 2 * math.pi, 0.0)])
+def test_a_ring_face_is_read_from_its_points_when_solid_edge_has_no_data(turn, tube, start):
+    class NoData:
+        def GetTorusData(self, a, b):
+            raise pythoncom.com_error(-2147352567, "Exception occurred.", None, None)
+    ax = G.unit([0.2, 0.5, 0.8])
+    u = G.unit(G.cross(ax, (1, 0, 0)))
+    v, c = G.cross(ax, u), [12, -7, 30]
+    pts = []
+    for a, b in ((turn * i / 6, start + tube * j / 6) for i in range(7) for j in range(7)):
+        out = G.add([math.cos(a) * x for x in u], v, math.sin(a))
+        pts.append(G.add(G.add(c, out, 50 + 6 * math.cos(b)), ax, 6 * math.sin(b)))
+    base, axis, r, r2 = shape_read._torus(NoData(), pts)
+    assert base == pytest.approx(c) and G.parallel(axis, ax) and (r, r2) == pytest.approx((50, 6))
 
 
 def ball_cap(r=8.0, low=5.0):

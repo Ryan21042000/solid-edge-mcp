@@ -31,10 +31,13 @@ def round_radius(f: dict) -> float:
 
 def find_rounds(faces: list[dict], edges: dict[int, dict]) -> list[dict]:
     """Faces that look like edge rounds: a ball rolled along an edge leaves a narrow face that runs smoothly into both
-    neighbours."""
+    neighbours. A radius of the body's own size is a bowed side, no round."""
     by_id = {f["id"]: f for f in faces}
+    big = 0.25 * math.dist(*G.piece_box(faces, edges))
     out = []
     for f in faces:
+        if f["kind"] == "plane" or (f["kind"] != "other" or f.get("round")) and round_radius(f) > big:
+            continue
         if f["kind"] == "torus" or f["kind"] == "sphere":
             out.append(f)
         elif f["kind"] == "other" and f.get("round") and G.smooth_edges(f, by_id, edges):
