@@ -246,3 +246,38 @@ def test_compare_ignores_split_faces():
 def test_tools_say_how_to_copy_a_body():
     tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
     assert "compare_shapes" in tools["read_shape"].description
+
+
+# ---- balls, circles in space -------------------------------------------------------
+def test_circle_through_three_points_in_space():
+    c, ax, r = (10.0, -4.0, 7.0), G.unit([1, 2, 3]), 0.35
+    u = G.unit(G.cross(ax, (0, 0, 1)))
+    v = G.cross(ax, u)
+    at = lambda a: [c[i] + r * (math.cos(a) * u[i] + math.sin(a) * v[i]) for i in range(3)]             # noqa: E731
+    c2, ax2, r2 = G.circle_through(at(0.1), at(0.9), at(1.7))
+    assert math.dist(c, c2) < 1e-9 and abs(r - r2) < 1e-9 and G.parallel(ax, ax2)
+
+
+def ball_cap(r=8.0, low=5.0):
+    """The rounded top of a button: a ball about the origin above z = low. Its parameter box covers the whole ball."""
+    smp, on = [], []
+    for lat in range(-90, 91, 30):
+        for lon in range(0, 360, 45):
+            n = [math.cos(math.radians(lat)) * math.cos(math.radians(lon)),
+                 math.cos(math.radians(lat)) * math.sin(math.radians(lon)), math.sin(math.radians(lat))]
+            smp.append(([r * k for k in n], n))
+            on.append(r * n[2] > low)
+    k = math.sqrt(r * r - low * low)
+    ring = [[k * math.cos(a), k * math.sin(a), low] for a in (2 * math.pi * i / 32 for i in range(33))]
+    f = {"id": 1, "kind": "sphere", "pt": [0.0, 0.0, r], "n": [0, 0, 1], "area": 1.0, "edges": [2], "samples": smp, "on": on,
+         "sweep": 0.0, "base": [0.0, 0.0, 0.0], "axis": [0, 0, 1], "r": r}
+    return f, {2: {"id": 2, "kind": "circle", "pts": ring, "faces": [1], "closed": True, "center": [0.0, 0.0, low],
+                   "axis": [0, 0, 1], "r": k}}
+
+
+def test_a_ball_cap_is_measured_where_it_is_and_no_further():
+    f, es = ball_cap()
+    lo, hi = G.piece_box([f], es)
+    k = math.sqrt(39)
+    assert lo == pytest.approx([-k, -k, 5.0]) and hi == pytest.approx([k, k, 8.0])
+    assert all(p[2] > 5.0 for p, _ in G.on_face(f))

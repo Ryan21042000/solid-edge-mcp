@@ -293,3 +293,46 @@ def test_fifty_searches_are_quick():
     for i in range(50):
         N.closest(s, [i * 5.0, 100 - i * 3.0, 135])
     assert time.perf_counter() - t < 0.5
+
+
+# ---- closed surfaces (knots running past the seam) ---------------------------------
+def tapered_tube(r0=20.0, r1=12.0, height=400.0, n=8):
+    """The side of a tapered round leg the way CAD files write it: a periodic cubic around, a straight line up; n
+    different poles, the first three repeated at the end, evenly spaced knots running past the seam at both ends."""
+    ring = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+    around = ring + ring[:3]
+    return {"ou": 4, "ov": 2, "nu": n + 3, "nv": 2, "ku": [float(k) for k in range(-3, n + 4)], "kv": [0.0, 0.0, 1.0, 1.0],
+            "poles": [[r * x, r * y, z] for r, z in ((r0, 0.0), (r1, height)) for x, y in around], "w": None}
+
+
+def test_clamp_keeps_the_surface_and_closes_the_seam():
+    s = tapered_tube()
+    c = N.clamp(s)
+    n = 8
+    assert c["ku"][:4] == [0.0] * 4 and c["ku"][-4:] == [float(n)] * 4 and N.domain(c) == (0.0, float(n), 0.0, 1.0)
+    p = s["poles"]
+    for i in range(n + 1):                                   # a cubic at its knots: (P0 + 4 P1 + P2) / 6
+        want = [(p[i][k] + 4 * p[i + 1][k] + p[i + 2][k]) / 6 for k in range(3)]
+        assert math.dist(N.point(c, i, 0.0), want) < 1e-9
+    assert N.closed(c) == (True, False) and N.closed(crown()) == (False, False)
+    assert N.clamp(c) is c
+
+
+def test_clamp_with_weights():
+    s = dict(tapered_tube(), w=[1.0 + 0.1 * (i % 8 == 2) for i in range(22)])
+    s["w"][8:11], s["w"][19:22] = s["w"][0:3], s["w"][11:14]
+    c = N.clamp(s)
+    w, p = s["w"], s["poles"]
+    for i in range(9):
+        b = [1 / 6, 4 / 6, 1 / 6]
+        den = sum(q * w[i + j] for j, q in enumerate(b))
+        want = [sum(q * w[i + j] * p[i + j][k] for j, q in enumerate(b)) / den for k in range(3)]
+        assert math.dist(N.point(c, i, 0.0), want) < 1e-9
+
+
+def test_a_closed_surface_grows_along_its_open_direction_only():
+    c = N.clamp(tapered_tube())
+    e = N.extend(c, (0.0, 0.0, 25.0, 25.0))
+    u0, u1, v0, v1 = N.domain(e)
+    assert N.point(e, u0, v0)[2] < -20 and N.point(e, u0, v1)[2] > 420
+    assert N.closed(e) == (True, False) and math.dist(N.point(e, u0, v0), N.point(e, u1, v0)) < 1e-9
