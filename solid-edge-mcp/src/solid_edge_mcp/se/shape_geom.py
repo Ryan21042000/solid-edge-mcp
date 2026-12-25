@@ -278,16 +278,36 @@ def split_pieces(faces: list[dict], edges: dict[int, dict]) -> list[list[dict]]:
     return out
 
 
+def _on_ball(f: dict, edges: dict[int, dict], p: Any) -> bool:
+    """Is a point of the sphere on this face? The way there over the ball, from a point well inside the face, crosses its
+    edges an even number of times."""
+    rings = [edges[k]["pts"] for k in f["edges"]]
+    own = [s[0] for s in on_face(f)]
+    if not rings or not own:
+        return not rings
+    start = max(own, key=lambda q: min(math.dist(q, x) for pts in rings for x in pts))
+    q, p = sub(start, f["base"]), sub(p, f["base"])
+    way = cross(q, p)
+    if dot(way, way) < 1e-12 * f["r"] ** 4:                  # the same point, or the one right across the ball
+        return dot(q, p) > 0
+    n = 0
+    for pts in rings:
+        for a, b in zip(pts, pts[1:]):
+            a, b = sub(a, f["base"]), sub(b, f["base"])
+            seg = cross(a, b)
+            if (dot(seg, q) > 0) != (dot(seg, p) > 0) and (dot(way, a) > 0) != (dot(way, b) > 0):
+                x = cross(seg, way)                          # the two great circles meet at x and right across from it
+                n += (dot(x, a) + dot(x, b) > 0) == (dot(x, q) + dot(x, p) > 0)
+    return n % 2 == 0
+
+
 def piece_box(piece: list[dict], edges: dict[int, dict]) -> tuple[list[float], list[float]]:
     pts: list = []
     for f in piece:
         pts += [s[0] for s in on_face(f)] + ([f["pt"]] if f["kind"] == "plane" else [])
-        if f["kind"] == "sphere" and f["samples"]:           # its farthest points, if the face covers them
-            on = f.get("on") or [True] * len(f["samples"])
-            for d in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, -1, 0), (0, 0, -1)):
-                p = add(f["base"], d, f["r"])
-                if min(zip((math.dist(s[0], p) for s in f["samples"]), on), key=lambda q: q[0])[1]:
-                    pts.append(p)
+        if f["kind"] == "sphere":                            # its farthest points, if the face covers them
+            pts += [p for p in (add(f["base"], d, f["r"]) for d in (
+                (1, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, -1, 0), (0, 0, -1))) if _on_ball(f, edges, p)]
         for e in (edges[k] for k in f["edges"]):
             pts += e["pts"]
             if e["kind"] == "circle" and e["closed"]:
@@ -861,6 +881,8 @@ def _merge_turned(layers: list[dict]) -> list[dict]:
 
 def turned_outline(x: dict) -> list:
     """Half section [r, t, bulge], closed along the axis."""
+    if "outline" in x:                                       # shape_lathe: the whole section, bores included
+        return x["outline"]
     prof = [list(p) for p in x["profile"]]
     out = [[0.0, prof[0][1], 0.0]] if prof[0][0] > TOL else []
     out += prof

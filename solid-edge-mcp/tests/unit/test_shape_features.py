@@ -36,7 +36,8 @@ def check_steps(r):
     return [s["tool"] for s in steps]
 
 
-@pytest.mark.parametrize("name", ["bracket", "tilted_block", "apron", "bent_tube", "boat_top"])
+@pytest.mark.parametrize("name", ["bracket", "tilted_block", "apron", "bent_tube", "boat_top", "dished_cup", "pocket_pad",
+                                  "open_ring"])
 def test_every_face_is_explained_and_the_volume_agrees(name):
     r = read(name)
     assert r["complete"] and not r["obstacles"]
@@ -71,14 +72,50 @@ def test_bent_tube_numbers():
     assert all(abs(x["radius"] - 58.6) < 1e-6 and abs(x["angle"] - math.pi / 2) < 1e-6 for x in p["pipe"] if x["kind"] == "bend")
 
 
-def test_partial_turns_start_on_their_plane_and_turn_towards_the_end():
-    """revolve makes the turn from the sketch plane towards its normal: that must lead from the run's start to its end."""
-    for run in (x for x in read("bent_tube")["bases"][0]["pipe"] if x["kind"] == "bend"):
-        plane, turn = shape_pipe._run_steps(run, 22.3, [0.0] * 3, 0)
+@pytest.mark.parametrize("name", ["bent_tube", "open_ring"])
+def test_partial_turns_start_on_their_plane_and_turn_towards_the_end(name):
+    """revolve makes the turn from the sketch plane towards its normal: that must lead from the run's start to its end (in a
+    ring with a hairline gap both ways round look almost the same)."""
+    for run in (x for x in read(name)["bases"][0]["pipe"] if x["kind"] == "bend"):
+        plane, turn = shape_pipe._run_steps(run, 12.4, [0.0] * 3, 0)
         a = math.radians(turn["angle_deg"])
         u, n = plane["x_dir"], plane["normal"]
         end = [c + run["radius"] * (math.cos(a) * i + math.sin(a) * j) for c, i, j in zip(plane["point"], u, n)]
         assert math.dist(end, run["b"]) < 1e-4
+
+
+def test_turned_all_over_is_one_revolve():
+    """A round cup with a dome (part of a big ball), a groove outside, a recess with broken edges inside."""
+    faces, edges, _ = load("dished_cup")
+    lo, hi = G.piece_box(faces, edges)
+    assert hi[2] - lo[2] == pytest.approx(64.3) and hi[0] == pytest.approx(156.1, abs=1.0)          # not the whole ball
+    r = read("dished_cup")
+    assert [x["type"] for x in r["bases"][0]["layers"]] == ["turned"] and not r["features"] and not r["bases"][0]["holes"]
+    assert check_steps(r) == ["add_body", "revolve"]
+
+
+def test_a_cut_across_an_end_takes_all_of_the_stock_off():
+    """A leaning tube coped onto a post that leans the other way: the stock is longer than the tube, nothing may stay."""
+    r = read("coped_tube")
+    b, = r["bases"]
+    cope, = b["cuts"]
+    fr, lp = (cope["a"], cope["b"], cope["d"]), G.outline_points(cope["lp"]["pts"])
+    end = b["stock"]["from"] - shape_cuts.PAST if abs(b["stock"]["from"] - 0.0) < 40 else b["stock"]["to"] + shape_cuts.PAST
+    xs, ys = ([p[k] for lo in b["stock"]["loops"] for p in lo["pts"]] for k in (0, 1))
+    for x in (min(xs) + 0.1, max(xs) - 0.1):
+        for y in (min(ys) + 0.1, max(ys) - 0.1):
+            assert G.inside([G.dot([x, y, end], d) for d in fr], lp)
+    assert not r["obstacles"] and check_steps(r).count("extrude") == 3
+
+
+def test_a_leg_lofted_sideways_is_a_block_cut_by_one_closed_surface():
+    r = read("oblique_leg")
+    assert not r["obstacles"] and check_steps(r).count("spline_surface") == 1
+
+
+def test_a_pad_on_a_pocket_floor_goes_back_after_the_pocket():
+    r = read("pocket_pad")
+    assert [f["mode"] for f in r["features"]] == ["cut", "add"]
 
 
 def test_under_bevel_is_one_chamfer():

@@ -9,6 +9,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from .batch import build_steps
 from ..app import WRITE, _require_type, _run, _scratch_doc, _write, mcp
 from ..core.safety import quiet_alerts
+from ..core.util import safe
 from ..se import design, import3d, part, shape_copy, shape_read, spline_surface as se_spline
 from ..se.session import PART_TYPES, resolve_document
 
@@ -95,12 +96,13 @@ async def recreate_shape(document: str, source_document: str, bodies: list[str] 
     if names and len(names) != len(want):
         raise ToolError(f"names needs {len(want)} entries, one per body.")
     out: list[dict] = []
+    seen: dict[tuple, dict] = {}
     begin = time.perf_counter()
     for body, name in zip(want, names or want):
         t0 = time.perf_counter()
         if out and t0 - begin > TIME_LIMIT:
             break
-        out.append({"source_body": body, **await _one(document, src_name, body, name, exact_copy, f)})
+        out.append({"source_body": body, **await _one(document, src_name, body, name, exact_copy, f, seen)})
         out[-1]["elapsed_s"] = round(time.perf_counter() - t0, 1)
     done = [r["result"] for r in out]
     rest = {"not_done_yet": want[len(out):], "next": "call again with bodies=not_done_yet"} if len(out) < len(want) else {}
@@ -108,11 +110,15 @@ async def recreate_shape(document: str, source_document: str, bodies: list[str] 
             "copied_exactly": done.count("copied exactly"), "not_made": done.count("not made"), "bodies": out}
 
 
-async def _one(document: str, source: str, body: str, name: str, exact: bool, f: float) -> dict:
+async def _one(document: str, source: str, body: str, name: str, exact: bool, f: float, seen: dict[tuple, dict]) -> dict:
+    """One body. seen: how it went with other shapes, so that the fourth foot of a table goes the way the first one did."""
     args = {"document": document, "source": source, "body": body, "name": name}
 
     def both(app: Any) -> tuple[Any, Any]:
-        return resolve_document(app, source), _scratch_doc(app, document)
+        src, doc = resolve_document(app, source), _scratch_doc(app, document)
+        if safe(lambda: app.ActiveDocument.FullName) == src.FullName:
+            doc.Activate()                                   # a big file can come to the front after new_part (G85)
+        return src, doc
 
     async def attempt(job: Any) -> dict:
         """One stage of the rebuild. What goes wrong in it is a reason for the exact copy, not the end of the call."""
@@ -123,9 +129,14 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
     nm = await _run(lambda app: shape_copy.free_name(both(app)[1], name), "recreate_shape")
     plan = await attempt(_run(lambda app: shape_copy.plan(both(app)[0], body, nm), "recreate_shape"))
     why, own = list(plan["why"]), []
-    tries = [None] if plan["ok"] else []
-    tries += plan["round_sets"]
-    for which in tries:
+    tries: list[tuple] = [(0, None)] if plan["ok"] else []
+    tries += enumerate(plan["round_sets"], 1)
+    sign = plan.get("sign")
+    twin = seen.get(sign)
+    if twin:
+        tries = [t for t in tries if t[0] == twin["stage"]]
+        why += [w for w in twin["why"] if w not in why]
+    for stage, which in tries:
         if which is not None:
             def sharp(app: Any, which: list = which) -> dict:
                 src, doc = both(app)
@@ -134,11 +145,15 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
             own = await _run(lambda app: shape_copy.helpers(both(app)[1]), "recreate_shape")
             if not plan["ok"]:
                 why += [w for w in plan["why"] if w not in why]
+                if plan.get("stuck"):
+                    break                                    # more rounds at once can't come off either
                 continue
         problem = await _build(document, plan, nm)
         if problem is None:
-            r = await attempt(_run(lambda app: shape_read.compare_shapes(*_pair(app, source, body, document, nm)), "recreate_shape"))
+            r = await attempt(_run(lambda app: shape_read.compare_shapes(*_pair(app, source, body, document, nm), in_place=True),
+                                   "recreate_shape"))
             if r.get("same"):
+                seen[sign] = {"stage": stage, "why": []}
                 await _write(lambda app: {"document": document, "left": shape_copy.remove(both(app)[1], own)},
                              "recreate_shape", {**args, "stage": "clean up"})
                 return {"body": nm, "result": "rebuilt", "steps": len(plan["steps"]) + len(plan["rounds"]),
@@ -167,6 +182,7 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
             res["leftover_bodies"] = left
         return res
     res = await _write(finish, "recreate_shape", {**args, "stage": "exact copy" if exact else "clean up"})
+    seen.setdefault(sign, {"stage": None, "why": why})
     why = why[:4] + ([res["no_copy"]] if "no_copy" in res else [])
     return {**{k: v for k, v in res.items() if k in ("body", "leftover_bodies")},
             "result": "copied exactly" if "body" in res else "not made", "why": why}

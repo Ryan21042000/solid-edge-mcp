@@ -453,9 +453,9 @@ def _fit(a: dict, b: dict, t: dict, tol: float, full: bool, best: dict | None = 
             "surfaces_a": len(ea), "surfaces_b": len(eb), "failed": failed, "position": t}
 
 
-def compare(a: dict, b: dict, tol: float = 0.01) -> dict | None:
-    """a, b = {faces, edges, box}. The best fit of all positions; None = the sizes differ in every turn (by more than a
-    quarter and 5 mm: other parts, nothing to line up).
+def compare(a: dict, b: dict, tol: float = 0.01, in_place: bool = False) -> dict | None:
+    """a, b = {faces, edges, box}. The best fit of all positions (in_place: only as they lie); None = the sizes differ in
+    every turn (by more than a quarter and 5 mm: other parts, nothing to line up).
     bad = number of differences (0 = the same shape within tol): only_a, only_b (surfaces; off = how far away the
     nearest one is, at most its own size, None = unknown), area ([(a, b)]), edges without a twin.
     edges_a, edges_b = their middle points, at most 12 each. max_diff = the largest distance measured (0.0 = none, None =
@@ -463,6 +463,8 @@ def compare(a: dict, b: dict, tol: float = 0.01) -> dict | None:
     PLACES: edges_a, edges_b and max_at are on body a, as a lies. "at" of a surface is on b (a put in place by
     turn + shift, as shape_geom.compare does)."""
     turns = _turns(a["box"], b["box"], tol)
+    if in_place:
+        turns = [{**t, "shift": [0.0, 0.0, 0.0]} for t in turns if t["plain"]][:1]
     if not turns:
         return None
     xa, xb = _index(a), _index(b)

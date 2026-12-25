@@ -3,8 +3,9 @@
 solids() sorts a body's shells into loose pieces and the closed hollows inside them. peel() takes off what shows as an
 INNER loop on a flat face - a pocket, slot, window, stepped recess or raised pad - each as a closed solid of its own (its
 mouth becomes a flat lid). What is left and every feature is then a simple solid, read by shape_geom (layers along an
-axis: outlines, turned profiles, tapers, holes) or by shape_cuts (a straight stock with cuts). read() tries a piece as it
-is, without its cutouts, and without its pads too, and keeps the reading that explains it with the fewest steps.
+axis: outlines, turned profiles, tapers, holes), shape_lathe (turned all over) or shape_cuts (a straight stock with
+cuts). read() tries a piece as it is, without its cutouts, and without its pads too, and keeps the reading that explains
+it with the fewest steps.
 
 A reading = {"bases": [solid, ...], "features": [{"mode": "cut" | "add", "kind", "solid", "through"}], "volume",
 "approx", "complete", "explained_pct", "obstacles": [face ids nothing explains]}.
@@ -16,7 +17,7 @@ from typing import Any
 
 from . import nurbs, shape_cuts
 from . import shape_geom as G
-from . import shape_pipe
+from . import shape_lathe, shape_pipe
 from .shape_geom import FRAMES, add, cross, dot, parallel, sub, unit
 
 
@@ -189,6 +190,10 @@ def solid(piece: list[dict], edges: dict[int, dict], volume: float | None = None
         return best
     top = (True, len(best["obstacles"]) or 1, best["steps"])
     frames = G.candidate_frames(piece)
+    for plane, fr in frames:
+        r = shape_lathe.read(piece, edges, plane, fr, volume)
+        if r and r["complete"]:
+            return {**r, "obstacles": []}
     for block in (False, True):                              # a plain block only when nothing else explains every face
         if block:
             if not top[0] or not 0 < sum(bool(f.get("nurbs")) for f in piece) <= MOST_SKINS:

@@ -430,13 +430,14 @@ def _surface_out(s: dict, f: float, back: Any = None) -> dict:
 
 
 def compare_shapes(doc_a: Any, body_a: str | None, doc_b: Any, body_b: str | None, units: str = "mm",
-                   piece_a: int | None = None, piece_b: int | None = None, tolerance: float | None = None) -> dict:
+                   piece_a: int | None = None, piece_b: int | None = None, tolerance: float | None = None,
+                   in_place: bool = False) -> dict:
     f = _factor(units)
     tol = 0.01 if tolerance is None else float(tolerance) * f
     if not 0 < tol <= 5:
         raise ValueError("tolerance must be above 0 and at most 5 mm.")
     a, b = _side(doc_a, body_a, piece_a), _side(doc_b, body_b, piece_b)
-    r = shape_compare.compare(a, b, tol)
+    r = shape_compare.compare(a, b, tol, in_place)
     dims = [[_n(v, f) for v in G.sub(x["box"][1], x["box"][0])] for x in (a, b)]
     out: dict[str, Any] = {"a": {"document": a["document"], "body": a["name"], "size": dims[0]},
                            "b": {"document": b["document"], "body": b["name"], "size": dims[1]}, "units": units}

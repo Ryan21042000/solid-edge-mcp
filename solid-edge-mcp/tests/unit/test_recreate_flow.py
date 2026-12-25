@@ -8,20 +8,26 @@ from solid_edge_mcp.tools import shape3d
 
 
 class Part:
-    """The target part: just the names of its bodies."""
+    """A part: just the names of its bodies."""
 
-    def __init__(self):
+    def __init__(self, name, app):
         self.bodies: list[str] = []
+        self.FullName, self.app = name, app
+
+    def Activate(self):
+        self.app.ActiveDocument = self
 
 
 @pytest.fixture
 def world(monkeypatch):
-    doc, src = Part(), Part()
-    w = types.SimpleNamespace(doc=doc, src=src, plan={"ok": True, "steps": [1, 2], "why": [], "rounds": [], "round_sets": []},
+    app = types.SimpleNamespace(ActiveDocument=None)
+    doc, src = Part("DOC", app), Part("SRC", app)
+    app.ActiveDocument = doc
+    w = types.SimpleNamespace(app=app, doc=doc, src=src, plan={"ok": True, "steps": [1, 2], "why": [], "rounds": [], "round_sets": []},
                               sharp=None, build=None, compare={"same": True, "max_difference": 0.002}, copy_error=None)
 
     async def run(job, *a, **k):
-        return job("app")
+        return job(app)
     sc = shape3d.shape_copy
     monkeypatch.setattr(shape3d, "_run", run)
     monkeypatch.setattr(shape3d, "_write", run)
@@ -67,14 +73,37 @@ def world(monkeypatch):
     monkeypatch.setattr(sc, "helpers", lambda d: [b for b in d.bodies if b.startswith(sc.HELPER)])
     monkeypatch.setattr(shape3d, "_made", lambda app, d, name: {"made": [b for b in doc.bodies if b.startswith(name)]})
     monkeypatch.setattr(shape3d.part, "_model_named", lambda d, name: Model(name))
-    monkeypatch.setattr(shape3d.shape_read, "compare_shapes", lambda *a: give(w.compare))
-    w.one = lambda exact=True: asyncio.run(shape3d._one("DOC", "SRC", "Seat", "SEAT", exact, 1.0))
+    monkeypatch.setattr(shape3d.shape_read, "compare_shapes", lambda *a, in_place: give(w.compare))
+    w.seen = {}
+    w.one = lambda exact=True: asyncio.run(shape3d._one("DOC", "SRC", "Seat", "SEAT", exact, 1.0, w.seen))
     return w
 
 
 def test_identical_rebuild(world):
     assert world.one() == {"body": "SEAT", "result": "rebuilt", "steps": 2, "max_difference": 0.002}
     assert world.doc.bodies == ["SEAT"]
+
+
+def test_the_source_part_in_front_gives_way_and_nobody_else_does(world):
+    world.app.ActiveDocument = world.src
+    assert world.one()["result"] == "rebuilt" and world.app.ActiveDocument is world.doc
+    other = world.app.ActiveDocument = Part("USER", world.app)
+    world.one()
+    assert world.app.ActiveDocument is other
+
+
+def test_an_equal_piece_goes_the_way_the_first_one_did(world):
+    calls = []
+    real = shape3d.shape_copy.plan_without_rounds
+    shape3d.shape_copy.plan_without_rounds = lambda *a: calls.append(a[-1]) or real(*a)
+    world.plan = {"ok": False, "steps": [], "why": ["3 of 9 faces"], "rounds": [], "round_sets": [["a"], ["b"]], "sign": (1, 2)}
+    world.sharp = {"ok": False, "steps": [], "why": ["2 of 5 faces"], "rounds": []}
+    assert world.one()["result"] == "copied exactly" and calls == [["a"], ["b"]]
+    second = world.one()
+    assert second["result"] == "copied exactly" and second["why"] == ["3 of 9 faces", "2 of 5 faces"] and len(calls) == 2
+    world.plan["sign"], world.sharp = (3, 4), {"ok": False, "why": ["none comes off"], "steps": [], "stuck": True}
+    world.one()
+    assert calls[2:] == [["a"]]                              # what can't come off alone won't come off with more
 
 
 def test_rounds_go_back_on_and_the_helper_goes(world):

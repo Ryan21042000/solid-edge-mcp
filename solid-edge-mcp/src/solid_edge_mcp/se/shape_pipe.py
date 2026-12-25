@@ -153,11 +153,14 @@ def _run_steps(run: dict, d: float, move: Any, before: int) -> list[dict]:
         return steps + [{"tool": "extrude", "mode": "add", "profile_id": f"${before + 2}.profile_id",
                          "distance": round(math.dist(run["a"], run["b"]), 6)}]
     u = unit(sub(run["a"], run["center"]))               # a partial turn starts on the sketch plane, towards its normal
+    big, t = run["radius"], run["angle"]
+
+    def misses(way: Any) -> tuple[bool, float]:          # half a turn ends in the right place either way round: then the
+        on = math.atan2(dot(run["mid"], way), dot(run["mid"], u)) % (2 * math.pi)              # middle decides
+        return on > t, math.dist(add([big * math.cos(t) * v for v in u], way, big * math.sin(t)), sub(run["b"], run["center"]))
     way = cross(run["axis"], u)
-    x, y = dot(run["mid"], u), dot(run["mid"], way)
-    if math.atan2(y, x) % (2 * math.pi) > run["angle"]:
-        way = [-v for v in way]
-    r, big = d / 2, run["radius"]
+    way = min((way, [-v for v in way]), key=misses)
+    r = d / 2
     return [G._free_plane(add(run["center"], move), way, u),
             {"tool": "revolve", "plane": f"${before + 1}.plane_id", "mode": "add",
              "points": [[round(big - r, 6), 0.0, 1.0], [round(big + r, 6), 0.0, 1.0]], "axis": [[0.0, 0.0], [0.0, 100.0]],

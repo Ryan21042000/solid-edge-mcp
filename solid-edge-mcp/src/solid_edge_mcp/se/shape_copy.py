@@ -9,6 +9,7 @@ The order of work (tools/shape3d.py drives it):
 from __future__ import annotations
 
 import math
+import time
 from typing import Any
 
 from . import design, faces as se_faces, part, shape_read
@@ -19,6 +20,7 @@ from ..core.safety import quiet_alerts
 from ..core.util import safe
 
 HELPER = "SHAPE HELPER"
+ROUNDS_TIME = 20.0  # s: taking rounds off one group at a time is given up after that
 SCULPTED = 30       # a piece with more free-form faces isn't even tried (reading takes 10-20 s, nothing ever came of it)
 
 
@@ -145,6 +147,7 @@ def plan(src: Any, body: str, name: str) -> dict:
     p = _plan(faces, edges, part.body_volume(b) * 1e9, name)
     p["rounds"] = []
     p["round_sets"] = []
+    p["sign"] = (round(part.body_volume(b) * 1e9), *sorted((f["kind"], round(f["area"], 1)) for f in faces))
     if not p["ok"]:
         one = p["readings"][0] if len(p["readings"]) == 1 else None
         p["round_sets"] = [[f["pt"] for f in s] for s in round_sets(faces, edges, one)]
@@ -239,11 +242,13 @@ def plan_without_rounds(src: Any, body: str, doc: Any, name: str, spots: list) -
         return {"ok": False, "why": ["the edge rounds were not found again"], "helper": helper}
     groups = joined(rounds, edges)
     n = _take_off(doc, helper, rounds)
+    until = time.perf_counter() + ROUNDS_TIME
     if n >= len(faces) and len(groups) > 1:                  # one that Solid Edge can't take off stops all of them
         for g in groups:
-            n = _take_off(doc, helper, g)
+            if time.perf_counter() < until:
+                n = _take_off(doc, helper, g)
     if n >= len(faces):
-        return {"ok": False, "why": ["Solid Edge can't take the edge rounds off"], "helper": helper}
+        return {"ok": False, "why": ["Solid Edge can't take the edge rounds off"], "helper": helper, "stuck": True}
     m = part._model_named(doc, helper)
     sharp, es = shape_read.extract(m.Body)
     p = _plan(sharp, es, part.body_volume(m.Body) * 1e9, name)

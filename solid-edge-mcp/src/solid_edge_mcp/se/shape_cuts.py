@@ -113,7 +113,11 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple, block: bool = Fal
     def in_stock(p: Any, past: float = -NEAR) -> bool:
         return lo - past < p[2] < hi + past and any(G.inside(p, poly) for _, poly in outer) and not any(
             G.inside(p, poly) for _, poly in voids) and all(gap(p, lp) > NEAR for lp in loops)
-    around = {"es": es, "body": body, "xyz": xyz, "in_stock": in_stock, "faces": {f["id"]: f for f in faces}}
+    rim = [p for _, poly in outer for p in poly]             # the stock as it is built: longer than the piece at both ends
+    corners = [[x, y, z] for x in (min(p[0] for p in rim), max(p[0] for p in rim))
+               for y in (min(p[1] for p in rim), max(p[1] for p in rim)) for z in (lo - PAST, hi + PAST)]
+    around = {"es": es, "body": body, "xyz": xyz, "in_stock": in_stock, "faces": {f["id"]: f for f in faces},
+              "corners": np.array(corners, float)}
     if block:                                                # every face a cut of its own; the quick ones first
         for f in sorted(left.values(), key=lambda f: (f["kind"] != "plane", len((f.get("nurbs") or {}).get("poles", [])))):
             got = _solve([f], around)
@@ -173,7 +177,7 @@ def _solve(grp: list[dict], around: dict) -> list[dict] | None:
         f = grp[0]
         if all(dot(sub(p, f["pt"]), f["n"]) < NEAR for p in body):
             return [{"op": "trim", "pt": list(f["pt"]), "n": list(f["n"]), "faces": [f["id"]]}]
-    one = _profile_cut(grp, es, around["xyz"], in_stock) or _round_cut(grp, body)
+    one = _profile_cut(grp, es, around["xyz"], in_stock, around["corners"]) or _round_cut(grp, body)
     if one:
         return [one]
     if len(grp) == 1:
@@ -262,8 +266,9 @@ def _directions(grp: list[dict]) -> list:
     return sorted(out, key=lambda d: not any(parallel(a, d) for a in AXES))
 
 
-def _profile_cut(grp: list[dict], es: dict[int, dict], xyz: Any, in_stock: Any) -> dict | None:
-    """The whole group as ONE outline cut along a direction, with a flat floor at one or both ends or through."""
+def _profile_cut(grp: list[dict], es: dict[int, dict], xyz: Any, in_stock: Any, corners: Any) -> dict | None:
+    """The whole group as ONE outline cut along a direction, with a flat floor at one or both ends or through.
+    corners: of the stock as it is built, so that a cut across an end takes all of it off."""
     for d in _directions(grp):
         a = next((list(x) for x in AXES if abs(dot(x, d)) < ATOL), None) or unit(cross(d, AXES[0] if abs(d[0]) < 0.9 else AXES[1]))
         b = cross(d, a)
@@ -278,7 +283,8 @@ def _profile_cut(grp: list[dict], es: dict[int, dict], xyz: Any, in_stock: Any) 
         if len(up) > 1 or len(down) > 1 or not chains or len(chains) != 1:
             continue
         pts = xyz @ np.array([a, b, d], float).T
-        ends = [pts.min(0).tolist(), pts.max(0).tolist()]
+        far = np.vstack([pts, corners @ np.array([a, b, d], float).T])
+        ends = [far.min(0).tolist(), far.max(0).tolist()]
         own = [p for f in fs for p in points_of(f, le)]
         for lp in _closed(chains[0], ends, own):
             inside = pts[_within(pts[:, :2], np.array(_poly(lp)))]
