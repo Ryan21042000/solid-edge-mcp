@@ -5,9 +5,10 @@
 ## Not released yet
 - **Soft and curved shapes, designed in Solid Edge** (137 tools), all of them native bodies that can be edited afterwards:
   `soft_block` (a block with crowned faces and rounded edges; replaces the old subdivision version, 1-4 s instead of 10),
-  `dome_face` (a crown on a face), `pad_face` (an even, crowned layer that follows a face of another body), `add_bar` (round, square or any
+  `dome_face` (a crown on a face), `pad_face` (an even, crowned layer that follows a face of another body, set in from its edges if wanted), `add_bar` (round, square or any
   section along a path: tapered, bent, curved, twisted, closed ring, hollow, ends cut to any direction; `add_rod` uses it too),
   `section_body` (one smooth solid through any number of cross-sections).
+- `skin_surface` through any number of curves in space, exact and in one piece.
 - `add_round(sharp=true)`: every edge that is still sharp. `intersect` takes several tools and works inside `build_steps`.
 - `build_steps(only=[...])` also makes the helper bodies again that the wanted ones use up.
 - The boxes in `bodies_now` are exact on free-form bodies (they were up to an inch too large).

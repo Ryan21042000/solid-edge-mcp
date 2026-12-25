@@ -74,7 +74,7 @@ def make(doc: Any, s: dict) -> Any:
         return _add(doc, s)
 
 
-def spline_surface(doc: Any, s: dict, extend_mm: float = 0.0) -> dict:
+def spline_surface(doc: Any, s: dict, extend_mm: float = 0.0, kind: str = "spline") -> dict:
     n = s["nu"] * s["nv"]
     if len(s["poles"]) != n or len(s["ku"]) != s["nu"] + s["ou"] or len(s["kv"]) != s["nv"] + s["ov"] or \
             (s["w"] and len(s["w"]) != n):
@@ -85,7 +85,7 @@ def spline_surface(doc: Any, s: dict, extend_mm: float = 0.0) -> dict:
         around, along = nurbs.closed(s)
         s = nurbs.extend(s, (0.0 if around else extend_mm,) * 2 + (0.0 if along else extend_mm,) * 2)
     feat = make(doc, s)
-    out = sf._reg_surface(doc, feat, doc.Constructions.Count - 1, "spline")
+    out = sf._reg_surface(doc, feat, doc.Constructions.Count - 1, kind)
     if any(m.BodyName == sf.KEY for m in part._design_models(doc)):
         out["note"] = (f"Solid Edge makes no surface in a part without a body, so there is a 1 mm helper body '{sf.KEY}' far away. "
                        "surfaces_to_solid removes it; else delete_body it once the part has another body.")

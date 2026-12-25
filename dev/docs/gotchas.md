@@ -1437,4 +1437,9 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   off there, the sum over the shells is exact (`part.body_volume`).
 - Mesh files from a mesh modeller arrive as "Solid Mesh Body_n" (construction) or "Design Mesh Body_n" (design body, `IsFacetBody`); each has one
   face whose `GetFacetData` gives all triangles at once.
-
+- Inset of a pad (2026-12-25): `FaceOffsets` and `OffsetSurfaces` refuse every call. What works, 0.1 s in all: `CopySurfaces` of the face,
+  `Thickens.Add(3 = both sides, total thickness)` in a new body = a layer taller than the pad; its side faces copied, thickened the same way by
+  2 x the inset = a ring; `Subtracts` ring from pad; delete both helpers and both copies.
+- A model object fetched BEFORE the last `add_body` gives E_NOINTERFACE on `Thickens.Add` although the body is made: fetch it fresh each time.
+- Rounds at the top and bottom edge that are together higher than the side: Solid Edge makes them and eats into the side without an error
+  (`pad_face` refuses it now).

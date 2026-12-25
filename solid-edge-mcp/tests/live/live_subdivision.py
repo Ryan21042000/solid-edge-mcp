@@ -1,7 +1,5 @@
-"""Live test: subdivision tools (subd_start / subd_loop_cut / subd_move / subd_crease / subd_finish / soft_block).
+"""Live test: subdivision tools (subd_start / subd_loop_cut / subd_move / subd_crease / subd_finish).
 Works ONLINE (new unsaved part, left open for the user) or OFFLINE (scratch part).
-  - soft_block: domed + bulged block -> design body, box ~ the target box
-  - soft_block tilted + tapered, through build_steps
   - the tub-shell recipe from the generic tools (was subd_kit.py tub, 276 L, 58 quads)
   - subd_crease: a creased cube is fuller than a smooth one
 Usage: .venv\\Scripts\\python.exe tests\\live\\live_subdivision.py"""
@@ -36,28 +34,7 @@ async def main() -> None:
     doc = np["document"]
     print("part:", doc, "environment:", s["environment"])
 
-    # 1. soft block
-    sb = await call("soft_block", document=doc, name="BLOCK A", corner=[-300, -250, 0], size=[600, 500, 170],
-                    dome=30, bulge_u=6, bulge_v0=6, bulge_v1=6)
-    b = sb["design_body"]
-    lo, hi = b["box_mm"]
-    check("soft_block: design body BLOCK A", b["name"] == "BLOCK A" and b["volume_mm3"] > 0.8 * 600 * 500 * 170,
-          f"vol {b['volume_mm3']:.0f} box {lo}..{hi} cage {sb['cage']['cage_faces']} faces")
-    check("soft_block: box ~ target (x +-306, y +-256, z 0..170 +-3)",
-          abs(lo[0] + 306) < 3 and abs(hi[0] - 306) < 3 and abs(lo[1] + 256) < 3 and abs(hi[1] - 256) < 3
-          and abs(lo[2]) < 3 and abs(hi[2] - 170) < 3, f"{lo}..{hi}")
-    check("soft_block: all-quad cage (54 faces)", sb["cage"]["cage_faces"] == 54, str(sb["cage"]["cage_faces"]))
-
-    # 2. tilted + tapered via build_steps
-    t = math.radians(20)
-    bs = await call("build_steps", document=doc, steps=[
-        {"tool": "soft_block", "name": "BLOCK B", "corner": [-300, 400, 0], "size": [600, 400, 150],
-         "u_dir": "x", "v_dir": [0, math.sin(t), math.cos(t)], "dome": 40, "dome_extra_v0": 10, "taper": 50,
-         "taper_side": "max"}])
-    check("build_steps: soft_block tilted + tapered", bs.get("failed") == [] and bs.get("ran") == 1,
-          json.dumps(bs.get("steps", [{}])[0].get("result", bs))[:220])
-
-    # 3. tub shell from the generic tools (at x = 1500)
+    # 1. tub shell from the generic tools (at x = 1500)
     X0, w, d, seat, rim, arm, back = 1500, 720, 700, 420, 750, 150, 150
     xb = (X0 - w / 2 + arm, X0 + w / 2 - arm)
     yb = (-d / 2 + back, d / 2 - back)

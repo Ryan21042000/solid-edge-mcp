@@ -58,20 +58,20 @@ async def dome_face(document: str, body: str, at: list, height: float, edge: flo
 
 @mcp.tool(annotations=WRITE)
 async def pad_face(document: str, body: str, at: list[float], name: str, thickness: float, crown: float = 0.0, edge: float = 0.0,
-                   round_top: float = 0.0, round_bottom: float = 0.0, round_corners: float = 0.0, units: str = "mm") -> dict:
+                   inset: float = 0.0, round_top: float = 0.0, round_bottom: float = 0.0, round_corners: float = 0.0,
+                   units: str = "mm") -> dict:
     """PAD on a face: an even layer that follows the face of another body (flat, cylindrical or free-form), as its own named body.
     The body below stays as it is; the pad's sides stand square on the face, along its outline.
     at: a point [x, y, z] on that face. thickness: at the middle of the pad.
     crown: how much thinner the pad is along its outline than in the middle; edge: 0 = one full crown, > 0 = level in the middle,
-    falling off within about this distance from the outline.
-    round_top / round_bottom / round_corners (upright edges): edge radii. A pad smaller than the face: split or cut the face's
-    body first, or trim the pad after it.
+    falling off within about this distance from the outline. inset: the pad ends this far inside the face's edges.
+    round_top / round_bottom / round_corners (upright edges): edge radii.
     Returns the pad's `box`, `top_at` (its highest point), `sharp_edges_left` and `check`: "LOOK" lists what is wrong in `problems`."""
     args = {"document": document, "body": body, "at": at, "name": name, "thickness": thickness, "crown": crown, "edge": edge,
-            "round_top": round_top, "round_bottom": round_bottom, "round_corners": round_corners, "units": units}
+            "inset": inset, "round_top": round_top, "round_bottom": round_bottom, "round_corners": round_corners, "units": units}
 
     def job(app: Any) -> dict:
         doc = _scratch_doc(app, document)
         with quiet_alerts(app):
-            return pads.pad_face(doc, body, at, name, thickness, crown, edge, round_top, round_bottom, round_corners, units)
+            return pads.pad_face(doc, body, at, name, thickness, crown, edge, inset, round_top, round_bottom, round_corners, units)
     return await _write(job, "pad_face", args)

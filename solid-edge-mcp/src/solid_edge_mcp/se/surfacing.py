@@ -266,7 +266,7 @@ def skin_surface(doc: Any, sections: list[tuple[str, list]], guides_m: list[list
     """BlueSurf through 2 sections + 3D guide curves (G35: guides FIRST, then fresh sections, then the surface;
     each guide must start on section 1 and end on section 2 at exactly one of the section points)."""
     if len(sections) != 2:
-        raise ValueError("skin_surface takes exactly 2 sections (3+ fail in the API: use a loft or a patch)")
+        raise ValueError("guides work with exactly 2 sections; leave them out for a skin through more")
     cons = doc.Constructions
     n0 = cons.Count
     guides = [_first(cons.KeyPointCurves.AddEx(len(g), [0] * len(g), [None] * len(g), [0] * len(g),
