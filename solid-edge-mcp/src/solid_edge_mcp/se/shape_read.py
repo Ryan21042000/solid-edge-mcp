@@ -11,6 +11,7 @@ import math
 from typing import Any
 
 from . import part
+from . import shape_compare
 from . import shape_features as F
 from . import shape_geom as G
 from .design import _construction_bodies, _factor
@@ -191,6 +192,10 @@ def _layer_out(x: dict, f: float) -> dict:
             out["edge_rounds"] = [{"radius": _n(r["radius"], f), "at": _n(r["level"], f),
                                    "edges": r["segments"] if r["segments"] == "all" else len(r["segments"])}
                                   for r in x["rounds"]]
+        if x.get("bevels"):
+            out["edge_chamfers"] = [{"in_from_the_side": _n(b["setback"], f), "along_the_side": _n(b["height"], f),
+                                     "at": _n(b["level"], f), "edges": b["segments"] if b["segments"] == "all" else
+                                     len(b["segments"])} for b in x["bevels"]]
     elif x["type"] == "turned":
         out["center"] = _n(x["center"], f)
         out["profile_radius_height"] = _pts_out(x["profile"], f)
@@ -399,12 +404,16 @@ def _side(doc: Any, body: str | None, piece: int | None) -> dict:
             raise ValueError(f"'{name}' has {len(groups)} different pieces; piece {piece} doesn't exist.")
         fcs, box = groups[piece - 1]["faces"], groups[piece - 1]["box"]
         vol = vol if len(pieces) == 1 else vol / len(pieces) if len(groups) == 1 else None
-    return {"name": name, "document": doc.FullName, "faces": fcs, "box": box, "volume": vol}
+    if piece is None:                                    # Solid Edge's own box is ~0.01 mm loose on free-form bodies
+        box = G.piece_box(fcs, edges)
+    return {"name": name, "document": doc.FullName, "faces": fcs, "edges": edges, "box": box, "volume": vol}
 
 
 def _surface_out(s: dict, f: float, back: Any = None) -> dict:
     at = s["at"] if back is None else back(s["at"])
     out = {"kind": s["kind"], "at": _n(at, f), "area": round(s["area"] / f / f, 4)}
+    if s.get("off") is not None:
+        out["off_by"] = _n(s["off"], f)
     if s["kind"] == "plane":
         out["normal"] = [round(v, 4) + 0.0 for v in s["key"][:3]]
     elif s["kind"] == "cone":
@@ -423,7 +432,7 @@ def compare_shapes(doc_a: Any, body_a: str | None, doc_b: Any, body_b: str | Non
     if not 0 < tol <= 5:
         raise ValueError("tolerance must be above 0 and at most 5 mm.")
     a, b = _side(doc_a, body_a, piece_a), _side(doc_b, body_b, piece_b)
-    r = G.compare(a, b, tol)
+    r = shape_compare.compare(a, b, tol)
     dims = [[_n(v, f) for v in G.sub(x["box"][1], x["box"][0])] for x in (a, b)]
     out: dict[str, Any] = {"a": {"document": a["document"], "body": a["name"], "size": dims[0]},
                            "b": {"document": b["document"], "body": b["name"], "size": dims[1]}, "units": units}
@@ -439,6 +448,10 @@ def compare_shapes(doc_a: Any, body_a: str | None, doc_b: Any, body_b: str | Non
     out["result"] = ("identical" if r["plain"] else "identical, but mirrored (opposite hand)" if mirrored
                      else "identical, but turned") if same else "different"
     out["surfaces"] = {"a": r["surfaces_a"], "b": r["surfaces_b"], "matched": r["matched"]}
+    if r["max_diff"] is not None:
+        out["max_difference"] = _n(r["max_diff"], f, 6)
+        if r["max_at"] and not same:
+            out["max_difference_at"] = _n(r["max_at"], f)
     out["b_moved_by"] = _n(r["shift"], f) if r["plain"] else None
     if not r["plain"]:
         out["turn_rows"] = r["turn"]
@@ -448,5 +461,7 @@ def compare_shapes(doc_a: Any, body_a: str | None, doc_b: Any, body_b: str | Non
         out["only_in_a"] = [_surface_out(s, f, back) for s in r["only_a"][:12]]
         out["only_in_b"] = [_surface_out(s, f, back) for s in r["only_b"][:12]]
         out["other_area"] = [{**_surface_out(s, f, back), "area_b": round(o["area"] / f / f, 4)} for s, o in r["area"][:12]]
+        if r["edges_a"] or r["edges_b"]:
+            out["edges_only_in_a"], out["edges_only_in_b"] = _n(r["edges_a"], f), _n(r["edges_b"], f)
         out["note"] = "Positions are on body a; b was lined up by its box (min corner)."
     return out

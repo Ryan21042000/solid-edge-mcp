@@ -313,7 +313,8 @@ def solid_steps(r: dict, name: str, move: Any) -> tuple[list[dict], list[str]]:
     (u, v, w), st = r["frame"], r["stock"]
     steps: list[dict] = [{"tool": "add_body", "name": name}]
     missing: list[str] = []
-    lo, hi = st["from"] - (0 if st["square"][0] else PAST), st["to"] + (0 if st["square"][1] else PAST)
+    past = 5.0 if any(c["op"] == "skin" for c in r["cuts"]) else PAST        # a crown may rise above its sample points
+    lo, hi = st["from"] - (0 if st["square"][0] else past), st["to"] + (0 if st["square"][1] else past)
     for i, lp in enumerate(sorted(st["loops"], key=lambda q: -q["area"])):
         s, way = sketch_steps(lp, u, v, w, lo, move)
         append(steps, s)
@@ -351,7 +352,7 @@ def solid_steps(r: dict, name: str, move: Any) -> tuple[list[dict], list[str]]:
 def _direct(r: dict, mode: str, name: str, move: Any) -> list[dict] | None:
     """A feature made straight on the body (sketch + extrude, or revolve); None = it needs a body of its own."""
     if "layers" not in r or r["holes"] or any(
-            x.get("rounds") or x["type"] not in ("straight", "turned") or
+            x.get("rounds") or x.get("bevels") or x["type"] not in ("straight", "turned") or
             (x["type"] == "straight" and len(x["loops"]) != 1) for x in r["layers"]):
         return None
     st, missing = G.build_steps_for(r, name, move)

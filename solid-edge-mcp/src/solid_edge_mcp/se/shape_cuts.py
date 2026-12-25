@@ -75,10 +75,12 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
     """The stock along the frame's w and its cuts; None = no constant outline that holds the whole piece."""
     r = G.analyze(piece, edges, fr)
     straight = [x for x in r["layers"] if x["type"] == "straight"]
-    if not straight:
-        return None
     _, used = G.find_holes(piece, edges)
     faces, es = G.to_frame([f for f in piece if f["id"] not in used], edges, fr)
+    if not straight:
+        straight = _from_walls(faces, es)
+        if not straight:
+            return None
     body = [p for f in faces for p in points_of(f, es)]
     lo, hi = min(p[2] for p in body), max(p[2] for p in body)
     base = max(straight, key=lambda x: (round(sum(lp["area"] for lp in x["loops"]), 1), x["to"] - x["from"]))
@@ -92,6 +94,11 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
     left = {f["id"]: f for f in faces if f["id"] not in end and not _wall_on(f, es, loops)}
     cuts: list[dict] = []
     open_ids: list[int] = []
+    voids = [(lp, _poly(lp)) for lp in loops if lp["area"] < 0]
+
+    def in_stock(p: Any) -> bool:
+        return lo + NEAR < p[2] < hi - NEAR and any(G.inside(p, poly) for _, poly in outer) and not any(
+            G.inside(p, poly) for _, poly in voids) and all(gap(p, lp) > NEAR for lp in loops)
     while left:
         stack, grp = [next(iter(left))], []
         while stack:
@@ -99,7 +106,7 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
             if k in left:
                 grp.append(left.pop(k))
                 stack += [h for e in grp[-1]["edges"] for h in es[e]["faces"] if h in left]
-        got = _solve(grp, es, body)
+        got = _solve(grp, es, body, in_stock)
         cuts += got or []
         open_ids += [] if got else [f["id"] for f in grp]
     holes = []
@@ -118,13 +125,29 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple) -> dict | None:
             "approx": free, "steps": 1 + len(loops) + 2 * len(cuts)}
 
 
+def _from_walls(faces: list[dict], es: dict[int, dict]) -> list[dict]:
+    """No height with an unchanged outline (a board curved on both faces, a crowned cushion): its upright walls alone, seen
+    along the axis, may still close to an outline."""
+    walls = [f for f in faces if G._constant(f)]
+    segs = _chains(walls, es) if walls else None
+    if not segs or any(math.dist(c[0][0], c[-1][1]) > NEAR for c in segs):
+        return []
+    loops = []
+    for chain in segs:                                       # _segment keeps the material on the right: turn it round
+        back = [(s[1], s[0], s[2][::-1] if isinstance(s[2], list) else -s[2], s[3] and shape_curve.reverse(s[3]))
+                for s in reversed(chain)]
+        lp = _loop(back, [])
+        loops.append({k: v for k, v in lp.items() if k != "way"})
+    return [{"type": "straight", "from": 0.0, "to": 0.0, "loops": loops}] if any(lp["area"] > 0 for lp in loops) else []
+
+
 # ---- the cuts -----------------------------------------------------------------
-def _solve(grp: list[dict], es: dict[int, dict], body: list) -> list[dict] | None:
+def _solve(grp: list[dict], es: dict[int, dict], body: list, in_stock: Any) -> list[dict] | None:
     if len(grp) == 1 and grp[0]["kind"] == "plane":
         f = grp[0]
         if all(dot(sub(p, f["pt"]), f["n"]) < NEAR for p in body):
             return [{"op": "trim", "pt": list(f["pt"]), "n": list(f["n"]), "faces": [f["id"]]}]
-    one = _profile_cut(grp, es, body) or _round_cut(grp, body)
+    one = _profile_cut(grp, es, body, in_stock) or _round_cut(grp, body)
     if one:
         return [one]
     if len(grp) == 1:
@@ -133,7 +156,7 @@ def _solve(grp: list[dict], es: dict[int, dict], body: list) -> list[dict] | Non
             not f.get("round") else None
     out: list[dict] = []                                     # cuts that meet: each face on its own
     for f in grp:
-        got = _solve([f], es, body)
+        got = _solve([f], es, body, in_stock)
         if not got:
             return None
         out += got
@@ -185,7 +208,7 @@ def _directions(grp: list[dict]) -> list:
     return sorted(out, key=lambda d: not any(parallel(a, d) for a in AXES))
 
 
-def _profile_cut(grp: list[dict], es: dict[int, dict], body: list) -> dict | None:
+def _profile_cut(grp: list[dict], es: dict[int, dict], body: list, in_stock: Any) -> dict | None:
     """The whole group as ONE outline cut along a direction, with a flat floor at one or both ends or through."""
     for d in _directions(grp):
         a = next((list(x) for x in AXES if abs(dot(x, d)) < ATOL), None) or unit(cross(d, AXES[0] if abs(d[0]) < 0.9 else AXES[1]))
@@ -208,10 +231,23 @@ def _profile_cut(grp: list[dict], es: dict[int, dict], body: list) -> dict | Non
             for reach in (pts, own):
                 t0 = min(up) if up else min(p[2] for p in reach) - 1.0
                 t1 = min(down) if down else max(p[2] for p in reach) + 1.0
-                if t1 - t0 > TOL and not any(t0 + NEAR < t < t1 - NEAR for t in inside):
+                if t1 - t0 > TOL and not any(t0 + NEAR < t < t1 - NEAR for t in inside) and not _through_solid(
+                        lp, (a, b, d), max(t0, min(p[2] for p in own)), min(t1, max(p[2] for p in own)), in_stock):
                     return {"op": "cut", "a": a, "b": b, "d": list(d), "lp": lp, "from": t0, "to": t1,
                             "through": not floors, "faces": [f["id"] for f in grp]}
     return None
+
+
+def _through_solid(lp: dict, fr: tuple, t0: float, t1: float, in_stock: Any) -> bool:
+    """Does the way the outline was closed (not the walls themselves) run through the stock? Then it is no real cut."""
+    for (p, q) in lp.get("way", []):
+        for k in range(1, 12):
+            x, y = (p[0] + (q[0] - p[0]) * k / 12, p[1] + (q[1] - p[1]) * k / 12)
+            for j in (0.13, 0.5, 0.87):
+                t = t0 + (t1 - t0) * j
+                if in_stock([x * fr[0][i] + y * fr[1][i] + t * fr[2][i] for i in range(3)]):
+                    return True
+    return False
 
 
 def _segment(f: dict, le: dict[int, dict]) -> tuple | None:
@@ -312,6 +348,7 @@ def _loop(chain: list[tuple], rest: list) -> dict:
     segs += [(p, q, 0.0, None, None, None) for p, q in zip(way, way[1:]) if math.dist(p, q) > TOL]
     lp = G._loop_out(segs)
     lp["area"] = G.outline_moments(lp["pts"])[0]
+    lp["way"] = [(p, q) for p, q in zip(way, way[1:]) if math.dist(p, q) > TOL]
     return lp
 
 

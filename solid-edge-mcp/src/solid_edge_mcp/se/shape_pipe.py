@@ -37,7 +37,7 @@ def _rings(g: list[dict], edges: dict[int, dict]) -> list[dict]:
     out: list[dict] = []
     for e in {k for f in g for k in f["edges"]}:
         x = edges[e]
-        if set(x["faces"]) <= own and len(x["faces"]) > 1:
+        if set(x["faces"]) <= own:
             continue
         if x["kind"] != "circle":
             return []
@@ -53,7 +53,16 @@ def _runs(faces: list[dict], edges: dict[int, dict]) -> tuple[list[dict], bool] 
         return None
     rad = faces[0]["r"] if faces[0]["kind"] == "cylinder" else faces[0]["r2"]
     left = []
-    for g in _groups(faces):
+    groups = _groups(faces)
+    if len(groups) == 1 and groups[0][0]["kind"] == "torus" and not _rings(groups[0], edges):
+        f = groups[0][0]                                 # a whole ring: one bend of 360 degrees
+        if f["r"] <= f["r2"]:
+            return None
+        u = unit(cross(f["axis"], (1, 0, 0) if abs(f["axis"][0]) < 0.9 else (0, 1, 0)))
+        a = add(f["base"], u, f["r"])
+        return [{"kind": "bend", "a": a, "b": a, "center": list(f["base"]), "axis": list(f["axis"]), "radius": f["r"],
+                 "angle": 2 * math.pi, "mid": u, "ids": [x["id"] for x in groups[0]]}], True
+    for g in groups:
         rings = _rings(g, edges)
         if len(rings) != 2 or any(abs(o["r"] - rad) > NEAR for o in rings):
             return None

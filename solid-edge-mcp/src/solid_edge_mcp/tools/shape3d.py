@@ -45,6 +45,9 @@ async def spline_surface(document: str, order_u: int, order_v: int, count_u: int
     return await _write(job, "spline_surface", {"document": document, "poles": len(poles), "extend": extend, "units": units})
 
 
+TIME_LIMIT = 180.0      # s: no new body is started after that
+
+
 async def _build(document: str, plan: dict, name: str) -> str | None:
     """Run a plan; None = built, else what went wrong."""
     steps = list(plan["steps"])
@@ -66,7 +69,7 @@ async def recreate_shape(document: str, source_document: str, bodies: list[str] 
     reads every face, rebuilds the body with native features (sketches, extrudes, cuts, holes, revolves, bends, rounds, cuts
     along free-form surfaces), then compares the result with the original, surface by surface.
     `document` must be the ACTIVE part (new_part makes it active; make it after opening the source). bodies: names in the
-    source (default all; 5-30 s each, so do a big file in a few calls); names: what to call them here.
+    source (default all; 2-30 s each, a call stops after about 3 minutes and lists the rest in not_done_yet); names: what to call them here.
     A body too sculpted to rebuild, or whose rebuild isn't identical, is copied exactly instead (same shape, one plain body
     without sketches); exact_copy=false leaves it out.
     Returns per body: result "rebuilt" (identical, max_difference) | "copied exactly" + why | "not made" + why, and the
@@ -88,13 +91,17 @@ async def recreate_shape(document: str, source_document: str, bodies: list[str] 
     src_name, want = await _run(start, "recreate_shape")
     if names and len(names) != len(want):
         raise ToolError(f"names needs {len(want)} entries, one per body.")
-    out = []
+    out: list[dict] = []
+    begin = time.perf_counter()
     for body, name in zip(want, names or want):
         t0 = time.perf_counter()
+        if out and t0 - begin > TIME_LIMIT:
+            break
         out.append({"source_body": body, **await _one(document, src_name, body, name, exact_copy, f)})
         out[-1]["elapsed_s"] = round(time.perf_counter() - t0, 1)
     done = [r["result"] for r in out]
-    return {"document": document, "source_document": src_name, "units": units, "rebuilt": done.count("rebuilt"),
+    rest = {"not_done_yet": want[len(out):], "next": "call again with bodies=not_done_yet"} if len(out) < len(want) else {}
+    return {"document": document, "source_document": src_name, "units": units, **rest, "rebuilt": done.count("rebuilt"),
             "copied_exactly": done.count("copied exactly"), "not_made": done.count("not made"), "bodies": out}
 
 
@@ -130,7 +137,7 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
                              "recreate_shape", {**args, "stage": "clean up"})
                 return {"body": nm, "result": "rebuilt", "steps": len(plan["steps"]) + len(plan["rounds"]),
                         **({"max_difference": round(r["max_difference"] / f, 6)} if "max_difference" in r else {})}
-            problem = f"the rebuild is not identical ({r['result']})"
+            problem = _difference(r)
         why.append(problem)
         left = await _write(lambda app: _made(app, document, nm), "recreate_shape", {**args, "stage": "after a failed build"})
         own += [n for n in left["made"] if n not in own]
@@ -156,6 +163,17 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
 
 
 HELPER_COPY = "EXACT COPY"
+
+
+def _difference(r: dict) -> str:
+    """What the comparison found, in one line."""
+    if "surfaces" not in r:
+        return f"the rebuild has another size ({r['a']['size']} -> {r['b']['size']} mm)"
+    bits = [f"{len(r[k])}{'+' if len(r[k]) == 12 else ''} {what}" for k, what in (
+        ("only_in_a", "surfaces missing"), ("only_in_b", "surfaces too many"), ("other_area", "surfaces of another area"),
+        ("edges_only_in_a", "edges missing"), ("edges_only_in_b", "edges too many")) if r.get(k)]
+    first = next((r[k][0] for k in ("only_in_a", "only_in_b", "other_area") if r.get(k)), None)
+    return "the rebuild is not identical: " + ", ".join(bits) + (f"; first: {first}" if first else "")
 
 
 def _pair(app: Any, source: str, body: str, document: str, name: str) -> tuple:
