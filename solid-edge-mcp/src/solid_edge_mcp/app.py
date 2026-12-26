@@ -208,7 +208,7 @@ def _not_active_note(app: Any, document: str | None, exc: BaseException) -> str 
 
 # Tools that work with Solid Edge's computing held back until they are done: compared with plain builds, body for body (gotchas G98).
 DELAYED = {"add_bar", "add_rod", "soft_block", "section_body", "add_panel", "add_panels", "extrude", "subtract", "cut_boxes", "union", "intersect",
-           "mirror_body", "add_round", "add_chamfer", "add_holes"}
+           "mirror_body", "add_round", "add_holes"}             # not add_chamfer, sweep, loft: those fail with it (G98)
 IN_BATCH: contextvars.ContextVar[bool] = contextvars.ContextVar("in_batch", default=False)
 
 

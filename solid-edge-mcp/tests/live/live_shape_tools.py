@@ -65,8 +65,8 @@ async def go() -> None:
     check("frame mirrored to -11..-10", boxes.get("FRAME L", [[0]])[0][0] == -11.0, str(boxes.get("FRAME L")))
     r = log["steps"][1]["result"]
     check("frame outer face rounded", bool(r.get("rounds")) and not r.get("round_errors"), str(r))
-    check("leaning rod spans y 16..18.5",
-          abs(boxes["LEAN R"][0][1] - 16.0) < 0.02 and abs(boxes["LEAN R"][1][1] - 18.5) < 0.02,
+    check("leaning rod spans y 16..18.5 (a little more: its diameter is square to it)",
+          abs(boxes["LEAN R"][0][1] - 15.96) < 0.02 and abs(boxes["LEAN R"][1][1] - 18.54) < 0.02,
           str(boxes.get("LEAN R")))
     check("rod mirrored", "ROD L" in vols, str(sorted(vols)))
     print("build_steps", log["elapsed_s"], "s:", ", ".join(f"{s['n']}:{s['elapsed_s']}" for s in log["steps"]))

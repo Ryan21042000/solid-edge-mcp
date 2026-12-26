@@ -1489,6 +1489,7 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 
 - True while one tool works: the same bodies (volume, box, faces, edges) in about half the time; ScreenUpdating alone saves a quarter.
 - Surfaces that build on each other need it off: `SurfaceByBoundaries` + `StitchSurfaces` fail with E_POINTER (`bars.close_up` turns it off).
+  Chamfers (0x80010105), sweeps and lofts fail too. A tool goes on the list only after its live test ran with it.
 - It belongs to the application, not to the document: every tool ends with it OFF.
 - Among many bodies most of the time went into reading them all again at every inner step: `part.only_new`.
 

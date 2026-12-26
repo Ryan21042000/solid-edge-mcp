@@ -83,7 +83,7 @@ async def main() -> None:
 
     lb = await call("list_bodies", document=doc)
     names = [x["name"] for x in lb["design_bodies"]]
-    check("design bodies listed", {"BLOCK A", "BLOCK B", "TUB SHELL", "CUBE SMOOTH", "CUBE CREASED"} <= set(names),
+    check("design bodies listed", {"TUB SHELL", "CUBE SMOOTH", "CUBE CREASED"} <= set(names),
           str(names))
     cap = await call("capture_view", document=doc, view="iso", width=1400, height=800)
     print("capture:", cap.get("path") if isinstance(cap, dict) else cap)

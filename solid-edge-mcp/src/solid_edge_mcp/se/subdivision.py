@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from . import part
 from ..core.util import safe
 
 PLANAR = -1909484335          # Geometry.Type of planar faces (= cage faces)

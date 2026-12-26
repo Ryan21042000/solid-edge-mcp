@@ -532,10 +532,18 @@ def add_holes(doc: Any, body: str, face: str, diameter: float, positions: list[l
     s["air"] = safe(lambda: _air(s)) or 0.0
     names0 = set(_feature_names(doc))
     coll = m.ExtrudedCutouts
-    if through:
-        coll.AddThroughAllMultiBody(len(profs), profs, part.igLeft, side, 1, [m.Body])
-    else:
-        coll.AddFiniteMultiBody(len(profs), profs, part.igLeft, side, depth_mm / 1000, 1, [m.Body])
+    try:
+        if through:
+            coll.AddThroughAllMultiBody(len(profs), profs, part.igLeft, side, 1, [m.Body])
+        else:
+            coll.AddFiniteMultiBody(len(profs), profs, part.igLeft, side, depth_mm / 1000, 1, [m.Body])
+    except Exception as e:  # noqa: BLE001
+        for prof in profs:
+            safe(lambda prof=prof: setattr(prof, "Visible", False))
+        if not part._is_null_pointer(e):
+            raise
+        raise ValueError(f"The holes find no material: they start at the {s['face_desc']} of {s['name']}, the body is lower or open there. Nothing "
+                         "was cut. Deeper, or on the lower step: sketch_circle at that height, then extrude(mode='cut').") from None
     for prof in profs:
         safe(lambda: setattr(prof, "Visible", False))
     expected = len(centers) * math.pi * r_mm ** 2 * depth_mm
