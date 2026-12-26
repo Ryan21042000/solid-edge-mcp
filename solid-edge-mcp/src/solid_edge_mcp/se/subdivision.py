@@ -237,6 +237,11 @@ def describe(elems: list, kind: str) -> list[list[float]]:
     return out
 
 
+def _around(radius: float, n: int) -> float:
+    """The radius of the n-cornered cage whose smooth body has this radius at the corners."""
+    return radius * 3 / (2 + math.cos(2 * math.pi / n))
+
+
 def start_cage(doc: Any, center: list[float], size: list[float], u: list[float], v: list[float], shape: str = "cube",
                segments: list[int] | None = None) -> Any:
     """A smooth cage of size (U, V, W) along u, v, w = u x v, centred at `center` (m). cube: AddSphere level 1 = 6 faces, all edges
@@ -255,10 +260,12 @@ def start_cage(doc: Any, center: list[float], size: list[float], u: list[float],
         if size[2] >= size[0] / 2:
             raise ValueError("torus: size = [outer diameter, the same, thickness], thickness below half the diameter")
         rad, circ = (seg + [6, 12][len(seg):])[:2]
-        return sf.AddTorus(c, u, v, w, 0.0, size[2] / 2, size[0] / 2 - size[2] / 2, max(3, rad), max(3, circ))
+        rad, circ = max(3, rad), max(3, circ)
+        return sf.AddTorus(c, u, v, w, 0.0, _around(size[2] / 2, rad), _around(size[0] / 2 - size[2] / 2, circ), circ, rad)
     if shape == "cylinder":
         rad, high = (seg + [8, 2][len(seg):])[:2]
-        return sf.AddCylinder(c, u, v, w, size[0] / 2, size[2], max(3, rad), high)
+        rad = max(3, rad)
+        return sf.AddCylinder(c, u, v, w, _around(size[0] / 2, rad), size[2], rad, high)
     if shape not in ("cube", "sheet"):
         raise ValueError("shape must be cube, sheet, cylinder or torus")
     if shape == "sheet":
@@ -593,7 +600,7 @@ def to_design_body(doc: Any, feat: Any, name: str, thickness: float | None = Non
         if not thickness:
             raise ValueError("the cage is open, so its smooth body is a sheet, not a solid: give subd_finish a thickness, or close the rim "
                              "(subd_edit action=\"fill\")")
-        return _thick(doc, subds[0], name, thickness)
+        return _thick(doc, feat, name, thickness)
     if thickness:
         raise ValueError("thickness is for open cages (sheets); this one is closed (hollow a solid with thin_wall)")
 
@@ -614,7 +621,7 @@ def to_design_body(doc: Any, feat: Any, name: str, thickness: float | None = Non
     return {"name": name, "volume_mm3": round(body_volume(new[0].Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)]}
 
 
-def _thick(doc: Any, sheet: Any, name: str, thickness: float) -> dict:
+def _thick(doc: Any, feat: Any, name: str, thickness: float) -> dict:
     """An open smooth sheet -> a solid of even thickness. Thicken needs a body in the part to hang on (G100): a helper if there is none."""
     from . import surfacing
     if name in {m.BodyName for m in part._design_models(doc, every=True)}:
@@ -622,11 +629,14 @@ def _thick(doc: Any, sheet: Any, name: str, thickness: float) -> dict:
     if not part._design_models(doc, every=True):
         part.tiny_block(doc, surfacing.KEY)
     host = part._design_models(doc, every=True)[0]
-    fs = sheet.Faces(1)
+    fs = feat.GetSubdivisionBodies()[2][0].Faces(1)
     faces = [fs.Item(i) for i in range(1, fs.Count + 1)]
     doc.Models.AddBody(part.igPartType, name)
     host.Thickens.Add(2 if thickness > 0 else 1, abs(thickness), len(faces), faces)
     surfacing.drop_key(doc)
+    for group in feat.GetSubdivisionBodies()[1:]:                    # the sheet and its cage have done their work
+        for b in group:
+            safe(lambda b=b: setattr(b, "Visible", False))
     made = next((m for m in part._design_models(doc, every=True) if m.BodyName == name), None)
     if made is None:
         raise RuntimeError("Solid Edge could not thicken this sheet: try less thickness (it folds where the sheet bends tighter than that)")

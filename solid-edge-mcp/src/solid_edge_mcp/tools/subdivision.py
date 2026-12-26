@@ -36,7 +36,7 @@ async def subd_start(document: str, center: list[float], size: list[float], u_di
     """SUBDIVISION modeling, step 1: a CAGE; Solid Edge computes the smooth body from it. The body lies INSIDE a closed cage (like a sphere in a
     cube) and reaches it only where the grid is flat; loops near an edge (subd_loop_cut) make that edge tighter.
     shape: cube (all edges smooth) | sheet (one open layer U x V, size W ignored) | cylinder (size [diameter, same, height]) | torus (size
-    [outer diameter, same, tube diameter]). segments: even rows, cube [U, V, W], sheet [U, V], cylinder [around, high], torus [around the tube,
+    [outer diameter, same, tube diameter]); for these two the size is the smooth body's. segments: even rows, cube [U, V, W], sheet [U, V], cylinder [around, high], torus [around the tube,
     around the ring]. size = [U, V, W] along u_dir, v_dir and w = u x v (x, y, z, -x, ... or [dx, dy, dz], perpendicular), centred at `center`.
     Returns the feature name for the next subd_* calls (they default to the newest feature).
     WAYS TO SHAPE IT: (a) by numbers: subd_start with segments -> subd_points -> subd_place (the smooth body goes through your points);
