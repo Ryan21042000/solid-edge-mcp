@@ -215,18 +215,20 @@ async def subd_place(document: str, points: list[list[float]], on: str = "surfac
                      units: str = "mm") -> dict:
     """Put cage points at EXACT places: points = [[no, x, y, z], ...] with the numbers from subd_points; null for a coordinate that stays.
     on="surface" (default): the SMOOTH BODY passes through your places (the cage points are worked out; all others stay). on="cage": the cage
-    points themselves go there. mirror={"x": 0}: each point's mirror image about the plane x = 0 goes to the mirrored place too (y, z alike),
-    so half the points are enough for a symmetrical shape. The way to sculpt by numbers: give every point its place from the drawing (heights,
-    outline, crown) in ONE call, about 0.2 s per point. Places that jump from point to point make waves: keep them even.
-    Returns the largest distance between the wanted and the reached place (off)."""
+    points themselves go there. mirror={"x": 0}: each point's mirror image about the plane x = 0 goes to the mirrored place too (y, z alike);
+    two or three planes, {"x": 0, "y": 0}: a quarter or an eighth of the points is enough. The way to sculpt by numbers: give every point
+    its place from the drawing (heights, outline, crown) in ONE call, about 0.2 s per point; a second call next to the first one shifts the
+    surface there again. Places that jump from point to point make waves: keep them even.
+    Returns off = the largest distance between the wanted and the reached place, and smooth_box = the box of the smooth body: larger than
+    the places given = it swells between them, so spread the points more evenly there; a thin rim swells least with its edges creased before (subd_crease)."""
     f = design._factor(units)
     args = {"document": document, "points": points, "on": on, "mirror": mirror, "feature": feature, "units": units}
     if on not in ("surface", "cage"):
         raise ValueError('on must be "surface" or "cage"')
     if not points:
         raise ValueError("points: at least one [no, x, y, z]")
-    if mirror is not None and (len(mirror) != 1 or next(iter(mirror)) not in AXIS):
-        raise ValueError('mirror: one plane, e.g. {"x": 0}')
+    if mirror is not None and (not mirror or any(k not in AXIS for k in mirror)):
+        raise ValueError('mirror: one plane, e.g. {"x": 0}, or several, {"x": 0, "y": 0}')
 
     def job(app: Any) -> dict:
         doc = _scratch_doc(app, document)
@@ -239,7 +241,8 @@ async def subd_place(document: str, points: list[list[float]], on: str = "surfac
         c = sd.read(feat)
         now = c.surface() if on == "surface" else c.points
         off = max(float(np.linalg.norm(now[i] - p)) for i, p in want.items())
-        return {"document": doc.FullName, "given": len(points), "placed": len(want), **done, "off": round(off / f, 4), **sd.stats(feat)}
+        return {"document": doc.FullName, "given": len(points), "placed": len(want), **done, "off": round(off / f, 4),
+                "smooth_box": c.smooth_box(f), **sd.stats(feat)}
     return await _write(job, "subd_place", args)
 
 
@@ -253,8 +256,7 @@ def wanted(points: list[list[Any]], now: np.ndarray, f: float, mirror: dict | No
         if i in want:
             raise ValueError(f"point {i} is given twice")
         want[i] = np.array([now[i][k] if v is None else float(v) * f for k, v in enumerate(row[1:])])
-    if mirror:
-        (key, at), = mirror.items()
+    for key, at in (mirror or {}).items():
         ax, at = AXIS[key], float(at) * f
         twin = sd.twins(now, ax, at)
         lost = [i for i in want if twin[i] < 0]

@@ -132,6 +132,11 @@ class Cage:
         """Where the smooth body lies at each cage point."""
         return cage_math.limit_matrix(len(self.points), self.faces, self.creases) @ self.points
 
+    def smooth_box(self, unit_mm: float = 1.0) -> list[list[float]]:
+        """The box of the smooth body, the swelling between the points included (to about 1 % of a cage face)."""
+        p, _ = cage_math.surface(self.points, self.faces, self.creases)
+        return [[round(float(x) / unit_mm, 3) for x in q] for q in (p.min(0), p.max(0))]
+
 
 def _spot(p: Any) -> tuple[int, int, int]:
     return tuple(int(round(x * 1e6)) for x in p)

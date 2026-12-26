@@ -416,7 +416,7 @@ eports`, never in dev docs: a panel chat had
 - **Branch `subdivision` 2026-12-26 (user: "master the subdivision modelling on a new branch"; NOT released, version stays 1.1.0): 144 tools = +
   subd_points / subd_place / subd_edit / subd_fit, more start cages (sheet, cylinder, torus, bar along a path), shells with a thickness (G100); writes into
   a part behind an open drawing (`core/front.py`, G85); break line on existing callouts (G86). Login rule: the server never handles a Teamcenter login
-  or password (guard test); Claude tests only on the TEST server, reading its name first. Unit 1287, live offline. NOT YET: online, merge, release.**
+  or password (guard test); Claude tests only on the TEST server, reading its name first. Unit 1289, live offline. NOT YET: online, merge, release.**
 - **Branch `panel-lessons` 2026-12-24: server instructions 11,767 -> 3,399 characters (Claude Code passes on only 4,096, G84;
   keep them below, details go in the tool descriptions), a clear error for a part that is not active (G85), callout break line
   on by default + edit_body puts the part back after a refusal (G86). Unit 438. NOT YET: live check, merge, release.**

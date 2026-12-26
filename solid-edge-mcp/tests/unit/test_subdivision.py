@@ -38,6 +38,19 @@ def test_places_in_inches_with_holes_and_a_mirror():
     assert np.allclose(want[7], [127, 100, 50.8]) and np.allclose(want[6], [-127, 100, 50.8])
 
 
+def test_a_quarter_of_the_points_is_enough_with_two_mirror_planes():
+    want = tool.wanted([[7, 90, 80, 70]], cube().points, 1.0, {"x": 0, "y": 0})
+    assert sorted(p.tolist() for p in want.values()) == [[-90, -80, 70], [-90, 80, 70], [90, -80, 70], [90, 80, 70]]
+
+
+def test_the_smooth_box_tells_the_swelling_between_the_points():
+    c = cube()
+    lo, hi = c.smooth_box()
+    assert hi[0] < c.points[:, 0].max() and np.allclose(lo, [-x for x in hi], atol=.01)
+    assert np.allclose(np.array(c.smooth_box(25.4)) * 25.4, [lo, hi], atol=.05)
+    assert hi[0] > c.surface()[:, 0].max()
+
+
 def test_a_point_on_the_mirror_plane_stays_on_it():
     want = tool.wanted([[2, 230, 50, 10]], grid(4, 1).points, 1.0, {"x": 200})
     assert list(want) == [2] and want[2].tolist() == [200, 50, 10]

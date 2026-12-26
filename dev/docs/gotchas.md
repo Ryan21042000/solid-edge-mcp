@@ -1530,3 +1530,6 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   line or wraps round: `shape="bar"` with rows along the path, leaning where the piece leans (`along`). Practice on the sculpted pieces of two chairs, meshes of
   5,700 - 26,600 triangles: 138 - 182 points, 0.3 - 0.4 mm typical, 82 - 94 % within 1 mm, volume within 0.5 %. With a box as the start the
   same U-shapes were 25 - 50 mm off. Sharp steps stay rounded (crease them, or cut them afterwards).
+- **Placing by numbers: all points in ONE call.** A second subd_place beside the first moves the surface the first one had set (a pillow placed in two halves
+  folded at the seam and came out 0.35 in too thick each way; in one call with mirror {"x": 0, "y": 0} exact). Between the points the surface can swell: a 0.24 in thin rim bulged
+  0.59 in at the corners, 0.18 in with its edges creased (arithmetic). subd_place reports `smooth_box`.

@@ -4,8 +4,8 @@
 
 ## Not released yet
 - **Subdivision modeling by numbers** (144 tools; under development). `subd_start` makes sheets, cylinders, tori and blocks bent along a path besides the
-  cube; `subd_points` reads a cage as numbered points; `subd_place` puts points at exact places so that the smooth body goes through them, mirrored if
-  wanted; `subd_edit` turns, scales, offsets, deletes, dissolves, fills and bridges (holes too); `subd_fit` wraps a cage onto an existing body or
+  cube; `subd_points` reads a cage as numbered points; `subd_place` puts points at exact places so that the smooth body goes through them, mirrored about
+  one or more planes if wanted; `subd_edit` turns, scales, offsets, deletes, dissolves, fills and bridges (holes too); `subd_fit` wraps a cage onto an existing body or
   mesh and reports the distances. `subd_move` moves points and lifts open rims, `subd_finish` gives an open sheet a thickness.
 - **Editing a part while its drawing (or another file) is in front works**: the part comes to the front for the change, then the window comes back.
 - `edit_callout_text`: break line on or off and text size on existing callouts, with or without a new text.
