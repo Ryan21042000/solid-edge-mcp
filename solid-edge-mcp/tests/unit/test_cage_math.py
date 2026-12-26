@@ -43,7 +43,7 @@ def test_open_border_and_fixed_points():
     p = np.array([[x, y, 0] for y in range(3) for x in range(3)], float)
     f = [[0, 1, 4, 3], [1, 2, 5, 4], [3, 4, 7, 6], [4, 5, 8, 7]]
     m = cm.limit_matrix(9, f) @ p
-    assert np.allclose(m[4], p[4]) and np.allclose(m[[1, 3, 5, 7]], p[[1, 3, 5, 7]]) and m[0][0] > 0
+    assert np.allclose(m[4], p[4]) and np.allclose(m[[0, 1, 3, 5, 7, 8]], p[[0, 1, 3, 5, 7, 8]])   # free corners stay, as in Solid Edge
     t = p.copy()
     t[4, 2] = 1
     cage = cm.cage_through(t, f, fixed={0: [0, 0, 0]})
@@ -77,15 +77,17 @@ def follow(now, calls):
     return p
 
 
-def test_plan_reaches_every_place_in_few_calls():
-    r = np.random.default_rng(5)
-    now = r.random((24, 3)) * 500
-    to = now + r.normal(size=(24, 3)) * 30
-    calls = cm.plan_moves(now, to)
-    assert np.allclose(follow(now, calls), to, atol=1e-3) and len(calls) <= 14   # about two points per call
-    assert len(cm.plan_moves(now, now * [1.2, .9, 1] + [0, 10, 0])) == 1          # one stretch
-    assert cm.plan_moves(now, now + [5, 0, 0])[0]["kind"] == "move"
-    assert cm.plan_moves(now, now) == []
+def test_plan_moves_groups_together_and_the_rest_alone():
+    now = np.random.default_rng(1).normal(size=(12, 3)) * 100
+    to = now.copy()
+    to[:5] += [0, 0, 20]
+    to[5:7] += [3, 0, 0]
+    to[8] += [1, 2, 3]
+    groups, single = cm.plan_moves(now, to)
+    assert [g[0] for g in groups] == [[0, 1, 2, 3, 4]]
+    assert np.allclose(groups[0][1], [0, 0, 20])
+    assert single == [5, 6, 8]
+    assert cm.plan_moves(now, now) == ([], [])
 
 
 def test_wrap_onto_a_ball():

@@ -73,6 +73,8 @@ def subdivide(points: np.ndarray, faces: list[list[int]], creases: Iterable[Edge
     v_pt = p.copy()
     for v in range(n):
         s = [e for e in at_e[v] if e in sharp]
+        if len(at_f[v]) == 1:
+            continue                                                # the free corner of an open cage stays where it is
         if len(s) == 2:
             v_pt[v] = p[v] * .75 + sum(p[e[0] + e[1] - v] for e in s) * .125
         elif len(s) < 2:
@@ -139,9 +141,10 @@ def _limit(p: np.ndarray, faces: list[list[int]], creases: dict[Edge, int]) -> n
     """Where the surface lies at each point of a cage that has only quads (one step at least)."""
     _, sharp = levels(faces, creases)
     around_e: dict[int, set[int]] = defaultdict(set)
-    diag = np.zeros_like(p)
+    diag, count = np.zeros_like(p), np.zeros(len(p), int)
     for f in faces:
         for j, v in enumerate(f):
+            count[v] += 1
             around_e[v] |= {f[j - 1], f[(j + 1) % 4]}
             diag[v] += p[f[(j + 2) % 4]]
     s_near: dict[int, list[int]] = defaultdict(list)
@@ -151,6 +154,8 @@ def _limit(p: np.ndarray, faces: list[list[int]], creases: dict[Edge, int]) -> n
     out = p.copy()
     for v, near in around_e.items():
         s = s_near.get(v, [])
+        if count[v] == 1:
+            continue
         if len(s) == 2:
             out[v] = (4 * p[v] + p[s[0]] + p[s[1]]) / 6
         elif len(s) < 2:
@@ -206,7 +211,8 @@ def nearest(q: np.ndarray, places: np.ndarray, owners: np.ndarray, tries: int = 
 
 
 def sample(tris: np.ndarray, count: int = 6000) -> tuple[np.ndarray, np.ndarray]:
-    """Evenly spread places on triangles (n x 3 x 3), each with the triangle it lies on. The same ones every time."""
+    """Evenly spread places on triangles (n x 3 x 3), each with the triangle it lies on. The same ones every
+    time; the middle of every triangle comes on top, or small ones would get none."""
     c = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     area = np.linalg.norm(c, axis=1)
     tris, area = tris[area > 1e-12], area[area > 1e-12]
@@ -214,7 +220,8 @@ def sample(tris: np.ndarray, count: int = 6000) -> tuple[np.ndarray, np.ndarray]
     r = np.random.default_rng(0).random((count, 2))
     r = np.where(r.sum(1)[:, None] > 1, 1 - r, r)
     t = tris[at]
-    return t[:, 0] + r[:, :1] * (t[:, 1] - t[:, 0]) + r[:, 1:] * (t[:, 2] - t[:, 0]), t
+    spread = t[:, 0] + r[:, :1] * (t[:, 1] - t[:, 0]) + r[:, 1:] * (t[:, 2] - t[:, 0])
+    return (np.concatenate([spread, tris.mean(1)]), np.concatenate([t, tris])) if len(tris) <= 4 * count else (spread, t)
 
 
 def wrap(points: np.ndarray, faces: list[list[int]], creases: Iterable[Edge] | dict[Edge, int], tris: np.ndarray,
@@ -224,7 +231,7 @@ def wrap(points: np.ndarray, faces: list[list[int]], creases: Iterable[Edge] | d
     p, n = np.asarray(points, float), len(points)
     s, lap = surface_matrix(n, faces, creases, 2), even(n, faces)
     places, owners = sample(tris)
-    few = places[::6]
+    few = places[:6000:6]
     for k in range(rounds):
         q = s @ p
         goal, _ = nearest(q, places, owners)
@@ -241,65 +248,24 @@ def wrap(points: np.ndarray, faces: list[list[int]], creases: Iterable[Edge] | d
     fine, quads = surface(p, faces, creases, 3)
     f = np.array(quads)
     skin = np.concatenate([fine[f[:, [0, 1, 2]]], fine[f[:, [0, 2, 3]]]])
-    left = nearest(places[::6], *sample(skin), 20)[1]                   # the other way round: places the surface doesn't reach
+    left = nearest(places[:6000:6], *sample(skin), 20)[1]                   # the other way round: places the surface doesn't reach
     return p, {"largest": float(max(off.max(), left.max())), "typical": float(np.median(np.concatenate([off, left])))}
 
 
 # ---------- few Solid Edge calls for many points ----------
-def plan_moves(now: np.ndarray, to: np.ndarray, tol: float = 1e-4) -> list[dict]:
-    """Calls that bring the points from `now` to `to`. Every call costs Solid Edge the same however many points it moves, so
-    each one takes as many as it can: a plain move of all that go the same way, or a stretch (own factor along three axes from
-    a centre), which can bring any two points to any two places and all others that fit the same stretch."""
-    now, to, calls = np.asarray(now, float).copy(), np.asarray(to, float), []
-    bases = [np.eye(3)] + [np.linalg.qr(np.random.default_rng(k).normal(size=(3, 3)))[0] for k in (1, 2, 3)]
-    while True:
-        left = np.flatnonzero(np.linalg.norm(to - now, axis=1) > tol)
-        if not len(left):
-            return calls
-        by, v = np.unique(np.round((to - now)[left] / tol), axis=0, return_inverse=True)[1:][0], None
-        big = np.bincount(by.ravel()).argmax()
-        same = left[by.ravel() == big]
-        best = {"kind": "move", "points": same.tolist(), "by": (to - now)[same].mean(0).tolist()}
-        for basis in bases:
-            v = _stretch(now @ basis, to @ basis, left, tol)
-            if v and len(v[0]) > len(best["points"]):
-                pts, factors, centre = v
-                best = {"kind": "stretch", "points": pts.tolist(), "centre": (basis @ centre).tolist(), "axes": basis.T.tolist(),
-                        "factors": factors.tolist()}
-        pts = best["points"]
-        now[pts] = to[pts]
-        calls.append(best)
-
-
-def _stretch(a: np.ndarray, b: np.ndarray, left: np.ndarray, tol: float) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """The stretch  b = c + f * (a - c)  (axis by axis) that fits most of the points `left`, found from pairs of them."""
-    x, y, best = a[left], b[left], None
-    n = len(left)
-    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
-    if len(pairs) > 3000:
-        pairs = [pairs[k] for k in np.random.default_rng(0).choice(len(pairs), 3000, replace=False)]
-    for i, j in pairs:
-        dx, dy = x[i] - x[j], y[i] - y[j]
-        f, c = np.ones(3), np.zeros(3)
-        for k in range(3):
-            if abs(dx[k]) < tol:
-                if abs(dy[k]) > tol:
-                    break
-                if abs(y[i, k] - x[i, k]) > tol:                    # both at one place along this axis: any factor will do
-                    f[k] = 1.5
-            else:
-                f[k] = dy[k] / dx[k]
-            if not .1 < f[k] < 10:
-                break
-            shift = y[i, k] - f[k] * x[i, k]
-            if abs(f[k] - 1) < 1e-3:                                # a stretch can't push along an axis
-                if abs(y[i, k] - x[i, k]) > tol or abs(y[j, k] - x[j, k]) > tol:
-                    break
-                f[k] = 1.0
-            else:
-                c[k] = shift / (1 - f[k])
+def plan_moves(now: np.ndarray, to: np.ndarray, tol: float = 1e-4, group: int = 4) -> tuple[list[tuple[list[int], list[float]]], list[int]]:
+    """How to bring the points from `now` to `to`: groups of at least `group` points that all go the same way (one call each,
+    its cost does not depend on the number of points), and the points that go on their own."""
+    by = np.asarray(to, float) - np.asarray(now, float)
+    left = np.flatnonzero(np.linalg.norm(by, axis=1) > tol)
+    if not len(left):
+        return [], []
+    _, which = np.unique(np.round(by[left] / tol), axis=0, return_inverse=True)
+    groups, single = [], []
+    for k in range(which.max() + 1):
+        pts = left[which.ravel() == k]
+        if len(pts) >= group:
+            groups.append((pts.tolist(), by[pts].mean(0).tolist()))
         else:
-            fit = np.abs(c + f * (x - c) - y).max(1) < tol
-            if best is None or fit.sum() > len(best[0]):
-                best = left[fit], f, c
-    return best
+            single += pts.tolist()
+    return groups, sorted(single)
