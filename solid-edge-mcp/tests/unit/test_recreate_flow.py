@@ -184,7 +184,7 @@ def mesh(world, monkeypatch):
     monkeypatch.setattr(mc, "depth", lambda m: 0.05)
     monkeypatch.setattr(mc, "triangles", lambda b: "FACETS")
     monkeypatch.setattr(mc, "gaps", lambda a, b: w.gaps.pop(0) if len(w.gaps) > 1 else w.gaps[0])
-    monkeypatch.setattr(mc, "sew", lambda d, name, sk: d.bodies.append(name))
+    monkeypatch.setattr(mc, "sew", lambda d, name, sk: d.bodies.append(name) or [])
     monkeypatch.setattr(shape3d.mesh_faces, "plan_mesh", lambda m, name: give(w.native))
     monkeypatch.setattr(shape3d.mesh_grid, "skin_of", lambda m: give(w.skin))
     monkeypatch.setattr(shape3d.part, "_model_named", lambda d, name: types.SimpleNamespace(Body=None))

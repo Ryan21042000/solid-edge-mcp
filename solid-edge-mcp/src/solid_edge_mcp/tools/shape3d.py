@@ -243,10 +243,10 @@ async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, bo
         def job(app: Any) -> dict:
             doc = both(app)[1]
             with quiet_alerts(app):
-                mesh_copy.sew(doc, nm, sk)
-            return {"document": doc.FullName}
-        await _write(job, "recreate_shape", {**args, "stage": "smooth surfaces"})
-        return {"result": "rebuilt", "as": f"{len(sk['surfaces']) + len(sk['flats'])} smooth surfaces", "notes": sk["notes"],
+                mended = mesh_copy.sew(doc, nm, sk)
+            return {"document": doc.FullName, "mended": mended}
+        mended = (await _write(job, "recreate_shape", {**args, "stage": "smooth surfaces"}))["mended"]
+        return {"result": "rebuilt", "as": f"{len(sk['surfaces']) + len(sk['flats'])} smooth surfaces", "notes": sk["notes"] + mended,
                 **({"filled": sk["filled"]} if sk.get("filled") else {})}
 
     for way, most in ((native, mesh_copy.CLOSE), (smooth, mesh_copy.LOOSE), (partly, None)):

@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 import pythoncom
 
-from . import dome, part, shape_read, skin, spline_surface as sp, surfacing as sf
+from . import dome, mend, part, shape_read, skin, spline_surface as sp, surfacing as sf
 from ..core.safety import compute_delayed, screen_paused
 from ..core.util import safe
 
@@ -222,21 +222,52 @@ def _rim(face: dict, edges: list[tuple[Any, list]]) -> list[Any]:
     return out
 
 
-def sew(doc: Any, name: str, sk: dict) -> None:
-    """The patches (and flat faces) of mesh_grid.skin_of as one named design body."""
-    cons = doc.Constructions
-    n0, solids, feats = cons.Count, {i for i, _ in sf._solids(doc)}, []
+def _drop(feats: list) -> int:
+    """Delete surfaces, the last one first; how many stayed. Only the feature can be deleted, Constructions.Item(i) can't (G103)."""
+    left = 0
+    for f in reversed(feats):
+        try:
+            f.Delete()
+        except Exception:  # noqa: BLE001
+            left += 1
+    return left
+
+
+def _patches(doc: Any, surfaces: list[dict], feats: dict) -> tuple[dict[int, int], list[int]]:
+    """Make the patches: {patch: its number in Constructions}, and those Solid Edge refuses. feats: gets their features, by patch."""
+    at, missing = {}, []
+    for k, s in enumerate(surfaces):
+        try:
+            feats[k] = sp.make(doc, s)
+        except Exception:  # noqa: BLE001 - a patch that folds over itself: E_FAIL
+            missing.append(k)
+            if len(missing) > mend.allowed(len(surfaces)):
+                raise
+            continue
+        at[k] = doc.Constructions.Count
+    return at, missing
+
+
+def sew(doc: Any, name: str, sk: dict) -> list[str]:
+    """The patches (and flat faces) of mesh_grid.skin_of as one named design body. Returns notes about places that had to be mended."""
+    cons, feats, notes = doc.Constructions, {}, []
+    solids = {i for i, _ in sf._solids(doc)}
     try:
         app = doc.Application
         with compute_delayed(app), screen_paused(app):       # 5 times as fast, the same surfaces ([LIVE 2026-12-26], G102)
-            feats += [sp.make(doc, s) for s in sk["surfaces"]]
+            at, missing = _patches(doc, sk["surfaces"], feats)
+        if missing:                                          # not while computing is delayed: every filling fails then (G103)
+            more, notes = mend.fill(doc, sk["surfaces"], at, missing)
+            feats.update(more)
         if sk["flats"]:
-            es = [f.Edges(1) for f in feats]
+            es = [cons.Item(i).Body.Edges(1) for i in at.values()]
             edges = [(e, dome._three(e)) for c in es for e in (c.Item(i) for i in range(1, c.Count + 1))]
             for face in sk["flats"]:
                 rim = _rim(face, edges)
-                feats.append(sf._first(cons.SurfaceByBoundaries.Add(len(rim), rim)))
-        bodies = [cons.Item(i).Body for i in range(n0 + 1, cons.Count + 1)]
+                made = sf._first(cons.SurfaceByBoundaries.Add(len(rim), rim))
+                at[-cons.Count] = cons.Count
+                feats[-cons.Count] = made
+        bodies = [cons.Item(i).Body for i in at.values()]
         if len(bodies) > 1:
             cons.StitchSurfaces.Add(len(bodies), bodies, True, 1e-5)
         new = [x for i, x in sf._solids(doc) if i not in solids]
@@ -248,9 +279,11 @@ def sew(doc: Any, name: str, sk: dict) -> None:
         if len(made) != 1:
             raise RuntimeError(f"expected one new body, found {len(made)}")
         part.give_name(doc, made[0], name)
+        _drop([f for k, f in feats.items() if k not in at])  # the neighbours that gave way
+        return notes
     except Exception:
-        for f in reversed(feats):
-            safe(lambda f=f: f.Delete())
+        with screen_paused(doc.Application):
+            _drop(list(feats.values()))
         raise
     finally:
         safe(lambda: sf.drop_key(doc))

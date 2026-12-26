@@ -1562,3 +1562,13 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   fold) and proves the result with the whole mesh. A cushion of 88,064 cells = 6 surfaces from 5,504 cells, volume 100.01 % (calculated).
 - Typical render models leave hidden sides open (sofa base, feet): question, or build those plain parts natively. Wrinkles (Displace modifier) give
   folded surfaces: switch that modifier off before the export.
+
+## G103. Filling a hole in a smooth skin ([LIVE], 2026-12-26; se/mend.py, mesh_copy.sew)
+
+- `BSplineSurfaces.Add` refuses a patch that folds over itself (E_FAIL, also after the unlock of G88). It is left out, the others go on.
+- The hole: `SurfaceByBoundaries.Add(n, edges)` with the neighbours' edges. A sliver is refused with E_NOINTERFACE: one or two neighbours give way and the
+  larger opening (6 edges) is filled. Edges must make closed loops.
+- **With DelayCompute on, every filling fails (E_FAIL) and leaves an empty item in Constructions.** Paused screen is no problem.
+- **Deleting:** `Constructions.Item(i)` is a ConstructionModel without a Delete. Only the feature that Add returned can be deleted.
+- Mending the MESH instead (smoothing it near the fold) made more folds: ruled out.
+- 1,864 patches: about 14 min to make, 18 s to stitch. A new FaceStyle has Ambient 1, 1, 1: colors look washed out until Ambient follows the color.

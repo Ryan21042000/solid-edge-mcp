@@ -3,7 +3,7 @@
   GetCurrentMaterialName(doc); ApplyMaterialToDoc(doc, material, library) sets the PART's material (its density and
   face style come with it). Never Add / Delete / Set* on the table (they write the user's material LIBRARY files).
 - doc.FaceStyles: named styles (Red, Blue (clear), ...); FaceStyles.Add(name, "") + DiffuseRed/Green/Blue (0..1)
-  makes one IN the part; Body.Style = style colors a body, Face.Style a face.
+  makes one IN the part (AmbientRed/... start at 1 = white: a dark brown came out pale tan, 2026-12-26); Body.Style = style colors a body, Face.Style a face.
 """
 from __future__ import annotations
 
@@ -12,6 +12,10 @@ from typing import Any
 from . import part
 from .design import _factor
 from ..core.util import safe
+
+
+COLORS = ("Red", "Green", "Blue")
+AMBIENT = 0.85              # of the color, as in Solid Edge's own "Red"
 
 
 def _table(app: Any) -> Any:
@@ -67,10 +71,20 @@ def _rgb_style(doc: Any, rgb: list[float]) -> Any:
     fs = doc.FaceStyles
     for i in range(1, fs.Count + 1):
         if safe(lambda i=i: fs.Item(i).StyleName) == name:
-            return fs.Item(i)
+            st = fs.Item(i)
+            if all(safe(lambda c=c: getattr(st, f"Ambient{c}")) == 1.0 for c in COLORS):    # made before the ambient color was set
+                _ambient(st, r, g, b)
+            return st
     st = fs.Add(name, "")
     st.DiffuseRed, st.DiffuseGreen, st.DiffuseBlue = r / 255.0, g / 255.0, b / 255.0
+    _ambient(st, r, g, b)
     return st
+
+
+def _ambient(st: Any, *rgb: int) -> None:
+    """A new style has a WHITE ambient color, which washes every color out; Solid Edge's own styles use about the color itself."""
+    for c, v in zip(COLORS, rgb):
+        setattr(st, f"Ambient{c}", AMBIENT * v / 255.0)
 
 
 def _named_style(doc: Any, name: str) -> Any:

@@ -7,6 +7,9 @@
   as a native, named body: soft pieces as a few smooth surfaces sewn to a solid, plain legs, rails and turned parts with exact planes and cylinders.
   A half or quarter is mirrored to a whole, a coarse cage is smoothed first, and a piece that is open comes back as a question, never as a guess.
   Every body reports its largest distance from the file. Blender needs no add-on, only File > Export > Wavefront (.obj).
+- **A few bad spots no longer stop a large soft body**: a surface that would fold over itself is replaced by one between its neighbours, and the answer says where.
+  A body that can't be finished leaves no surfaces behind any more.
+- `set_color`: colors look as they were asked for. New styles had full white ambient light, which washed them out.
 - **Subdivision modeling by numbers** (under development). `subd_start` makes sheets, cylinders, tori and blocks bent along a path besides the
   cube; `subd_points` reads a cage as numbered points; `subd_place` puts points at exact places so that the smooth body goes through them, mirrored about
   one or more planes if wanted; `subd_edit` turns, scales, offsets, deletes, dissolves, fills and bridges (holes too); `subd_fit` wraps a cage onto an existing body or
