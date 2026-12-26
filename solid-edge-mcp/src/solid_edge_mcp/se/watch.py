@@ -1,8 +1,9 @@
 """Change detection: did someone (the user, in Solid Edge) change a part since this server's last write to it?
 
-After every server write the part's bodies are remembered (name -> volume + loose box); the next write, check_changes
+After every server write the part's bodies are remembered (name -> volume + box); the next write, check_changes
 and get_selection compare the part against that. Kept in this server process only (gone after a restart).
-Cheap on purpose: Body.Volume and GetRange are ms per body (the exact shell volume / exact range are not used: G47).
+Cheap on purpose: Body.Volume and GetExactRange are ms per body (the exact shell volume is not used: G47). [LIVE 2026-12-25]
+GetRange was up to 25 mm too big on free-form bodies, GetExactRange takes 1 ms.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ def snapshot(doc: Any) -> dict[str, tuple]:
     out = {}
     for m in part._design_models(doc):
         b = m.Body
-        lo, hi = b.GetRange([0.0] * 3, [0.0] * 3)[:2]
+        lo, hi = part.body_range(b)
         out[safe(lambda: m.BodyName) or "?"] = (round(b.Volume * 1e9, 1),) + tuple(
             round(v * 1000, 3) for v in list(lo) + list(hi))
     return out
@@ -51,8 +52,8 @@ _IN_PER_MM = 1 / 25.4
 
 def shape_bodies_now(snap: dict[str, tuple], units: str | None = "mm", cap: int = BODIES_NOW_CAP) -> dict:
     """Compact body state for write results (speed plan 2026-12-08): {"units", name: [min xyz, max xyz]}.
-    snap = snapshot() (volume mm3, box mm); boxes are GetRange (loose on curved surfaces). Over `cap` bodies only a
-    count + note, so huge parts don't flood the result."""
+    snap = snapshot() (volume mm3, box mm). Over `cap` bodies only a count + note, so huge parts don't flood the
+    result."""
     u = "in" if (units or "").lower() == "in" else "mm"
     if len(snap) > cap:
         return {"units": u, "count": len(snap), "note": f"more than {cap} bodies: call list_bodies"}

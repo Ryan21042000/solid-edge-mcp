@@ -167,3 +167,15 @@ def test_only_deletes_then_reruns(fake):
     assert out["rebuilt"] == ["C"] and out["ran"] == 1
     assert [c[0] for c in f.calls] == ["list_bodies", "delete_body", "add_body"]
     assert f.calls[1][1] == {"document": "P.par", "body": "C", "dry_run": False}
+
+
+def test_only_makes_used_up_helpers_again(fake):
+    f = fake(bodies=["A", "B", "RAIL"])
+    steps = [{"tool": "add_body", "name": "A"}, {"tool": "add_body", "name": "B"}, {"tool": "add_body", "name": "OUTLINE"},
+             {"tool": "intersect", "target": "A", "tools": ["OUTLINE"]}, {"tool": "add_body", "name": "RAIL"},
+             {"tool": "subtract", "targets": ["A", "B"], "tools": ["RAIL"]}]
+    out = _run(document="P.par", steps=steps, only=["A"], check=False)
+    assert out["rebuilt"] == ["A"] and [s["n"] for s in out["steps"]] == [1, 3, 4, 6]
+    assert f.calls[-1][1]["targets"] == ["A"] and "fitted_to_the_old_shape" not in out
+    out = _run(document="P.par", steps=steps, only=["RAIL"], check=False)
+    assert [s["n"] for s in out["steps"]] == [5] and out["fitted_to_the_old_shape"] == ["A", "B"]

@@ -1,10 +1,12 @@
 """trace_outline: a closed free-form outline from a drawing (PDF / image) -> points for sketch_from_points.
+measure_drawing: the lines and arcs of a view of a PDF drawing in real units.
 
 Read-only and COM-free: runs in a worker thread, never on the Solid Edge COM thread (works without Solid Edge).
 The numpy / pillow / pypdfium2 code (package solid_edge_mcp.trace) is imported on the first call only."""
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
 import time
 from typing import Any
@@ -45,19 +47,48 @@ async def trace_outline(source: str, page: int = 1, region: list[float] | None =
     args = {"source": source, "page": page, "region": region, "width": width, "height": height, "scale": scale,
             "units": units, "drawn_angle": drawn_angle, "axis": axis, "seed": seed, "mode": mode, "lines": lines,
             "hidden": hidden, "points": points, "preview": preview}
+    return await _picture_and_numbers("trace_outline", "solid_edge_mcp.trace.api", args)
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=False)
+async def measure_drawing(source: str, region: list[float], page: int = 1, units: str = "in", zero: str = "center bottom",
+                          scale: str | None = None, width: float | None = None, height: float | None = None,
+                          at_x: list[float] | None = None, at_y: list[float] | None = None, lines: list[str] | None = None,
+                          points: int = 0, tolerance: float | None = None) -> list:
+    """MEASURE what a drawing doesn't dimension: the lines, arcs and curves of ONE view of a PDF in real units, read from the
+    drawing's own vector lines (good to about 0.01-0.03 in). Read-only, no Solid Edge needed. A dimension on the drawing always
+    wins over a measured value.
+    region = [left, top, right, bottom] around the view WITH its dimensions, page fractions (0-1, top-left = 0, 0; read them off
+    trace_outline(source, page)). The scale is found from the dimensions in the region and reported with the ones that agree; not
+    found or wrong: scale ("1:12"), or width / height = the real size of the outline. units = those of the dimensions.
+    zero: where x = 0, y = 0 is on the outline: "left" | "center" | "right" + "bottom" | "center" | "top". y runs up.
+    Returns a picture with a ruler and the numbered curves (LOOK: which line belongs to which part), and
+    - line_types: A, B, ... (outline, thin, dashed = hidden); the dimension lines are left out. lines=["A"]: only these types.
+    - curves: each as tangent `arcs` [x, y, bulge], ready for sketch_from_points, soft_block, add_bar (off_by = worst miss; a circle also has
+      center, radius), or with points=N as N points spread evenly along it. tolerance: how close the arcs follow (default 0.01 in).
+    - upright_lines {x: from..to}, level_lines {y: from..to}, slanted_lines with their angle.
+    at_x / at_y = [positions]: ONLY where the lines cross these: heights of a silhouette, thickness of a section, how far a
+    crown drops.
+    A scan has no lines: read its dimensions from the picture, or trace_outline for an outline."""
+    return await _picture_and_numbers("measure_drawing", "solid_edge_mcp.trace.measure", {
+        "source": source, "page": page, "region": region, "scale": scale, "width": width, "height": height, "units": units, "zero": zero,
+        "lines": lines, "at_x": at_x, "at_y": at_y, "tolerance": tolerance, "points": points})
+
+
+async def _picture_and_numbers(tool: str, module: str, args: dict[str, Any]) -> list:
     t0 = time.perf_counter()
     try:
         try:
-            from ..trace.api import run
+            run = importlib.import_module(module).run
         except ImportError as e:
-            raise RuntimeError(f"trace_outline needs numpy, pillow and pypdfium2 ({e.name} is missing): reinstall "
+            raise RuntimeError(f"{tool} needs numpy, pillow and pypdfium2 ({e.name} is missing): reinstall "
                                "the server.") from None
         path, info = await asyncio.to_thread(run, **args)
     except ToolError:
         raise
     except Exception as e:  # noqa: BLE001
-        _log_call("trace_outline", "read", _elapsed(t0)[0], False)
-        _log_problem(e, "trace_outline", args)
-        raise _tool_error(e, "trace_outline") from None
-    _log_call("trace_outline", "read", _elapsed(t0)[0], True)
+        _log_call(tool, "read", _elapsed(t0)[0], False)
+        _log_problem(e, tool, args)
+        raise _tool_error(e, tool) from None
+    _log_call(tool, "read", _elapsed(t0)[0], True)
     return [Image(path=str(path)), json.dumps(info)]

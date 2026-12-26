@@ -49,6 +49,10 @@ AREAS = [
                                         "title-block properties, moving / deleting items, a picture of a sheet."),
     ("files", "Files, variables & permission", "Save / close / export scratch files, file properties, variables, "
                                                "and the one-time permission to edit saved Teamcenter parts."),
+    ("shape3d", "Exact shapes & 3D files", "Open a STEP / SolidWorks file, read the exact design of a body, model it "
+                                           "again natively and prove it by comparing."),
+    ("soft", "Soft & curved shapes", "Cushions, pads, crowned faces, bars and tubes along a path, bodies through "
+                                     "cross-sections."),
     ("bodies", "Bodies: create, edit, check", "New parts and named design bodies, boxes, tubes, in-place edits "
                                               "(Steering Wheel, Replace Face, lengths, stretch), mirror, pattern, rename, "
                                               "delete, measuring and the design check."),
@@ -132,6 +136,7 @@ WHERE = {
     "edit_callout_text": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "open_from_teamcenter": "Online only (Teamcenter on) - opens read-only, changes nothing in Teamcenter",
     "capture_drawing": "Both - any open drawing (sheet and zoom put back)",
+    "measure_drawing": "Both - reads a PDF file only; Solid Edge not needed (pictures in <scratch>\\traces)",
     "trace_outline": "Both - reads a PDF / image file only; Solid Edge not needed (pictures in <scratch>\\traces)",
     "list_hole_settings": "Both", "list_surfaces": "Both - curves / surfaces made in this server session",
 }
@@ -178,6 +183,7 @@ SE_CMD: dict[str, str] = {
     "set_table_cells": "Table: edit cells (Table Properties)",
     "set_drawing_properties": "File > Info > Properties",
     "capture_drawing": "File > Save As > Save As Image",
+    "measure_drawing": "(none: a scale ruler on the print)",
     "trace_outline": "(none: tracing a picture by hand with sketch splines)",
     "move_drawing_items": "Select + drag (Home > Draw > Move)",
     "delete_drawing_items": "Select + Delete",
@@ -200,6 +206,19 @@ SE_CMD: dict[str, str] = {
     "list_bodies": "PathFinder > Design Bodies",
     "measure_bodies": "Inspect > Range Box / Measure Distance",
     "mirror_body": "Home > Pattern > Mirror (body)",
+    "mirror_part": "Part Copy with a mirror plane",
+    "add_bar": "Home > Solids > Sweep / Loft",
+    "section_body": "Home > Solids > Loft",
+    "dome_face": "Surfacing > Replace Face with a new surface",
+    "pad_face": "Thicken + Surfacing",
+    "cut_boxes": "Home > Solids > Cut",
+    "read_shape": "(none: measuring every face by hand)",
+    "compare_shapes": "(none: Inspect > Measure, face by face)",
+    "section_outlines": "View > Set Planes + Inspect > Measure",
+    "recreate_shape": "(none: modelling it again by hand)",
+    "open_3d_file": "File > Open",
+    "spline_surface": "(none)",
+    "read_pdf": "(none: a PDF viewer)",
     "move_faces": "Steering Wheel (select faces, drag or type)",
     "pattern_body": "Home > Pattern > Rectangular Pattern (body)",
     "rename_body": "PathFinder > Design Body > Rename",
@@ -237,7 +256,7 @@ SE_CMD: dict[str, str] = {
     "subd_move": "Subdivision > Steering Wheel move on the cage",
     "subd_crease": "Subdivision > Crease / edge weight",
     "subd_finish": "Subdivision > Finish (Close)",
-    "soft_block": "Subdivision start + crease + finish in one",
+    "soft_block": "Extrude + crowned faces + rounds in one",
     # Surfacing
     "curve_3d": "Surfacing > Keypoint Curve",
     "cross_curve": "Surfacing > Cross Curve",
@@ -282,6 +301,14 @@ SE_CMD: dict[str, str] = {
 
 # ---- plain texts: what it does | when to use it / tips | what you get back | you could say | Claude calls --------
 T: dict[str, tuple[str, str, str, str, str]] = {
+    "measure_drawing": (
+        "Measures what a PDF drawing doesn't dimension: finds the view's scale from its dimensions and returns the lines, tangent arcs and "
+        "curves of that view in inches or mm, with a picture that carries a ruler and numbered curves.",
+        "Crowns of cushions, corner radii, how far a leg leans, a back's side profile, positions nobody dimensioned. A dimension on the "
+        "drawing always wins. Not for scans: they have no lines.",
+        "scale + the dimensions that agree, line types, curves as arcs, upright / level / slanted lines, crossings at given positions",
+        "\"How thick is the back cushion in the side view, and how high is its crown?\"",
+        "measure_drawing(source=\"C:\\\\Specs\\\\chair.pdf\", region=[0.45, 0.4, 0.72, 0.78], zero=\"left bottom\", at_x=[2, 6, 12])"),
     "trace_outline": (
         "Traces ONE closed free-form outline in a drawing (PDF page, vector or scanned, or a PNG / JPG) and returns "
         "points in inches or mm, scaled from the drawn overall dimensions, plus a picture of the trace on the "
@@ -944,14 +971,111 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "(end of the build)",
         "subd_finish(document=\"Part4\", name=\"TUB SHELL\")"),
     "soft_block": (
-        "ONE named soft body in one call: a block with rounded edges, an optional domed top, bulged sides and a "
-        "taper - built with subdivision.",
-        "Cushions, pads, upholstered blocks. The body reaches about the box + bulge: shrink the box by the "
-        "bulge to hit a target size.",
-        "volume and box",
-        "\"Add a seat cushion 524 x 555 x 132 with a 22 mm dome.\"",
-        "soft_block(document=\"Part4\", name=\"SEAT CUSHION\", corner=[-262, -400, 312], size=[524, 555, 132], "
-        "dome=22, bulge_u=6, bulge_v0=10)"),
+        "A padded block in one call: a box or your own outline with gently crowned faces and rounded "
+        "edges, exact and native.",
+        "Cushions, seats, backs, upholstered blocks. The overall size comes out exactly as given; it "
+        "can lean and taper.",
+        "box, sharp_edges_left, check",
+        "\"Add a seat cushion 24 x 22 x 5 in with a 3/4 in crown.\"",
+        "soft_block(document=\"Part4\", name=\"SEAT CUSHION\", corner=[-12, -22, 12], size=[24, 22, "
+        "5], dome_top=0.75, dome_sides=[0.25, 0, 0, 0], round_top=0.75, round_corners=1, units=\"in\")"),
+    # Exact shapes, bars, pads
+    "add_bar": (
+        "One bar along a path, as one named body: straight, tapered, bent with corner radii, mitred, "
+        "curved or a closed ring; round, rectangular or with your own section; solid or a tube.",
+        "Legs, stretchers, rails, tube frames, curved arms. bend_radius for bent tubes, smooth=true "
+        "for a flowing curve.",
+        "box, check, sharp_edges_left, what could not be rounded",
+        "\"Make the back leg: 1.5 in at the floor, 1 in at the top, leaning back.\"",
+        "add_bar(document=\"Part4\", name=\"BACK LEG\", path=[[0, 0, 0], [0, 3, 32]], sizes=[1.5, 1], "
+        "round_edges=0.125, units=\"in\")"),
+    "section_body": (
+        "One smooth body through two or more cross-sections anywhere in space.",
+        "Curved backs, shells, seat boards, anything whose section changes along the way. Every "
+        "section has the same number of points, in the same order.",
+        "box, check, sharp_edges_left",
+        "\"Make the curved back panel from these five sections.\"",
+        "section_body(document=\"Part4\", name=\"BACK\", sections=[[...], [...], [...]], corners=[0, "
+        "4, 5, 9], round_edges=0.25, units=\"in\")"),
+    "dome_face": (
+        "Crowns a face: its middle stays, its edges drop by a height - an even, exact skin like "
+        "padding.",
+        "Seats and boards that need a slight crown. Crown first, then round the edges.",
+        "box before / after, points on every edge around the crown (for add_round)",
+        "\"Give the seat top a 1/2 in crown.\"",
+        "dome_face(document=\"Part4\", body=\"SEAT\", at=[0, 0, 18], height=0.5, units=\"in\")"),
+    "pad_face": (
+        "An upholstery layer on a face of another body: follows the face (flat, bent or free-form), "
+        "with crown and rounded edges, as its own body.",
+        "Seat and back pads on wooden or metal panels; inset = the pad ends inside the panel's edge.",
+        "box, top_at (highest point), sharp_edges_left, check",
+        "\"Put a 1 in pad on the seat panel.\"",
+        "pad_face(document=\"Part4\", body=\"SEAT PANEL\", at=[0, 0, 17], name=\"SEAT PAD\", "
+        "thickness=1, crown=0.35, edge=1.2, round_top=0.5, units=\"in\")"),
+    "cut_boxes": (
+        "Cuts one or many box-shaped volumes out of one or many bodies in one step.",
+        "Notches, grooves, rebates, rectangular openings and pockets. Let a box stand out past an open "
+        "side.",
+        "removed volume per body, result boxes, check",
+        "\"Notch the two sides for the toe kick.\"",
+        "cut_boxes(document=\"Part4\", targets=[\"LEFT SIDE\", \"RIGHT SIDE\"], boxes=[{\"x\": -20, "
+        "\"y\": -24, \"z\": 0, \"width\": 40, \"depth\": 3, \"height\": 4}], units=\"in\")"),
+    "mirror_part": (
+        "The opposite-handed version of a whole part, as a new part; bodies keep their names.",
+        "Left / right units. The source is only read; online you save the new part yourself.",
+        "new document, bodies, matched, renamed, check",
+        "\"Make the opposite-handed unit of this part.\"",
+        "mirror_part(source=\"LEFT UNIT.par\", template=\"CompanyPart.par\", plane=\"right\")"),
+    "read_shape": (
+        "Reads the exact design of a body (outlines, heights, tapers, holes, rounds) and writes "
+        "ready-made steps that build it again.",
+        "Reverse engineering of an old or imported body. Only reads.",
+        "layers, holes, rounds, volume check, steps file for build_steps",
+        "\"Read how this bracket is made.\"",
+        "read_shape(body=\"BRACKET\", units=\"in\")"),
+    "compare_shapes": (
+        "Compares two bodies surface by surface: same, mirrored, or where they differ.",
+        "After building a copy; to find what changed between two versions of a part.",
+        "same, surfaces only in a / only in b, largest difference",
+        "\"Is the new leg identical to the old one?\"",
+        "compare_shapes(body_a=\"LEG\", body_b=\"LEG NEW\")"),
+    "section_outlines": (
+        "Cuts through a body at any place and gives the outline as numbers: lines, arcs, circles or even points. Works on "
+        "triangle meshes (.obj, .stl) too.",
+        "To build a sculpted or downloaded shape again with real features: profile for revolve, path and section for "
+        "add_bar, sections for section_body. Only reads, draws nothing.",
+        "outlines per cut with size, circles with diameter, arcs with bulge, openings",
+        "\"What does this faucet look like every inch?\"",
+        "section_outlines(plane=\"top\", at=[1, 2, 3], points=24, units=\"in\")"),
+    "open_3d_file": (
+        "Opens a 3D file as a new part: STEP, SolidWorks and others as real solid bodies, .stl and .obj (Blender, "
+        "scans, downloads) as triangle bodies.",
+        "Vendor and customer models. Works on a copy; the file is never changed. A mesh file has no unit: say it "
+        "(units=\"m\" for Blender) and look at the size in the answer. recreate_shape makes a mesh real.",
+        "new document, bodies with sizes",
+        "\"Open the vendor's STEP file.\"",
+        "open_3d_file(path=\"C:\\Models\\hinge.step\", template=\"CompanyPart.par\")"),
+    "recreate_shape": (
+        "Models bodies of another open part again, exactly, with native features - and proves it by "
+        "comparing.",
+        "Imported models that should become editable parts. Bodies made of triangles (Blender, scans) "
+        "become real faces or smooth surfaces; very sculpted solids are copied exactly.",
+        "per body: rebuilt / partly rebuilt / copied exactly, largest difference",
+        "\"Rebuild this Blender chair as real geometry.\"",
+        "recreate_shape(document=\"Part5\", source_document=\"chair.par\", units=\"in\")"),
+    "spline_surface": (
+        "An exact free-form surface from its spline numbers.",
+        "Used by the steps that read_shape writes; seldom called by hand.",
+        "surface_id",
+        "(part of a rebuild)",
+        "spline_surface(document=\"Part4\", order_u=4, order_v=4, count_u=8, count_v=6, poles=[...], "
+        "knots_u=[...], knots_v=[...])"),
+    "read_pdf": (
+        "Reads a PDF: typed comments word for word, text, and sharp pictures of the pages.",
+        "Drawings, specs, marked-up review copies. region = zoom into one place.",
+        "per page: comments, text, picture",
+        "\"Read the review comments in this PDF.\"",
+        "read_pdf(source=\"C:\\Jobs\\review.pdf\", pages=\"1-3\")"),
     # Surfacing
     "curve_3d": (
         "Step 1 of surfacing: a smooth 3D curve through points (model coordinates).",
@@ -982,12 +1106,12 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "\"Extrude the plan outline as walls 500 mm high.\"",
         "extrude_surface(document=\"Part4\", profile_id=\"P1\", distance=500)"),
     "skin_surface": (
-        "A smooth skin through exactly 2 section curves, with optional 3D guide curves between them.",
-        "Flowing shapes between two sections. Make the skin wider than needed and trim it.",
+        "A smooth skin through two or more curves, exact at every point.",
+        "Flowing shapes. extend lets the skin run on, so that it can cut a body.",
         "surface_id",
-        "\"Skin between the front and back sections.\"",
-        "skin_surface(document=\"Part4\", sections=[{\"plane\": \"front\", \"points\": [...]}, "
-        "{\"plane\": \"front\", \"points\": [...]}])"),
+        "\"Skin through these four curves.\"",
+        "skin_surface(document=\"Part4\", sections=[[[...], ...], [[...], ...], [[...], ...]], "
+        "extend=1, units=\"in\")"),
     "surfaces_to_solid": (
         "Turns surfaces into ONE named design body: \"intersect\" trims oversized crossing surfaces against "
         "each other; \"stitch\" joins a closed set whose edges meet exactly.",
@@ -1204,6 +1328,18 @@ T: dict[str, tuple[str, str, str, str, str]] = {
 
 # ---- parameter meanings: "tool.param" first, then "param" ------------------------------------------------------
 P: dict[str, str] = {
+    "measure_drawing.source": "Full path of the drawing (PDF).",
+    "measure_drawing.page": "PDF page number, from 1.",
+    "measure_drawing.region": "Box around ONE view with its dimensions, page fractions [left, top, right, bottom].",
+    "measure_drawing.zero": "Where 0, 0 is on the outline: left / center / right + bottom / center / top.",
+    "measure_drawing.scale": "Drawing scale, e.g. 1:12, when the dimensions don't give it.",
+    "measure_drawing.width": "Real width of the outline, instead of the scale.",
+    "measure_drawing.height": "Real height of the outline, instead of the scale.",
+    "measure_drawing.at_x": "Positions across: returns only the heights where the lines cross them.",
+    "measure_drawing.at_y": "Heights: returns only the positions where the lines cross them.",
+    "measure_drawing.lines": "Only these line types (A, B, ... as the answer lists them).",
+    "measure_drawing.points": "Curves as this many evenly spread points instead of arcs.",
+    "measure_drawing.tolerance": "How close the arcs follow the drawn curve (default 0.01 in).",
     "trace_outline.source": "Full path of the drawing: a PDF or a PNG / JPG picture.",
     "trace_outline.page": "PDF page number, from 1.",
     "trace_outline.region": "Box around the outline as page fractions [left, top, right, bottom]; omit it for the grid preview.",
@@ -1589,6 +1725,84 @@ P: dict[str, str] = {
     "view": "current, iso, front, top, right, left, back, bottom, dimetric or trimetric.",
     "start_view": "Standard view applied first (iso, front, top ...).",
     "capture": "true = return a picture of the result.",
+    # ---- shapes, soft bodies, bars, PDFs ----
+    "document_a": "Part that holds the first body (default: the active document).",
+    "document_b": "Part that holds the second body (default: the active document).",
+    "body_a": "First body: the original.",
+    "body_b": "Second body: the copy to check against it.",
+    "piece_a": "One piece of the first body, when it holds several (number from read_shape).",
+    "piece_b": "The same for the second body.",
+    "section_outlines.at": "Places of the cuts along the plane's axis, up to 30: heights for top, depths for front, x for right.",
+    "section_outlines.plane": "top, front, right, or a tilted one: {point: [x, y, z], normal: [x, y, z]}.",
+    "section_outlines.points": "This many points at even distances instead of lines and arcs: for section_body.",
+    "section_outlines.tolerance": "How far lines and arcs may be off the real outline (default 0.1 mm).",
+    "compare_shapes.tolerance": "Differences up to this size count as equal (default 0.01 mm).",
+    "get_draft_info.find": "A word, or a list of words: only the texts, dimensions, callouts, blocks and table rows that contain it.",
+    "read_shape.piece": "Only this piece of a body that holds several.",
+    "read_shape.new_name": "Name of the new body in the steps file.",
+    "read_shape.to_origin": "true = the copy stands on z = 0, centred; false = it lands where the original is.",
+    "read_shape.faces": "true = every face with its exact data as well.",
+    "arrows": "\"inside\" or \"outside\" of the extension lines.",
+    "text_position": "Where the value sits: \"center\", \"start\" or \"end\" (past that end of the line).",
+    "extension_align": "true = both extension lines stop the same distance from the model.",
+    "extension_gap": "That distance, in text heights.",
+    "add_drawing_views.dimension_room_mm": "Free room for dimensions inside the sheet border (default 20 mm).",
+    "add_annotation.break_line": "Callouts: the short level line between leader and text (true = on).",
+    "place_block.blocks": "Several blocks in one call: a list with block, view, body ... for each; all are placed or none.",
+    "set_table_cells.delete_rows": "Row numbers to delete.",
+    "recreate_shape.source_document": "The open part to copy from; it is not changed.",
+    "recreate_shape.bodies": "Bodies of the source to copy (default all).",
+    "recreate_shape.exact_copy": "true = a body that can't be rebuilt is copied exactly as one plain body; false = it is left out.",
+    "spline_surface.order_u": "Degree + 1 in the first direction.",
+    "spline_surface.order_v": "Degree + 1 in the second direction.",
+    "spline_surface.count_u": "Number of poles in the first direction.",
+    "spline_surface.count_v": "Number of poles in the second direction.",
+    "spline_surface.poles": "All control points [x, y, z], first direction running fastest.",
+    "spline_surface.knots_u": "Knot values, first direction (count + order of them).",
+    "spline_surface.knots_v": "Knot values, second direction.",
+    "spline_surface.weights": "Weights, only for a rational surface.",
+    "extend": "How far the surface runs on past its open sides, so that it crosses a body completely.",
+    "dome_face.height": "How far the edges of the face drop below its middle.",
+    "edge": "0 = one full crown, soft all over; > 0 = level in the middle, falling off within this distance from the edges; or the profile itself, [[distance from the edge, drop], ...].",
+    "pad_face.thickness": "Thickness at the middle of the pad.",
+    "pad_face.crown": "How much thinner the pad is along its outline.",
+    "pad_face.inset": "The pad ends this far inside the edges of the face.",
+    "round_top": "Radius of the edges around the top.",
+    "round_bottom": "Radius of the edges around the underside.",
+    "round_corners": "Radius of the upright edges; one number, or one per corner.",
+    "soft_block.outline": "[[u, v] or [u, v, bulge], ...] outline seen from the top, instead of a box (bulge = curved side).",
+    "soft_block.bow": "The sides of a box curved outwards this much (inside the size); < 0 = pulled in.",
+    "soft_block.end_height": "Another height at the far (v) end: a wedge.",
+    "soft_block.dome_top": "Crown of the top: how far its edges lie below its middle.",
+    "soft_block.dome_bottom": "The same for the underside.",
+    "soft_block.dome_sides": "The same for the sides; one number, or one per side.",
+    "mirror_part.source": "The open, saved part to mirror.",
+    "mirror_part.ordered": "true = the new part is Ordered instead of Synchronous.",
+    "cut_boxes.targets": "The bodies to cut; only these are touched.",
+    "cut_boxes.boxes": "Boxes to take out: x, y, z (lowest corner), width, depth, height for each.",
+    "intersect.tools": "The bodies the target is intersected with.",
+    "add_plane.point": "[x, y, z] a point on the plane: the sketch's zero point.",
+    "add_plane.normal": "[x, y, z] the direction the plane looks.",
+    "add_plane.x_dir": "[x, y, z] the direction of the sketch's x axis.",
+    "sketch_from_points.splines": "Exact spline curves between points, as read_shape gives them.",
+    "add_rod.end_diameter": "Diameter at the end: a tapered rod.",
+    "sketch_profile.exact": "true = true lines and tangent arcs instead of one smooth curve.",
+    "add_round.near": "[[x, y, z], ...] a point on each edge to round.",
+    "add_round.sharp": "true = every edge that is still sharp.",
+    "skin_surface.closed": "true = every curve is a closed loop.",
+    "add_bar.size": "Diameter, or [width, height] of a rectangular bar.",
+    "add_bar.sizes": "One size per point of the path: a taper.",
+    "add_bar.section": "\"round\", \"rect\", or an own outline around the path.",
+    "add_bar.turn": "Twist in degrees; one, or one per point of the path.",
+    "add_bar.up": "The direction the height of the section looks (default z).",
+    "add_bar.ends": "How the ends are cut: \"square\", \"level\", a direction, or to fit a round tube; [start, end] for two different ones.",
+    "round_edges": "Radius of the edges along the body.",
+    "round_ends": "Radius around the end faces; one, or [start, end].",
+    "read_pdf.source": "Full path of the PDF.",
+    "read_pdf.pages": "\"2\", \"1-3\" or \"2,5\".",
+    "read_pdf.region": "[left, top, right, bottom] as fractions 0-1 of one page: zoom.",
+    "read_pdf.pictures": "false = comments and text only.",
+    "section_body.loop": "true = the last section runs back into the first: a ring.",
 }
 
 WORKFLOWS = [
@@ -1607,8 +1821,11 @@ WORKFLOWS = [
      "check_changes -> check_design", "Edit in place instead of rebuilding; other bodies stay untouched."),
     ("Resize a whole part", "measure_bodies -> stretch (axis, new_size or change, keep) -> check_design -> "
      "measure_bodies", "One call per resize; end pieces slide whole. Never body by body."),
-    ("Soft / upholstered pieces", "soft_block (cushions); profile_loft (padded profiles); subd_start -> "
-     "subd_loop_cut -> subd_move -> subd_crease -> subd_finish (tub shells)", "All loops before lifting."),
+    ("Soft / upholstered pieces", "soft_block (cushions, backs) -> pad_face (pads on panels) -> dome_face (a crown on a "
+     "face); section_body (shells, curved backs); add_bar (legs, rails, tube frames)", "Subdivision tools only for "
+     "shapes these don't cover."),
+    ("Imported or Blender model -> editable part", "open_3d_file -> new_part -> recreate_shape -> check_design",
+     "The comparison with the original is part of the answer."),
     ("Free-form surfaces", "curve_3d / cross_curve -> surface_patch / extrude_surface / skin_surface -> "
      "surfaces_to_solid or cut_with_surface", "Curves that meet must share exact end points."),
     ("Whole model fast", "build_steps (one call, all steps checked first, progress on the status bar; "

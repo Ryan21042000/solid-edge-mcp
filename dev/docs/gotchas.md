@@ -722,6 +722,9 @@ All synchronous (ModelingModeType 1), fresh scratch part, results immediate.
   (within 0.009 mm). After the user restarted Solid Edge, the same test passed 8/8 at once.
 - So: when a loft that worked before suddenly makes no solid, and the sections are unchanged, ask the user to
   restart Solid Edge before debugging the code (the server never starts SE itself).
+- 2026-12-25: after 45 minutes of test runs with about 370 documents opened and closed, Solid Edge crashed (access violation in
+  `jutil.dll`; the call came back as 0x80010105, RPC_E_SERVERFAULT). Test in small portions; the server now says that Solid Edge
+  crashed instead of blaming the file it was opening.
 
 ## G15. No local SDK help
 
@@ -849,6 +852,7 @@ rings in captures are display seams where overlapping rings meet, present in sou
   "follow" only because they were applied after the target had moved.
 - An impossible target (end face -> a perpendicular plane): COM error -2147220995 "Object is not connected", body
   unchanged.
+- **With a face of a construction SURFACE as target it can lose every body of the part: see G92.** Flat targets never did.
 
 ## G50. One SyncLinearMove moves faces of SEVERAL design bodies ([LIVE], 2026-12-04, online unsaved parts)
 `explore/stretch_probe.py`, `tests/live/live_stretch.py` (10/10). The user's whole-part resize (video 2026-12-04):
@@ -1326,14 +1330,175 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 
 - Seen in a VS Code chat: ours (11,767) stop at "add_dimension (edges =": the environments and the drawing part arrive,
   everything from "Parts are SYNCHRONOUS and MULTI-BODY" on never does. Tool descriptions arrive whole (longest 2,300).
-- So a rule that matters belongs in the tool's description or a skill. To do: shorten the instructions below 4,096, the
-  modeling workflow first.
+- So a rule that matters belongs in the tool's description or a skill. DONE
+  2026-12-24 (branch panel-lessons): 3,399 characters, modeling before drawings; a unit test keeps them below 4,096.
 
 ## G85. Modeling works only in the ACTIVE document ([LIVE], 2026-12-24, ONLINE)
 
 - extrude into a part that is open but not the active one: E_FAIL 0x80004005 right after a sketch that worked; add_panels
   fails the same way. Clean new part, so not the damage of G38 / G41. After `doc.Activate()` the same steps build.
 - Reading (read_shape, compare_shapes) worked on the part that was not active.
-- The server does not activate by itself, and the error does not say why: when the user switches to another document during a
-  build, the next step fails. Open: a clear message, or activate the part first (takes the window away from the user).
+- The server does not activate by itself (it would take the window away from the user). Since 2026-12-24 a failed write says
+  which part to make active again (`app._not_active_note`: E_FAIL + a part + another document active).
 - `add_body` before the failed extrude stays pending: the next add_body / add_panels in that part is refused.
+
+## G86. Break line of callouts, and an edit_body refusal that lost the body (2026-12-24, panel reports)
+
+- Read from the user's own callouts: `Balloon.BreakLine` True, `BreakLineDirection` False; text RIGHT of the arrow:
+  `CalloutBalloonBreaklineDirection` 0 (West) + `CalloutLeaderTextConnectionPoint` 0; text LEFT of it: 2 (East) + 4.
+  `BreakLineDistance` comes with the style and text scale (1.5 -> 3.57 mm, 1.0 -> 2.38 mm). add_annotation sets this by
+  default (break_line=true). NOT tried live yet.
+- edit_body on a pasted Part Copy body (block + turned foot): the move was refused (E_FAIL) and the body was gone from the
+  part. Cause unknown, not reproduced. edit_body now compares the bodies after a refusal and undoes only the steps the call
+  itself added; when that is not possible the error names the lost bodies. move_faces whole_body worked on such a body.
+
+## G87. Opening a 3D file as a part ([LIVE], 2026-12-25, OFFLINE; open_3d_file)
+
+- `Documents.OpenWithTemplate(file, part template)` opens STEP and .sldprt as a new, unsaved synchronous part with real solid
+  bodies in 1-4 s (35-44 MB files: 20 s). Body names are lost ("Design Body_1" ...); the file's axes stay (SolidWorks: Y up).
+- A STEP assembly comes as ONE body with several loose pieces. 2 of 45 real .sldprt files are refused by Solid Edge (E_FAIL).
+- Parasolid (.x_t, 0.4 s), ACIS (.sat, 2 s) and IGES (8 s): exact, 0.0 difference to the original. A .jt written by Solid Edge comes
+  in as a mesh: `Model.IsFacetBody` True, one face of type igMesh without a parameter range, no edges.
+- Untried: all of it ONLINE. Mesh files (.stl, .obj ...) are refused by the tool: no exact faces.
+- The file is copied into the scratch folder first (`imports`), the original is never opened.
+
+## G88. An exact free-form surface from its numbers ([LIVE], 2026-12-25; spline_surface)
+
+- `Constructions.BSplineSurfaces.Add(poles m, weights, knots u, knots v, nu, nv, order u, order v, False, False, 1)`: the
+  same surface back within 1e-9 mm.
+- E_FAIL when the part has no solid feature yet, or after another surface: a tiny block made and deleted again frees it.
+- A closed surface (tapered leg, tube) comes out of `GetBSplineData` with knots running PAST the seam: `Add` refuses those with
+  E_FAIL, periodic flags or not. With the knots brought to `order` equal ones at each end (`nurbs.clamp`) it works.
+- `cut_with_surface` needs a surface that leaves the body on all sides: run it on first (`nurbs.extend`, only along the open
+  directions). A leg = a block cut once by its closed side surface.
+- `sketch_from_points(splines=...)`: `BSplineCurves2d.Add` takes poles + knots exactly as well.
+
+## G89. Copying and preparing a body ([LIVE], 2026-12-25; recreate_shape)
+
+- **`Models.AddBodyByTag(tag)` works only in a part without any body.** With one there it adds nothing, raises nothing and
+  RETURNS THE FIRST BODY: renaming "the copy" renamed somebody else's body. `CopyConstructions.AddBodyByTag` gives a
+  construction.
+- What works every time: `add_body`, a 1 mm block, then **`Model.ReplaceBodyByTag(tag)`** on that model: the block becomes the
+  exact body (tag of a body in ANOTHER open part). Moves, cuts and save + reopen are fine. Check faces, box and volume after.
+- An added body without geometry blocks the next one with 0x807B003F: give it a block (`shape_copy.close_pending`).
+- Delete Rounds: `Model.DeleteBlends.Add(Body.CreateCollection(1, n, faces))` raises E_NOINTERFACE although it works (G67);
+  one round it can't take off stops the whole set with E_FAIL, so then group by group. Face tags change with every edit.
+- Arcs made by Delete Rounds: `Edge.Geometry.GetCircleData` = E_FAIL; the circle through three of its points instead. Ring faces
+  made by it: `GetTorusData` = E_FAIL; axis and radii from the sample points (`shape_read._torus`).
+- `Body.Volume` was up to 11 % off on thin bodies with free-form sides (area x length was right): never a proof.
+
+## G90. Directions ([LIVE], 2026-12-25)
+
+- A partial `revolve` starts ON the sketch plane and turns toward the plane's NORMAL, whichever way the axis is drawn.
+- A plane anywhere: `CoordinateSystems.AddByMatrix([*x,0, *y,0, *n,0, *origin m,1])` (axes as rows), then
+  `RefPlanes.AddParallelByDistance(cs.Plane(4), 0.0, 2, cs.Plane(6), 4)` (add_plane with point / normal / x_dir).
+
+## G91. Areas and facets of free-form faces ([LIVE], 2026-12-25)
+
+- `Face.Area` integrates a free-form face numerically: 15 s for ONE large skin. Its facets give the same area within 0.01 % in
+  0.1 s (`shape_read._area`).
+- makepy's own `Face.GetFacetData` fails with E_INVALIDARG (the first argument out of place). What works:
+  `f._oleobj_.InvokeTypes(f._oleobj_.GetIDsOfNames("GetFacetData"), 0, 1, (24, 0), ((5, 1), (16387, 2), (24581, 3)), 5e-5,
+  pythoncom.Missing, [0.0])` -> (count, points): 9 numbers per triangle, metres.
+
+## G92. A crowned face: cut with the surface, don't replace the face ([LIVE], 2026-12-25; se/dome.py)
+
+- Replace Face (G49) with a face of a construction surface as target gives the right shape (the side walls follow, exact), but it is
+  applied later, and in two of six trials EVERY body of the part was gone afterwards (`Model.Body` = E_FAIL on all of them, for good).
+- Safe and immediate: the surface run on past the body, `Model.Subtracts.Add(1, [body], 1, [construction.Body], [side], 0, 0)`, then
+  the surface feature deleted. The body keeps the exact face.
+- Face objects die with the next modeling step (GetRange = E_FAIL): find faces again by place, never keep them.
+- `BSplineSurfaces.Add` takes a pole where one side shrinks to a point, but refuses a surface that folds over itself (E_FAIL).
+- `Rounds.Add(n, edges, radii)`: one radius per EDGE. Twelve edges of a block with six crowned sides with ONE radius: fine. Five
+  different radii in one call: "Exception occurred". So the large radii first, one call each, then the rest.
+
+## G93. Soft and curved bodies from exact surfaces ([LIVE], 2026-12-25; se/dome.py, pads.py, bars.py, skin.py)
+
+- **More than about 255 poles in one direction: `BSplineSurfaces.Add` = E_FAIL (252 fine, 256 refused), and after a few of these
+  tries Solid Edge crashed (heap corruption c0000374).** `spline_surface.MOST` = 250 is checked before the call. 90 x 94 poles: fine.
+- The next surface is refused until something is extruded (G88). A 0.2 mm pin INSIDE a body that is there already frees it, changes
+  nothing, stays out of PathFinder and takes 0.1 s (`spline_surface._unlock`); it fits into the 1 mm helper block too.
+- Solid from surfaces: `Constructions.StitchSurfaces.Add(n, bodies, True, 1e-5)`, then `Models.ToggleToDesigns.Add(1, [solid body])` = a
+  design body with exactly these faces. This replaces the loft with 3+ sections that the API doesn't offer.
+- Flat ends: `Constructions.SurfaceByBoundaries.Add(n, edges)` makes a real plane from 1 closed edge or from 4 edges of 4 surfaces and
+  stitches without a gap. More than 4 edges: untried.
+- One surface closed both ways (a ring) makes no solid: cut it into two halves (`skin.halves`).
+- `AddSweptProtrusion` with a closed path: the path starts inside a straight run and ends with `Profile.End(1)`; round, rectangular and
+  mitred rings, about 1 s. Planar open sweeps come out with exact faces.
+- An even layer on a face: `Models.AddBody`, then `Model.Thickens.Add(2, thickness, 1, [face])` on the model that owns the face: its sides
+  stand square on the face, free-form faces included (0.1 s).
+- Rounds: the largest radius first, one call for each radius. A call can leave some of its edges out WITHOUT an error: look at every
+  edge again. Beside a crowned face a round goes up to about 0.35 x the crown's own radius of curvature.
+- `Model.Blends.AddVariable` around all edges of a face with one radius for each vertex works even where the corners' own radius is smaller
+  than the rim's (rounds of their own leave sharp mitres there).
+- `Face.GetParamAtPoint`: E_FAIL on faces made by a round between two crowned faces; on faces that close in a ring it can answer with
+  the opposite side. Check the point, else search (`dome._param`).
+- `Body.GetRange` is up to 25 mm too large on free-form bodies, `Body.GetExactRange` is right and takes 1 ms. `Body.Volume` is up to 1 %
+  off there, the sum over the shells is exact (`part.body_volume`).
+- Mesh files from a mesh modeller arrive as "Solid Mesh Body_n" (construction) or "Design Mesh Body_n" (design body, `IsFacetBody`); each has one
+  face whose `GetFacetData` gives all triangles at once.
+- Inset of a pad (2026-12-25): `FaceOffsets` and `OffsetSurfaces` refuse every call. What works, 0.1 s in all: `CopySurfaces` of the face,
+  `Thickens.Add(3 = both sides, total thickness)` in a new body = a layer taller than the pad; its side faces copied, thickened the same way by
+  2 x the inset = a ring; `Subtracts` ring from pad; delete both helpers and both copies.
+- A model object fetched BEFORE the last `add_body` gives E_NOINTERFACE on `Thickens.Add` although the body is made: fetch it fresh each time.
+- Rounds at the top and bottom edge that are together higher than the side: Solid Edge makes them and eats into the side without an error
+  (`pad_face` refuses it now).
+
+## G94. Many bodies, and meshes that become real geometry ([LIVE], 2026-12-26; se/booleans.py, part.py, mesh_copy.py)
+
+- `Subtracts.Add(1, [target], n, [tools], [0]*n, 1, 0)` takes several tools in one call; the flags array needs n entries, else
+  E_INVALIDARG. 8 tools 0.27 s instead of 0.8 s each. `DeleteEntities` takes several bodies at once as well.
+- Asking every body for its name / box after each new body makes a build quadratic: 72 boxes 133 s. With a running list of the bodies
+  already known a box takes 0.25 s, the first as the last (`add_body(known=)`, `add_panel(known=)`).
+- Bodies of a Blender import can sit in the part as CONSTRUCTION bodies instead of design bodies: look at both lists.
+- Sculpted mesh to solid: smooth patches through all corners (`mesh_grid.skin_of`), `BSplineSurfaces.Add` each, flat ends by
+  `SurfaceByBoundaries`, `StitchSurfaces`, `ToggleToDesigns`. 118 patches stitched without a gap.
+- A place that a neighbour hides in the mesh model (the back of a cushion inside its shell) has no data: it is filled, reported in
+  `filled`, and exact only after the neighbour's body is subtracted.
+
+## G95. A part without an active body; mesh files ([LIVE], 2026-12-26; se/part.py `keep_a_body_active`, import3d.py)
+
+- `DeleteEntities([Body])` on the ACTIVE body (the last one made is active) leaves no active body: `Model.IsBodyActive` is False for all.
+  From then on every `ExtrudedCutouts.Add...MultiBody` in the part fails with 0x80004005 "Exception occurred", on whatever body. The
+  first failure can still cut the body, rename it "Design Body_n" and leave its `Model` object dead.
+- Cure: `Model.ActivateBody()` on any body, before or after the delete. Every modeling tool checks it first (`_require_sync`); that also
+  helps when the user deleted a body by hand. Not done while a new body waits for its first shape.
+- A body that a union used up has no geometry left, yet its `Model.IsBodyActive` can stay True: count a body as active only when `Model.Body`
+  also works. (A cut failed again after 6 unions + cut_boxes because of it.)
+- `Documents.OpenWithTemplate` opens .stl and .obj (part template): one mesh body per separate piece, `Model.IsFacetBody` True. No unit in the
+  file: with an inch template .stl was read as inches, .obj as mm. Measure after opening, scale a copy when it is off.
+
+## G96. Names of used-up bodies stay blocked ([LIVE], 2026-12-26; se/part.py `used_up`, `give_name`)
+
+- `Unions.Add` and `Intersects.Add` use the tool bodies up, but the part keeps their names: `Models.AddBody` and `Model.BodyName = ...` with such
+  a name fail with scode 0x807B003F (-2139422657, "Exception occurred"). `Subtracts` (tool deleted afterwards), `Splits` and
+  `DeleteEntities` leave the name free.
+- The used-up model stays in `doc.Models` without a Body, and its BodyName then reads (and SETS) the name of the body it was merged into: never
+  rename it.
+- Cure: rename the tool bodies to throwaway names right before the call. Upper / lower case makes another name for Solid Edge.
+
+## G97. Ranges and volumes of crowned bodies ([LIVE], 2026-12-26; se/extent.py, part.volume_fits)
+
+- `Body.GetExactRange` / `Shell.GetExactRange` miss the highest place INSIDE a crowned face: 54.03 in instead of 54.10. `GetRange` is too large
+  (it takes in the surface past the face). Where the two differ, extent.py looks at points of those faces (0.05 s once, then remembered).
+- `Body.Volume` is off by up to 1.5 % on crowned pads, 6-8 % on a thin curved shell or a wound ring; after a cut it can read MORE. It is the
+  same (to 1e-15) for a body that didn't change: compare for "changed", never for "less". The sum over the shells is right and takes
+  0.1 to 11 s per body: only to settle a doubt.
+
+## G98. `Application.DelayCompute` ([LIVE], 2026-12-26; core/safety.py `compute_delayed`, app.DELAYED)
+
+- True while one tool works: the same bodies (volume, box, faces, edges) in about half the time; ScreenUpdating alone saves a quarter.
+- Surfaces that build on each other need it off: `SurfaceByBoundaries` + `StitchSurfaces` fail with E_POINTER (`bars.close_up` turns it off).
+  Chamfers (0x80010105), sweeps and lofts fail too. A tool goes on the list only after its live test ran with it.
+- It belongs to the application, not to the document: every tool ends with it OFF.
+- Among many bodies most of the time went into reading them all again at every inner step: `part.only_new`.
+
+## G99. Meshes from CAD exports (.obj of sinks, faucets); outlines of cuts ([LIVE], 2026-12-26; se/section.py, mesh_copy.py `capped`)
+
+- Vendor .obj files are tessellated CAD faces: four-sided cells with strips of triangles where faces were trimmed, no grid that runs through.
+  `recreate_shape` can't turn those into surfaces (it can with Blender's grids). The way that works: `section_outlines` as the measure, then native tools.
+  A faucet took 26 steps (median 0.006 in off the mesh), a sink 19.
+- Open shells come in as "Surface Mesh Body_n" construction bodies; `capped` closes rims that lie in one plane.
+- `Face.GetFacetData` cuts every face of an exact body into facets for itself: along a curved edge two neighbours don't share the corners. An outline
+  put together from facets has to join ends by distance (`section.joined`).
+- A sketch path whose bends touch (arc into arc) fails on the last decimal of the points: `spine.touching` moves the points up to 0.05 mm.

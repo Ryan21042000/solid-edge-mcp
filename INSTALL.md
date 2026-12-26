@@ -20,8 +20,7 @@ you what is missing.
 about 40 MB) contains everything: the server with its own Python, the design skills and the chat panel. It downloads
 nothing.
 
-> **Downloaded it before 23 December 2026?** Delete that file and download it again. The number is still 1.0.5, but only
-> the new file brings the skills and the KH rules, checks your PC and asks for an administrator.
+> **Already have 1.0.5 or older?** Run the new file: your workspace and your own rules are kept (see *Updating* below).
 
 1. **Double-click the file.** Don't use *Run as administrator*: the setup must know which user you are.
 2. **Windows asks for an administrator.** If you aren't one, IT types their name and password there.
@@ -374,16 +373,16 @@ Expected output (shortened, about a minute):
   Python: C:\Users\<you>\AppData\Local\Programs\Python\Python311\python.exe
   Solid Edge: found 2026 (the server uses 2026; set SE_MCP_SE_VERSION to pick another)
 == Installing the server into solid-edge-mcp\.venv
-  solid-edge-mcp 1.0.5 installed
+  solid-edge-mcp 1.1.0 installed
 == Unit tests (no Solid Edge needed)
-  387 passed in 20.88s
+  1253 passed in 90.12s
 == Registering the server with Claude Code (.mcp.json)
   C:\Tools\solid-edge-mcp\.mcp.json
   D:\Design Work\.mcp.json
 == Company skills and rules
   7 skills: casegoods, docs-review, drawing-check, drawings, edit-part, shop-drawing, standards
 == Checking everything the PC needs
-  Claude for Solid Edge 1.0.5 - setup report ...
+  Claude for Solid Edge 1.1.0 - setup report ...
 == Done. Next:
 Setup finished.
 ```

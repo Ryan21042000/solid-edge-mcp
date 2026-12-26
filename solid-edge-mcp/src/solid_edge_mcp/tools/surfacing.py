@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..core.safety import quiet_alerts
-from ..se import design
+from ..se import design, skin, spline_surface
 from ..se import surfacing as sf
 from ..se.session import resolve_document
 from ..app import READ_ONLY, WRITE, _run, _scratch_doc, _write, mcp
@@ -80,24 +80,29 @@ async def extrude_surface(document: str, profile_id: str, distance: float, direc
 
 
 @mcp.tool(annotations=WRITE)
-async def skin_surface(document: str, sections: list[dict], guides: list[list[list[float]]] | None = None,
-                       units: str = "mm") -> dict:
-    """A smooth skin through exactly 2 SECTION curves and optional 3D GUIDE curves between them.
-    sections = [{"plane": "front" | "right" | "top", "points": [[x, y, z], ...]}, {...}]: each section's points
-    lie in a plane parallel to that base plane (same y for front, x for right, z for top).
-    guides = [[[x, y, z], ...], ...]: each starts EXACTLY on one of section 1's points and ends exactly on one of
-    section 2's points. Guides must not sit on the section ends; make the skin wider than needed and trim it.
-    Returns surface_id."""
-    f = design._factor(units) / 1000.0
-    args = {"document": document, "sections": sections, "guides": guides, "units": units}
-    secs = []
-    for s in sections:
-        plane = (s.get("plane") or "").strip().lower()
-        if plane not in ("front", "right", "top"):
-            raise ValueError("section plane must be front, right or top")
-        secs.append((plane, _pts(s.get("points") or [], f, 3)))
-    gs = [_pts(g, f, 3) for g in guides or []]
-    return await _write(_job(document, lambda doc: sf.skin_surface(doc, secs, gs)), "skin_surface", args)
+async def skin_surface(document: str, sections: list, guides: list[list[list[float]]] | None = None, closed: bool = False,
+                       extend: float = 0.0, units: str = "mm") -> dict:
+    """A smooth SKIN through 2 or more curves, one after the other, exact at every point given.
+    sections = [[[x, y, z], ...], ...]: each a curve anywhere in space, in order; the counts may differ, equal counts with points that
+    belong together give the most even skin. closed=true: every section is a closed loop. extend: how far the skin runs on past its
+    open sides, for cut_with_surface or surfaces_to_solid.
+    guides (only for exactly 2 sections, each {"plane": "front" | "right" | "top", "points": [[x, y, z], ...]} lying in a plane parallel
+    to that base plane): [[[x, y, z], ...], ...] curves between them, each starting exactly on a point of section 1 and ending on one of
+    section 2, not at the sections' ends.
+    Returns surface_id. A closed solid through sections in one call: section_body."""
+    f = design._factor(units)
+    args = {"document": document, "sections": sections, "guides": guides, "closed": closed, "extend": extend, "units": units}
+    if guides:
+        secs = []
+        for s in sections:
+            plane = (s.get("plane") or "").strip().lower() if isinstance(s, dict) else ""
+            if plane not in ("front", "right", "top"):
+                raise ValueError('with guides each section is {"plane": "front" | "right" | "top", "points": [...]}')
+            secs.append((plane, _pts(s.get("points") or [], f / 1000, 3)))
+        gs = [_pts(g, f / 1000, 3) for g in guides]
+        return await _write(_job(document, lambda doc: sf.skin_surface(doc, secs, gs)), "skin_surface", args)
+    skinned = skin.skin([_pts(s.get("points") or [] if isinstance(s, dict) else s, f, 3) for s in sections], closed)
+    return await _write(_job(document, lambda doc: spline_surface.spline_surface(doc, skinned, extend * f, "skin")), "skin_surface", args)
 
 
 @mcp.tool(annotations=WRITE)

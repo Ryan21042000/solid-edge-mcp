@@ -49,6 +49,8 @@ async def main() -> None:
 
     # 1. safety refusals on the user's own files
     for p in user_docs:
+        if "\\" not in p:
+            continue                                         # never saved: may be changed (user, 2026-12-01)
         await expect_refused(f"refuse sketch on {Path(p).name}", "sketch_rectangle", document=p, plane="top",
                              x=0, y=0, width=10, height=10)
         await expect_refused(f"refuse property on {Path(p).name}", "set_file_property", document=p,

@@ -109,17 +109,31 @@ Run `/mcp` (reconnect) in open sessions after a server change.
 it stops at the first error with the steps not run, reports MCP progress per step and ends with `check_design`.
 `only=[body names]` deletes and rebuilds just those bodies. A 6-step box builds in about 3 s.
 
-**Subdivision** (0.5.0): `soft_block` (a soft rounded block with a domed top, bulged sides, optional taper, in one
-call, ~10 s) and the step tools `subd_start` (smooth cube cage) -> `subd_loop_cut` (edge loops at exact positions)
+**Soft and curved shapes** (exact, native bodies; edit them afterwards with `move_faces`, `resize_rounds`, `add_round`):
+- `soft_block`: a padded block from a box or an outline: crowned top / bottom / sides, rounded corners and edges, wedge height, any
+  direction. `edge` = 0: one full crown; > 0: level in the middle, falling off near the outline. 1-4 s, exact overall size.
+- `dome_face`: a crown on a face of a body (flat, cylindrical, free-form). `pad_face`: an even, crowned layer on a face of another body.
+- `add_bar`: a round, square or free section along a path: straight, bent, smoothly curved, closed ring; tapered, twisted, hollow; ends cut
+  square, level or to any direction. `section_body`: one smooth solid through any number of cross-sections in space.
+
+**Subdivision** (0.5.0): the step tools `subd_start` (smooth cube cage) -> `subd_loop_cut` (edge loops at exact positions)
 -> `subd_move` (cage faces / edges picked by regions; tip = move, lift = extrude; dry_run) -> `subd_crease` (edge
 sharpness 0-3) -> `subd_finish` (the smooth body becomes a named design body). Live test:
 `tests/live/live_subdivision.py`.
 
 **Surfacing** (0.6.0, curve / surface network): `curve_3d` (3D curve through points), `cross_curve` (3D curve
 from two view outlines) -> `surface_patch` (closed loop of curves + guide wires), `extrude_surface` (from a sketch
-profile), `skin_surface` (2 sections + guides) -> `surfaces_to_solid` (intersect = mutual trim of oversized
+profile), `skin_surface` (any number of curves; 2 sections with guides) -> `surfaces_to_solid` (intersect = mutual trim of oversized
 surfaces, or stitch a closed set; ends as a named design body) or `cut_with_surface` (remove one side of a body).
 `list_surfaces` lists the ids (C1 / S1, valid until the server restarts). Live test: `tests/live/live_surfacing.py`.
+
+**Exact shapes** (copy a 3D file or another part's body): `open_3d_file` (STEP, SolidWorks .sldprt, Parasolid, IGES, ACIS: a new
+unsaved part; the original is only copied) -> `new_part` -> `recreate_shape(document, source_document)`. Every body is read face by face, built
+again with native features and compared with the original (`max_difference`, normally below 0.01 mm). A body too sculpted for
+that is copied exactly as one plain body, and the answer says which and why. Inside one part: `read_shape` (sizes + steps) ->
+`build_steps` -> `compare_shapes`. Meshes (.stl, .obj) open as mesh bodies; `recreate_shape` makes them real. Too sculpted for that: `section_outlines`
+cuts through the body and gives the outlines as lines, arcs, circles or even points for the sketch tools and `section_body`.
+`spline_surface`: an exact free-form surface from its B-spline numbers.
 
 ### Two working environments (2026-11-27)
 
@@ -194,6 +208,7 @@ reference, features, surfaces2, scale).
 
 | Tool | Solid Edge command |
 |---|---|
+| `cut_boxes` | Box-shaped cuts through any number of bodies in one step: notches, grooves, rebates, openings |
 | `subtract` / `intersect` / `split_body` | Subtract / Intersect bodies, Split a body by a plane or a surface |
 | `scale_body` | Scale Body (uniform or per axis, about a fixed point) |
 | `offset_faces` / `resize_hole` / `resize_rounds` | Offset Face, Resize Hole, Resize Rounds |
@@ -229,6 +244,7 @@ reference, features, surfaces2, scale).
 | `edit_sheets` / `set_table_cells` / `set_drawing_properties` | add / rename / delete / activate / move sheets; table cells (+ rows); drawing properties in memory |
 | `capture_drawing` | PNG of a whole sheet (active sheet and zoom restored) |
 | `read_pdf` | a PDF in one call: typed comments word for word (id, place, author), text, page kind (text / scan) and a sharp picture per page; `pages`, `region` = zoom, `pictures=false`; longer than 4 pages = overview first. The PDF is only read |
+| `measure_drawing` | the lines, tangent arcs and curves of one view of a PDF drawing in real units, for what no dimension says (crowns, radii, leaning legs): the scale is found from the dimensions, positions at any x or y, picture with a ruler and numbered curves. Read-only, no Solid Edge needed |
 | `trace_outline` | one closed free-form outline from a drawing view (PDF page or PNG / JPG) -> points in real units for `sketch_from_points(smooth=true)`; preview grid, scale from the drawn dimensions or the drawing scale, rotated views, an outline running behind another shape; overlay picture to check. Read-only, no Solid Edge needed |
 | `move_drawing_items` / `delete_drawing_items` | move / delete items by the ids `get_draft_info(include=...)` lists |
 

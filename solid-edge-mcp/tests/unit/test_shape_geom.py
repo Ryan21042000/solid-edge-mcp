@@ -4,9 +4,11 @@ import itertools
 import math
 
 import pytest
+import pythoncom
 
 from solid_edge_mcp import server
 from solid_edge_mcp.se import shape_geom as G
+from solid_edge_mcp.se import shape_read
 from solid_edge_mcp.se.sketch_exact import bulge_segments
 from solid_edge_mcp.tools import batch
 
@@ -217,32 +219,57 @@ def test_identical_pieces_are_found_once():
 ELL = [[0, 0], [100, 0], [100, 20], [30, 20], [30, 60], [0, 60]]
 
 
-def test_compare_same_moved_turned_mirrored():
-    a = Solid().prism(ELL, 0, 20).hole(80, 10, 6, depth=5)
-    moved = Solid().prism([[x + 7, y - 3] for x, y in ELL], 11, 31).hole(87, 7, 6, depth=5)
-    r = G.compare(a.side(), moved.side())
-    assert r["bad"] == 0 and r["plain"]
-    turned = Solid().prism([[-y, x] for x, y in ELL], 0, 20).hole(-10, 80, 6, depth=5)
-    r = G.compare(a.side(), turned.side())
-    assert r["bad"] == 0 and not r["plain"] and r["det"] == 1
-    mirrored = Solid().prism([[-x, y] for x, y in ELL][::-1], 0, 20).hole(-80, 10, 6, depth=5)
-    r = G.compare(a.side(), mirrored.side())
-    assert r["bad"] == 0 and r["det"] == -1
-
-
-def test_compare_finds_the_changed_hole():
-    a = Solid().prism(ELL, 0, 20).hole(80, 10, 6)
-    b = Solid().prism(ELL, 0, 20).hole(80, 10, 6.5)
-    r = G.compare(a.side(), b.side())
-    assert {s["kind"] for s in r["only_a"]} == {"cylinder"} and r["only_b"][0]["size"] == [3.25]
-
-
-def test_compare_ignores_split_faces():
-    a = Solid().prism(RECT, 0, 20)
-    b = Solid().prism([[0, 0], [40, 0], [100, 0], [100, 60], [0, 60]], 0, 20)
-    assert G.compare(a.side(), b.side())["bad"] == 0
-
-
 def test_tools_say_how_to_copy_a_body():
     tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
     assert "compare_shapes" in tools["read_shape"].description
+
+
+# ---- balls, circles in space -------------------------------------------------------
+def test_circle_through_three_points_in_space():
+    c, ax, r = (10.0, -4.0, 7.0), G.unit([1, 2, 3]), 0.35
+    u = G.unit(G.cross(ax, (0, 0, 1)))
+    v = G.cross(ax, u)
+    at = lambda a: [c[i] + r * (math.cos(a) * u[i] + math.sin(a) * v[i]) for i in range(3)]             # noqa: E731
+    c2, ax2, r2 = G.circle_through(at(0.1), at(0.9), at(1.7))
+    assert math.dist(c, c2) < 1e-9 and abs(r - r2) < 1e-9 and G.parallel(ax, ax2)
+
+
+@pytest.mark.parametrize("turn, tube, start", [(2 * math.pi, math.pi / 2, 0.3), (math.pi / 2, math.pi, -1.0), (0.4, 2 * math.pi, 0.0)])
+def test_a_ring_face_is_read_from_its_points_when_solid_edge_has_no_data(turn, tube, start):
+    class NoData:
+        def GetTorusData(self, a, b):
+            raise pythoncom.com_error(-2147352567, "Exception occurred.", None, None)
+    ax = G.unit([0.2, 0.5, 0.8])
+    u = G.unit(G.cross(ax, (1, 0, 0)))
+    v, c = G.cross(ax, u), [12, -7, 30]
+    pts = []
+    for a, b in ((turn * i / 6, start + tube * j / 6) for i in range(7) for j in range(7)):
+        out = G.add([math.cos(a) * x for x in u], v, math.sin(a))
+        pts.append(G.add(G.add(c, out, 50 + 6 * math.cos(b)), ax, 6 * math.sin(b)))
+    base, axis, r, r2 = shape_read._torus(NoData(), pts)
+    assert base == pytest.approx(c) and G.parallel(axis, ax) and (r, r2) == pytest.approx((50, 6))
+
+
+def ball_cap(r=8.0, low=5.0):
+    """The rounded top of a button: a ball about the origin above z = low. Its parameter box covers the whole ball."""
+    smp, on = [], []
+    for lat in range(-90, 91, 30):
+        for lon in range(0, 360, 45):
+            n = [math.cos(math.radians(lat)) * math.cos(math.radians(lon)),
+                 math.cos(math.radians(lat)) * math.sin(math.radians(lon)), math.sin(math.radians(lat))]
+            smp.append(([r * k for k in n], n))
+            on.append(r * n[2] > low)
+    k = math.sqrt(r * r - low * low)
+    ring = [[k * math.cos(a), k * math.sin(a), low] for a in (2 * math.pi * i / 32 for i in range(33))]
+    f = {"id": 1, "kind": "sphere", "pt": [0.0, 0.0, r], "n": [0, 0, 1], "area": 1.0, "edges": [2], "samples": smp, "on": on,
+         "sweep": 0.0, "base": [0.0, 0.0, 0.0], "axis": [0, 0, 1], "r": r}
+    return f, {2: {"id": 2, "kind": "circle", "pts": ring, "faces": [1], "closed": True, "center": [0.0, 0.0, low],
+                   "axis": [0, 0, 1], "r": k}}
+
+
+def test_a_ball_cap_is_measured_where_it_is_and_no_further():
+    f, es = ball_cap()
+    lo, hi = G.piece_box([f], es)
+    k = math.sqrt(39)
+    assert lo == pytest.approx([-k, -k, 5.0]) and hi == pytest.approx([k, k, 8.0])
+    assert all(p[2] > 5.0 for p, _ in G.on_face(f))

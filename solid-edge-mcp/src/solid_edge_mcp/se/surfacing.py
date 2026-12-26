@@ -18,6 +18,7 @@ from . import part
 from ..core.util import safe
 
 igNatural = 113
+KEY = "SURFACE KEY"         # the helper body of spline_surface in a part that has no body yet
 
 _CURVES: dict[str, tuple[str, Any, str, list]] = {}    # C id -> (doc FullName, feature, kind, end points m)
 _SURFACES: dict[str, tuple[str, Any, int, str]] = {}   # S id -> (doc FullName, feature, construction index, kind)
@@ -265,7 +266,16 @@ def skin_surface(doc: Any, sections: list[tuple[str, list]], guides_m: list[list
     """BlueSurf through 2 sections + 3D guide curves (G35: guides FIRST, then fresh sections, then the surface;
     each guide must start on section 1 and end on section 2 at exactly one of the section points)."""
     if len(sections) != 2:
-        raise ValueError("skin_surface takes exactly 2 sections (3+ fail in the API: use a loft or a patch)")
+        raise ValueError("guides work with exactly 2 sections; leave them out for a skin through more")
+    for base, pts in sections:                               # everything is looked at before anything is drawn
+        axis = _PLANE_NORMAL_AXIS[base]
+        if len({round(p[axis], 6) for p in pts}) != 1:
+            raise ValueError(f"a {base} section's points must share coordinate {'xyz'[axis]} (got {sorted({round(p[axis] * 1000, 3) for p in pts})} mm)")
+    for k, g in enumerate(guides_m):
+        for q, (_, pts), n in ((g[:1], sections[0], 1), (g[-1:], sections[1], 2)):
+            if len(g) < 2 or min(math.dist(q[0], p) for p in pts) > 1e-5:
+                raise ValueError(f"guide {k}: it must run from a point of section 1 to a point of section 2; its {'start' if n == 1 else 'end'} "
+                                 f"is no point of section {n}")
     cons = doc.Constructions
     n0 = cons.Count
     guides = [_first(cons.KeyPointCurves.AddEx(len(g), [0] * len(g), [None] * len(g), [0] * len(g),
@@ -327,12 +337,24 @@ def surfaces_to_solid(doc: Any, sids: list[str], name: str, method: str = "inter
         raise RuntimeError(f"expected one new design body, got {len(models)}")
     m = models[0]
     m.BodyName = name
+    drop_key(doc)
+    m = part._model_named(doc, name)
     for feat, _, _ in items:
         safe(lambda feat=feat: setattr(feat, "Visible", False))
     hide_curves(doc)
-    lo, hi = m.Body.GetExactRange([0.0] * 3, [0.0] * 3)[:2]
+    lo, hi = part.body_range(m.Body)
     return {"design_body": {"name": name, "volume_mm3": round(part.body_volume(m.Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)],
                             "faces": safe(lambda: m.Body.Faces(1).Count)}, "method": method}
+
+
+def drop_key(doc: Any) -> None:
+    """The helper body of spline_surface goes as soon as there is another one."""
+    names = [m.BodyName for m in part._design_models(doc, every=True)]
+    if KEY in names and len(names) > 1:
+        from .design import delete_body
+        n = doc.Models.Count
+        delete_body(doc, KEY, False)
+        part.models_gone(doc, n - doc.Models.Count)
 
 
 def cut_with_surface(doc: Any, body: str, sid: str, remove_toward: list[float]) -> dict:

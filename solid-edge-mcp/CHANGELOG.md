@@ -2,14 +2,71 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
-## Not released yet
-- `read_shape` + `compare_shapes` (130 tools): re-create an existing body from its exact faces instead of guessing from
+## 1.1.0 - 2026-12-26
+**Seating (soft and curved pieces) is a new feature and still under development.** Whole chairs were built in Solid Edge with it, but only as
+practice against finished models: check every size before you use the result. Its design skill is not in this installer yet.
+Everything below was tested on scratch parts with Teamcenter off, the server's Teamcenter-on rules included; a run with Teamcenter really
+on is still to come.
+
+- **`section_outlines`** (140 tools): cuts through any body, meshes too, and gives the outlines as lines, arcs and circles for the sketch tools or
+  as even points for `section_body`: the way to rebuild a sculpted .obj / .stl natively. `recreate_shape` closes open mesh shells with flat ends.
+- **`measure_drawing`** (139 tools): measures what a PDF drawing doesn't dimension. It finds the view's scale from the dimensions and gives
+  the drawn lines, tangent arcs and curves in inches or mm, ready for the modeling tools, and the heights at any position.
+- **Triangle meshes become real geometry** (`recreate_shape`; models drawn in Blender, scans): sawn, turned and drilled pieces come back
+  as native features with exact planes, cylinders and cones; sculpted ones (cushions, shells) as smooth surfaces through every corner of the
+  mesh, sewn to one solid. The answer gives the largest distance from the mesh and says what is guessed or still missing.
+- Much faster on parts with many bodies: `add_panels` reads each body once (40 boxes 10 s, was over a minute), `subtract` cuts with all
+  tools at once. `mirror_body` takes several bodies in one call.
+- `add_bar`: ends cut to fit a round tube, a closed rounded end on a tube, paths that are only nearly flat. `soft_block`: sides that run
+  smoothly into each other share one crown. A crown can follow an own profile (`edge=[[distance, drop], ...]`).
+- **Soft and curved shapes, designed in Solid Edge**, all of them native bodies that can be edited afterwards:
+  `soft_block` (a block with crowned faces and rounded edges; replaces the old subdivision version, 1-4 s instead of 10),
+  `dome_face` (a crown on a face), `pad_face` (an even, crowned layer that follows a face of another body, set in from its edges if wanted), `add_bar` (round, square or any
+  section along a path: tapered, bent, curved, twisted, closed ring, hollow, ends cut to any direction; `add_rod` uses it too),
+  `section_body` (one smooth solid through any number of cross-sections).
+- `skin_surface` through any number of curves in space, exact and in one piece.
+- `cut_boxes`: box-shaped cuts (notches, grooves, rebates, openings) in one step. `subtract` skips pairs of bodies that can't meet.
+- `add_round(sharp=true)`: every edge that is still sharp. `intersect` takes several tools and works inside `build_steps`.
+- `build_steps(only=[...])` also makes the helper bodies again that the wanted ones use up.
+- The boxes in `bodies_now` are exact on free-form bodies (they were up to an inch too large).
+- Unknown or missing arguments are refused with a clear text instead of being ignored.
+- **Exact shapes from a 3D file** (133 tools): `open_3d_file` opens a STEP, SolidWorks, Parasolid, IGES or ACIS file as a new part
+  (the original is only copied), `recreate_shape` models any body of another open part again with native features - sketches,
+  extrudes, cuts, holes, revolves, bent tubes, edge rounds, cuts along free-form surfaces - and compares the result with the
+  original, surface by surface and edge by edge. What is too sculpted to rebuild is copied exactly instead, and the answer says so.
+  Mesh files (.stl, .obj) open too, with their size and a `units` option; `recreate_shape` makes them real (above).
+- Fixed: after the active body was deleted (`delete_body`, `subtract` with keep_tools=false), every later sketched cut in that part
+  failed with "Exception occurred".
+- `add_round(near=...)` takes a point up to 3 mm beside its edge when no other edge is close; `extrude`, `revolve`, `loft` and `sweep` take
+  the name of the body that `add_body` just started; `union` says what doesn't fit, and swept parts no longer count as a mismatch;
+  `soft_block` no longer reports sides that its own edge rounds took away.
+- Whole builds take about half the time: Solid Edge's computing is held back while one tool works, and the steps inside a tool look only at
+  the body they make (a leaning rod among 60 bodies: 17 s -> about 2 s).
+- Fixed: a body's name can be used again after `union` or `intersect` used that body up (Solid Edge refused it with "Exception occurred").
+- Fixed: boxes were up to 0.07 in too small on bodies whose crowned face reaches farthest in its middle.
+- Fixed: `soft_block`, `dome_face` and `pad_face` stopped with "it took nothing off" on some large pads although the crown was there.
+- `union`, `intersect` and `split_body` no longer report a mismatch when only Solid Edge's quick volume of a curved body is off.
+- `add_holes(through=true)` and `add_hole_feature` no longer report a mismatch on L-shaped or stepped bodies.
+- Fixed: after a sweep or loft that Solid Edge refused, the clean-up could leave a 1 mm block on another body.
+- `split_body` orders the pieces along a tilted plane's normal; `add_round(near=...)` says where the nearest edge is when it misses.
+- When Solid Edge itself crashes during a call, the error says so.
+- `spline_surface`: an exact free-form surface from its B-spline numbers, run on past its edges when it has to cut.
+- `add_plane` at any point and direction; `add_round(near=[points])` picks edges by a point on them;
+  `sketch_from_points(splines=[...])` draws exact B-spline curves.
+- `compare_shapes` is stricter: distances between the surfaces instead of only their kind, free-form ones included, and
+  edges; it reports `max_difference`.
+- `read_shape` + `compare_shapes`: re-create an existing body from its exact faces instead of guessing from
   pictures. Reads layers, turned profiles, tapers, holes and edge rounds, says what it could not read, and writes the
   steps for `build_steps`; the comparison shows whether the copy is the same solid.
 - `sketch_from_points` and `revolve`: a point `[a, b, bulge]` starts a true arc.
 - Looking at certain bodies (`capture_view` with show_only / hide_bodies, `show_bodies`) changes the screen once,
   like Show Only; bodies and sketches no longer disappear and come back one by one. An unknown name in show_only is
   refused with the list of bodies instead of an empty picture.
+- Callouts from `add_annotation` get the break line (the short horizontal line at the text) on the side of the arrow;
+  `break_line=false` leaves it out.
+- The server's instructions fit what Claude Code passes on (they were cut off after a third, before the modeling part).
+- Modeling in a part that is not the active document: the error says which part to go back to.
+- `edit_body`: when Solid Edge refuses the change and the part was altered anyway, it is put back.
 
 ## 1.0.5 - 2026-12-22, renewed 2026-12-23
 Renewed 2026-12-23 under the same number: the installer file of 2026-12-22 is replaced, download it again.

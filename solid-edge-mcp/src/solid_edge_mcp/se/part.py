@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import itertools
 import math
+import uuid
+from contextlib import contextmanager
 from typing import Any
 
 from ..core import environment
-from . import templates
-from ..core.safety import quiet_alerts, register_tc_new_doc, require_allowed, unique_scratch_path
+from . import extent, templates
+from ..core.safety import compute_delayed, quiet_alerts, register_tc_new_doc, require_allowed, unique_scratch_path
 from ..core.units import mm_to_m, pt_mm
 from ..core.util import enum_name, items, safe
 
@@ -22,13 +24,10 @@ PHYS_SOURCE = {0: "none", 1: "model", 2: "user_override"}
 
 
 def body_range(body: Any) -> tuple[list[float], list[float]]:
-    """Axis-aligned box of a Body in meters: EXACT range (Body.GetExactRange), falling back to GetRange.
+    """Axis-aligned box of a Body in meters (extent.py: Solid Edge's exact range, corrected on crowned faces).
     [LIVE 2026-11-24] GetRange is LOOSE on spline surfaces (a lofted D100 vase read as D124.9; exact D100.27);
     identical for planar / cylindrical bodies."""
-    r = safe(lambda: body.GetExactRange([0.0] * 3, [0.0] * 3))
-    if not r:
-        r = body.GetRange([0.0] * 3, [0.0] * 3)
-    return list(r[0]), list(r[1])
+    return extent.box(body)
 
 
 def body_volume(body: Any, exact: bool = False) -> float:
@@ -53,6 +52,15 @@ def body_volume(body: Any, exact: bool = False) -> float:
     except Exception:  # noqa: BLE001 - not a solid with shells: use the body's own figure
         pass
     return float(body.Volume)
+
+
+def volume_fits(body: Any, least: float, most: float) -> bool:
+    """Does a combined body's volume (mm3) fit the bodies it came from? Theirs were read the quick way, up to 8 % off on wound or
+    thin curved ones ([LIVE 2026-12-26]), and are gone now: outside the limits the exact volume decides, with that much room."""
+    slack = 0.5 + 0.005 * most
+    if least - slack <= body_volume(body) * 1e9 <= most + slack:
+        return True
+    return 0.9 * least <= body_volume(body, exact=True) * 1e9 <= 1.1 * most
 
 
 def _union_range(ranges: list[tuple[list[float], list[float]]]) -> dict | None:
@@ -155,9 +163,36 @@ def list_features(doc: Any) -> dict:
 
 
 # ---- bodies (read) ------------------------------------------------------------
-def _design_models(doc: Any) -> list[Any]:
-    """Models that are real design bodies (have geometry). Verified 1:1 with PathFinder 'Design Bodies'."""
-    return [m for m in items(doc.Models) if safe(lambda: m.Body) is not None]
+_NEW_FROM: dict[str, int] = {}                # document FullName -> models there were when only_new() began
+
+
+@contextmanager
+def only_new(doc: Any) -> Any:
+    """While ONE new body is made in several steps: these look only at bodies made since, not at every body of the part each
+    time (a leaning rod among 60 bodies: 17 s before, 2026-12-26). The caller compares the others itself, before and after."""
+    key = doc.FullName
+    first = key not in _NEW_FROM
+    if first:
+        _NEW_FROM[key] = doc.Models.Count
+    try:
+        yield
+    finally:
+        if first:
+            _NEW_FROM.pop(key, None)
+
+
+def models_gone(doc: Any, n: int) -> None:
+    """An older body went away inside only_new(): the new ones moved up in the list."""
+    if n > 0 and doc.FullName in _NEW_FROM:
+        _NEW_FROM[doc.FullName] = max(0, _NEW_FROM[doc.FullName] - n)
+
+
+def _design_models(doc: Any, every: bool = False) -> list[Any]:
+    """Models that are real design bodies (have geometry). Verified 1:1 with PathFinder 'Design Bodies'. Inside only_new() the
+    new ones, unless every."""
+    past = 0 if every or not _NEW_FROM else _NEW_FROM.get(doc.FullName, 0)
+    found = [doc.Models.Item(i) for i in range(past + 1, doc.Models.Count + 1)] if past else items(doc.Models)
+    return [m for m in found if safe(lambda m=m: m.Body) is not None]
 
 
 def _body_info(m: Any) -> dict:
@@ -225,9 +260,10 @@ def _changes(before: dict[str, float], after: dict[str, float]) -> dict:
 
 
 def _model_named(doc: Any, name: str) -> Any:
-    hits = [m for m in _design_models(doc) if (safe(lambda: m.BodyName) or "").lower() == name.lower()]
+    hits = [m for m in _design_models(doc) if (safe(lambda m=m: m.BodyName) or "").lower() == name.lower()] if _NEW_FROM else []
+    hits = hits or [m for m in items(doc.Models) if (safe(lambda m=m: m.BodyName) or "").lower() == name.lower() and safe(lambda m=m: m.Body) is not None]
     if not hits:
-        names = [safe(lambda: m.BodyName) for m in _design_models(doc)]
+        names = [safe(lambda m=m: m.BodyName) for m in _design_models(doc, every=True)]
         raise ValueError(f"No design body named '{name}'. Bodies: {names}")
     if len(hits) > 1:
         raise ValueError(f"Several bodies are named '{name}'; rename one first.")
@@ -253,9 +289,29 @@ _profile_ids = itertools.count(1)
 _PENDING_BODY: dict[str, str] = {}            # document FullName -> body name reserved by add_body
 
 
+def _other_body(pending: str | None, body: str | None) -> bool:
+    """body= names another body than the one add_body just started (its own name again is fine)."""
+    return bool(pending and body and body.strip().lower() != pending.lower())
+
+
+def keep_a_body_active(doc: Any) -> None:
+    """[LIVE 2026-12-26] Deleting the ACTIVE body leaves the part without one, and from then on every sketched cut fails with a bare
+    0x80004005, on whatever body (gotchas G95). None is active: activate the first body with geometry."""
+    if doc.FullName in _PENDING_BODY:
+        return
+    for i in range(doc.Models.Count, 0, -1):                 # the newest one is active most of the time
+        m = doc.Models.Item(i)                               # a body used up by a union has no geometry, yet can say "active"
+        if safe(lambda m=m: m.IsBodyActive and m.Body is not None, False):
+            return
+    first = next((m for m in items(doc.Models) if safe(lambda m=m: m.Body) is not None), None)
+    if first is not None:
+        safe(lambda: first.ActivateBody())
+
+
 def _require_sync(doc: Any) -> None:
     if safe(lambda: doc.ModelingMode) != 1:
         raise ValueError("This part is in ordered mode; the modeling tools work on synchronous parts only.")
+    keep_a_body_active(doc)
 
 
 def new_part(app: Any, template: str, name: str) -> dict:
@@ -294,8 +350,43 @@ def new_part(app: Any, template: str, name: str) -> dict:
 
 
 # ---- bodies (write) -------------------------------------------------------------
-def add_body(doc: Any, name: str) -> dict:
-    """Like clicking Add Body and typing the name. The body appears when its first geometry is created."""
+NAME_TAKEN = -2139422657     # Models.AddBody and Model.BodyName: the name was used in this part before
+
+
+def give_name(doc: Any, m: Any, name: str) -> None:
+    """[LIVE 2026-12-26] A union or an intersect uses its other bodies up but keeps their names blocked for good: a new body with such a name
+    fails with a bare 'Exception occurred' (gotchas G96). used_up() frees them first; this is for those merged by hand."""
+    try:
+        m.BodyName = name
+    except Exception as e:  # noqa: BLE001
+        raise _taken(name, e) from e
+
+
+def _taken(name: str, e: Exception) -> Exception:
+    return ValueError(f"Solid Edge won't give the name '{name}' again in this part: a body with that name was merged into another one. "
+                      f"Use another name, e.g. '{name} 2'.") if str(NAME_TAKEN) in str(e) else e
+
+
+@contextmanager
+def used_up(models: list[Any]) -> Any:
+    """Around a call that uses these bodies up (union, intersect): they get throwaway names first, so that their own stay free.
+    What is still there afterwards (refused, or not merged) has its own name again."""
+    aside = []
+    for m in models:
+        old = m.BodyName
+        if safe(lambda m=m: setattr(m, "BodyName", f"merged {uuid.uuid4().hex[:8]}") or True):
+            aside.append((m, old))
+    try:
+        yield
+    finally:
+        for m, old in aside:
+            if safe(lambda m=m: m.Body) is not None:
+                safe(lambda m=m, old=old: setattr(m, "BodyName", old))
+
+
+def add_body(doc: Any, name: str, known: dict[str, float] | None = None) -> dict:
+    """Like clicking Add Body and typing the name. The body appears when its first geometry is created.
+    known: the bodies there are (a caller that adds many keeps count itself: reading them all each time grows with the square)."""
     _require_sync(doc)
     name = (name or "").strip()
     if not name:
@@ -304,13 +395,23 @@ def add_body(doc: Any, name: str) -> dict:
     if pending:
         raise ValueError(f"Body '{pending}' was added but has no geometry yet. Create its geometry first "
                          f"(add_panel, or sketch + extrude with mode=add).")
-    existing = [(safe(lambda: m.BodyName) or "").lower() for m in _design_models(doc)]
+    existing = [(n or "").lower() for n in known] if known is not None else \
+        [(safe(lambda m=m: m.BodyName) or "").lower() for m in _design_models(doc, every=True)]
     if name.lower() in existing:
         raise ValueError(f"A body named '{name}' already exists. Use body='{name}' to add to it.")
-    doc.Models.AddBody(igPartType, name)
+    try:
+        doc.Models.AddBody(igPartType, name)
+    except Exception as e:  # noqa: BLE001
+        raise _taken(name, e) from e
     _PENDING_BODY[doc.FullName] = name
     return {"document": doc.FullName, "pending_body": name,
             "note": "Body reserved. Its first geometry (add_panel / extrude mode=add) creates it."}
+
+
+def tiny_block(doc: Any, name: str) -> None:
+    """A 1 mm helper body far away from everything."""
+    add_body(doc, name)
+    extrude(doc, sketch_rectangle(doc, "top", 50000.0, 50000.0, 1.0, 1.0)["profile_id"], 1.0, "normal", "add")
 
 
 def rename_body(doc: Any, old: str, new: str) -> dict:
@@ -318,7 +419,7 @@ def rename_body(doc: Any, old: str, new: str) -> dict:
     new = (new or "").strip()
     if not new:
         raise ValueError("New name is required.")
-    m.BodyName = new
+    give_name(doc, m, new)
     return {"document": doc.FullName, "renamed": {old: safe(lambda: m.BodyName)}}
 
 
@@ -350,6 +451,10 @@ def resolve_plane(doc: Any, plane: str, offset_mm: float = 0.0) -> tuple[Any, st
             raise ValueError(f"Plane {pid} belongs to {owner}, not {doc.FullName}.")
         if not offset_mm:
             return rp, f"{pid} ({desc})"
+        if pid in _PLANE_FRAMES:
+            o, n, x = _PLANE_FRAMES[pid]
+            return (_frame_plane(doc, [a + offset_mm * b for a, b in zip(o, n)], n, x),
+                    f"{pid} ({desc}) offset {offset_mm} mm")
         side = igNormalSide if offset_mm > 0 else igReverseNormalSide
         return (doc.RefPlanes.AddParallelByDistance(rp, mm_to_m(abs(offset_mm)), side),
                 f"{pid} ({desc}) offset {offset_mm} mm")
@@ -463,6 +568,48 @@ def plane_frame(doc: Any, rp: Any) -> dict:
             "normal": [round(v, 12) for v in n]}
 
 
+# plane ids made from a point and directions: (point mm, normal, sketch x direction)
+_PLANE_FRAMES: dict[str, tuple[list[float], list[float], list[float]]] = {}
+
+
+def _frame_plane(doc: Any, point_mm: list[float], n: list[float], x: list[float]) -> Any:
+    """Reference plane through a point with given normal and sketch x direction, exact to 1e-9 mm (2026-12-25,
+    explore/csplane2_spike.py): parallel (distance 0) to the XY face of a temporary coordinate system
+    (CoordinateSystem.Plane(4)), its XZ face (6) as pivot gives sketch x = x. The plane stays without it."""
+    y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]]
+    cs = doc.CoordinateSystems.AddByMatrix([*x, 0.0, *y, 0.0, *n, 0.0, *(mm_to_m(v) for v in point_mm), 1.0])
+    try:
+        return doc.RefPlanes.AddParallelByDistance(cs.Plane(4), 0.0, igNormalSide, cs.Plane(6), igPivotEnd)
+    finally:
+        safe(lambda: cs.Delete())
+
+
+def add_plane_at(doc: Any, point_mm: list[float], normal: list[float], x_dir: list[float] | None = None) -> dict:
+    """Reference plane through any point, square to any direction. Sketch (0, 0) = the point."""
+    _require_sync(doc)
+    if len(point_mm or []) != 3 or len(normal or []) != 3 or (x_dir is not None and len(x_dir) != 3):
+        raise ValueError("point, normal and x_dir are [x, y, z].")
+    ln = math.sqrt(sum(v * v for v in normal))
+    if ln < 1e-12:
+        raise ValueError("normal must not be [0, 0, 0].")
+    n = [v / ln for v in normal]
+    x = list(x_dir) if x_dir else ([1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 1.0, 0.0])
+    k = sum(a * b for a, b in zip(x, n))
+    x = [a - k * b for a, b in zip(x, n)]                        # the part of x_dir that lies in the plane
+    lx = math.sqrt(sum(v * v for v in x))
+    if lx < 1e-6:
+        raise ValueError("x_dir must not run along the normal.")
+    x = [v / lx for v in x]
+    rp = _frame_plane(doc, point_mm, n, x)
+    pid = f"PL{next(_plane_ids)}"
+    desc = f"through {[round(v, 3) for v in point_mm]} mm, normal {[round(v, 6) for v in n]}"
+    _PLANES[pid] = (doc.FullName, rp, desc)
+    _PLANE_FRAMES[pid] = (list(point_mm), n, x)
+    return {"document": doc.FullName, "plane_id": pid, "description": desc, **plane_frame(doc, rp),
+            "use": f"sketch_* with plane='{pid}', then extrude (normal = along 'normal'). Sketch point (a, b) lands at "
+                   "origin + a*sketch_x + b*sketch_y."}
+
+
 def add_plane(doc: Any, base: str, offset_mm: float = 0.0, tilt_deg: float = 0.0, tilt_axis: str | None = None,
               hinge_mm: float = 0.0) -> dict:
     """Reference plane for angled / tilted panels (the user's way: make a plane at the right angle, then model
@@ -487,17 +634,18 @@ def add_plane(doc: Any, base: str, offset_mm: float = 0.0, tilt_deg: float = 0.0
 
 # ---- panels (sketch + extrude; never the Box command, user 2026-12-08) -------------------
 def add_panel(doc: Any, x_mm: float, y_mm: float, z_mm: float, width_mm: float, depth_mm: float,
-              height_mm: float, angle_deg: float = 0.0) -> dict:
+              height_mm: float, angle_deg: float = 0.0, known: dict[str, float] | None = None) -> dict:
     """Box-shaped body from corner (x, y, z) extending +X width, +Y depth, +Z height, as the NEW pending body.
     angle_deg turns it about the vertical line through the corner (counter-clockwise seen from +Z).
     Built as a closed 4-line sketch on the top plane at z, extruded height toward +Z (gotchas G54: the Box
-    command, Models.AddBoxByTwoPoints, is not used any more)."""
+    command, Models.AddBoxByTwoPoints, is not used any more).
+    known: volume per body there is; only the new body is read then, and the caller compares the others at the end."""
     _require_sync(doc)
     if doc.FullName not in _PENDING_BODY:
         raise ValueError("Call add_body(name) first: add_panel creates the geometry of the new body.")
     if min(width_mm, depth_mm, height_mm) <= 0:
         raise ValueError("width_mm, depth_mm and height_mm must be positive.")
-    before = _bodies_snapshot(doc)
+    before = _bodies_snapshot(doc) if known is None else known
     a = math.radians(angle_deg or 0.0)
     c, s = math.cos(a), math.sin(a)
     # model corners IN ORDER around the rectangle (counter-clockwise seen from +Z)
@@ -523,9 +671,19 @@ def add_panel(doc: Any, x_mm: float, y_mm: float, z_mm: float, width_mm: float, 
         raise RuntimeError(f"Panel sketch is not a valid closed profile (Profile.End status={status}).")
     up = igRight if rp.GetNormal([0.0] * 3)[2] > 0 else igLeft    # igRight = along the plane normal
     doc.Models.AddFiniteExtrudedProtrusion(1, [prof], up, mm_to_m(height_mm))
-    name = _consume_pending(doc, before)
-    safe(lambda: setattr(doc.PMI, "ShowDimensions", False))  # user: hide the panels' live 3D dimensions
-    info = _body_info(_model_named(doc, name))
+    m = None
+    if known is not None:
+        m = doc.Models.Item(doc.Models.Count)                # the newest one; anything unexpected: the long way
+        if safe(lambda: m.BodyName) == _PENDING_BODY[doc.FullName] and safe(lambda: m.Body) is not None:
+            name = _PENDING_BODY.pop(doc.FullName)
+        else:
+            m = None
+    if m is None:
+        name = _consume_pending(doc, before)
+        m = _model_named(doc, name)
+    if known is None or not known:
+        safe(lambda: setattr(doc.PMI, "ShowDimensions", False))  # user: hide the panels' live 3D dimensions
+    info = _body_info(m)
     corners = ring
     expected_min = [round(min(p[0] for p in corners), 3), round(min(p[1] for p in corners), 3), round(z_mm, 3)]
     expected_max = [round(max(p[0] for p in corners), 3), round(max(p[1] for p in corners), 3),
@@ -537,7 +695,7 @@ def add_panel(doc: Any, x_mm: float, y_mm: float, z_mm: float, width_mm: float, 
     return {"document": doc.FullName, "body": info, "angle_deg": angle_deg or 0.0,
             "expected_volume_mm3": expected_vol, "expected_min_mm": expected_min, "expected_max_mm": expected_max,
             "placement_check": "ok" if placed_ok else "MISMATCH",
-            "changes": _changes(before, _bodies_snapshot(doc))}
+            "changes": _changes(before, _bodies_snapshot(doc)) if known is None else {}}
 
 
 # ---- sketches ---------------------------------------------------------------
@@ -737,7 +895,13 @@ def _split_closed_spline(prof: Any, pts: list[tuple[float, float]], idx: list[in
 
 
 def sketch_from_points(doc: Any, plane: str, points_mm: list[list[float]], offset_mm: float = 0.0,
-                       smooth: bool = False, split_at: list[int] | None = None) -> dict:
+                       smooth: bool = False, split_at: list[int] | None = None,
+                       splines: list[dict] | None = None) -> dict:
+    if splines:
+        if smooth or split_at:
+            raise ValueError("splines give the exact curves: leave smooth and split_at out.")
+        from . import sketch_exact
+        return sketch_exact.draw_splines(doc, plane, points_mm, splines, offset_mm)
     if smooth:
         return _spline_profile(doc, plane, offset_mm, points_mm, split_at)
     if split_at:
@@ -798,8 +962,8 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
     pending = _PENDING_BODY.get(doc.FullName)
 
     if mode == "add":
-        if pending and body:
-            raise ValueError(f"Body '{pending}' is pending from add_body; don't pass body= as well.")
+        if _other_body(pending, body):
+            raise ValueError(f"Body '{pending}' is waiting for its first shape (add_body): make that first, then add to '{body}'.")
         if not pending:
             if not body:
                 names = list(before)
@@ -915,8 +1079,8 @@ def revolve(doc: Any, plane: str, points_mm: list[list[float]], axis_mm: list[li
     pending = _PENDING_BODY.get(doc.FullName)
     if mode == "add" and not pending and not body:
         raise ValueError("Call add_body(name) first (new body) or pass body= an existing body.")
-    if mode == "add" and pending and body:
-        raise ValueError(f"Body '{pending}' is pending from add_body; don't pass body= as well.")
+    if mode == "add" and _other_body(pending, body):
+        raise ValueError(f"Body '{pending}' is waiting for its first shape (add_body): make that first, then add to '{body}'.")
     if mode == "cut" and not cut_bodies:
         raise ValueError("mode=cut needs cut_bodies=[...].")
     rp, plane_desc = resolve_plane(doc, plane, offset_mm)
@@ -1008,8 +1172,8 @@ def loft(doc: Any, profile_ids: list[str], body: str | None = None) -> dict:
             raise ValueError(f"Profile {pid} belongs to {entry[0]}, not {doc.FullName}.")
         profs.append(entry[1])
     pending = _PENDING_BODY.get(doc.FullName)
-    if pending and body:
-        raise ValueError(f"Body '{pending}' is pending from add_body; don't pass body= as well.")
+    if _other_body(pending, body):
+        raise ValueError(f"Body '{pending}' is waiting for its first shape (add_body): make that first, then add to '{body}'.")
     if not pending and not body:
         raise ValueError("Call add_body(name) first (new body) or pass body= an existing body.")
     before = _bodies_snapshot(doc)
@@ -1020,10 +1184,11 @@ def loft(doc: Any, profile_ids: list[str], body: str | None = None) -> dict:
     origins = [VARIANT(vt.VT_ARRAY | vt.VT_R8, list(_PROFILE_ORIGINS.get(pid) or _profile_origin(p)))
                for pid, p in zip(profile_ids, profs)]
     try:
-        doc.Models.AddLoftedProtrusion(
-            n, VARIANT(vt.VT_ARRAY | vt.VT_DISPATCH, [p._oleobj_ for p in profs]),
-            VARIANT(vt.VT_ARRAY | vt.VT_I4, [48] * n), VARIANT(vt.VT_ARRAY | vt.VT_VARIANT, origins),
-            VARIANT(vt.VT_ARRAY | vt.VT_VARIANT, []), igRight, 44, 0.0, None, 44, 0.0, None, 44, 0.0, 44, 0.0)
+        with compute_delayed(doc.Application, False):        # G98
+            doc.Models.AddLoftedProtrusion(
+                n, VARIANT(vt.VT_ARRAY | vt.VT_DISPATCH, [p._oleobj_ for p in profs]),
+                VARIANT(vt.VT_ARRAY | vt.VT_I4, [48] * n), VARIANT(vt.VT_ARRAY | vt.VT_VARIANT, origins),
+                VARIANT(vt.VT_ARRAY | vt.VT_VARIANT, []), igRight, 44, 0.0, None, 44, 0.0, None, 44, 0.0, 44, 0.0)
     except Exception:
         # [LIVE 2026-11-28] a loft that RAISES spends the AddBody reservation like a silent failure: clear it so
         # the caller can add_body again (else the next add_body is refused as 'pending').
@@ -1066,6 +1231,9 @@ def _fillet_path(pts: list[tuple[float, float]], r: float) -> tuple[list[tuple],
     if r <= 0:
         segs = [("line", p, q) for p, q in zip(pts, pts[1:])]
         return segs, sum(math.dist(p, q) for p, q in zip(pts, pts[1:]))
+    from .spine import touching
+    if len(pts) > 3 and math.dist(pts[0], pts[-1]) > 1e-6:
+        pts = [tuple(map(float, q)) for q in touching(pts, [r] * (len(pts) - 2))]
     segs: list[tuple] = []
     length = 0.0
     start = pts[0]
@@ -1098,8 +1266,9 @@ def _fillet_path(pts: list[tuple[float, float]], r: float) -> tuple[list[tuple],
 
 def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, bend_radius_mm: float = 0.0,
           offset_mm: float = 0.0, body: str | None = None) -> dict:
-    """Sweep the closed section profile `section_id` along an open path (polyline on `plane`, corners rounded at
-    bend_radius_mm) into the pending new body (add_body) or `body`."""
+    """Sweep the closed section profile `section_id` along a path (polyline on `plane`, corners rounded at bend_radius_mm) into
+    the pending new body (add_body) or `body`. The last point = the first one: a closed ring ([LIVE 2026-12-25] lines, bends and
+    mitres all close cleanly when the path starts inside a straight run)."""
     import pythoncom
     from win32com.client import VARIANT
     _require_sync(doc)
@@ -1109,6 +1278,7 @@ def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, ben
     for a, b in zip(pts, pts[1:]):
         if math.dist(a, b) < 1e-6:
             raise ValueError(f"Two consecutive path points are the same: {a}")
+    closed = len(pts) > 3 and math.dist(pts[0], pts[-1]) < 1e-6
     segs, length = _fillet_path(pts, float(bend_radius_mm or 0.0))
     entry = _PROFILES.get(section_id)
     if entry is None:
@@ -1117,8 +1287,8 @@ def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, ben
         raise ValueError(f"Profile {section_id} belongs to {entry[0]}, not {doc.FullName}.")
     sec = entry[1]
     pending = _PENDING_BODY.get(doc.FullName)
-    if pending and body:
-        raise ValueError(f"Body '{pending}' is pending from add_body; don't pass body= as well.")
+    if _other_body(pending, body):
+        raise ValueError(f"Body '{pending}' is waiting for its first shape (add_body): make that first, then add to '{body}'.")
     if not pending and not body:
         raise ValueError("Call add_body(name) first (new body) or pass body= an existing body.")
     rp, plane_desc = resolve_plane(doc, plane, offset_mm)
@@ -1137,9 +1307,9 @@ def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, ben
             else:  # Arcs2d go counter-clockwise from start to end: draw t2 -> t1 and connect reversed
                 obj = prof.Arcs2d.AddByCenterStartEnd(c[0] * k, c[1] * k, t2[0] * k, t2[1] * k, t1[0] * k, t1[1] * k)
                 objs.append((obj, igArcEnd, igArcStart))
-    for (a, _, a_end), (b, b_start, _) in zip(objs, objs[1:]):
+    for (a, _, a_end), (b, b_start, _) in zip(objs, objs[1:] + (objs[:1] if closed else [])):
         prof.Relations2d.AddKeypoint(a, a_end, b, b_start)
-    status = prof.End(0)  # open path
+    status = prof.End(1 if closed else 0)
     if status != 0:
         safe(lambda: setattr(prof, "Visible", False))
         raise RuntimeError(f"Sweep path is not valid (Profile.End status={status}).")
@@ -1148,11 +1318,12 @@ def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, ben
         _model_named(doc, body).ActivateBody()
     vt = pythoncom
     origin = VARIANT(vt.VT_ARRAY | vt.VT_R8, list(_profile_origin(sec)))
-    doc.Models.AddSweptProtrusion(
-        1, VARIANT(vt.VT_ARRAY | vt.VT_DISPATCH, [prof._oleobj_]), VARIANT(vt.VT_ARRAY | vt.VT_I4, [48]),
-        1, VARIANT(vt.VT_ARRAY | vt.VT_DISPATCH, [sec._oleobj_]), VARIANT(vt.VT_ARRAY | vt.VT_I4, [48]),
-        VARIANT(vt.VT_ARRAY | vt.VT_VARIANT, [origin]), VARIANT(vt.VT_ARRAY | vt.VT_VARIANT, []),
-        igRight, 44, 0.0, None, 44, 0.0, None)
+    with compute_delayed(doc.Application, False):            # a sweep along a wide arc raised with it held back (G98)
+        doc.Models.AddSweptProtrusion(
+            1, VARIANT(vt.VT_ARRAY | vt.VT_DISPATCH, [prof._oleobj_]), VARIANT(vt.VT_ARRAY | vt.VT_I4, [48]),
+            1, VARIANT(vt.VT_ARRAY | vt.VT_DISPATCH, [sec._oleobj_]), VARIANT(vt.VT_ARRAY | vt.VT_I4, [48]),
+            VARIANT(vt.VT_ARRAY | vt.VT_VARIANT, [origin]), VARIANT(vt.VT_ARRAY | vt.VT_VARIANT, []),
+            igRight, 44, 0.0, None, 44, 0.0, None)
     target = _consume_pending(doc, before) if pending else body
     for p in (prof, sec):
         safe(lambda: setattr(p, "Visible", False))
@@ -1203,14 +1374,59 @@ def find_edges(doc: Any, body: str, parallel_to: str | None = None,
     return out
 
 
+def edges_near(doc: Any, body: str, points_mm: list[list[float]], reach_mm: float = 0.2) -> list[tuple[Any, dict]]:
+    """The edge at each point (straight or curved), every edge once. A point up to 3 mm beside its edge is fine when no other edge is
+    nearly as close (4 times as far or more); otherwise a point with no edge in reach is an error."""
+    found = [(e, d, safe(lambda e=e: _edge_line(e)) or []) for e, d in find_edges(doc, body)]
+    out: list[tuple[Any, dict]] = []
+    seen: set[int] = set()
+    for p in points_mm:
+        gaps = [min((_gap_to(p, a, b) for a, b in zip(ln, ln[1:])), default=math.inf) for _, _, ln in found]
+        k = min(range(len(gaps)), key=gaps.__getitem__) if gaps else None
+        if k is None or gaps[k] > reach_mm and (gaps[k] > 3.0 or sorted(gaps)[1:2] < [4 * gaps[k]]):
+            ln = found[k][2] if k is not None else []
+            q = min((_nearest(p, a, b) for a, b in zip(ln, ln[1:])), key=lambda q: math.dist(p, q), default=None)
+            raise ValueError(f"near: no edge of '{body}' at {[round(v, 3) for v in p]} mm"
+                             + (f" (the nearest one is {gaps[k]:.3f} mm away, at {[round(v, 3) for v in q]} mm)." if q else "."))
+        if k not in seen:
+            seen.add(k)
+            out.append(found[k][:2])
+    return out
+
+
+def _edge_line(e: Any, n: int = 65) -> list[list[float]]:
+    t0, t1 = e.GetParamExtents()
+    r = e.GetPointAtParam(n, [t0 + (t1 - t0) * i / (n - 1) for i in range(n)], [0.0] * 3 * n)
+    flat = r[-1] if isinstance(r[0], (tuple, list)) else r
+    return [[float(v) * 1000 for v in flat[i:i + 3]] for i in range(0, 3 * n, 3)]
+
+
+def _gap_to(p: list[float], a: list[float], b: list[float]) -> float:
+    return math.dist(p, _nearest(p, a, b))
+
+
+def _nearest(p: list[float], a: list[float], b: list[float]) -> list[float]:
+    """The point of the line a - b closest to p."""
+    d = [y - x for x, y in zip(a, b)]
+    ln = sum(v * v for v in d)
+    t = max(0.0, min(1.0, sum((q - x) * v for q, x, v in zip(p, a, d)) / ln)) if ln else 0.0
+    return [x + t * v for x, v in zip(a, d)]
+
+
 def add_round(doc: Any, body: str, radius_mm: float, parallel_to: str | None = None,
-              within_bbox_mm: dict | None = None, dry_run: bool = True) -> dict:
+              within_bbox_mm: dict | None = None, dry_run: bool = True, near_mm: list[list[float]] | None = None,
+              sharp: bool = False) -> dict:
+    from . import dome                                        # it builds on this module
     _require_sync(doc)
-    if not (parallel_to or within_bbox_mm):
-        raise ValueError("Give at least one selector: parallel_to and/or within_bbox_mm.")
+    if not (parallel_to or within_bbox_mm or near_mm or sharp):
+        raise ValueError("Give at least one selector: near, sharp, parallel_to and/or within_bbox_mm.")
+    if near_mm and (parallel_to or within_bbox_mm or sharp):
+        raise ValueError("near picks the edges by itself; don't combine it with sharp, parallel_to or a box.")
     if radius_mm <= 0:
         raise ValueError("radius must be > 0")
-    found = find_edges(doc, body, parallel_to, within_bbox_mm)
+    found = edges_near(doc, body, near_mm) if near_mm else find_edges(doc, body, parallel_to, within_bbox_mm)
+    if sharp:
+        found = [x for x in found if (safe(lambda x=x: dome._turn(x[0])) or 0.0) > 3]
     result = {"document": doc.FullName, "body": body, "radius_mm": radius_mm, "edge_count": len(found),
               "edges": [d for _, d in found]}
     if dry_run:
@@ -1221,8 +1437,15 @@ def add_round(doc: Any, body: str, radius_mm: float, parallel_to: str | None = N
         raise ValueError("No edges matched the selectors; nothing to round.")
     before = _bodies_snapshot(doc)
     edges = [e for e, _ in found]
-    # Verified: one edge per set, one radius per set ([[all edges]] as ONE set rounds only the first edge).
-    _model_named(doc, body).Rounds.Add(len(edges), edges, [mm_to_m(radius_mm)] * len(edges))
+    if sharp:
+        lines = [_edge_line(e) for e in edges]
+        lost, _ = dome.round_edges(doc, body, [(radius_mm, ln, f"the edge at {[round(v, 1) for v in ln[len(ln) // 2]]}") for ln in lines])
+        if len(lost) == len(edges):
+            raise RuntimeError(f"Solid Edge refused a radius of {radius_mm:g} mm on all {len(edges)} edges: try a smaller one.")
+        result.update({"check": "LOOK" if lost else "ok"}, **({"problems": [f"still sharp: {x} mm" for x in lost]} if lost else {}))
+    else:
+        # Verified: one edge per set, one radius per set ([[all edges]] as ONE set rounds only the first edge).
+        _model_named(doc, body).Rounds.Add(len(edges), edges, [mm_to_m(radius_mm)] * len(edges))
     result.update({"dry_run": False, "changes": _changes(before, _bodies_snapshot(doc)),
                    "body_after": _body_info(_model_named(doc, body))})
     return result

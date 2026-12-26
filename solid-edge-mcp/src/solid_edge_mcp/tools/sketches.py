@@ -7,13 +7,16 @@ from ..app import WRITE, _scratch_doc, _write, mcp
 
 
 @mcp.tool(annotations=WRITE)
-async def add_plane(document: str, base: str, offset: float = 0.0, tilt_deg: float = 0.0,
-                    tilt_axis: str | None = None, hinge: float = 0.0, units: str = "mm") -> dict:
-    """Reference plane for ANGLED / TILTED panels in a scratch part (the user's way: create a plane at the
-    right angle, then model on it). Returns `plane_id` (e.g. "PL1") to pass as `plane` to sketch_rectangle /
-    sketch_circle / sketch_from_points, then extrude (extrudes along the tilted normal).
-    base: top | front | right; offset: parallel distance along the base plane's normal axis (+Z / +Y / +X world
-    coordinate: offset 380 on front = the plane y = 380).
+async def add_plane(document: str, base: str | None = None, offset: float = 0.0, tilt_deg: float = 0.0,
+                    tilt_axis: str | None = None, hinge: float = 0.0, point: list[float] | None = None,
+                    normal: list[float] | None = None, x_dir: list[float] | None = None, units: str = "mm") -> dict:
+    """Reference plane for ANGLED / TILTED panels, posts, holes and cuts in a scratch part (the user's way: create a
+    plane at the right angle, then model on it). Returns `plane_id` (e.g. "PL1") to pass as `plane` to
+    sketch_rectangle / sketch_circle / sketch_from_points, then extrude (extrudes along the tilted normal).
+    ANY direction: point [x, y, z] (= sketch 0,0) + normal [x, y, z], and x_dir [x, y, z] = the sketch's x axis
+    (optional; leave base out). Example: a post leaning along [0.1, 0, 1]: point = its foot, normal = [0.1, 0, 1].
+    Or tilt a default plane: base: top | front | right; offset: parallel distance along the base plane's normal axis
+    (+Z / +Y / +X world coordinate: offset 380 on front = the plane y = 380).
     tilt_deg about a hinge line parallel to world axis tilt_axis (right-hand rule about +axis, -89..89),
     lying in the offset plane at `hinge` along the plane's other in-plane axis.
     Example: back panel leaning back 10 deg from vertical, hinged at its bottom edge (y=380, z=0):
@@ -22,9 +25,18 @@ async def add_plane(document: str, base: str, offset: float = 0.0, tilt_deg: flo
     lands at origin + a*sketch_x + b*sketch_y."""
     f = design._factor(units)
     args = {"document": document, "base": base, "offset": offset, "tilt_deg": tilt_deg, "tilt_axis": tilt_axis,
-            "hinge": hinge, "units": units}
-    return await _write(lambda app: part.add_plane(_scratch_doc(app, document), base, offset * f, tilt_deg,
-                                                   tilt_axis, hinge * f), "add_plane", args)
+            "hinge": hinge, "point": point, "normal": normal, "x_dir": x_dir, "units": units}
+
+    def job(app):
+        doc = _scratch_doc(app, document)
+        if point or normal:
+            if base or offset or tilt_deg:
+                raise ValueError("Give either point + normal (and x_dir), or base with offset / tilt_deg.")
+            if not (point and normal):
+                raise ValueError("point and normal go together.")
+            return part.add_plane_at(doc, [float(v) * f for v in point], normal, x_dir)
+        return part.add_plane(doc, base, offset * f, tilt_deg, tilt_axis, hinge * f)
+    return await _write(job, "add_plane", args)
 
 
 @mcp.tool(annotations=WRITE)
@@ -142,7 +154,8 @@ async def sketch_circle(document: str, plane: str, cx: float, cy: float, diamete
 @mcp.tool(annotations=WRITE)
 async def sketch_from_points(document: str, plane: str, points: list[list[float]],
                              offset: float = 0.0, smooth: bool = False,
-                             split_at: list[int] | None = None, units: str = "mm") -> dict:
+                             split_at: list[int] | None = None, splines: list[dict] | None = None,
+                             units: str = "mm") -> dict:
     """Closed profile through points [[x, y], ...] (closed automatically) on a reference plane of a scratch
     part; returns `profile_id` for extrude / loft. plane, offset and the sketch-to-model axis mapping are the
     same as in sketch_rectangle. units: "mm" or "in" for points and offset.
@@ -153,13 +166,16 @@ async def sketch_from_points(document: str, plane: str, points: list[list[float]
       outlines: no facets. Give ~30-80 points, denser where the outline turns tightly.
     split_at (smooth only): point indices where the curve is split into separate smooth pieces joined end to
       end (index 0 is always a split). Use it for loft sections that must match point-to-point, e.g. a
-      U-shaped section: [index of inner centre] or [right rim tip, inner centre, left rim tip]."""
+      U-shaped section: [index of inner centre] or [right rim tip, inner centre, left rim tip].
+    splines: EXACT curves instead of straight segments (read_shape gives them): [{at, degree, poles [[x, y], ...],
+      knots, weights}]; `at` = index of the point where that segment starts, first / last pole = its two points."""
     f = design._factor(units)
     pts = [[float(p[0]) * f, float(p[1]) * f, *map(float, p[2:3])] for p in points]
+    exact = [{**s, "poles": [[float(v) * f for v in p[:2]] for p in s["poles"]]} for s in splines or []]
     args = {"document": document, "plane": plane, "points": points, "offset": offset,
-            "smooth": smooth, "split_at": split_at, "units": units}
-    return await _write(lambda app: part.sketch_from_points(_scratch_doc(app, document), plane, pts,
-                                                            offset * f, smooth, split_at), "sketch_from_points", args)
+            "smooth": smooth, "split_at": split_at, "splines": splines, "units": units}
+    return await _write(lambda app: part.sketch_from_points(_scratch_doc(app, document), plane, pts, offset * f, smooth,
+                                                            split_at, exact), "sketch_from_points", args)
 
 
 @mcp.tool(annotations=WRITE)

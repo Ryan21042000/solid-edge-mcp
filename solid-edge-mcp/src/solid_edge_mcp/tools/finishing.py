@@ -30,10 +30,13 @@ async def thin_wall(document: str, body: str, thickness: float, open_faces: list
 @mcp.tool(annotations=WRITE)
 async def add_round(document: str, body: str, radius: float, parallel_to: str | None = None,
                     within_bbox_min: list[float] | None = None, within_bbox_max: list[float] | None = None,
-                    dry_run: bool = True, units: str = "mm") -> dict:
+                    dry_run: bool = True, units: str = "mm", near: list[list[float]] | None = None,
+                    sharp: bool = False) -> dict:
     """Round (fillet) edges of one named body of a scratch part, chosen by geometry. Selectors combine
     with AND: parallel_to (x/y/z: straight edges along that axis), within_bbox_min + within_bbox_max
-    (edges lying fully inside that box, model coordinates). units: "mm" or "in" for radius and the box.
+    (edges lying fully inside that box, model coordinates), sharp=true (every edge still sharp: eases all edges of a
+    finished body). Or near = [[x, y, z], ...]: a point ON each edge to round (straight or curved, e.g. its middle),
+    used alone. units: "mm" or "in" for radius, box and points.
     dry_run=true (default) only lists the matched edges with their end points (mm); confirm the count, then
     call again with dry_run=false."""
     f = design._factor(units)
@@ -44,10 +47,11 @@ async def add_round(document: str, body: str, radius: float, parallel_to: str | 
         box = {"min": [float(v) * f for v in within_bbox_min], "max": [float(v) * f for v in within_bbox_max]}
     args = {"document": document, "body": body, "radius": radius, "parallel_to": parallel_to,
             "within_bbox_min": within_bbox_min, "within_bbox_max": within_bbox_max, "dry_run": dry_run,
-            "units": units}
+            "units": units, "near": near, "sharp": sharp}
+    pts = [[float(v) * f for v in p] for p in near] if near else None
 
     def job(app: Any) -> dict:
-        return part.add_round(_scratch_doc(app, document), body, radius * f, parallel_to, box, dry_run)
+        return part.add_round(_scratch_doc(app, document), body, radius * f, parallel_to, box, dry_run, pts, sharp)
     if dry_run:
         return await _run(job, "add_round")
     return await _write(job, "add_round", args)

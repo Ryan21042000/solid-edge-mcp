@@ -224,11 +224,13 @@ async def read_shape(body: str | None = None, document: str | None = None, units
     To copy a body: read_shape -> build_steps(steps_file=rebuild.steps_file, units="mm") in the target part ->
     compare_shapes(original, copy).
     Returns per different piece (a body may hold several; equal ones are reported once with their positions):
-    - layers along `axis`, bottom to top: "straight" (outline(s) + openings, height), "turned" (profile = [radius,
-      height, bulge]), "taper" (start and end outline). Outline points are [a, b] or [a, b, bulge] in the sketch
+    - layers along `axis` (tilted: a direction), bottom to top: "straight" (outline(s) + openings, height), "turned" (profile =
+      [radius, height, bulge]), "taper" (start and end outline). Outline points are [a, b] or [a, b, bulge] in the sketch
       plane's axes, exactly what sketch_from_points / revolve take (bulge = a true arc to the next point);
-    - edge_rounds, holes (diameter, depth, through, counterbore / countersink parts, positions);
-    - not_understood: faces that fit none of these (free-form skins, blends): model those yourself.
+    - or stock + cuts (a simple block and what is taken off it), or a bent rod / tube (runs: straights and bends);
+      joined_from = several of these joined; features = pads, pockets and so on found on top;
+    - edge_rounds, edge_chamfers, holes (diameter, depth, through, counterbore / countersink parts, positions);
+    - not_understood: faces that fit none of these (free-form skins, blends): recreate_shape copies those.
     explained_volume_pct compares the reading with the real volume: 100 = nothing missed.
     rebuild: complete (true = the steps make the whole body), left_out, steps_file. new_name names the new body;
     to_origin=true builds one piece standing on z = 0, centred on x = y = 0, else it lands at the original place.
@@ -241,6 +243,33 @@ async def read_shape(body: str | None = None, document: str | None = None, units
         _require_type(doc, PART_TYPES, "read_shape works on parts")
         return shape_read.read_shape(doc, body, units, piece, faces, new_name, to_origin)
     return await _run(job, "read_shape")
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def section_outlines(at: list[float], plane: Any = "top", body: str | None = None, document: str | None = None,
+                           points: int | None = None, tolerance: float | None = None, units: str = "mm") -> dict:
+    """CUT THROUGH A BODY and measure the outline: what a sculpted body or a MESH (.stl, .obj, a scan) looks like at any height, as numbers for
+    the modeling tools. Read-only; nothing is drawn or cut. The way to rebuild a shape recreate_shape can't.
+    plane: top (outline points [a, b] = X, Y), front (X, Z), right (Y, Z); at = the places along its axis (Z / Y / X), up to 30 in one call. Or a
+    tilted plane {"point": [x, y, z], "normal": [x, y, z]}, at = distances from it along the normal (0 = through the point).
+    body: as in list_bodies, construction bodies too; needed when there are several.
+    Returns per place the outlines, largest first, each with its box (min, max) and
+    - circle: center, center_3d, diameter; or
+    - outline: corners [a, b] or [a, b, bulge], lines and true arcs within `tolerance` (default 0.1 mm), as sketch_from_points / revolve take
+      them; off = the largest distance from the real line;
+    - with points = N (3-200): points_3d instead, N points at even distances, counter-clockwise from the right-hand side, alike in every cut:
+      the sections of section_body.
+    opening=true: the inside of it is empty (a hole, the inner side of a wall). closed=false: the body is an open shell.
+    A turned part: one cut through its axis gives the profile; a bent bar: one cut along it gives the path (the middle of the two sides) and
+    one across it the section. Don't cut exactly on a flat face; take a place just beside it."""
+    from ..se import section
+    return await _run(lambda app: section.section_outlines(_part(app, document), body, plane, at, points, tolerance, units), "section_outlines")
+
+
+def _part(app: Any, document: str | None) -> Any:
+    doc = resolve_document(app, document)
+    _require_type(doc, PART_TYPES, "this works on parts")
+    return doc
 
 
 @mcp.tool(annotations=READ_ONLY)

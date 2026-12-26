@@ -82,6 +82,16 @@ def _edge_point(view: Any, info: dict) -> tuple[float, float]:
     return cx + info["radius_mm"] * float(view.ScaleFactor), cy
 
 
+def set_break_line(callout: Any, on: bool, text_x: float, arrow_x: float) -> None:
+    """The short horizontal line between leader and text, on the text's side facing the arrow (the values Solid Edge
+    stores on the user's own callouts, gotchas G86). Its length comes from the style and text scale."""
+    callout.BreakLine = on
+    if on:
+        west = text_x >= arrow_x                                   # text right of the arrow: the line leaves it on the left
+        callout.CalloutBalloonBreaklineDirection = 0 if west else 2   # West / East
+        callout.CalloutLeaderTextConnectionPoint = 0 if west else 4
+
+
 def id_of(sheet: Any, kind: str, obj: Any) -> dict:
     """id + fingerprint of an object just made on `sheet` (matched by Name in its collection)."""
     me = safe(lambda: str(obj.Name))
@@ -94,7 +104,8 @@ def id_of(sheet: Any, kind: str, obj: Any) -> dict:
 
 def add_annotation(app: Any, doc: Any, kind: str, text: str | None = None, place_mm: list[float] | None = None,
                    view: str | None = None, edge: dict | None = None, sheet: str | None = None,
-                   text_scale: float | None = None, style: str | None = None, units: str = "mm") -> dict:
+                   text_scale: float | None = None, style: str | None = None, units: str = "mm",
+                   break_line: bool = True) -> dict:
     """A text box at place_mm, or a callout / balloon / leader from a view edge to place_mm (default 15 mm right
     and above the edge point). Deleted again if a later step fails (R4)."""
     from .draft import _sheet
@@ -125,6 +136,8 @@ def add_annotation(app: Any, doc: Any, kind: str, text: str | None = None, place
             obj.BalloonText = norm_text(text)
             obj.Leader = True
             obj.AddVertex(px / 1000, py / 1000, 0)
+            if kind == "callout":
+                set_break_line(obj, break_line, px, ex)
         if text_scale is not None and kind != "leader":
             obj.TextScale = float(text_scale)
         out = {"kind": kind, **id_of(sh, kind, obj), "sheet": str(sh.Name), "box_mm": I._box(obj)}

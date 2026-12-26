@@ -221,9 +221,10 @@ async def pattern_body(document: str, body: str, axis: str, count: int, spacing:
 
 
 @mcp.tool(annotations=WRITE)
-async def mirror_body(document: str, body: str, new_name: str, plane: str = "right", at: float = 0.0,
-                      units: str = "mm") -> dict:
-    """Mirror ONE design body of a scratch part into a NEW design body (e.g. LEFT SIDE -> RIGHT SIDE),
+async def mirror_body(document: str, body: str | list[str], new_name: str | list[str], plane: str = "right",
+                      at: float = 0.0, units: str = "mm") -> dict:
+    """Mirror a design body into a NEW design body (e.g. LEFT SIDE -> RIGHT SIDE); several in one call: body and new_name as
+    lists of the same length, in the same order (then `mirrored` has one entry per body),
     the user's way: Mirror with Detach Faces on / Persist Mirror Associativity off, then Toggle
     Design/Construction, then rename. Cuts and notches are mirrored too; the source is untouched.
     plane: "right" flips X (left <-> right), "front" flips Y (front <-> back), "top" flips Z.
@@ -231,8 +232,12 @@ async def mirror_body(document: str, body: str, new_name: str, plane: str = "rig
     mirror is just plane="right"). Returns the new box vs the expected one, check=ok/MISMATCH,
     other_bodies_changed (must be empty) and construction_bodies_left (must be 0)."""
     args = {"document": document, "body": body, "new_name": new_name, "plane": plane, "at": at, "units": units}
-    return await _write(lambda app: design.mirror_body(_scratch_doc(app, document), body, new_name, plane, at,
-                                                       units), "mirror_body", args)
+    def job(app: Any) -> dict:
+        doc = _scratch_doc(app, document)
+        if isinstance(body, str) and isinstance(new_name, str):
+            return design.mirror_body(doc, body, new_name, plane, at, units)
+        return design.mirror_bodies(doc, body, new_name, plane, at, units)
+    return await _write(job, "mirror_body", args)
 
 
 @mcp.tool(annotations=WRITE)

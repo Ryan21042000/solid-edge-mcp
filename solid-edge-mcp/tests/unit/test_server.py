@@ -13,7 +13,7 @@ READ_TOOLS = {"get_session_info", "get_active_document", "list_variables", "get_
               "get_mass_properties", "list_features", "list_occurrences", "get_draft_info", "list_templates",
               "capture_view", "capture_drawing", "list_hole_settings", "check_design", "measure_bodies", "list_bodies",
               "list_surfaces", "get_selection", "check_changes", "list_materials", "measure", "get_attributes",
-              "read_pdf", "trace_outline", "read_shape", "compare_shapes"}
+              "read_pdf", "trace_outline", "measure_drawing", "read_shape", "compare_shapes", "section_outlines"}
 NEVER_A_TOOL = {"run_python", "run_com", "recompute", "check_in", "check_out", "run_macro", "start_command"}
 
 
@@ -22,7 +22,7 @@ def _tools():
 
 
 def test_tool_count():
-    assert len(_tools()) == 130
+    assert len(_tools()) == 140
     assert {"trace_outline", "read_pdf"} <= set(_tools())
     assert "edit_callout_text" in _tools()
     assert "open_from_teamcenter" in _tools()
@@ -118,3 +118,56 @@ def test_data_folder_env_override(tmp_path):
                          env={**os.environ, "SE_MCP_DATA": str(tmp_path)}).stdout.splitlines()
     assert out[0] == str(tmp_path)
     assert out[1] == str(tmp_path / "logs" / "actions.log")
+
+
+# ---- calls with wrong arguments (class Server in app.py) ----------------------------
+def _call(monkeypatch, tmp_path, name, args):
+    """The answer (or the raised error) of a call through the server, and the jobs that reached Solid Edge's thread."""
+    from solid_edge_mcp import app
+    from solid_edge_mcp.core import reports, safety
+    jobs = []
+
+    class Worker:
+        async def run(self, fn, retry_busy=True):
+            jobs.append(fn)
+            return {"document": "P", "done": 1}
+
+    monkeypatch.setattr(app, "worker", Worker())
+    monkeypatch.setattr(app, "CALLS_LOG", tmp_path / "calls.log")
+    monkeypatch.setattr(safety, "ACTION_LOG", tmp_path / "actions.log")
+    monkeypatch.setattr(reports, "LOG_DIR", tmp_path)
+    try:
+        return asyncio.run(server.mcp.call_tool(name, args)), jobs
+    except Exception as e:  # noqa: BLE001
+        return e, jobs
+
+
+@pytest.mark.parametrize("args, says", [
+    ({"document": "P", "name": "A", "path": [], "diameter": 5}, ["unknown argument(s) ['diameter']"]),
+    ({"document": "P"}, ["missing argument(s) ['name', 'path']"]),
+    ({"document": "P", "name": "A", "pth": []}, ["unknown argument(s) ['pth']", "missing argument(s) ['path']"]),
+    (None, ["missing argument(s) ['document', 'name', 'path']"])])
+def test_unknown_and_missing_arguments_are_refused(args, says, monkeypatch, tmp_path):
+    from mcp.server.mcpserver.exceptions import ToolError
+    e, jobs = _call(monkeypatch, tmp_path, "add_bar", args)
+    assert isinstance(e, ToolError) and not jobs
+    for text in [*says, "add_bar: ", "It takes ['document', 'name', 'path', 'size'", "Nothing was done."]:
+        assert text in str(e)
+
+
+def test_a_right_call_goes_through_and_an_unknown_tool_does_not(monkeypatch, tmp_path):
+    r, jobs = _call(monkeypatch, tmp_path, "add_bar", {"document": "P", "name": "A", "path": [[0, 0, 0], [0, 0, 9]], "size": 5})
+    assert len(jobs) == 1 and '"done": 1' in r.content[0].text
+    e, jobs = _call(monkeypatch, tmp_path, "add_barr", {"document": "P"})
+    assert "Unknown tool: add_barr" in str(e) and not jobs
+
+
+def test_the_reason_of_a_refusal_in_the_tools_own_lines_arrives(monkeypatch, tmp_path):
+    e, jobs = _call(monkeypatch, tmp_path, "curve_3d", {"document": "P", "points": [[1, 2]]})
+    assert not jobs and "each point needs 3 coordinates" in str(e)
+    assert "curve_3d" in (tmp_path / "problems.log").read_text(encoding="utf-8")
+
+
+def test_calls_refused_for_their_arguments_are_logged(monkeypatch, tmp_path):
+    _call(monkeypatch, tmp_path, "add_bar", {"document": "P", "diameter": 5})
+    assert "diameter" in (tmp_path / "problems.log").read_text(encoding="utf-8")

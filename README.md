@@ -16,14 +16,15 @@ stretch, mirror, pattern, union ...). It never saves and never writes to Teamcen
 
 Two parts:
 
-- **`solid-edge-mcp/`**: the MCP server (Python). 130 tools that drive Solid Edge through its COM automation API.
+- **`solid-edge-mcp/`**: the MCP server (Python). 140 tools that drive Solid Edge through its COM automation API.
   Works with any MCP client: Claude Code, the Claude desktop app, or the chat panel below.
 - **`addin/`**: an optional Solid Edge add-in (C#, .NET Framework 4.8) that docks a chat panel inside Solid Edge.
   The panel runs Claude Code in the background with the designer's own Claude login.
 
-> **Status: 1.0.5 (2026-12-22, installer renewed 2026-12-23; 1.0.0 = the first official release, 2026-12-13).** Server 1.0.5
-> (128 tools), chat panel 0.17.2, used day to day by one designer since November 2026. Installer `.exe` on the GitHub
-> releases page (Latest); not reviewed by IT yet. See [Status and known limits](#status-and-known-limits).
+> **Status: 1.1.0 (2026-12-26; 1.0.0 = the first official release, 2026-12-13).** Server 1.1.0 (140 tools), chat panel
+> 0.17.2, used day to day by one designer since November 2026. **New: exact copies of 3D files, and seating (still under
+> development).** Installer `.exe` on the GitHub releases page (Latest); not reviewed by IT yet. See
+> [Status and known limits](#status-and-known-limits).
 
 ## Two ways to use it
 
@@ -261,14 +262,14 @@ workspace:
 | `drawing-check` | Checks a finished drawing against the redline, the spec and the company checklist; reports in the chat |
 | `docs-review` | Reads a spec or a redlined drawing and lists what to change, one item at a time |
 | `shop-drawing` | Writes copy-ready drawing notes and power strip notes from the standard note library |
-| `seating` (in `skills-off`) | Seating / upholstery modeling; under construction, switched off |
+| `seating` (in `skills-off`) | An older seating recipe, switched off. The server's seating tools are new in 1.1.0 and **still under development**; a new skill for them follows |
 
 Their standards are this company's: adapt them to yours. How to organize a design workspace (layout, one skill per
 job, writing SKILL.md): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 
 ## Development
 
-- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 387 tests; run them after
+- **Unit tests** (no Solid Edge): `cd solid-edge-mcp; .venv\Scripts\python.exe -m pytest`. 1,253 tests; run them after
   every change.
 - **Building the installer:** `powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1` (needs Inno Setup
   6 or 7, the .NET SDK and the project venv). It runs the unit tests, then builds the private Python in
@@ -313,8 +314,13 @@ job, writing SKILL.md): [WORKSPACE_GUIDE.md](WORKSPACE_GUIDE.md).
 - **New in 1.0.0, tested on scratch parts only:** subtract / intersect / split, face edits (offset, resize hole and
   rounds, delete faces, draft, thicken), Face Relate as one-shot moves, materials and colors, measure, coordinate
   systems, attributes, polygons / ellipses, slot / groove / variable round, revolved and copied surfaces.
-- **Experimental:** surfacing and subdivision for curved and upholstered parts. They pass their tests but are not
-  reliable on real seating.
+- **New in 1.1.0, tested on scratch parts with Teamcenter off, not yet with it on:** 3D files opened and modeled again with
+  native features (`open_3d_file`, `read_shape`, `recreate_shape`, `compare_shapes`), meshes made into real geometry,
+  outlines cut through any body (`section_outlines`), sizes measured in a PDF drawing (`measure_drawing`).
+- **Still under development: seating.** The tools for crowned cushions, pads, bent and tapered legs and shells
+  (`soft_block`, `dome_face`, `pad_face`, `add_bar`, `section_body`) work, and 14 practice seats were built with them.
+  Check every size against the drawing. Channels, tufting, welts and seams are not covered.
+- **Experimental:** subdivision (`subd_...`) and free-form surfacing.
 - **Not covered:**
   - assemblies (read only);
   - saving and Teamcenter operations;
