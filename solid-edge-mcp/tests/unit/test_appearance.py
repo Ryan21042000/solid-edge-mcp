@@ -40,3 +40,13 @@ def test_an_old_pale_style_is_put_right_and_an_edited_one_kept():
     doc = SimpleNamespace(FaceStyles=Styles(pale, own))
     assert _ambient(appearance._rgb_style(doc, [102, 51, 0])) == pytest.approx([0.34, 0.17, 0.0])
     assert _ambient(appearance._rgb_style(doc, [0, 0, 255])) == [0.2, 0.1, 1.0]
+
+
+def test_a_matte_color_is_a_style_of_its_own():
+    doc = SimpleNamespace(FaceStyles=Styles())
+    gloss, matte = appearance._rgb_style(doc, [90, 90, 90]), appearance._rgb_style(doc, [90, 90, 90], "matte")
+    assert gloss is not matte and not hasattr(gloss, "Shininess")           # gloss = Solid Edge's own highlight, untouched
+    assert matte.SpecularRed == matte.SpecularGreen == matte.SpecularBlue < 0.1 and matte.Shininess < 0.1
+    assert appearance._rgb_style(doc, [90, 90, 90], "matte") is matte
+    with pytest.raises(ValueError, match="finish must be one of"):
+        appearance._rgb_style(doc, [90, 90, 90], "velvet")

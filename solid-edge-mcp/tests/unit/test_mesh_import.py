@@ -185,7 +185,7 @@ def built(monkeypatch):
     async def run(job, *a, **k):
         return job(None)
 
-    async def from_mesh(document, mesh, name, f, args, both, finer=(), whole=None):
+    async def from_mesh(document, mesh, name, f, args, both, finer=(), whole=None, cells=()):
         got.append((name, len(mesh)))
         return {"body": name, "result": "rebuilt", "as": "stand-in"}
     monkeypatch.setattr(mesh_file, "_run", run)

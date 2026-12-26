@@ -419,7 +419,7 @@ eports`, never in dev docs: a panel chat had
   or password (guard test); Claude tests only on the TEST server, reading its name first. Unit 1290, live offline; ONLINE round 2026-12-26 (Teamcenter really on, user's OK): online 27/27,
   union 13, subdivision 11, surfacing 8, subd_numbers 14, soft_shapes 12, read_shape 10, tc_open 5 (two parts), window 11, dimension_look 10, mirror_part 3,
   drawing_edit 49/50 (the one = the test part's broken top edge). Found: caption behind the real mode (G101, fixed). Not run online: drawing_views, new_drawing.
-  NOT YET: merge (user 12/26: "dont need to merge by now"), release. **145 tools = + import_mesh** (a Blender .obj -> native named bodies, G102; live offline 5/5;
+  NOT YET: merge (user 12/26: "dont need to merge by now"), release. Fewer faces on soft bodies + matte colors: G104. **145 tools = + import_mesh** (a Blender .obj -> native named bodies, G102; live offline 5/5;
   plan `docs/plans/2026-12-26-mesh-file-to-bodies.md`).**
 - **Branch `panel-lessons` 2026-12-24: server instructions 11,767 -> 3,399 characters (Claude Code passes on only 4,096, G84;
   keep them below, details go in the tool descriptions), a clear error for a part that is not active (G85), callout break line

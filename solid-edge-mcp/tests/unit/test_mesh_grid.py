@@ -248,3 +248,44 @@ def test_random_triangles_are_refused():
     tris = p[np.array(faces)]
     with pytest.raises(ValueError, match="grid|cells"):
         skin_of(tris)
+
+
+def _seam() -> np.ndarray:
+    """A soft block with a V seam round its middle, a few hundredths wide at the bottom: (cells, 4, 3)."""
+    v, q = _soft_cube(3)
+    v = v - (v.max(0) + v.min(0)) / 2
+    row = np.abs(v[:, 0]) < 1e-3
+    assert row.sum() > 8
+    v[row, 1:] *= 0.86
+    near = np.unique(q[row[q].any(1)])
+    near = near[~row[near]]
+    v[near, 0] *= 0.02
+    return v[q]
+
+
+def test_listed_cells_are_used_where_a_seam_looks_like_a_cut(monkeypatch):
+    from solid_edge_mcp.se import mesh_grid as mg
+    cells = _seam()
+    tris = np.concatenate([cells[:, [0, 1, 2]], cells[:, [0, 2, 3]]])
+    asked, real = [], mg._skin
+
+    def skin(t, most, known):
+        asked.append(known is not None)
+        r = real(t, most, known)
+        return r if known is not None else {**r, "filled": [{"what": "cut", "off": 25.0}]}
+    monkeypatch.setattr(mg, "_skin", skin)
+    r = mg.skin_of(tris, cells=cells)
+    assert asked == [False, True] and r["filled"] == [] and r["off"] < 1e-6 and r["cells"] == len(cells)
+    assert mg.skin_of(tris)["filled"][0]["what"] == "cut" and len(asked) == 3
+    assert mg.skin_of(tris, cells=cells[1:])["filled"]        # an open list: the usual way stays
+
+
+def test_listed_cells_that_face_inward_are_turned():
+    from solid_edge_mcp.se import mesh_grid as mg
+    v, q = _soft_cube()
+    v = v - v.mean(0)
+    out = mg._listed(v, v[q])
+    assert (out == q).all() or (out == q[:, ::-1]).all()
+    again = mg._listed(v, v[q[:, ::-1]])
+    n = lambda c: np.cross(v[c[:, 1]] - v[c[:, 0]], v[c[:, 3]] - v[c[:, 0]])
+    assert ((n(again) * v[again].mean(1)).sum(1) > 0).all() and ((n(out) * v[out].mean(1)).sum(1) > 0).all()

@@ -1,4 +1,4 @@
-# Handoff: subdivision and import_mesh are on their branch; 1.1.0 is released and installed (as of 2026-12-26, 14:10)
+# Handoff: subdivision and import_mesh are on their branch; 1.1.0 is released and installed (as of 2026-12-26, evening)
 
 Skills work: own workspace `C:\RYAN\kh-design-engineer`. Company names here are placeholders (real ones: `dev/local/company.md`). Never
 commit drawings, CAD files or part numbers. The repo is public and every commit is pushed by a hook.
@@ -16,6 +16,11 @@ drawing, and read-shape. Never call the server done / ready.
   from their meshes (volume within 0.5 %), `C:\SE_MCP_Scratch\subd_practice_chairs.par`.
 - **Same branch: writes into a part while a drawing is in front** (`core/front.py`, G85, live 11/11) and **break lines** on new and existing
   callouts (G86, live). Not tried: an ONLINE run, the user clicking around during a build.
+- **12/26 evening:** soft bodies from an .obj get far fewer faces (G104; practice sofa: seat 398 -> 51, back and arm 605 -> 86, max 0.03 mm off),
+  matte / satin finish in set_color, delete_body in seconds on large bodies. Unit 1,387; live_import_mesh 5/5. Pillows of the practice sofa come from
+  an own cloth simulation (scratch script `sofa/soft_pillow.py`), not from a server tool.
+- **Website** https://ryan21042000.github.io/solid-edge-mcp/ (branch gh-pages): the front page shows the whole project, `whats-new.html` the 1.1.0 report.
+  Say ".obj files", not "Blender import" (user); seating AND drafting are "still under development" (user).
 - **Report page** has "Coming soon: subdivision modeling" and an installation section with a prompt for Claude, what to arrange before the .exe
   (administrator, Claude Code) and the skills. **The page is PUBLIC** (the user shared it): nothing internal goes on it.
 - **Claude's own effort:** personal skills `~/.claude/skills/effort-low|medium|high|xhigh`, started by Claude itself (user's wish, tested).

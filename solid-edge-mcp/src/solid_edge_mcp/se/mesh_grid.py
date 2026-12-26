@@ -23,7 +23,7 @@ FLAT_CORNER = 172.0         # deg: a patch whose corner is wider has no clear no
 BAD = 1e9
 
 
-def skin_of(tris: Any, most: int = MOST) -> dict:
+def skin_of(tris: Any, most: int = MOST, cells: Any = None) -> dict:
     """The closed triangle mesh (n, 3, 3) in mm as smooth patches: {"surfaces": [B-spline surfaces, normals out], "flats": [flat
     faces that are left open: {"plane": {"point", "normal"}, "outline": [border curves in order: {"patch", "side" ("bottom",
     "right", "top", "left"), "order", "knots", "poles"}]}], "patches", "poles", "cells", "irregular" (corners of the grid without
@@ -32,16 +32,38 @@ def skin_of(tris: Any, most: int = MOST) -> dict:
     neighbours where no sharp edge is), "folds" (points where a patch folds over itself: should be empty),
     "volume" and "mesh_volume" (mm3), "notes", "filled" (places where the skin leaves the mesh on purpose: [{"what": "cut" or
     "groove", "center", "size", "cells", "off" (mm)}]; "off" of the whole skin leaves them out)}. ValueError when the mesh is no
-    grid of cells."""
+    grid of cells.
+    cells: the four-sided cells (n, 4, 3) the triangles were cut from, when a file lists them. They are used where finding them again takes
+    a tight sewn seam for a cut."""
     t = np.asarray(tris, float)
     if t.ndim != 3 or t.shape[1:] != (3, 3) or len(t) < 8:
         raise ValueError("a mesh is a list of 8 or more triangles, three points each")
+    out = why = None
+    try:
+        out = _skin(t, most, None)
+    except ValueError as e:
+        why = e
+    if cells is not None and (out is None or any(x["what"] == "cut" for x in out["filled"])):
+        try:
+            known = _skin(t, most, np.asarray(cells, float))
+            if out is None or len(known["folds"]) <= len(out["folds"]) or max(x["off"] for x in out["filled"]) > 1:
+                return known
+        except ValueError:
+            pass
+    if out is None:
+        raise why
+    return out
+
+
+def _skin(t: np.ndarray, most: int, cells: np.ndarray | None) -> dict:
     notes: list[str] = []
     v, f = _welded(t)
     f = _outward(v, f, notes)
-    faces = _flat_faces(v, f)
-    q, left, lost = _cells_of(v, f, faces)
-    v2, q, cut = _mended(v, q, left, lost, notes)
+    if cells is None:
+        q, left, lost = _cells_of(v, f, _flat_faces(v, f))
+        v2, q, cut = _mended(v, q, left, lost, notes)
+    else:
+        v2, q, cut = v, _listed(v, cells), np.empty(0, int)
     v2, q, thin = _unzipped(v2, q)
     shape, patches = _laid(v2, q, most)
     for _ in range(2):
@@ -55,7 +77,10 @@ def skin_of(tris: Any, most: int = MOST) -> dict:
             tries.append((len(_folds(laid[1])), len(tries), q3, more, laid))
         if not tries:
             break
-        _, _, q, more, (shape, patches) = min(tries, key=lambda x: x[:2])
+        best = min(tries, key=lambda x: x[:2])
+        if best[0] > len(_folds(patches)):                   # the belts do more harm than good
+            break
+        _, _, q, more, (shape, patches) = best
         notes.append(f"{more} faces with a smooth outline are covered by a ring of patches around a middle one")
     changed = np.union1d(cut, thin[thin < len(v)])
     out = _checked(v, f, shape, patches, notes, changed)
@@ -86,6 +111,21 @@ def _welded(t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     first, f = np.unique(lab, return_inverse=True)
     f = f.reshape(-1, 3)
     return p[first], f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+
+
+def _listed(v: np.ndarray, cells: np.ndarray) -> np.ndarray:
+    """Listed cells as numbers of the corners v, normals out. ValueError when they make no closed grid."""
+    tol = 1e-3
+    box = {tuple(k): i for i, k in enumerate(np.round(v / tol).astype(np.int64).tolist())}
+    steps = [(x, y, z) for x in (0, -1, 1) for y in (0, -1, 1) for z in (0, -1, 1)]
+    at, name = np.unique(np.round(cells.reshape(-1, 3) / tol).astype(np.int64), axis=0, return_inverse=True)
+    ids = [next((box[k] for s in steps if (k := (p[0] + s[0], p[1] + s[1], p[2] + s[2])) in box), -1) for p in at.tolist()]
+    q = np.array(ids)[name.ravel()].reshape(-1, 4)
+    a, b = q.ravel(), np.roll(q, -1, 1).ravel()
+    key = a * len(v) + b
+    if (q < 0).any() or (a == b).any() or len(np.unique(key)) < len(key) or (_twins(a, b, len(v)) < 0).any():
+        raise ValueError("the listed cells make no closed grid")
+    return q[:, ::-1] if _mesh_volume(v, np.concatenate([q[:, :3], q[:, [0, 2, 3]]])) < 0 else q
 
 
 def _twins(a: np.ndarray, b: np.ndarray, n: int) -> np.ndarray:
@@ -1567,18 +1607,33 @@ def _laid(v: np.ndarray, q: np.ndarray, most: int) -> tuple[_Shape, list]:
     shape = _Shape(_Grid(v, q))
     cut = _borders(shape)
     _four_sides(shape, cut)
+    apart = False
     for _ in range(60):
         patches = _rectangles(shape, cut)
         long_ = next((p for p in patches if max(p.rows, p.cols) + 3 > most or (p.rows + 3) * (p.cols + 3) > MOST_ALL), None)
         if long_ is None:
-            return shape, [(p, _surface(shape, p)) for p in patches]
+            out = [(p, _surface(shape, p)) for p in patches]
+            bad = [] if apart else [p for p, s in out if skin.folds({"sides": [s]}) is not None]
+            starts = _corner_sides(shape, cut, bad)
+            if not starts:
+                return shape, out
+            apart = True                                     # mend.py closes a hole with the whole edges of its neighbours
+            _run_on(shape, cut, starts)
+            continue
         p = long_
         across = p.cols >= p.rows
         k = max(1, math.ceil(max(p.rows, p.cols) / (most - 3)))
         at = [round(i * max(p.rows, p.cols) / max(k, 2)) for i in range(1, max(k, 2))]
-        for i in at:
-            _mark(shape, cut, int(_prv(p.low[0, i]) if across else p.low[i, 0]))
+        for i in at + [0] * p.ring:                          # only through this patch: its neighbours stay whole
+            _both(shape, cut, _prv(p.low[:, i]) if across else p.low[i])
     raise ValueError("the mesh is too fine: its patches would need more poles than Solid Edge takes")
+
+
+def _corner_sides(shape: _Shape, cut: np.ndarray, patches: list) -> list[int]:
+    """The sides that leave the corners of these patches, where no border runs yet."""
+    g = shape.g
+    ids = {int(x) for p in patches if not p.ring for x in _points(g, p)[[0, 0, -1, -1], [0, -1, 0, -1]]}
+    return [int(h) for h in np.flatnonzero(np.isin(g.org, list(ids)) & ~cut)] if ids else []
 
 
 def _four_sides(shape: _Shape, cut: np.ndarray) -> None:
@@ -1598,23 +1653,52 @@ def _four_sides(shape: _Shape, cut: np.ndarray) -> None:
             a, b = runs[k]
             part = 3 if len(stop) == 2 else 2                # two sides: the long one becomes three
             at = np.array([(size[i] if i <= n else size[n] + size[i - n]) - size[a] for i in range(a, b + 1)])
-            _mark(shape, cut, x[(a + int(np.argmin(abs(at - length[k] / part)))) % n])
+            _run_on(shape, cut, [x[(a + int(np.argmin(abs(at - length[k] / part)))) % n]])
+
+
+def _both(shape: _Shape, cut: np.ndarray, h: np.ndarray) -> None:
+    cut[h] = True
+    tw = shape.g.twin[h]
+    cut[tw[tw >= 0]] = True
 
 
 def _mark(shape: _Shape, cut: np.ndarray, h: int) -> None:
     """A border along the whole grid line through side h."""
-    run = shape.lines[shape.line[h]][0]
-    cut[run] = True
-    tw = shape.g.twin[run]
-    cut[tw[tw >= 0]] = True
+    _both(shape, cut, shape.lines[shape.line[h]][0])
+
+
+def _run_on(shape: _Shape, cut: np.ndarray, starts: list[int]) -> None:
+    """Borders that start with these sides and run straight on, all at the same pace, each until it meets another one: the slopes come
+    from the whole grid lines, so the one side of a large patch fits exactly to the several small ones beyond."""
+    g = shape.g
+    size = np.linalg.norm(g.v[g.dst] - g.v[g.org], axis=1)
+    todo = [(float(size[h]), int(h)) for h in starts if not cut[h]]
+    heapq.heapify(todo)
+    while todo:
+        way, h = heapq.heappop(todo)
+        if cut[h]:                                           # one came from the other end
+            continue
+        _both(shape, cut, np.array([h]))
+        across = [int(_nxt(h))] + ([int(_prv(g.twin[h]))] if g.twin[h] >= 0 else [])
+        k = int(g.ahead[h])
+        if k >= 0 and not cut[across].any():
+            heapq.heappush(todo, (way + float(size[k]), k))
 
 
 def _borders(shape: _Shape) -> np.ndarray:
-    """Which sides are borders of patches: whole grid lines that start or end at an irregular corner, or hold a sharp edge."""
+    """Which sides are borders of patches: the sharp edges, and the grid lines from their ends and from the irregular corners on."""
     g, cut = shape.g, np.zeros(len(shape.g.all), bool)
-    for run, _ in shape.lines:
-        if not g.regular[g.org[run[0]]] or not g.regular[g.dst[run[-1]]] or (g.sharp[run] | shape.soft[run]).any():
-            _mark(shape, cut, int(run[0]))
+    _both(shape, cut, np.flatnonzero(g.sharp | shape.soft | (g.twin < 0)))
+    starts = []
+    for run, loop in shape.lines:
+        way = [run] + ([g.twin[run[::-1]]] if (g.twin[run] >= 0).all() else [])
+        for w in way:
+            if not loop and not g.regular[g.org[w[0]]]:
+                starts.append(int(w[0]))
+            on = cut[w]
+            for i in np.flatnonzero(on[:-1] & ~on[1:]).tolist() + ([len(w) - 1] if loop and on[-1] and not on[0] else []):
+                starts.append(int(w[(i + 1) % len(w)]))      # a sharp edge ends here
+    _run_on(shape, cut, starts)
     return cut
 
 

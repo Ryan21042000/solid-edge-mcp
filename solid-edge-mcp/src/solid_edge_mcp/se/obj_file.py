@@ -631,6 +631,11 @@ def triangles(piece: Piece) -> np.ndarray:
     return p[np.concatenate([three, q[:, [0, 1, 2]], q[:, [0, 2, 3]], *(x[_ears(p[x])] for x in more)])]
 
 
+def cells(piece: Piece) -> np.ndarray | None:
+    """The four-sided faces (n, 4, 3) when the piece has no others, else None."""
+    return piece.points[piece.corners.reshape(-1, 4)] if piece.quads == piece.faces else None
+
+
 def _ears(p: np.ndarray) -> np.ndarray:
     """A polygon (its corners in order) as triangles: always the ear with the shortest cut that lies inside."""
     n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0)

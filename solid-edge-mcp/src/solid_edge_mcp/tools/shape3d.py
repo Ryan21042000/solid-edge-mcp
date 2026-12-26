@@ -206,9 +206,11 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
             "result": "copied exactly" if "body" in res else "not made", "why": why}
 
 
-async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, both: Any, finer: Any = (), whole: Any = None) -> dict:
+async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, both: Any, finer: Any = (), whole: Any = None,
+                     cells: Any = ()) -> dict:
     """A body of triangles: exact simple faces where the triangles show them, else smooth surfaces. Proof = the distances.
-    finer: meshes of the same piece to try when surfaces of `mesh` fold; whole: the mesh the result is compared with (default: `mesh`)."""
+    finer: meshes of the same piece to try when surfaces of `mesh` fold; whole: the mesh the result is compared with (default: `mesh`);
+    cells: the four-sided cells of `mesh` and of each finer one, or None, where a file lists them."""
     before, why = shape_copy.marks(), []
     mesh, chips = mesh_copy.without_chips(mesh)
     ends_closed: list[str] = []
@@ -238,7 +240,7 @@ async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, bo
         return {**await steps(), "result": "partly rebuilt", "missing": plan["missing"]}
 
     async def smooth() -> dict:
-        sk = await asyncio.to_thread(_best_skin, [mesh, *finer])
+        sk = await asyncio.to_thread(_best_skin, [mesh, *finer], () if chips else cells)
 
         def job(app: Any) -> dict:
             doc = both(app)[1]
@@ -271,12 +273,12 @@ async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, bo
     return {"result": "not made", "from": "triangles", "why": why, "next": MEASURE_IT}
 
 
-def _best_skin(meshes: list) -> dict:
+def _best_skin(meshes: list, cells: Any = ()) -> dict:
     """The skin of the first mesh whose surfaces don't fold, else the one with the fewest folds."""
     best, why = None, None
-    for m in meshes:
+    for k, m in enumerate(meshes):
         try:
-            sk = mesh_grid.skin_of(m)
+            sk = mesh_grid.skin_of(m, cells=cells[k] if k < len(cells) else None)
         except ValueError as e:
             why = why or e
             continue

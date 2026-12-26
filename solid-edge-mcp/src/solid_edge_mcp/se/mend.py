@@ -11,12 +11,12 @@ from ..core.util import safe
 
 SAME = 0.004                   # mm: an edge lies on the border of a patch
 MEET = 0.01                    # mm: two edges end in the same point
-FEW = 50                       # one patch in so many may be missing (always one), else the skin is no good
+FEW = 50                       # one patch in so many may be missing (always one; up to 4 of a skin with 60), else the skin is no good
 
 
 def allowed(n: int) -> int:
     """How many of n patches may be missing."""
-    return max(1, n // FEW)
+    return max(1, n // FEW, min(4, n // 15))
 
 
 def sides(s: dict) -> list[np.ndarray]:

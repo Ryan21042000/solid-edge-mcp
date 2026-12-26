@@ -113,7 +113,7 @@ def test_an_opening_that_is_not_closed_is_never_tried(world):
 
 
 def test_few_patches_may_be_missing():
-    assert [mend.allowed(n) for n in (6, 99, 1865)] == [1, 1, 37]
+    assert [mend.allowed(n) for n in (6, 30, 99, 1865)] == [1, 2, 4, 37]
 
 
 def test_refused_patches_are_left_out_until_there_are_too_many(world, monkeypatch):

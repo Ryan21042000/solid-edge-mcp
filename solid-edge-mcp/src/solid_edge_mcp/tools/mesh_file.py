@@ -1,4 +1,4 @@
-"""import_mesh: a polygon model (.obj from Blender, 3ds Max ...) -> native, smooth, named bodies in one call."""
+"""import_mesh: a polygon model (.obj file) -> native, smooth, named bodies in one call."""
 from __future__ import annotations
 
 import asyncio
@@ -16,7 +16,7 @@ from ..se import design, mesh_import as mi, obj_file, shape_copy
 async def import_mesh(path: str, document: str | None = None, pieces: list[str] | None = None, names: list[str] | None = None,
                       file_units: str | None = None, up: str = "y", mirror: list[str] | None = None, smooth: bool | None = None,
                       origin: str = "keep", units: str = "mm") -> dict:
-    """A polygon model (.obj from Blender, 3ds Max ...) as NATIVE bodies in the active part `document`, one named body per piece: soft pieces become a
+    """A polygon model (.obj file) as NATIVE bodies in the active part `document`, one named body per piece: soft pieces become a
     few smooth surfaces through every corner of the mesh, sewn to a solid; sawn, turned and drilled ones exact planes and cylinders. The file is only read.
     First call it WITHOUT document: it only lists the pieces (size, state, questions) and changes nothing.
     file_units: what the numbers in the file mean, mm | cm | m | in | ft (Blender's default is m); left out it is guessed when only one makes sense.
@@ -64,5 +64,7 @@ async def _one(plan: mi.Plan, document: str, name: str, f: float, args: dict, bo
     grids = await asyncio.to_thread(mi.levels, plan.piece)
     if grids[0] is not plan.piece:
         done = {"done": plan.did + [f"built from the {grids[0].faces:,} main cells of its {plan.piece.faces:,}, checked against all of them"]}
-    whole, *less = await asyncio.to_thread(lambda: [obj_file.triangles(x) for x in (plan.piece, *(x for x in grids if x is not plan.piece))])
-    return {**done, **await _from_mesh(document, less[0] if less else whole, nm, f, args, both, finer=less[1:], whole=whole)}
+    first = [x for x in grids if x is not plan.piece] or [plan.piece]
+    whole = await asyncio.to_thread(obj_file.triangles, plan.piece)
+    tris = [whole if x is plan.piece else await asyncio.to_thread(obj_file.triangles, x) for x in first]
+    return {**done, **await _from_mesh(document, tris[0], nm, f, args, both, finer=tris[1:], whole=whole, cells=[obj_file.cells(x) for x in first])}

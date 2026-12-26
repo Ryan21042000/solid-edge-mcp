@@ -1572,3 +1572,12 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - **Deleting:** `Constructions.Item(i)` is a ConstructionModel without a Delete. Only the feature that Add returned can be deleted.
 - Mending the MESH instead (smoothing it near the fold) made more folds: ruled out.
 - 1,864 patches: about 14 min to make, 18 s to stitch. A new FaceStyle has Ambient 1, 1, 1: colors look washed out until Ambient follows the color.
+
+## G104. Fewer faces on a smooth skin: borders may end on another border ([LIVE], 2026-12-26; se/mesh_grid.py)
+- Solid Edge's stitch accepts T-junctions: one long edge of a face against the edges of two neighbours sews to a clean solid (1 shell).
+  Slopes and twists are solved along whole grid lines, so the faces still meet exactly (gap about 1e-12 mm).
+- So a border runs only until it meets the first other border, instead of right round the piece: 398 -> 51 and 605 -> 86 faces on a sofa.
+- Extra borders round folded corners are kept only when they don't give more folds than without.
+- `Body.Tag` is cheap and the same from `Model.Body` and `Face.Body`; good as a key while nothing changes. `delete_body` measured a body
+  again for every face (minutes with 1,000 faces), now once per body.
+- Plastic look of a color = `FaceStyle.Specular*` (1.0) and `Shininess` (0.9). Matte fabric: 0.06 and 0.05.

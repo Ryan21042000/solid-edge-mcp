@@ -402,7 +402,7 @@ def test_a_cage_with_triangles_gives_four_sided_cells_only(tmp_path: Path):
     v = np.array([[0, 0, 0], [400, 0, 0], [400, 300, 0], [0, 300, 0], [0, 0, 150], [400, 0, 150]], float)              # a wedge
     p = obj.smoothed(_read(tmp_path, v, [[0, 3, 2, 1], [0, 1, 5, 4], [3, 4, 5, 2], [0, 4, 3], [1, 2, 5]]), 3)
     r = _smooth(p)
-    assert p.quads == p.faces == 288 and r["patches"] == 12 and r["volume"] == pytest.approx(p.volume, rel=0.03)
+    assert p.quads == p.faces == 288 and r["patches"] == 10 and r["volume"] == pytest.approx(p.volume, rel=0.03)
 
 
 # ---- to the smooth patches -------------------------------------------------------------------

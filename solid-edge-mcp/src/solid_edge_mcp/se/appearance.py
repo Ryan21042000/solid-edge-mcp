@@ -16,6 +16,7 @@ from ..core.util import safe
 
 COLORS = ("Red", "Green", "Blue")
 AMBIENT = 0.85              # of the color, as in Solid Edge's own "Red"
+FINISHES = {"gloss": (1.0, 0.9), "satin": (0.35, 0.4), "matte": (0.06, 0.05)}     # (highlight, shininess); a new style is gloss
 
 
 def _table(app: Any) -> Any:
@@ -63,11 +64,13 @@ def set_material(doc: Any, material: str, library: str | None = None) -> dict:
             "check": "ok" if (after or "").lower() == name.lower() else "MISMATCH"}
 
 
-def _rgb_style(doc: Any, rgb: list[float]) -> Any:
+def _rgb_style(doc: Any, rgb: list[float], finish: str = "gloss") -> Any:
     if len(rgb) != 3 or any(not 0 <= float(v) <= 255 for v in rgb):
         raise ValueError("rgb must be [r, g, b], each 0..255.")
     r, g, b = (int(round(float(v))) for v in rgb)
-    name = f"RGB {r} {g} {b}"
+    if finish not in FINISHES:
+        raise ValueError(f"finish must be one of {sorted(FINISHES)}.")
+    name = f"RGB {r} {g} {b}" + ("" if finish == "gloss" else f" {finish}")
     fs = doc.FaceStyles
     for i in range(1, fs.Count + 1):
         if safe(lambda i=i: fs.Item(i).StyleName) == name:
@@ -78,6 +81,10 @@ def _rgb_style(doc: Any, rgb: list[float]) -> Any:
     st = fs.Add(name, "")
     st.DiffuseRed, st.DiffuseGreen, st.DiffuseBlue = r / 255.0, g / 255.0, b / 255.0
     _ambient(st, r, g, b)
+    if finish != "gloss":
+        light, st.Shininess = FINISHES[finish]
+        for c in COLORS:
+            setattr(st, f"Specular{c}", light)
     return st
 
 
@@ -99,12 +106,14 @@ def _named_style(doc: Any, name: str) -> Any:
 
 
 def set_color(doc: Any, body: str, style: str | None = None, rgb: list[float] | None = None,
-              side: str | None = None, at: list | None = None, units: str = "mm") -> dict:
-    """Color a whole body, or some of its faces (side / at)."""
+              side: str | None = None, at: list | None = None, units: str = "mm", finish: str | None = None) -> dict:
+    """Color a whole body, or some of its faces (side / at). finish: only with rgb."""
     part._require_sync(doc)
     if (style is None) == (rgb is None):
         raise ValueError("Pass exactly one of style (a face style name, e.g. 'Red', 'Blue (clear)') or rgb=[r, g, b].")
-    st = _named_style(doc, style) if style else _rgb_style(doc, rgb or [])
+    if style and finish:
+        raise ValueError("finish goes with rgb; a named style has its own.")
+    st = _named_style(doc, style) if style else _rgb_style(doc, rgb or [], finish or "gloss")
     m = part._model_named(doc, body)
     name = safe(lambda: m.BodyName)
     f = _factor(units)

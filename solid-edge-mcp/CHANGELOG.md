@@ -3,12 +3,16 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Not released yet
-- **`import_mesh`: a Blender model in one step** (145 tools; under development). It reads an .obj file, lists its pieces with their sizes, and builds each
+- **`import_mesh`: an .obj file in one step** (145 tools; under development). It reads an .obj file, lists its pieces with their sizes, and builds each
   as a native, named body: soft pieces as a few smooth surfaces sewn to a solid, plain legs, rails and turned parts with exact planes and cylinders.
   A half or quarter is mirrored to a whole, a coarse cage is smoothed first, and a piece that is open comes back as a question, never as a guess.
-  Every body reports its largest distance from the file. Blender needs no add-on, only File > Export > Wavefront (.obj).
+  Every body reports its largest distance from the file.
 - **A few bad spots no longer stop a large soft body**: a surface that would fold over itself is replaced by one between its neighbours, and the answer says where.
   A body that can't be finished leaves no surfaces behind any more.
+- **Soft bodies from a mesh have far fewer faces** at the same accuracy: a sofa seat 51 instead of 398, its back and arm 86 instead of 605, both within
+  0.03 mm of the file, and they build two to five times as fast. A face border now ends at the first border it meets.
+- `import_mesh` uses the four-sided faces listed in the file when guessing them from the triangles goes wrong at a seam.
+- `set_color`: `finish` = gloss, satin or matte (fabric, leather, wood). `delete_body` on large sculpted bodies takes seconds, was minutes.
 - `set_color`: colors look as they were asked for. New styles had full white ambient light, which washed them out.
 - **Subdivision modeling by numbers** (under development). `subd_start` makes sheets, cylinders, tori and blocks bent along a path besides the
   cube; `subd_points` reads a cage as numbered points; `subd_place` puts points at exact places so that the smooth body goes through them, mirrored about

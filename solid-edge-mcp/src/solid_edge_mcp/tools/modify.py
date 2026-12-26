@@ -203,14 +203,16 @@ async def set_material(document: str, material: str, library: str | None = None)
 
 @mcp.tool(annotations=WRITE)
 async def set_color(document: str, body: str, style: str | None = None, rgb: list[float] | None = None,
-                    side: str | None = None, at: list | None = None, units: str = "mm") -> dict:
+                    side: str | None = None, at: list | None = None, units: str = "mm", finish: str | None = None) -> dict:
     """COLOR a body or some of its faces (Part Painter): style = a face style of the part ("Red", "Blue (clear)",
     "Chrome" ...; an unknown name lists them) or rgb=[r, g, b] (0..255; a style "RGB r g b" is made in the part).
+    finish (with rgb): "matte" for fabric and other dull surfaces, "satin", "gloss" (default: bright highlights, like plastic or lacquer).
     Whole body by default; only some faces with side ("+x" / "top" ...) or at=[x, y, z] (list = several)."""
     from ..se import appearance
-    args = {"document": document, "body": body, "style": style, "rgb": rgb, "side": side, "at": at, "units": units}
+    args = {"document": document, "body": body, "style": style, "rgb": rgb, "side": side, "at": at, "units": units,
+            "finish": finish}
     return await _write(lambda app: appearance.set_color(_scratch_doc(app, document), body, style, rgb, side, at,
-                                                         units), "set_color", args)
+                                                         units, finish), "set_color", args)
 
 
 # ---- reference geometry and attributes ------------------------------------------------

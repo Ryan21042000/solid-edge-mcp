@@ -797,12 +797,13 @@ def _feature_names(doc: Any) -> list[str]:
 def _owned_features(doc: Any, name: str, wanted: list[str] | None) -> list[Any]:
     """Features of body `name` (all that belong ONLY to it, or the named ones), refusing shared features."""
     prints = {_fingerprint(x.Body): safe(lambda: x.BodyName) for x in part._design_models(doc)}
+    known: dict[int, str] = {}
     out, shared, missing = [], [], list(wanted or [])
     for feat in list(doc.DesignEdgebarFeatures):
         fname = safe(lambda: feat.Name)
         if wanted is not None and fname not in wanted:
             continue
-        owners = _feature_owners(feat, prints)
+        owners = _feature_owners(feat, prints, known)
         if wanted is not None:
             missing.remove(fname)
         if not owners or name not in owners:
@@ -1183,8 +1184,11 @@ def _fingerprint(body: Any) -> tuple:
     return (round(part.body_volume(body) * 1e9, 1),) + tuple(round(v * 1000, 3) for v in list(mn) + list(mx))
 
 
-def _feature_owners(feat: Any, prints: dict[tuple, str]) -> set[str] | None:
-    """Names of the bodies the feature's faces belong to; None if the feature has no faces."""
+def _feature_owners(feat: Any, prints: dict[tuple, str], known: dict[int, str] | None = None) -> set[str] | None:
+    """Names of the bodies the feature's faces belong to; None if the feature has no faces.
+    known: Body.Tag -> name, filled on the way. Pass one dict for all features of a job: measuring a large sculpted body again for
+    every face took minutes (2026-12-26, a sofa with 1,000 surfaces). Tags hold only as long as nothing is changed."""
+    known = {} if known is None else known
     fs = safe(lambda: feat.Faces(igQueryAll))
     n = safe(lambda: fs.Count, 0) if fs is not None else 0
     if not n:
@@ -1192,8 +1196,14 @@ def _feature_owners(feat: Any, prints: dict[tuple, str]) -> set[str] | None:
     owners = set()
     for i in range(1, n + 1):
         b = safe(lambda: fs.Item(i).Body)
-        fp = safe(lambda: _fingerprint(b)) if b is not None else None
-        owners.add(prints.get(fp, "?"))
+        tag = safe(lambda: int(b.Tag)) if b is not None else None
+        if tag is None or tag not in known:
+            name = prints.get(safe(lambda: _fingerprint(b)) if b is not None else None, "?")
+            if tag is None:
+                owners.add(name)
+                continue
+            known[tag] = name
+        owners.add(known[tag])
     return owners
 
 
@@ -1234,10 +1244,11 @@ def delete_body(doc: Any, body: str, dry_run: bool = True) -> dict:
         raise ValueError(f"'{name}' is the only body in the part. Create its replacement first (under a temporary "
                          "name), then delete this body and rename_body the new one.")
     prints = {_fingerprint(x.Body): safe(lambda: x.BodyName) for x in part._design_models(doc)}
+    known: dict[int, str] = {}
     mine, shared, subd = [], [], []
     if len(prints) == len(part._design_models(doc)):      # else two identical bodies: features can't be told apart
         for feat in list(safe(lambda: [f for f in doc.DesignEdgebarFeatures], []) or []):
-            owners = _feature_owners(feat, prints)
+            owners = _feature_owners(feat, prints, known)
             if not owners or name not in owners:
                 continue
             label = safe(lambda: feat.EdgebarName) or safe(lambda: feat.Name)
