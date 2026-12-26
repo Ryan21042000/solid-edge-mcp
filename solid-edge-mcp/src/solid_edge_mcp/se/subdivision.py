@@ -63,6 +63,16 @@ def direction(d: Any) -> list[float]:
     raise ValueError(f"direction must be x, y, z, -x, -y, -z or [dx, dy, dz], got {d!r}")
 
 
+def square(u: Any, v: Any) -> tuple[list[float], list[float], list[float]]:
+    """(u, v, w), square to each other. Directions given with a few digits are never exactly square: v gives way, by 1 degree at most."""
+    u, v = unit(u), unit(v)
+    k = _dot(u, v)
+    if abs(k) > .0175:
+        raise ValueError(f"u_dir and v_dir must be perpendicular; the angle between them is {math.degrees(math.acos(k)):.1f} degrees")
+    v = unit([b - k * a for a, b in zip(u, v)])
+    return u, v, _cross(u, v)
+
+
 def mm(v) -> list[float]:
     return [round(x * 1000, 2) for x in v]
 
@@ -262,10 +272,7 @@ def start_cage(doc: Any, center: list[float], size: list[float], u: list[float],
     """A smooth cage of size (U, V, W) along u, v, w = u x v, centred at `center` (m). cube: AddSphere level 1 = 6 faces, all edges
     smooth, then even loops (segments per direction). sheet: one open layer. cylinder, torus: Solid Edge's own.
     Live rules (Design Intent) are suspended first."""
-    u, v = unit(u), unit(v)
-    if abs(_dot(u, v)) > 1e-6:
-        raise ValueError("u_dir and v_dir must be perpendicular")
-    w = _cross(u, v)
+    u, v, w = square(u, v)
     seg = [int(s) for s in (segments or [])]
     if any(not 1 <= s <= 40 for s in seg):
         raise ValueError("segments: 1 to 40 per direction")

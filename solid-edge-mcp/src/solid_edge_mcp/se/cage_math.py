@@ -194,64 +194,17 @@ def even(n: int, faces: list[list[int]]) -> np.ndarray:
     return m
 
 
-def on_triangles(q: np.ndarray, t: np.ndarray) -> np.ndarray:
-    """For each q the nearest point of ITS triangle t (n x 3 x 3)."""
-    a, u, v = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
-    w = q - a
-    uu, uv, vv, wu, wv = [(x * y).sum(1) for x, y in ((u, u), (u, v), (v, v), (w, u), (w, v))]
-    d = np.maximum(uu * vv - uv * uv, 1e-18)
-    s, r = (vv * wu - uv * wv) / d, (uu * wv - uv * wu) / d
-    inside = (s >= 0) & (r >= 0) & (s + r <= 1)
-    out, best = a + s[:, None] * u + r[:, None] * v, np.where(inside, 0.0, np.inf)
-    for i in range(3):                                              # else: on one of the sides
-        o, e = t[:, i], t[:, (i + 1) % 3] - t[:, i]
-        k = (((q - o) * e).sum(1) / np.maximum((e * e).sum(1), 1e-18)).clip(0, 1)
-        c = o + k[:, None] * e
-        far = np.linalg.norm(q - c, axis=1)
-        take = far < best
-        out[take], best[take] = c[take], far[take]
-    return out
-
-
-def nearest(q: np.ndarray, places: np.ndarray, owners: np.ndarray, tries: int = 4) -> tuple[np.ndarray, np.ndarray]:
-    """(the point of the shape nearest to each q, its distance), over the triangles that own the nearest places."""
-    out, dist = np.empty_like(q), np.full(len(q), np.inf)
-    for i in range(0, len(q), 400):
-        a = q[i:i + 400]
-        d2 = (a ** 2).sum(1)[:, None] + (places ** 2).sum(1)[None] - 2 * a @ places.T
-        for j in np.argpartition(d2, tries, axis=1)[:, :tries].T:
-            c = on_triangles(a, owners[j])
-            d = np.linalg.norm(a - c, axis=1)
-            take = d < dist[i:i + 400]
-            out[i:i + 400][take], dist[i:i + 400][take] = c[take], d[take]
-    return out, dist
-
-
-def sample(tris: np.ndarray, count: int = 6000) -> tuple[np.ndarray, np.ndarray]:
-    """Evenly spread places on triangles (n x 3 x 3), each with the triangle it lies on. The same ones every
-    time; the middle of every triangle comes on top, or small ones would get none."""
-    c = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
-    area = np.linalg.norm(c, axis=1)
-    tris, area = tris[area > 1e-12], area[area > 1e-12]
-    at = np.searchsorted(np.cumsum(area), (np.arange(count) + .5) / count * area.sum()).clip(0, len(tris) - 1)
-    r = np.random.default_rng(0).random((count, 2))
-    r = np.where(r.sum(1)[:, None] > 1, 1 - r, r)
-    t = tris[at]
-    spread = t[:, 0] + r[:, :1] * (t[:, 1] - t[:, 0]) + r[:, 1:] * (t[:, 2] - t[:, 0])
-    return (np.concatenate([spread, tris.mean(1)]), np.concatenate([t, tris])) if len(tris) <= 4 * count else (spread, t)
-
-
 def wrap(points: np.ndarray, faces: list[list[int]], creases: Iterable[Edge] | dict[Edge, int], tris: np.ndarray,
          rounds: int = 40, smooth: float = .003) -> tuple[np.ndarray, dict]:
     """The cage whose smooth surface lies on the shape `tris`, starting from `points` (same faces). The surface is pulled to the
     nearest places again and again; places of the shape that the surface doesn't reach pull it too (tips, corners)."""
+    from .mesh_copy import closest, distances, spread
     p, n = np.asarray(points, float), len(points)
     s, lap = surface_matrix(n, faces, creases, 2), even(n, faces)
-    places, owners = sample(tris)
-    few = places[:6000:6]
+    few, on = spread(tris, 1000), None
     for k in range(rounds):
         q = s @ p
-        goal, _ = nearest(q, places, owners)
+        goal, on = closest(q, tris, on)
         d2 = (few ** 2).sum(1)[:, None] + (q ** 2).sum(1)[None] - 2 * few @ q.T
         back, gap = d2.argmin(1), np.sqrt(np.maximum(d2.min(1), 0))
         pull = (.5 * (gap / (2 * np.median(gap) + 1e-9) - 1).clip(0, 1))[:, None]   # only places the surface really misses
@@ -259,14 +212,11 @@ def wrap(points: np.ndarray, faces: list[list[int]], creases: Iterable[Edge] | d
         fair = np.sqrt(len(q) / n) * smooth
         a = np.vstack([s, s[back] * pull, lap * w, lap * fair])        # the CHANGE stays even; the cage itself only a little
         b = np.vstack([goal, few * pull, lap @ p * w, np.zeros((n, 3))])
-        p = np.linalg.lstsq(a, b, rcond=None)[0]
-    q = s @ p
-    off = nearest(q, places, owners, 20)[1]
+        p = np.linalg.solve(a.T @ a, a.T @ b)
     fine, quads = surface(p, faces, creases, 3)
     f = np.array(quads)
     skin = np.concatenate([fine[f[:, [0, 1, 2]]], fine[f[:, [0, 2, 3]]]])
-    left = nearest(places[:6000:6], *sample(skin), 20)[1]                   # the other way round: places the surface doesn't reach
-    both = np.concatenate([off, left])
+    both = np.concatenate([distances(s @ p, tris), distances(few, skin)])     # and the other way round: places the surface doesn't reach
     return p, {"largest": float(both.max()), "typical": float(np.median(both)), "within_1mm": float((both < 1).mean())}
 
 

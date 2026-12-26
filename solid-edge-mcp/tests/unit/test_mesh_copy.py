@@ -33,8 +33,12 @@ def test_distances_to_a_box():
 def test_distances_do_not_depend_on_how_many_triangles_are_looked_at_first():
     t = tube(20, 200, 90)                                    # long thin triangles: the nearest middle isn't the nearest triangle
     p = np.random.default_rng(3).uniform([-30, -30, -10], [30, 30, 210], (300, 3))
-    every = np.array([mc._near(np.repeat(q[None], len(t), 0), t[:, 0], t[:, 1], t[:, 2]).min() for q in p])
+    every = np.array([np.linalg.norm(q - mc._on(np.repeat(q[None], len(t), 0), t), axis=1).min() for q in p])
     assert mc.distances(p, t) == pytest.approx(every, abs=1e-9)
+    place, which = mc.closest(p, t)
+    assert np.allclose(mc._on(p, t[which]), place) and np.linalg.norm(p - place, axis=1) == pytest.approx(every, abs=1e-9)
+    for guess in (which, np.zeros(len(p), int)):             # a good and a useless guess: the same answer
+        assert np.linalg.norm(p - mc.closest(p, t, guess)[0], axis=1) == pytest.approx(every, abs=1e-9)
 
 
 def test_gaps_of_the_same_and_of_a_moved_shape():

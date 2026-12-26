@@ -21,7 +21,7 @@ CLOSE = 0.25                   # mm: a native rebuild has every corner of the me
 LOOSE = 1.0                    # mm: a smooth skin further away than this is no copy
 POINTS = 6000                  # corners and spread points a comparison takes
 FULL = 400                     # points measured at a time
-GROUP = 32                     # points that share one list of near triangles
+GROUP = 12                      # points that share one list of near triangles
 
 
 # ---- the triangles ---------------------------------------------------------------
@@ -124,10 +124,11 @@ def capped(t: np.ndarray, flat: float = 0.05) -> tuple[np.ndarray, list[str]]:
 
 
 # ---- distances -------------------------------------------------------------------
-def _near(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
-    """Distance of each point to its triangle (Ericson, Real-Time Collision Detection)."""
+def _on(p: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """The place on its triangle nearest to each point (Ericson, Real-Time Collision Detection)."""
     def dot(x: np.ndarray, y: np.ndarray) -> np.ndarray:
         return np.einsum("...i,...i", x, y)
+    a, b, c = t[:, 0], t[:, 1], t[:, 2]
     ab, ac, ap, bp, cp = b - a, c - a, p - a, p - b, p - c
     d1, d2, d3, d4, d5, d6 = dot(ab, ap), dot(ac, ap), dot(ab, bp), dot(ac, bp), dot(ab, cp), dot(ac, cp)
     va, vb, vc = d3 * d6 - d5 * d4, d5 * d2 - d1 * d6, d1 * d4 - d3 * d2
@@ -139,44 +140,45 @@ def _near(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndar
                          ((vc <= 0) & (d1 >= 0) & (d3 <= 0), a + ab * (d1 / (d1 - d3))[..., None]),
                          ((d6 >= 0) & (d5 <= d6), c), ((d3 >= 0) & (d4 <= d3), b), ((d1 <= 0) & (d2 <= 0), a)):
             q = np.where(where[..., None], x, q)
-    q = np.where(np.isfinite(q), q, a)                       # a triangle without area
-    return np.sqrt(dot(p - q, p - q))
+    return np.where(np.isfinite(q), q, a)                    # a triangle without area
 
 
 def distances(points: Any, tris: np.ndarray) -> np.ndarray:
-    """Distance of every point to the nearest triangle. The points are halved again and again into small groups; every group passes on only the
-    triangles that can still be the nearest one of its points."""
+    """Distance of every point to the nearest triangle."""
+    p = np.asarray(points, float)
+    return np.linalg.norm(p - closest(p, tris)[0], axis=1)
+
+
+def closest(points: Any, tris: np.ndarray, guess: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """The nearest place on the triangles for every point, and the number of the triangle it lies on. The points are halved again and again into
+    small groups; every group passes on only the triangles that can still hold a nearest place. guess = a triangle per point that is probably
+    near (the answer from before, when the points have moved a little since): then hardly any others need a look."""
     p, every = np.asarray(points, float), np.asarray(tris, float)
     top, bottom, middle = every.max(1), every.min(1), every.mean(1)
-    out = np.empty(len(p))
+    place, which = np.empty((len(p), 3)), np.empty(len(p), int)
+    far = np.full(len(p), np.inf) if guess is None else np.linalg.norm(p - _on(p, every[guess]), axis=1)
     todo = [(np.arange(len(p)), np.arange(len(every)))] if len(p) else []
     while todo:
         at, can = todo.pop()
         q = p[at]
         lo, hi = q.min(0), q.max(0)
-        sure = np.linalg.norm(np.maximum(np.abs(middle[can] - lo), np.abs(middle[can] - hi)), axis=1).min()
+        sure = min(far[at].max(), np.linalg.norm(np.maximum(np.abs(middle[can] - lo), np.abs(middle[can] - hi)), axis=1).min())
         can = can[np.linalg.norm(np.maximum(np.maximum(lo - top[can], bottom[can] - hi), 0), axis=1) <= sure + 1e-9]
         if len(at) > GROUP and (hi > lo).any():
             order = np.argsort(q[:, int((hi - lo).argmax())], kind="stable")
             todo += [(at[order[:len(at) // 2]], can), (at[order[len(at) // 2:]], can)]
-        else:
-            for i in range(0, len(at), FULL):
-                out[at[i:i + FULL]] = _nearest(q[i:i + FULL], every[can])
-    return out
-
-
-def _nearest(q: np.ndarray, tris: np.ndarray) -> np.ndarray:
-    m = tris.mean(1)
-    r = np.linalg.norm(tris - m[:, None], axis=2).max(1)
-    low = np.sqrt(((q[:, None] - m[None]) ** 2).sum(2)) - r   # no triangle is nearer than this
-    k = min(24, len(m))
-    while True:
-        idx = np.argpartition(low, k - 1, axis=1)[:, :k]
-        t = tris[idx]
-        best = _near(np.repeat(q[:, None], k, 1), t[:, :, 0], t[:, :, 1], t[:, :, 2]).min(1)
-        if k == len(m) or (best <= np.take_along_axis(low, idx, 1).max(1)).all():
-            return best
-        k = min(len(m), k * 4)
+            continue
+        for k in range(0, len(at), FULL):
+            w = at[k:k + FULL]
+            q = p[w]
+            low = np.linalg.norm(np.maximum(np.maximum(bottom[can] - q[:, None], q[:, None] - top[can]), 0), axis=2)   # to each triangle's box
+            first = can[((q[:, None] - middle[can]) ** 2).sum(2).argmin(1)]
+            up = np.minimum(far[w], np.linalg.norm(q - _on(q, every[first]), axis=1))                                  # no farther than this
+            i, j = np.nonzero(low <= up[:, None] + 1e-9)
+            on = _on(q[i], every[can[j]])
+            best = np.lexsort((np.linalg.norm(q[i] - on, axis=1), i))[np.searchsorted(i, np.arange(len(q)))]
+            place[w], which[w] = on[best], can[j[best]]
+    return place, which
 
 
 def spread(tris: np.ndarray, n: int) -> np.ndarray:

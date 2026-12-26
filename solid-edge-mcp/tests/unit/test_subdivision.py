@@ -64,6 +64,13 @@ def test_wrong_points_are_named(rows, mirror, said):
         tool.wanted(rows, cube().points, 1.0, mirror)
 
 
+def test_directions_with_a_few_digits_are_made_square():
+    u, v, w = sd.square([.92, .39, .05], [-.392, .92, .0365])                    # a leaning pillow, two digits
+    assert abs(np.array([u, v, w]) @ np.array([u, v, w]).T - np.eye(3)).max() < 1e-12 and np.linalg.det([u, v, w]) > 0
+    with pytest.raises(ValueError, match="80.0 degrees"):
+        sd.square([1, 0, 0], [np.cos(np.radians(80)), np.sin(np.radians(80)), 0])
+
+
 def test_turning_follows_the_right_hand():
     q = sd.turned(np.array([[10.0, 0, 5]]), np.zeros(3), np.array([0.0, 0, 1]), 90)
     assert np.allclose(q, [[0, 10, 5]])
