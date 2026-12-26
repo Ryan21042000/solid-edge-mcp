@@ -459,3 +459,10 @@ def test_a_profile_on_the_sides_shrinks_to_their_height():
     for z, d in ((45, 0), (15, 2.5), (75, 2.5)):             # 60 mm in is now the middle, 45 mm in, so 20 mm is 15 mm
         assert N.closest(s, (300, d, z))[3] < 0.06
     assert max(N.closest(s, p)[3] for p in edge(plan, "top", 0)["line"]) < 0.02
+
+
+def test_a_side_taken_by_its_round_is_not_looked_at():
+    box = [[0, 0], [500, 0], [500, 400], [0, 400]]
+    faces = {f["on"]: f for f in P.plan(box, 60, dome_top=30, edge=100, round_top=20)["faces"]}
+    assert all(faces[i].get("rounded_away") for i in range(4)) and "rounded_away" not in faces["top"]
+    assert not any(f.get("rounded_away") for f in P.plan(box, 100, dome_top=10, round_top=10)["faces"])

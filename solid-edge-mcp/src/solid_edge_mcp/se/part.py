@@ -253,6 +253,11 @@ _profile_ids = itertools.count(1)
 _PENDING_BODY: dict[str, str] = {}            # document FullName -> body name reserved by add_body
 
 
+def _other_body(pending: str | None, body: str | None) -> bool:
+    """body= names another body than the one add_body just started (its own name again is fine)."""
+    return bool(pending and body and body.strip().lower() != pending.lower())
+
+
 def keep_a_body_active(doc: Any) -> None:
     """[LIVE 2026-12-26] Deleting the ACTIVE body leaves the part without one, and from then on every sketched cut fails with a bare
     0x80004005, on whatever body (gotchas G95). None is active: activate the first body with geometry."""
@@ -883,8 +888,8 @@ def extrude(doc: Any, profile_id: str, distance_mm: float | None, direction: str
     pending = _PENDING_BODY.get(doc.FullName)
 
     if mode == "add":
-        if pending and body:
-            raise ValueError(f"Body '{pending}' is pending from add_body; don't pass body= as well.")
+        if _other_body(pending, body):
+            raise ValueError(f"Body '{pending}' is waiting for its first shape (add_body): make that first, then add to '{body}'.")
         if not pending:
             if not body:
                 names = list(before)
@@ -1000,8 +1005,8 @@ def revolve(doc: Any, plane: str, points_mm: list[list[float]], axis_mm: list[li
     pending = _PENDING_BODY.get(doc.FullName)
     if mode == "add" and not pending and not body:
         raise ValueError("Call add_body(name) first (new body) or pass body= an existing body.")
-    if mode == "add" and pending and body:
-        raise ValueError(f"Body '{pending}' is pending from add_body; don't pass body= as well.")
+    if mode == "add" and _other_body(pending, body):
+        raise ValueError(f"Body '{pending}' is waiting for its first shape (add_body): make that first, then add to '{body}'.")
     if mode == "cut" and not cut_bodies:
         raise ValueError("mode=cut needs cut_bodies=[...].")
     rp, plane_desc = resolve_plane(doc, plane, offset_mm)
@@ -1093,8 +1098,8 @@ def loft(doc: Any, profile_ids: list[str], body: str | None = None) -> dict:
             raise ValueError(f"Profile {pid} belongs to {entry[0]}, not {doc.FullName}.")
         profs.append(entry[1])
     pending = _PENDING_BODY.get(doc.FullName)
-    if pending and body:
-        raise ValueError(f"Body '{pending}' is pending from add_body; don't pass body= as well.")
+    if _other_body(pending, body):
+        raise ValueError(f"Body '{pending}' is waiting for its first shape (add_body): make that first, then add to '{body}'.")
     if not pending and not body:
         raise ValueError("Call add_body(name) first (new body) or pass body= an existing body.")
     before = _bodies_snapshot(doc)
@@ -1204,8 +1209,8 @@ def sweep(doc: Any, plane: str, path_mm: list[list[float]], section_id: str, ben
         raise ValueError(f"Profile {section_id} belongs to {entry[0]}, not {doc.FullName}.")
     sec = entry[1]
     pending = _PENDING_BODY.get(doc.FullName)
-    if pending and body:
-        raise ValueError(f"Body '{pending}' is pending from add_body; don't pass body= as well.")
+    if _other_body(pending, body):
+        raise ValueError(f"Body '{pending}' is waiting for its first shape (add_body): make that first, then add to '{body}'.")
     if not pending and not body:
         raise ValueError("Call add_body(name) first (new body) or pass body= an existing body.")
     rp, plane_desc = resolve_plane(doc, plane, offset_mm)
@@ -1291,14 +1296,15 @@ def find_edges(doc: Any, body: str, parallel_to: str | None = None,
 
 
 def edges_near(doc: Any, body: str, points_mm: list[list[float]], reach_mm: float = 0.2) -> list[tuple[Any, dict]]:
-    """The edge at each point (straight or curved), every edge once. A point with no edge in reach is an error."""
+    """The edge at each point (straight or curved), every edge once. A point up to 3 mm beside its edge is fine when no other edge is
+    nearly as close (4 times as far or more); otherwise a point with no edge in reach is an error."""
     found = [(e, d, safe(lambda e=e: _edge_line(e)) or []) for e, d in find_edges(doc, body)]
     out: list[tuple[Any, dict]] = []
     seen: set[int] = set()
     for p in points_mm:
         gaps = [min((_gap_to(p, a, b) for a, b in zip(ln, ln[1:])), default=math.inf) for _, _, ln in found]
         k = min(range(len(gaps)), key=gaps.__getitem__) if gaps else None
-        if k is None or gaps[k] > reach_mm:
+        if k is None or gaps[k] > reach_mm and (gaps[k] > 3.0 or sorted(gaps)[1:2] < [4 * gaps[k]]):
             raise ValueError(f"near: no edge of '{body}' at {[round(v, 3) for v in p]}"
                              + (f" (the nearest is {gaps[k]:.3f} mm away)." if k is not None else "."))
         if k not in seen:

@@ -1425,19 +1425,21 @@ def union(doc: Any, bodies: list[str], new_name: str | None = None, units: str =
     vols = [before[n][2] for n in real]
     total = sum(vols)
     box_ok = all(abs(a - b) < TOL_MM for a, b in zip(mn + mx, exp_min + exp_max))
-    vol_ok = max(vols) - 0.5 <= vol <= total + 0.5          # a union is never smaller than its biggest part
+    slack = 0.5 + 0.005 * total                              # Body.Volume is approximate on swept and free-form bodies (G47)
+    vol_ok = max(vols) - slack <= vol <= total + slack      # a union is never smaller than its biggest part
     others = [n for n in before if n not in real]
     changed = [n for n in others if n not in after or any(
         abs(a - b) > TOL_MM for a, b in zip(before[n][0] + before[n][1], after[n][0] + after[n][1]))
         or abs(before[n][2] - after[n][2]) > 0.01]
     left_over = len(_construction_bodies(doc)) - n_cons
     ok = box_ok and vol_ok and not still and not changed and left_over == 0
+    wrong = [t for t, bad in (("the box is not that of the parts together", not box_ok), ("the volume doesn't fit the parts", not vol_ok)) if bad]
     return {"document": doc.FullName, "body": result, "merged": real[1:], "units": units,
             "result_box": _body_out(result, after[result], f),
             "pieces": _piece_count(part._model_named(doc, result)),
             "volume_before_mm3": {n: round(v, 2) for n, v in zip(real, vols)},
             "volume_after_mm3": round(vol, 2), "overlap_removed_mm3": round(total - vol, 2),
-            "check": "ok" if ok else "MISMATCH",
+            "check": "ok" if ok else "MISMATCH", **({"problems": wrong} if wrong else {}),
             "bodies_not_merged": still, "other_bodies_changed": changed, "construction_bodies_left": left_over,
             "remaining_bodies": sorted(after)}
 

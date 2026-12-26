@@ -324,6 +324,8 @@ def plan(pts: list, height: float, end_height: float | None = None, dome_top: fl
     for i, s in enumerate(new):
         m, h = at(s, 0.5), heading(s, 0.5)
         done.setdefault(i, {"on": i, "peak": [*m, (top(m) - drop + dome_bottom) / 2], "out": [turn * h[1], -turn * h[0], 0.0]})
+        if 2 * max(rt[i], rb[i]) > top(m) - drop - dome_bottom:     # the round goes past the middle of the side: nothing flat to look at
+            done[i]["rounded_away"] = True
     wedge = None if not k or dome_top else [[v0 - 1, top((0, v0 - 1))], [v1 + 1, top((0, v1 + 1))], [v1 + 1, big + 10], [v0 - 1, big + 10]]
     return {"outline": [list(map(float, p)) for p in pts], "height": big, "wedge": wedge, "crowns": crowns, "edges": edges,
             "faces": list(done.values())}

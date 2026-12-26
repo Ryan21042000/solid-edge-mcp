@@ -30,6 +30,9 @@
   Mesh files (.stl, .obj) open too, with their size and a `units` option; `recreate_shape` makes them real (above).
 - Fixed: after the active body was deleted (`delete_body`, `subtract` with keep_tools=false), every later sketched cut in that part
   failed with "Exception occurred".
+- `add_round(near=...)` takes a point up to 3 mm beside its edge when no other edge is close; `extrude`, `revolve`, `loft` and `sweep` take
+  the name of the body that `add_body` just started; `union` says what doesn't fit, and swept parts no longer count as a mismatch;
+  `soft_block` no longer reports sides that its own edge rounds took away.
 - When Solid Edge itself crashes during a call, the error says so.
 - `spline_surface`: an exact free-form surface from its B-spline numbers, run on past its edges when it has to cut.
 - `add_plane` at any point and direction; `add_round(near=[points])` picks edges by a point on them;

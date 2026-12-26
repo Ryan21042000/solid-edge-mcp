@@ -92,3 +92,21 @@ def test_a_body_is_active_again(monkeypatch, active, pending, expected):
     monkeypatch.setattr(part, "_PENDING_BODY", {"d": "NEW"} if pending else {})
     part._require_sync(NS(ModelingMode=1, FullName="d", Models=models))
     assert woken == expected
+
+
+def test_the_new_body_may_be_named_again():
+    assert not part._other_body("RING", "ring ") and not part._other_body(None, "A") and not part._other_body("RING", None)
+    assert part._other_body("RING", "A")
+
+
+@pytest.mark.parametrize("point,edge", [([50, 0, 0], 0), ([50, 0.9, 0], 0), ([50, 2.9, 0], 0), ([50, 5, 0], None), ([50, 19.5, 0], 1),
+                                        ([50, 21.5, 0], None)])
+def test_the_edge_beside_a_point(monkeypatch, point, edge):
+    lines = [[[0, y, 0], [100, y, 0]] for y in (0, 20, 24)]
+    monkeypatch.setattr(part, "find_edges", lambda doc, body: [(i, {}) for i in range(3)])
+    monkeypatch.setattr(part, "_edge_line", lambda e: lines[e])
+    if edge is None:
+        with pytest.raises(ValueError, match="no edge of"):
+            part.edges_near(None, "A", [point])
+    else:
+        assert [e for e, _ in part.edges_near(None, "A", [point])] == [edge]

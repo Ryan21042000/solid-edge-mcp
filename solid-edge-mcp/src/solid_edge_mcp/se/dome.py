@@ -302,7 +302,7 @@ def soft_block(doc: Any, name: str, corner: list, size: Any, outline: list | Non
     others = [n for n in before if n not in after or abs(before[n][2] - after[n][2]) > 0.5 + 1e-6 * before[n][2]]
     problems = [f"still sharp: {x}" for x in lost] + [f"changed: {n}" for n in others]
     problems += [f"{x['on'] if isinstance(x['on'], str) else 'side ' + str(x['on'])} is not where it should be"
-                 for x in pl["faces"] if not _reaches(part._model_named(doc, name), place(x["peak"]), way(x["out"]))]
+                 for x in pl["faces"] if not x.get("rounded_away") and not _reaches(part._model_named(doc, name), place(x["peak"]), way(x["out"]))]
     out = {"document": doc.FullName, "body": name, "units": units, "box": _body_out(name, after[name], f), "sharp_edges_left": sharp,
            "check": "LOOK" if problems else "ok"}
     if any(max(map(abs, d)) < 0.9999 for d in (u, v, w)):
