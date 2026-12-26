@@ -136,6 +136,7 @@ WHERE = {
     "edit_callout_text": "Both - drafts the server may change (a saved Teamcenter drawing after allow_editing)",
     "open_from_teamcenter": "Online only (Teamcenter on) - opens read-only, changes nothing in Teamcenter",
     "capture_drawing": "Both - any open drawing (sheet and zoom put back)",
+    "measure_drawing": "Both - reads a PDF file only; Solid Edge not needed (pictures in <scratch>\\traces)",
     "trace_outline": "Both - reads a PDF / image file only; Solid Edge not needed (pictures in <scratch>\\traces)",
     "list_hole_settings": "Both", "list_surfaces": "Both - curves / surfaces made in this server session",
 }
@@ -182,6 +183,7 @@ SE_CMD: dict[str, str] = {
     "set_table_cells": "Table: edit cells (Table Properties)",
     "set_drawing_properties": "File > Info > Properties",
     "capture_drawing": "File > Save As > Save As Image",
+    "measure_drawing": "(none: a scale ruler on the print)",
     "trace_outline": "(none: tracing a picture by hand with sketch splines)",
     "move_drawing_items": "Select + drag (Home > Draw > Move)",
     "delete_drawing_items": "Select + Delete",
@@ -298,6 +300,14 @@ SE_CMD: dict[str, str] = {
 
 # ---- plain texts: what it does | when to use it / tips | what you get back | you could say | Claude calls --------
 T: dict[str, tuple[str, str, str, str, str]] = {
+    "measure_drawing": (
+        "Measures what a PDF drawing doesn't dimension: finds the view's scale from its dimensions and returns the lines, tangent arcs and "
+        "curves of that view in inches or mm, with a picture that carries a ruler and numbered curves.",
+        "Crowns of cushions, corner radii, how far a leg leans, a back's side profile, positions nobody dimensioned. A dimension on the "
+        "drawing always wins. Not for scans: they have no lines.",
+        "scale + the dimensions that agree, line types, curves as arcs, upright / level / slanted lines, crossings at given positions",
+        "\"How thick is the back cushion in the side view, and how high is its crown?\"",
+        "measure_drawing(source=\"C:\\\\Specs\\\\chair.pdf\", region=[0.45, 0.4, 0.72, 0.78], zero=\"left bottom\", at_x=[2, 6, 12])"),
     "trace_outline": (
         "Traces ONE closed free-form outline in a drawing (PDF page, vector or scanned, or a PNG / JPG) and returns "
         "points in inches or mm, scaled from the drawn overall dimensions, plus a picture of the trace on the "
@@ -1307,6 +1317,18 @@ T: dict[str, tuple[str, str, str, str, str]] = {
 
 # ---- parameter meanings: "tool.param" first, then "param" ------------------------------------------------------
 P: dict[str, str] = {
+    "measure_drawing.source": "Full path of the drawing (PDF).",
+    "measure_drawing.page": "PDF page number, from 1.",
+    "measure_drawing.region": "Box around ONE view with its dimensions, page fractions [left, top, right, bottom].",
+    "measure_drawing.zero": "Where 0, 0 is on the outline: left / center / right + bottom / center / top.",
+    "measure_drawing.scale": "Drawing scale, e.g. 1:12, when the dimensions don't give it.",
+    "measure_drawing.width": "Real width of the outline, instead of the scale.",
+    "measure_drawing.height": "Real height of the outline, instead of the scale.",
+    "measure_drawing.at_x": "Positions across: returns only the heights where the lines cross them.",
+    "measure_drawing.at_y": "Heights: returns only the positions where the lines cross them.",
+    "measure_drawing.lines": "Only these line types (A, B, ... as the answer lists them).",
+    "measure_drawing.points": "Curves as this many evenly spread points instead of arcs.",
+    "measure_drawing.tolerance": "How close the arcs follow the drawn curve (default 0.01 in).",
     "trace_outline.source": "Full path of the drawing: a PDF or a PNG / JPG picture.",
     "trace_outline.page": "PDF page number, from 1.",
     "trace_outline.region": "Box around the outline as page fractions [left, top, right, bottom]; omit it for the grid preview.",
