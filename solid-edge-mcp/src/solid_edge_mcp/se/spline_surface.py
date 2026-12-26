@@ -48,7 +48,7 @@ def _core(m: Any) -> list[float] | None:
 
 def _unlock(doc: Any) -> None:
     if doc.FullName not in part._PENDING_BODY:
-        for m in part._design_models(doc):
+        for m in part._design_models(doc) or part._design_models(doc, every=True):
             q = safe(lambda m=m: _core(m))
             if q:
                 m.ActivateBody()
@@ -86,7 +86,7 @@ def spline_surface(doc: Any, s: dict, extend_mm: float = 0.0, kind: str = "splin
         s = nurbs.extend(s, (0.0 if around else extend_mm,) * 2 + (0.0 if along else extend_mm,) * 2)
     feat = make(doc, s)
     out = sf._reg_surface(doc, feat, doc.Constructions.Count - 1, kind)
-    if any(m.BodyName == sf.KEY for m in part._design_models(doc)):
+    if any(m.BodyName == sf.KEY for m in part._design_models(doc, every=True)):
         out["note"] = (f"Solid Edge makes no surface in a part without a body, so there is a 1 mm helper body '{sf.KEY}' far away. "
                        "surfaces_to_solid removes it; else delete_body it once the part has another body.")
     return out

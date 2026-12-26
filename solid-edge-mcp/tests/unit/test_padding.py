@@ -466,3 +466,13 @@ def test_a_side_taken_by_its_round_is_not_looked_at():
     faces = {f["on"]: f for f in P.plan(box, 60, dome_top=30, edge=100, round_top=20)["faces"]}
     assert all(faces[i].get("rounded_away") for i in range(4)) and "rounded_away" not in faces["top"]
     assert not any(f.get("rounded_away") for f in P.plan(box, 100, dome_top=10, round_top=10)["faces"])
+
+
+def test_a_cut_shows_in_the_volume_either_way():
+    """Body.Volume may read MORE after a cut on a crowned body: any change means that the cut worked."""
+    from types import SimpleNamespace as NS
+
+    from solid_edge_mcp.se import dome
+    body = lambda v: NS(Body=NS(Volume=v))                                                                          # noqa: E731
+    assert dome.untouched(body(0.25), 0.25)
+    assert not dome.untouched(body(0.2501), 0.25) and not dome.untouched(body(0.2499), 0.25)

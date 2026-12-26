@@ -188,7 +188,7 @@ def _intersect(doc: Any, target: str, tool: str, units: str = "mm") -> dict:
     if any(hi - lo <= TOL_MM for lo, hi in zip(exp_min, exp_max)):
         raise ValueError(f"'{t}' and '{k}' do not overlap (their boxes don't share any volume): nothing would be "
                          "left.")
-    with quiet_alerts(doc.Application):
+    with quiet_alerts(doc.Application), part.used_up([km]):
         tm.Intersects.Add(1, [tm.Body], 1, [km.Body], INTERSECT_OPTION, 0)
     after = _all_boxes(doc)
     if t not in after:
@@ -196,7 +196,7 @@ def _intersect(doc: Any, target: str, tool: str, units: str = "mm") -> dict:
     mn, mx, vol = after[t]
     inside = all(a >= b - TOL_MM for a, b in zip(mn, exp_min)) and all(a <= b + TOL_MM for a, b in zip(mx, exp_max))
     changed = _others_changed(before, after, {t, k})
-    ok = inside and 0 < vol <= min(before[t][2], before[k][2]) + 0.5 and not changed
+    ok = inside and vol > 0 and part.volume_fits(tm.Body, 0.0, min(before[t][2], before[k][2])) and not changed
     return {"document": doc.FullName, "body": t, "tool": k, "tool_consumed": k not in after, "units": units,
             "volume_before_mm3": round(before[t][2], 2), "volume_after_mm3": round(vol, 2),
             "result_box": _body_out(t, after[t], f),
@@ -228,7 +228,7 @@ def _split_tool(doc: Any, plane: str | None, at: float | None, surface_id: str |
 def split_body(doc: Any, body: str, plane: str | None = None, at: float | None = None,
                surface_id: str | None = None, names: list[str] | None = None, units: str = "mm") -> dict:
     """Split ONE design body into separate design bodies at a plane or a surface. names: names for the pieces in
-    order from the low side to the high side along the plane's axis (default: the body keeps its name for the first
+    order from the low side to the high side along the plane's axis, for a tilted plane along its normal (default: the body keeps its name for the first
     piece, the others get "<body> 2", "<body> 3" ...)."""
     part._require_sync(doc)
     _pending_check(doc)
@@ -250,8 +250,11 @@ def split_body(doc: Any, body: str, plane: str | None = None, at: float | None =
     pieces = ([name] if name in after else []) + new
     if len(pieces) < 2:
         raise RuntimeError(f"Split ran but made no new body (the cut may miss '{name}'); bodies now: {sorted(after)}.")
-    sort_ax = ax if ax is not None else max(range(3), key=lambda i: before[name][1][i] - before[name][0][i])
-    pieces.sort(key=lambda n: (after[n][0][sort_ax] + after[n][1][sort_ax]) / 2)
+    way = [float(i == ax) for i in range(3)]
+    if ax is None:                                           # a plane at an angle: along its normal; a surface: the longest side
+        long = max(range(3), key=lambda i: before[name][1][i] - before[name][0][i])
+        way = (None if surface_id else safe(lambda: list(tool.GetNormal([0.0] * 3)))) or [float(i == long) for i in range(3)]
+    pieces.sort(key=lambda n: sum((a + b) * w for a, b, w in zip(*after[n][:2], way)))
     want = [str(n).strip() for n in (names or []) if str(n).strip()]
     if want and len(want) != len(pieces):
         raise ValueError(f"The split made {len(pieces)} pieces but {len(want)} names were given; the pieces exist "
@@ -267,13 +270,12 @@ def split_body(doc: Any, body: str, plane: str | None = None, at: float | None =
     for i, n in enumerate(pieces):
         models[n].BodyName = f"__split_tmp_{i}"
     for i, n in enumerate(pieces):
-        models[n].BodyName = want[i]
+        part.give_name(doc, models[n], want[i])
     final = _all_boxes(doc)
     total = sum(final[w][2] for w in want)
     changed = _others_changed(before, final, {name} | set(want))
-    # a surface cut leaves curved faces, where Body.Volume is approximate (G47): allow 0.1 %
-    rel = 1e-3 if surface_id else 1e-6
-    ok = abs(total - before[name][2]) <= max(0.5, before[name][2] * rel) and not changed
+    # Body.Volume is approximate on curved faces, rounds included (G47): allow 0.1 %
+    ok = abs(total - before[name][2]) <= max(0.5, before[name][2] * 1e-3) and not changed
     return {"document": doc.FullName, "body": name, "cut": desc, "units": units,
             "pieces": [_body_out(w, final[w], f) for w in want],
             "volume_before_mm3": round(before[name][2], 2), "volume_pieces_mm3": round(total, 2),

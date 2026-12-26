@@ -87,3 +87,16 @@ def test_a_file_that_takes_solid_edge_down_is_not_blamed(tmp_path, monkeypatch):
         import3d.open_3d_file(App(True), str(f), "t")
     with pytest.raises(RuntimeError, match="Try a STEP file"):
         import3d.open_3d_file(App(False), str(f), "t")
+
+
+def test_nothing_found_is_an_error_not_an_endless_wait():
+    import asyncio
+    w = W.ComWorker()
+    w._app = _App(True)
+    job = W._Job(lambda app: next(iter(())), concurrent.futures.Future(), False)
+    w._execute(job)
+
+    async def wait():
+        return await asyncio.wait_for(asyncio.wrap_future(job.future), 5)
+    with pytest.raises(RuntimeError, match="Nothing found"):
+        asyncio.run(wait())

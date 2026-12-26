@@ -296,7 +296,7 @@ def to_design_body(doc: Any, feat: Any, name: str) -> dict:
     new = [doc.Models.Item(i) for i in range(1, doc.Models.Count + 1) if body_name(i) not in before]
     if len(new) != 1:
         raise RuntimeError(f"expected one new design body after the toggle, got {len(new)}")
-    new[0].BodyName = name
-    lo, hi = new[0].Body.GetExactRange([0.0] * 3, [0.0] * 3)[:2]
+    part.give_name(doc, new[0], name)
+    lo, hi = part.body_range(new[0].Body)
     from .part import body_volume
     return {"name": name, "volume_mm3": round(body_volume(new[0].Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)]}

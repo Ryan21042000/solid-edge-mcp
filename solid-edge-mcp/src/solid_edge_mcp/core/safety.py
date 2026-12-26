@@ -359,6 +359,31 @@ def screen_paused(app: Any) -> Iterator[None]:
             log.error("ScreenUpdating stayed off: Solid Edge does not redraw until it is turned on again")
 
 
+@contextmanager
+def compute_delayed(app: Any, on: bool = True) -> Iterator[None]:
+    """DelayCompute while one tool works: the same bodies in half the time ([LIVE 2026-12-26], gotchas G98). on=False inside it:
+    for calls that need the results at once. The outer one always ends with it OFF, Solid Edge's normal state."""
+    was = _set_delay(app, on)
+    try:
+        yield
+    finally:
+        _set_delay(app, bool(was) and not on)
+
+
+def _set_delay(app: Any, on: bool) -> bool | None:
+    """Sets it; returns what it was (None: Solid Edge didn't let us, the work goes on without)."""
+    for wait in (0,) if on else (0, 0.2, 0.5, 1, 2):         # off must succeed: on, Solid Edge would seem to ignore the user's edits
+        time.sleep(wait)
+        try:
+            was = bool(app.DelayCompute)
+            if was != on:
+                app.DelayCompute = on
+            return was
+        except Exception as exc:  # noqa: BLE001 - busy: try again
+            log.warning("DelayCompute could not be set to %s: %s", on, exc)
+    return None
+
+
 # ---- action log (rule 4) ---------------------------------------------------------
 def log_action(tool: str, args: dict, document: str | None, outcome: str, detail: Any = None,
                duration_ms: int | None = None) -> None:

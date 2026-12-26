@@ -251,7 +251,7 @@ def _sheet(doc: Any, name: str | None) -> Any:
 def _model_size_mm(app: Any, link: Any, bodies: list[str] | None = None) -> tuple[float, float, float]:
     """Size (X, Y, Z) of the linked part's design bodies (only `bodies` when given); the part must be open (it's
     read, never changed). An unknown body name is refused with the list of names."""
-    from .part import _design_models
+    from .part import _design_models, body_range
     fn = safe(lambda: link.FileName) or ""
     part = next((d for d in items(app.Documents) if fn and _norm(safe(lambda: d.FullName) or "") == _norm(fn)), None)
     if part is None:
@@ -265,7 +265,7 @@ def _model_size_mm(app: Any, link: Any, bodies: list[str] | None = None) -> tupl
         models = [m for m in models if safe(lambda: m.BodyName) in bodies]
     lo, hi = [math.inf] * 3, [-math.inf] * 3
     for m in models:
-        rng = safe(lambda: m.Body.GetExactRange([0.0] * 3, [0.0] * 3))
+        rng = safe(lambda: body_range(m.Body))
         if not rng:
             continue
         lo = [min(a, b * 1000) for a, b in zip(lo, rng[0])]

@@ -86,11 +86,11 @@ def test_units_refusals(tmp_path, monkeypatch):
 @pytest.mark.parametrize("active,pending,expected", [([False, False], False, ["empty skipped"]), ([False, True], False, []), ([False, False], True, [])])
 def test_a_body_is_active_again(monkeypatch, active, pending, expected):
     woken = []
-    models = [NS(IsBodyActive=False, Body=None, ActivateBody=lambda: woken.append("wrong"))] + [
+    models = [NS(IsBodyActive=True, Body=None, ActivateBody=lambda: woken.append("wrong"))] + [
         NS(IsBodyActive=a, Body=object(), ActivateBody=lambda: woken.append("empty skipped")) for a in active]
-    monkeypatch.setattr(part, "items", iter)
+    monkeypatch.setattr(part, "items", lambda c: iter(c.all))
     monkeypatch.setattr(part, "_PENDING_BODY", {"d": "NEW"} if pending else {})
-    part._require_sync(NS(ModelingMode=1, FullName="d", Models=models))
+    part._require_sync(NS(ModelingMode=1, FullName="d", Models=NS(all=models, Count=len(models), Item=lambda i: models[i - 1])))
     assert woken == expected
 
 

@@ -67,7 +67,7 @@ def _move_in(doc: Any, name: str, base: str, fc: Any, at: list[float], way: list
         pad = part._model_named(doc, name)
         v0 = part.body_volume(pad.Body)
         pad.Subtracts.Add(1, [pad.Body], 1, [ring.Body], [0], 1, 0)
-        if part.body_volume(part._model_named(doc, name).Body) >= v0 - 1e-12:
+        if dome.untouched(part._model_named(doc, name), v0):
             raise RuntimeError("it took nothing off")
     finally:
         shape_copy.remove(doc, names)
@@ -119,7 +119,7 @@ def pad_face(doc: Any, body: str, at: list, name: str, thickness: float, height:
             step = "the crown"
             v0 = part.body_volume(part._model_named(doc, name).Body)
             dome._cut(doc, name, c["surface"], c["out"])
-            if part.body_volume(part._model_named(doc, name).Body) >= v0 - 1e-12:
+            if dome.untouched(part._model_named(doc, name), v0):
                 raise RuntimeError("it took nothing off")
     except Exception as x:
         shape_copy.close_pending(doc)

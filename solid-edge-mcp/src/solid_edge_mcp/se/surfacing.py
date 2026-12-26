@@ -342,17 +342,19 @@ def surfaces_to_solid(doc: Any, sids: list[str], name: str, method: str = "inter
     for feat, _, _ in items:
         safe(lambda feat=feat: setattr(feat, "Visible", False))
     hide_curves(doc)
-    lo, hi = m.Body.GetExactRange([0.0] * 3, [0.0] * 3)[:2]
+    lo, hi = part.body_range(m.Body)
     return {"design_body": {"name": name, "volume_mm3": round(part.body_volume(m.Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)],
                             "faces": safe(lambda: m.Body.Faces(1).Count)}, "method": method}
 
 
 def drop_key(doc: Any) -> None:
     """The helper body of spline_surface goes as soon as there is another one."""
-    names = [m.BodyName for m in part._design_models(doc)]
+    names = [m.BodyName for m in part._design_models(doc, every=True)]
     if KEY in names and len(names) > 1:
         from .design import delete_body
+        n = doc.Models.Count
         delete_body(doc, KEY, False)
+        part.models_gone(doc, n - doc.Models.Count)
 
 
 def cut_with_surface(doc: Any, body: str, sid: str, remove_toward: list[float]) -> dict:

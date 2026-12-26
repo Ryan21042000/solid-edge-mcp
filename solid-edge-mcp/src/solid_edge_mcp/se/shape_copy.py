@@ -192,10 +192,20 @@ def _measures(b: Any) -> dict:
 
 def close_pending(doc: Any) -> None:
     """An added body that has no geometry yet (a build that stopped there): give it a tiny block, else Solid Edge refuses the
-    next new body (0x807B003F)."""
-    if doc.FullName in part._PENDING_BODY:
-        sk = part.sketch_rectangle(doc, "top", 0.0, 0.0, 1.0, 1.0)
+    next new body (0x807B003F). [LIVE 2026-12-26] A sweep or loft that failed has spent the new body already: the block then lands on
+    the active body, and is undone."""
+    if doc.FullName not in part._PENDING_BODY:
+        return
+    count = lambda: safe(lambda: int(doc.UndoTransactionCount()))                                                   # noqa: E731
+    sk = part.sketch_rectangle(doc, "top", 0.0, 0.0, 1.0, 1.0)
+    had = count()
+    try:
         part.extrude(doc, sk["profile_id"], 1.0, "normal", "add")
+    except Exception:  # noqa: BLE001 - what went wrong before is what counts
+        part._PENDING_BODY.pop(doc.FullName, None)
+        now = count()
+        if had is not None and now is not None and now > had:
+            safe(lambda: doc.Undo(now - had))
 
 
 def helpers(doc: Any) -> list[str]:

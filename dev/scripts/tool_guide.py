@@ -1039,8 +1039,10 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "\"Is the new leg identical to the old one?\"",
         "compare_shapes(body_a=\"LEG\", body_b=\"LEG NEW\")"),
     "open_3d_file": (
-        "Opens a 3D file (STEP, SolidWorks and others) as a new part with real solid bodies.",
-        "Vendor and customer models. Works on a copy; the file is never changed.",
+        "Opens a 3D file as a new part: STEP, SolidWorks and others as real solid bodies, .stl and .obj (Blender, "
+        "scans, downloads) as triangle bodies.",
+        "Vendor and customer models. Works on a copy; the file is never changed. A mesh file has no unit: say it "
+        "(units=\"m\" for Blender) and look at the size in the answer. recreate_shape makes a mesh real.",
         "new document, bodies with sizes",
         "\"Open the vendor's STEP file.\"",
         "open_3d_file(path=\"C:\\Models\\hinge.step\", template=\"CompanyPart.par\")"),

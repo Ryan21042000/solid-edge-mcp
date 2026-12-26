@@ -203,7 +203,7 @@ def sew(doc: Any, name: str, sk: dict) -> None:
         made = [m for m in part._design_models(doc) if m.BodyName not in names]
         if len(made) != 1:
             raise RuntimeError(f"expected one new body, found {len(made)}")
-        made[0].BodyName = name
+        part.give_name(doc, made[0], name)
     except Exception:
         for f in reversed(feats):
             safe(lambda f=f: f.Delete())

@@ -33,6 +33,15 @@
 - `add_round(near=...)` takes a point up to 3 mm beside its edge when no other edge is close; `extrude`, `revolve`, `loft` and `sweep` take
   the name of the body that `add_body` just started; `union` says what doesn't fit, and swept parts no longer count as a mismatch;
   `soft_block` no longer reports sides that its own edge rounds took away.
+- Whole builds take about half the time: Solid Edge's computing is held back while one tool works, and the steps inside a tool look only at
+  the body they make (a leaning rod among 60 bodies: 17 s -> about 2 s).
+- Fixed: a body's name can be used again after `union` or `intersect` used that body up (Solid Edge refused it with "Exception occurred").
+- Fixed: boxes were up to 0.07 in too small on bodies whose crowned face reaches farthest in its middle.
+- Fixed: `soft_block`, `dome_face` and `pad_face` stopped with "it took nothing off" on some large pads although the crown was there.
+- `union`, `intersect` and `split_body` no longer report a mismatch when only Solid Edge's quick volume of a curved body is off.
+- `add_holes(through=true)` and `add_hole_feature` no longer report a mismatch on L-shaped or stepped bodies.
+- Fixed: after a sweep or loft that Solid Edge refused, the clean-up could leave a 1 mm block on another body.
+- `split_body` orders the pieces along a tilted plane's normal; `add_round(near=...)` says where the nearest edge is when it misses.
 - When Solid Edge itself crashes during a call, the error says so.
 - `spline_surface`: an exact free-form surface from its B-spline numbers, run on past its edges when it has to cut.
 - `add_plane` at any point and direction; `add_round(near=[points])` picks edges by a point on them;

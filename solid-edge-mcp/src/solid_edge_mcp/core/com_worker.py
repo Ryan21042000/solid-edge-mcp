@@ -282,5 +282,7 @@ class ComWorker:
                 job.future.set_exception(err)
                 return
             except BaseException as e:  # noqa: BLE001 - always resolve the future
+                if isinstance(e, StopIteration):  # asyncio can't carry it: the caller would wait forever
+                    e = RuntimeError("Nothing found where one item was expected (StopIteration).")
                 job.future.set_exception(e)
                 return

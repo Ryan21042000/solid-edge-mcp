@@ -96,6 +96,12 @@ def _cut(doc: Any, name: str, s: dict, out: Any) -> None:
         safe(lambda: feat.Delete())                          # nothing stays linked to it
 
 
+def untouched(m: Any, v0: float) -> bool:
+    """Did a cut leave the body as it was? [LIVE 2026-12-26] Body.Volume is approximate on crowned bodies (a cut that took 7 in3 off a
+    long seat read 5 in3 MORE), but the same to the last digit for a body that didn't change."""
+    return abs(part.body_volume(m.Body) - v0) < 1e-12
+
+
 def crown_face(doc: Any, body: str, p: list[float], height: float, edge: Any = 0.0) -> dict:
     """One crown (mm): {"peak", "kind"}."""
     m = part._model_named(doc, body)
@@ -110,7 +116,7 @@ def crown_face(doc: Any, body: str, p: list[float], height: float, edge: Any = 0
     v0 = part.body_volume(m.Body)
     _cut(doc, name, c["surface"], c["out"])
     m = part._model_named(doc, name)
-    if part.body_volume(m.Body) >= v0 - 1e-12 or face_at(m, c["peak"])[1]["kind"] != "other":
+    if untouched(m, v0) or face_at(m, c["peak"])[1]["kind"] != "other":
         raise RuntimeError(f"The crown at {[round(v, 1) for v in p]} took nothing off: check with capture_view.")
     return {"peak": c["peak"], "kind": d["kind"]}
 
@@ -271,32 +277,33 @@ def soft_block(doc: Any, name: str, corner: list, size: Any, outline: list | Non
     way = lambda d: [sum(a * b for a, b in zip(r, d)) for r in turned]                                               # noqa: E731
     place = lambda p: [a + b for a, b in zip(way(p), o)]                                                            # noqa: E731
     before, marks = _all_boxes(doc), shape_copy.marks()
-    part.add_body(doc, name)
-    step = "the block"
-    try:
-        sk = part.sketch_from_points(doc, part.add_plane_at(doc, o, w, u)["plane_id"], pl["outline"])
-        part.extrude(doc, sk["profile_id"], pl["height"], "normal", "add")
-        if pl["wedge"]:
-            step = "the slanting top"
-            us = [p[0] for s in padding.sides_of(pts) for p in padding._dense(s)]
-            pid = part.add_plane_at(doc, place([min(us) - 1, 0, 0]), u, v)["plane_id"]
-            sk = part.sketch_from_points(doc, pid, pl["wedge"])
-            part.extrude(doc, sk["profile_id"], max(us) - min(us) + 2, "normal", "cut", cut_bodies=[name])
-        for c in pl["crowns"]:
-            step = f"the dome on side {c['on']}" if isinstance(c["on"], int) else f"the dome on the {c['on']}"
-            v0 = part.body_volume(part._model_named(doc, name).Body)
-            _cut(doc, name, nurbs.transform(c["surface"], turned, o), way(c["out"]))
-            if part.body_volume(part._model_named(doc, name).Body) >= v0 - 1e-12:
-                raise RuntimeError("it took nothing off")
-    except Exception as e:
-        shape_copy.close_pending(doc)
-        left = shape_copy.remove(doc, [name])
-        shape_copy.tidy(doc, marks)
-        raise RuntimeError(f"Solid Edge refused {step} ({f'{e}'[:200]}). " + (f"The unfinished body '{name}' is still there." if left
-                           else "Nothing was left behind.")) from e
-    label = {"corner": "corner {}", "top": "top edge of side {}", "bottom": "bottom edge of side {}"}
-    todo = {k: [(e["r"], [place(p) for p in e["line"]], label[k].format(e["side"])) for e in pl["edges"] if e["on"] == k] for k in label}
-    lost, sharp = _rounds(doc, name, todo, {x["on"]: place(x["peak"]) for x in pl["faces"]})
+    with part.only_new(doc):
+        part.add_body(doc, name)
+        step = "the block"
+        try:
+            sk = part.sketch_from_points(doc, part.add_plane_at(doc, o, w, u)["plane_id"], pl["outline"])
+            part.extrude(doc, sk["profile_id"], pl["height"], "normal", "add")
+            if pl["wedge"]:
+                step = "the slanting top"
+                us = [p[0] for s in padding.sides_of(pts) for p in padding._dense(s)]
+                pid = part.add_plane_at(doc, place([min(us) - 1, 0, 0]), u, v)["plane_id"]
+                sk = part.sketch_from_points(doc, pid, pl["wedge"])
+                part.extrude(doc, sk["profile_id"], max(us) - min(us) + 2, "normal", "cut", cut_bodies=[name])
+            for c in pl["crowns"]:
+                step = f"the dome on side {c['on']}" if isinstance(c["on"], int) else f"the dome on the {c['on']}"
+                v0 = part.body_volume(part._model_named(doc, name).Body)
+                _cut(doc, name, nurbs.transform(c["surface"], turned, o), way(c["out"]))
+                if untouched(part._model_named(doc, name), v0):
+                    raise RuntimeError("it took nothing off")
+        except Exception as e:
+            shape_copy.close_pending(doc)
+            left = shape_copy.remove(doc, [name])
+            shape_copy.tidy(doc, marks)
+            raise RuntimeError(f"Solid Edge refused {step} ({f'{e}'[:200]}). " + (f"The unfinished body '{name}' is still there." if left
+                               else "Nothing was left behind.")) from e
+        label = {"corner": "corner {}", "top": "top edge of side {}", "bottom": "bottom edge of side {}"}
+        todo = {k: [(e["r"], [place(p) for p in e["line"]], label[k].format(e["side"])) for e in pl["edges"] if e["on"] == k] for k in label}
+        lost, sharp = _rounds(doc, name, todo, {x["on"]: place(x["peak"]) for x in pl["faces"]})
     shape_copy.tidy(doc, marks)
     after = _all_boxes(doc)
     others = [n for n in before if n not in after or abs(before[n][2] - after[n][2]) > 0.5 + 1e-6 * before[n][2]]

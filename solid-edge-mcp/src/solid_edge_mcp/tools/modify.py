@@ -49,7 +49,7 @@ async def split_body(document: str, body: str, plane: str | None = None, at: flo
     """SPLIT one body into separate bodies (Solid Edge Split). THE CUT: plane = "x" / "y" / "z" (a plane square to
     that axis) at model coordinate `at`; or plane = a plane_id from add_plane (at = optional offset); or
     surface_id = a surface from the surfacing tools that crosses the body. names: one name per piece, in order from
-    the low side to the high side of the cut (default: the first piece keeps the body's name, the others
+    the low side to the high side of the cut, for a tilted plane along its normal (default: the first piece keeps the body's name, the others
     "<body> 2", ...). units: "mm" / "in". Returns each piece's box, the volume check (pieces add up to the body),
     check (ok / MISMATCH) and other_bodies_changed (must be empty)."""
     args = {"document": document, "body": body, "plane": plane, "at": at, "surface_id": surface_id, "names": names,

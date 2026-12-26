@@ -4,6 +4,7 @@ Never print to stdout: stdout is the MCP stdio channel. Logs go to <data>/logs/s
 """
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import datetime as dt
 import json
@@ -19,7 +20,7 @@ from .core import environment
 from .core.com_worker import ComWorker, SolidEdgeError
 from .core.paths import LOG_DIR
 from .core.reports import log_problem
-from .core.safety import WriteRefused, log_action, require_scratch
+from .core.safety import WriteRefused, compute_delayed, log_action, require_scratch
 from .se import document as se_doc  # not `document`: tools use that name for their argument
 from .se import watch
 from .core.util import safe
@@ -205,6 +206,9 @@ def _not_active_note(app: Any, document: str | None, exc: BaseException) -> str 
             f"Ask the user to go back to {doc.Name}, then repeat this step.")
 
 
+# Tools that work with Solid Edge's computing held back until they are done: compared with plain builds, body for body (gotchas G98).
+DELAYED = {"add_bar", "add_rod", "soft_block", "section_body", "add_panel", "add_panels", "extrude", "subtract", "cut_boxes", "union", "intersect",
+           "mirror_body", "add_round", "add_chamfer", "add_holes"}
 IN_BATCH: contextvars.ContextVar[bool] = contextvars.ContextVar("in_batch", default=False)
 
 
@@ -222,7 +226,8 @@ async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
         out = None
         snap = None
         try:
-            out = fn(app)
+            with compute_delayed(app) if tool in DELAYED else contextlib.nullcontext():
+                out = fn(app)
         except Exception as exc:
             why = _not_active_note(app, doc_arg, exc)
             if why:

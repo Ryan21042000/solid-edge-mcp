@@ -17,6 +17,7 @@ from . import dome, padding
 from . import shape_geom as G
 from .design import _all_boxes, _body_out, _factor
 from .subdivision import direction
+from ..core.safety import compute_delayed
 from ..core.util import safe
 
 
@@ -35,7 +36,12 @@ def _end_edges(s: dict, feat: Any, end: int) -> list[Any]:
 
 
 def close_up(doc: Any, name: str, b: dict) -> None:
-    """Sides and end faces of skin.body -> one named design body."""
+    """Sides and end faces of skin.body -> one named design body. Its steps need each other's results at once."""
+    with compute_delayed(doc.Application, False):
+        _close_up(doc, name, b)
+
+
+def _close_up(doc: Any, name: str, b: dict) -> None:
     cons = doc.Constructions
     n0, solids, feats = cons.Count, {i for i, _ in sf._solids(doc)}, []
     try:
@@ -59,7 +65,7 @@ def close_up(doc: Any, name: str, b: dict) -> None:
         made = [m for m in part._design_models(doc) if m.BodyName not in names]
         if len(made) != 1:
             raise RuntimeError(f"expected one new body, found {len(made)}")
-        made[0].BodyName = name
+        part.give_name(doc, made[0], name)
     except Exception:
         for f in reversed(feats):
             safe(lambda f=f: f.Delete())
@@ -595,25 +601,26 @@ def add_bar(doc: Any, name: str, path: list, size: Any = None, sizes: list | Non
     bore, tube = f"{name} BORE", f"{name} TUBE"
     step, lost, sharp = "the bar", [], None
     try:
-        enclosed = _build(doc, name, pl, 0.0, more)
-        want = pl["fits"] if pl["fits"] is not None else enclosed if not cuts else None
-        if want is not None and not cuts:
-            _same_volume(doc, name, want)
-        for e in cuts:
-            step = "the cut at an end"
-            if "fit" in e:
-                _tube_body(doc, tube, e)
-                booleans.subtract(doc, [name], [tube], keep_tools=False)
-                continue
-            cut_end(doc, name, e["at"], e["out"], pl["reach"] * (1.5 if pl["changing"] else 1.0), e["lean"], e["more"])
-        if long or any(radii):
-            step = "the rounds"
-            keep = [(r["at"], r["normal"]) for r in pl.get("runs", []) if r["kind"] == "mitre"]
-            lost, sharp = round_all(doc, name, long, radii, end_planes, keep, [e["fit"] for e in cuts if "fit" in e])
-        if wall:
-            step = "the hollow"
-            lost += _bore(doc, bore, pl, wall, tips)
-            booleans.subtract(doc, [name], [bore], keep_tools=False)
+        with part.only_new(doc):
+            enclosed = _build(doc, name, pl, 0.0, more)
+            want = pl["fits"] if pl["fits"] is not None else enclosed if not cuts else None
+            if want is not None and not cuts:
+                _same_volume(doc, name, want)
+            for e in cuts:
+                step = "the cut at an end"
+                if "fit" in e:
+                    _tube_body(doc, tube, e)
+                    booleans.subtract(doc, [name], [tube], keep_tools=False)
+                    continue
+                cut_end(doc, name, e["at"], e["out"], pl["reach"] * (1.5 if pl["changing"] else 1.0), e["lean"], e["more"])
+            if long or any(radii):
+                step = "the rounds"
+                keep = [(r["at"], r["normal"]) for r in pl.get("runs", []) if r["kind"] == "mitre"]
+                lost, sharp = round_all(doc, name, long, radii, end_planes, keep, [e["fit"] for e in cuts if "fit" in e])
+            if wall:
+                step = "the hollow"
+                lost += _bore(doc, bore, pl, wall, tips)
+                booleans.subtract(doc, [name], [bore], keep_tools=False)
     except Exception as e:
         shape_copy.close_pending(doc)
         left = shape_copy.remove(doc, [n for n in shape_copy.bodies(doc) if n not in before])
@@ -703,8 +710,9 @@ def section_body(doc: Any, name: str, sections: list, corners: list[int] | None 
         raise ValueError("the sections enclose nothing.")
     before = _all_boxes(doc)
     try:
-        close_up(doc, name, b)
-        _same_volume(doc, name, want)
+        with part.only_new(doc):
+            close_up(doc, name, b)
+            _same_volume(doc, name, want)
     except Exception as e:
         left = shape_copy.remove(doc, [x for x in shape_copy.bodies(doc) if x not in before])
         raise RuntimeError(f"Solid Edge can't close these sections to a body ({f'{e}'[:200]}). " + (f"Still there: {left}." if left else

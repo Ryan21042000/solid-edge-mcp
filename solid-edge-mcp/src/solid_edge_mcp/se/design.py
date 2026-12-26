@@ -60,7 +60,7 @@ def _all_pieces(doc: Any) -> dict[str, dict | None]:
                 if s.IsVoid:
                     voids.append(s)
                     continue
-                lo, hi = s.GetExactRange([0.0] * 3, [0.0] * 3)[:2]
+                lo, hi = s.GetExactRange([0.0] * 3, [0.0] * 3)[:2] if sh.Count > 1 else part.body_range(m.Body)
                 solid.append(([v * 1000 for v in lo], [v * 1000 for v in hi], s))
             out[name] = {"pieces": solid, "voids": voids} if solid else None
         except Exception:  # noqa: BLE001 - fall back to the bounding box for this body
@@ -460,7 +460,41 @@ def _hole_setup(doc: Any, body: str, face: str, diameter: float, positions: list
     side = part.igRight if -sign == n_sign else part.igLeft            # into the body; igRight = along normal
     face_desc = f"{'+' if sign > 0 else '-'}{AXES[axis]} face at {AXES[axis]} = {_r(face_coord, f)}"
     return {"f": f, "m": m, "name": name, "rp": rp, "side": side, "centers": centers, "r_mm": r_mm,
-            "depth_mm": depth_mm, "thick": thick, "face_desc": face_desc}
+            "depth_mm": depth_mm, "thick": thick, "face_desc": face_desc, "axis": axis, "span": (mn[axis], mx[axis]), "through": through}
+
+
+def _length_inside(inside: Any, a: float, b: float, n: int = 40) -> float:
+    """How much of the way from a to b lies in material (inside: coordinate -> bool); pieces thinner than (b - a) / n may be missed."""
+    at = [a + (b - a) * (i + 0.5) / n for i in range(n)]
+    on = [bool(inside(t)) for t in at]
+    ends = [a] if on[0] else []
+    for t0, t1, p, q in zip(at, at[1:], on, on[1:]):
+        if p != q:
+            for _ in range(20):
+                mid = (t0 + t1) / 2
+                t0, t1 = (mid, t1) if bool(inside(mid)) == p else (t0, mid)
+            ends.append((t0 + t1) / 2)
+    if on[-1]:
+        ends.append(b)
+    return sum(q - p for p, q in zip(ends[::2], ends[1::2]))
+
+
+def _air(s: dict) -> float:
+    """Of holes through the body's whole box: the length (mm) that finds no material, where the body is thinner than its box."""
+    if not s["through"] or (safe(lambda: s["m"].Body.Faces(1).Count) or 7) <= 6:
+        return 0.0
+    axis, (_, ax_u, ax_v, _) = s["axis"], _FACE_PLANE[s["axis"]]
+    sh = s["m"].Body.Shells
+    shells = [sh.Item(i) for i in range(1, sh.Count + 1)]
+    out = 0.0
+    for u, v in s["centers"]:
+        def inside(t: float, u: float = u, v: float = v) -> bool:
+            p = [0.0] * 3
+            p[axis], p[ax_u], p[ax_v] = t / 1000, u / 1000, v / 1000
+            hits = [x.IsVoid for x in shells if x.IsPointInside(p)]
+            return bool(hits) and not any(hits)
+        out += s["depth_mm"] - _length_inside(inside, *s["span"])
+    return out if out > 0.01 else 0.0
 
 
 def _hole_result(doc: Any, s: dict, before: dict, expected: float, units: str, extra: dict) -> dict:
@@ -468,7 +502,9 @@ def _hole_result(doc: Any, s: dict, before: dict, expected: float, units: str, e
     name, f = s["name"], s["f"]
     removed = before[name][2] - after[name][2]
     changed = [n for n in before if n != name and (n not in after or abs(before[n][2] - after[n][2]) > 0.01)]
-    ok = abs(removed - expected) < max(0.5, expected * 1e-6) and not changed
+    air = s.get("air", 0.0)                                  # a step or a groove on the way: the length is measured, not known
+    expected -= math.pi * s["r_mm"] ** 2 * air
+    ok = abs(removed - expected) < max(0.5, expected * (5e-3 if air else 1e-6)) and not changed
     return {"document": doc.FullName, "body": name, "face": s["face_desc"], "holes": len(s["centers"]), **extra,
             "units": units, "removed_mm3": round(removed, 3), "expected_mm3": round(expected, 3),
             "check": "ok" if ok else "MISMATCH", "other_bodies_changed": changed,
@@ -493,6 +529,7 @@ def add_holes(doc: Any, body: str, face: str, diameter: float, positions: list[l
             raise RuntimeError(f"Hole profile at {(u, v)} is not closed (Profile.End status={status}).")
         profs.append(prof)
     before = _all_boxes(doc)
+    s["air"] = safe(lambda: _air(s)) or 0.0
     names0 = set(_feature_names(doc))
     coll = m.ExtrudedCutouts
     if through:
@@ -585,6 +622,7 @@ def add_hole_feature(doc: Any, body: str, face: str, diameter: float | None, pos
             raise RuntimeError(f"Hole point profile at {(u, v)} is not valid (Profile.End status={status}).")
         profs.append(prof)
     before = _all_boxes(doc)
+    s["air"] = safe(lambda: _air(s)) or 0.0
     names0 = set(_feature_names(doc))
     with quiet_alerts(doc.Application):
         m.Holes.AddSyncMultiBody(len(profs), profs, side, igThroughAll if through else igFinite,
@@ -938,7 +976,7 @@ def _pattern_body_once(doc: Any, body: str, axis: str, count: int, spacing: floa
         new = [x for x in _all_boxes(doc) if x not in known]
         if len(new) != 1:
             raise RuntimeError(f"Copy {k + 1}: expected one new design body after Toggle Design/Construction, got {new}.")
-        part._model_named(doc, new[0]).BodyName = names[k - 1]
+        part.give_name(doc, part._model_named(doc, new[0]), names[k - 1])
         made.append(names[k - 1])
     after = _all_boxes(doc)
     copies, ok = [], True
@@ -1182,7 +1220,7 @@ def delete_body(doc: Any, body: str, dry_run: bool = True) -> dict:
     part._require_sync(doc)
     m = part._model_named(doc, body)
     name = safe(lambda: m.BodyName)
-    if len(part._design_models(doc)) == 1:
+    if len(part._design_models(doc, every=True)) == 1:
         # [LIVE] 2026-11-23: after the last body of a synchronous part was deleted, every later extrude in
         # that part failed with E_FAIL (part unusable). Build the replacement first, then delete the old body.
         raise ValueError(f"'{name}' is the only body in the part. Create its replacement first (under a temporary "
@@ -1346,7 +1384,7 @@ def mirror_body(doc: Any, body: str, new_name: str, plane: str = "right", at: fl
     new = [n for n in after if n not in before]
     if len(new) != 1:
         raise RuntimeError(f"Expected one new design body after Toggle Design/Construction, found {new}.")
-    part._model_named(doc, new[0]).BodyName = new_name
+    part.give_name(doc, part._model_named(doc, new[0]), new_name)
     after = {new_name if n == new[0] else n: v for n, v in after.items()}
     nmn, nmx, nvol = after[new_name]
     vol_ok, vol_check = abs(nvol - svol) < 0.5, "Body.Volume"
@@ -1409,24 +1447,23 @@ def union(doc: Any, bodies: list[str], new_name: str | None = None, units: str =
             raise ValueError(f"A body named '{new_name}' already exists.")
     before = _all_boxes(doc)
     n_cons = len(_construction_bodies(doc))
-    with quiet_alerts(doc.Application):
+    with quiet_alerts(doc.Application), part.used_up(tools):
         target.Unions.Add(1, [target.Body], len(tools), [m.Body for m in tools], UNION_SINGLE_BODY, 0)
     after = _all_boxes(doc)
+    still = [n for n in real[1:] if n in after]
     if new_name and new_name != real[0]:
-        part._model_named(doc, real[0]).BodyName = new_name
+        part.give_name(doc, part._model_named(doc, real[0]), new_name)
         after = {(new_name if k == real[0] else k): v for k, v in after.items()}
     result = new_name or real[0]
     if result not in after:
         raise RuntimeError(f"Union ran but body '{real[0]}' is gone; bodies now: {sorted(after)}.")
-    still = [n for n in real[1:] if n in after]
     exp_min = [min(before[n][0][i] for n in real) for i in range(3)]
     exp_max = [max(before[n][1][i] for n in real) for i in range(3)]
     mn, mx, vol = after[result]
     vols = [before[n][2] for n in real]
     total = sum(vols)
     box_ok = all(abs(a - b) < TOL_MM for a, b in zip(mn + mx, exp_min + exp_max))
-    slack = 0.5 + 0.005 * total                              # Body.Volume is approximate on swept and free-form bodies (G47)
-    vol_ok = max(vols) - slack <= vol <= total + slack      # a union is never smaller than its biggest part
+    vol_ok = part.volume_fits(part._model_named(doc, result).Body, max(vols), total)     # never smaller than its biggest part
     others = [n for n in before if n not in real]
     changed = [n for n in others if n not in after or any(
         abs(a - b) > TOL_MM for a, b in zip(before[n][0] + before[n][1], after[n][0] + after[n][1]))
@@ -1490,7 +1527,7 @@ def scale_body(doc: Any, body: str, factor: float | list[float], about: str | li
         new = [n for n in _all_boxes(doc) if n not in before_names]
         if len(new) != 1:
             raise RuntimeError(f"Expected one new design body after Toggle Design/Construction, found {new}.")
-        part._model_named(doc, new[0]).BodyName = real
+        part.give_name(doc, part._model_named(doc, new[0]), real)
         m, was_construction = part._model_named(doc, real), True
     name = safe(lambda: m.BodyName)
     before = _all_boxes(doc)

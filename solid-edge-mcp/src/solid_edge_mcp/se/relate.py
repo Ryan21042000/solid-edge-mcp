@@ -178,7 +178,7 @@ def toggle_construction(doc: Any, body: str, to: str = "construction") -> dict:
     note = None
     if len(new) == 1 and new[0] != name:
         try:
-            part._model_named(doc, new[0]).BodyName = name
+            part.give_name(doc, part._model_named(doc, new[0]), name)
         except Exception:  # noqa: BLE001 - mesh bodies refuse the rename (0x80004005); the toggle itself worked
             note = f"Solid Edge kept its own name '{new[0]}' (it refuses renaming this body, e.g. a mesh body)."
             name = new[0]

@@ -1,6 +1,7 @@
 """add_bar, section_body and skin_surface up to the moment Solid Edge is used: what they plan, what they refuse. Where Solid Edge would begin,
 stand-ins write down what they get; a document that must not be touched says so."""
 import asyncio
+import contextlib
 import inspect
 import math
 
@@ -27,6 +28,7 @@ def reached(monkeypatch):
     """What arrives where Solid Edge would begin: {"skins": skin.body, "straight": [sections], "bent": [runs]}."""
     got = {}
     monkeypatch.setattr(bars, "_new_name", lambda doc, name: name)
+    monkeypatch.setattr(bars.part, "only_new", contextlib.nullcontext)
     monkeypatch.setattr(bars, "close_up", lambda doc, name, b: got.update(skins=b))
     monkeypatch.setattr(bars, "_straight", lambda doc, name, p, kinds, a, b: got.update(straight=kinds, p=p, a=a, b=b))
     monkeypatch.setattr(bars, "_bent", lambda doc, name, runs, *rest: got.update(bent=runs))
@@ -350,6 +352,7 @@ def made(monkeypatch):
     """The calls that would go to Solid Edge, one after another: add_bar runs through."""
     calls = []
     monkeypatch.setattr(bars, "_new_name", lambda doc, name: name)
+    monkeypatch.setattr(bars.part, "only_new", contextlib.nullcontext)
     monkeypatch.setattr(bars, "_all_boxes", lambda doc: {})
     for f in ("marks", "tidy"):
         monkeypatch.setattr(bars.shape_copy, f, lambda *a: None)

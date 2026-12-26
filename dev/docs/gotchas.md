@@ -1463,5 +1463,31 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   first failure can still cut the body, rename it "Design Body_n" and leave its `Model` object dead.
 - Cure: `Model.ActivateBody()` on any body, before or after the delete. Every modeling tool checks it first (`_require_sync`); that also
   helps when the user deleted a body by hand. Not done while a new body waits for its first shape.
+- A body that a union used up has no geometry left, yet its `Model.IsBodyActive` can stay True: count a body as active only when `Model.Body`
+  also works. (A cut failed again after 6 unions + cut_boxes because of it.)
 - `Documents.OpenWithTemplate` opens .stl and .obj (part template): one mesh body per separate piece, `Model.IsFacetBody` True. No unit in the
   file: with an inch template .stl was read as inches, .obj as mm. Measure after opening, scale a copy when it is off.
+
+## G96. Names of used-up bodies stay blocked ([LIVE], 2026-12-26; se/part.py `used_up`, `give_name`)
+
+- `Unions.Add` and `Intersects.Add` use the tool bodies up, but the part keeps their names: `Models.AddBody` and `Model.BodyName = ...` with such
+  a name fail with scode 0x807B003F (-2139422657, "Exception occurred"). `Subtracts` (tool deleted afterwards), `Splits` and
+  `DeleteEntities` leave the name free.
+- The used-up model stays in `doc.Models` without a Body, and its BodyName then reads (and SETS) the name of the body it was merged into: never
+  rename it.
+- Cure: rename the tool bodies to throwaway names right before the call. Upper / lower case makes another name for Solid Edge.
+
+## G97. Ranges and volumes of crowned bodies ([LIVE], 2026-12-26; se/extent.py, part.volume_fits)
+
+- `Body.GetExactRange` / `Shell.GetExactRange` miss the highest place INSIDE a crowned face: 54.03 in instead of 54.10. `GetRange` is too large
+  (it takes in the surface past the face). Where the two differ, extent.py looks at points of those faces (0.05 s once, then remembered).
+- `Body.Volume` is off by up to 1.5 % on crowned pads, 6-8 % on a thin curved shell or a wound ring; after a cut it can read MORE. It is the
+  same (to 1e-15) for a body that didn't change: compare for "changed", never for "less". The sum over the shells is right and takes
+  0.1 to 11 s per body: only to settle a doubt.
+
+## G98. `Application.DelayCompute` ([LIVE], 2026-12-26; core/safety.py `compute_delayed`, app.DELAYED)
+
+- True while one tool works: the same bodies (volume, box, faces, edges) in about half the time; ScreenUpdating alone saves a quarter.
+- Surfaces that build on each other need it off: `SurfaceByBoundaries` + `StitchSurfaces` fail with E_POINTER (`bars.close_up` turns it off).
+- It belongs to the application, not to the document: every tool ends with it OFF.
+- Among many bodies most of the time went into reading them all again at every inner step: `part.only_new`.
