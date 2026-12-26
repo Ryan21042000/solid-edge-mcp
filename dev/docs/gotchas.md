@@ -1443,3 +1443,15 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - A model object fetched BEFORE the last `add_body` gives E_NOINTERFACE on `Thickens.Add` although the body is made: fetch it fresh each time.
 - Rounds at the top and bottom edge that are together higher than the side: Solid Edge makes them and eats into the side without an error
   (`pad_face` refuses it now).
+
+## G94. Many bodies, and meshes that become real geometry ([LIVE], 2026-12-26; se/booleans.py, part.py, mesh_copy.py)
+
+- `Subtracts.Add(1, [target], n, [tools], [0]*n, 1, 0)` takes several tools in one call; the flags array needs n entries, else
+  E_INVALIDARG. 8 tools 0.27 s instead of 0.8 s each. `DeleteEntities` takes several bodies at once as well.
+- Asking every body for its name / box after each new body makes a build quadratic: 72 boxes 133 s. With a running list of the bodies
+  already known a box takes 0.25 s, the first as the last (`add_body(known=)`, `add_panel(known=)`).
+- Bodies of a Blender import can sit in the part as CONSTRUCTION bodies instead of design bodies: look at both lists.
+- Sculpted mesh to solid: smooth patches through all corners (`mesh_grid.skin_of`), `BSplineSurfaces.Add` each, flat ends by
+  `SurfaceByBoundaries`, `StitchSurfaces`, `ToggleToDesigns`. 118 patches stitched without a gap.
+- A place that a neighbour hides in the mesh model (the back of a cushion inside its shell) has no data: it is filled, reported in
+  `filled`, and exact only after the neighbour's body is subtracted.
