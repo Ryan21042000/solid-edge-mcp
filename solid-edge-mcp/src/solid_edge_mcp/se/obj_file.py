@@ -22,7 +22,7 @@ import numpy as np
 from . import cage_math
 
 MOST_MB = 200                  # a larger file is refused
-MOST_FACES = 1_000_000
+MOST_FACES = 2_000_000
 MOST_SMOOTHED = 100_000        # cells smoothed() may make
 WELD = 1e-5                    # points on open edges about this close (part of the object's size) are one
 FLAT = 2e-3                    # an open edge this near to a plane (part of the size) lies in it
@@ -736,3 +736,45 @@ def smoothed(piece: Piece, steps: int = 3, up: str = "z") -> Piece:
     cage_math.check(len(piece.points), faces)
     p, q = cage_math.surface(piece.points, faces, (), steps)
     return _piece(piece.name, p, np.array(q, int).ravel(), np.arange(len(q) + 1) * 4, up)
+
+
+def coarser(piece: Piece) -> Piece | None:
+    """The mesh one smoothing step earlier, its points left where they are: a subdivision step puts a new point into every face and on every edge, so
+    every other grid line can go. None when the mesh is open, has other than four-sided faces or was not made by such a step."""
+    if not piece.closed or piece.faces % 4 or piece.quads != piece.faces:
+        return None
+    q, n = piece.corners.reshape(-1, 4), len(piece.points)
+    cells = np.bincount(q.ravel(), minlength=n)
+    order = np.argsort(q.ravel(), kind="stable")             # the cells around every point: order[first[p]:first[p + 1]] // 4
+    first = np.concatenate([[0], np.cumsum(cells)])
+    kind = np.zeros(n, np.int8)                              # 1 = an old corner, 2 = the middle of an old face
+    new = np.flatnonzero((cells != 4) & (cells > 0))         # points where other than four cells meet are old corners
+    if not len(new):
+        new = q[0, :1]                                       # a ring has no such point: any corner will do
+    kind[new] = 1
+    while len(new):
+        ends = np.cumsum(cells[new])                         # the cells around all of them, one after the other
+        at = order[np.arange(ends[-1]) + np.repeat(first[new] - ends + cells[new], cells[new])]
+        far = q[at // 4, (at % 4 + 2) % 4]
+        want = 3 - kind[q[at // 4, at % 4]]
+        new = np.unique(far[kind[far] == 0])
+        kind[far] = np.where(kind[far] == 0, want, kind[far])
+        if (kind[far] != want).any():                        # old and new at once: these lines were not made by halving
+            return None
+    k = kind[q]
+    if ((k == 1).sum(1) != 1).any() or ((k == 2).sum(1) != 1).any() or (cells[kind == 2] != 4).any() or (cells[(kind == 0) & (cells > 0)] != 4).any():
+        return None
+    turn = (k == 1).argmax(1)
+    q = q[np.arange(len(q))[:, None], (turn[:, None] + np.arange(4)) % 4]     # old corner, edge, middle, edge
+    by_out, by_in = np.lexsort((q[:, 1], q[:, 2])), np.lexsort((q[:, 3], q[:, 2]))
+    if (q[by_out][:, [1, 2]] != q[by_in][:, [3, 2]]).any():
+        return None
+    after = np.empty(len(q), int)
+    after[by_out] = by_in                                    # the next cell round the same middle
+    start = by_out[::4]
+    ring = [start]
+    for _ in range(3):
+        ring.append(after[ring[-1]])
+    used, corners = np.unique(np.stack([q[r, 0] for r in ring], 1), return_inverse=True)
+    corners = corners.ravel()
+    return replace(piece, points=piece.points[used], corners=corners, start=np.arange(len(corners) // 4 + 1) * 4)

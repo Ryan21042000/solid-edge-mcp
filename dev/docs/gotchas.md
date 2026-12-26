@@ -1557,3 +1557,8 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - Not solved: finished meshes with real triangles between the cells, never smoothed (3ds Max exports of taps: the main bodies fail). `skin_of` takes a
   single triangle for damage.
 - The proof step (`mesh_copy.distances`) passes only near triangles on to ever smaller groups of points: same numbers, 7 times as fast. Whole frame: 236 s -> 63 s.
+- **Far too fine meshes** (render models, 88,000 - 940,000 cells): every smoothing step only halves the cells, so the modelled grid is still inside.
+  `obj_file.coarser` takes the last step back, exactly, also several times; above 20,000 cells import_mesh builds from that grid (finer ones when surfaces
+  fold) and proves the result with the whole mesh. A cushion of 88,064 cells = 6 surfaces from 5,504 cells, volume 100.01 % (calculated).
+- Typical render models leave hidden sides open (sofa base, feet): question, or build those plain parts natively. Wrinkles (Displace modifier) give
+  folded surfaces: switch that modifier off before the export.

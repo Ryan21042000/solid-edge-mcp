@@ -185,7 +185,7 @@ def built(monkeypatch):
     async def run(job, *a, **k):
         return job(None)
 
-    async def from_mesh(document, mesh, name, f, args, both):
+    async def from_mesh(document, mesh, name, f, args, both, finer=(), whole=None):
         got.append((name, len(mesh)))
         return {"body": name, "result": "rebuilt", "as": "stand-in"}
     monkeypatch.setattr(mesh_file, "_run", run)
@@ -222,6 +222,15 @@ def test_what_the_time_limit_leaves_is_named(built, tmp_path, monkeypatch):
 def test_a_bad_file_is_a_plain_error(built, tmp_path):
     with pytest.raises(ToolError, match="no such file"):
         asyncio.run(mesh_file.import_mesh(str(tmp_path / "none.obj")))
+
+
+def test_only_far_too_fine_meshes_are_built_from_a_coarser_grid(tmp_path, monkeypatch):
+    fine = of.smoothed(_plans(_write(tmp_path, ("PAD", *_box((4, 4, 2), (400.0, 400.0, 100.0)))), smooth=False)[0].piece, 3)
+    assert mi.levels(fine) == [fine]
+    monkeypatch.setattr(mi, "ENOUGH", 1000)
+    assert [x.faces for x in mi.levels(fine)] == [256, 1024, 4096]
+    monkeypatch.setattr(mi, "MOST_CELLS", 500)
+    assert [x.faces for x in mi.levels(fine)] == [256]
 
 
 def test_reader_and_planner_know_the_same_units():

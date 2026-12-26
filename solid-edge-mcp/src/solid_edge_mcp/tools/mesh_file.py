@@ -61,4 +61,8 @@ async def _one(plan: mi.Plan, document: str, name: str, f: float, args: dict, bo
         return {"result": "question", "question": plan.question}
     done = {"done": plan.did} if plan.did else {}
     nm = await _run(lambda app: shape_copy.free_name(both(app)[1], name), "import_mesh")
-    return {**done, **await _from_mesh(document, obj_file.triangles(plan.piece), nm, f, args, both)}
+    grids = await asyncio.to_thread(mi.levels, plan.piece)
+    if grids[0] is not plan.piece:
+        done = {"done": plan.did + [f"built from the {grids[0].faces:,} main cells of its {plan.piece.faces:,}, checked against all of them"]}
+    whole, *less = await asyncio.to_thread(lambda: [obj_file.triangles(x) for x in (plan.piece, *(x for x in grids if x is not plan.piece))])
+    return {**done, **await _from_mesh(document, less[0] if less else whole, nm, f, args, both, finer=less[1:], whole=whole)}

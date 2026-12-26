@@ -429,3 +429,33 @@ def test_a_file_in_metres_with_y_up_and_two_halves(tmp_path: Path):
     assert whole[0].points[:, 2].min() == pytest.approx(0) and whole[1].points[:, 2].min() == pytest.approx(150, abs=0.01)
     a, b = (_smooth(p) for p in whole)
     assert a["patches"] == b["patches"] == 6 and a["volume"] == pytest.approx(b["volume"], rel=1e-4)
+
+
+# ---- the grid inside a mesh that was smoothed ---------------------------------------------------
+def test_coarser_finds_the_modelled_grid_again(tmp_path):
+    v, q = _box((4, 4, 2), (400.0, 400.0, 100.0))
+    cage = _read(tmp_path, v, q)
+    fine = obj.smoothed(cage, 3)
+    faces = [fine.faces]
+    while (less := obj.coarser(fine)) is not None:
+        assert less.closed and less.volume > 0 and set(map(tuple, less.points)) <= set(map(tuple, fine.points))
+        fine = less
+        faces.append(fine.faces)
+    assert faces[:4] == [4096, 1024, 256, 64]
+
+
+def test_coarser_leaves_other_meshes_alone(tmp_path):
+    odd = _read(tmp_path, *_box((3, 5, 1), (300.0, 500.0, 100.0)))          # an odd number of rows was not made by halving
+    assert obj.coarser(odd) is None
+    v, q = _box((4, 4, 2), (400.0, 400.0, 100.0))
+    assert obj.coarser(_read(tmp_path, v, q[1:])) is None                   # open
+    assert obj.coarser(_read(tmp_path, v, q[1:] + [q[0][:3], [q[0][0], q[0][2], q[0][3]]])) is None
+
+
+def test_coarser_on_a_ring_without_odd_corners(tmp_path):
+    n, k = 16, 8
+    a, b = np.meshgrid(np.arange(n) * 2 * np.pi / n, np.arange(k) * 2 * np.pi / k, indexing="ij")
+    v = np.stack([(200 + 50 * np.cos(b)) * np.cos(a), (200 + 50 * np.cos(b)) * np.sin(a), 50 * np.sin(b)], -1).reshape(-1, 3)
+    q = [[i * k + j, (i + 1) % n * k + j, (i + 1) % n * k + (j + 1) % k, i * k + (j + 1) % k] for i in range(n) for j in range(k)]
+    less = obj.coarser(_read(tmp_path, v, q))
+    assert less.faces == n * k // 4 and less.closed

@@ -206,16 +206,19 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
             "result": "copied exactly" if "body" in res else "not made", "why": why}
 
 
-async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, both: Any) -> dict:
-    """A body of triangles: exact simple faces where the triangles show them, else smooth surfaces. Proof = the distances."""
+async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, both: Any, finer: Any = (), whole: Any = None) -> dict:
+    """A body of triangles: exact simple faces where the triangles show them, else smooth surfaces. Proof = the distances.
+    finer: meshes of the same piece to try when surfaces of `mesh` fold; whole: the mesh the result is compared with (default: `mesh`)."""
     before, why = shape_copy.marks(), []
     mesh, chips = mesh_copy.without_chips(mesh)
+    ends_closed: list[str] = []
     try:
-        mesh, ends = mesh_copy.capped(mesh)
-        chips += ends
+        mesh, ends_closed = mesh_copy.capped(mesh)
+        chips += ends_closed
     except ValueError as e:
         why.append(f"{e}")
     plan: dict = {}
+    whole = mesh if whole is None or ends_closed else whole
 
     async def native() -> dict:
         plan.update(await asyncio.to_thread(mesh_faces.plan_mesh, mesh, nm))
@@ -235,7 +238,7 @@ async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, bo
         return {**await steps(), "result": "partly rebuilt", "missing": plan["missing"]}
 
     async def smooth() -> dict:
-        sk = await asyncio.to_thread(mesh_grid.skin_of, mesh)
+        sk = await asyncio.to_thread(_best_skin, [mesh, *finer])
 
         def job(app: Any) -> dict:
             doc = both(app)[1]
@@ -250,9 +253,9 @@ async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, bo
         had = await _run(lambda app: shape_copy.bodies(both(app)[1]), "recreate_shape")
         try:
             res = await way()
-            g = await _run(lambda app: mesh_copy.gaps(mesh, mesh_copy.triangles(part._model_named(both(app)[1], nm).Body)), "recreate_shape")
+            g = await _run(lambda app: mesh_copy.gaps(whole, mesh_copy.triangles(part._model_named(both(app)[1], nm).Body)), "recreate_shape")
             guessed = any(x["off"] > mesh_copy.LOOSE for x in res.get("filled", ()))   # a place the mesh doesn't show
-            if most and not guessed and (g["corners_max"] > most or g["back_max"] > max(most, 4 * mesh_copy.depth(mesh))
+            if most and not guessed and (g["corners_max"] > most or g["back_max"] > max(most, 4 * mesh_copy.depth(whole))
                                                    or abs(g["volume_pct"] - 100) > 3):
                 raise ValueError(f"the rebuild is up to {max(g['corners_max'], g['back_max']):.2f} mm away from the mesh (corner near {g['at']}), "
                                  f"volume {g['volume_pct']:.1f} %")
@@ -266,6 +269,24 @@ async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, bo
             made = (await _write(lambda app: _made(app, document, had), "recreate_shape", {**args, "stage": "after a failed build"}))["made"]
             await _write(lambda app: _clean(both(app)[1], made, before), "recreate_shape", {**args, "stage": "clean up"})
     return {"result": "not made", "from": "triangles", "why": why, "next": MEASURE_IT}
+
+
+def _best_skin(meshes: list) -> dict:
+    """The skin of the first mesh whose surfaces don't fold, else the one with the fewest folds."""
+    best, why = None, None
+    for m in meshes:
+        try:
+            sk = mesh_grid.skin_of(m)
+        except ValueError as e:
+            why = why or e
+            continue
+        if best is None or len(sk.get("folds", ())) < len(best["folds"]):
+            best = sk
+        if not sk.get("folds"):
+            break
+    if best is None:
+        raise why
+    return best
 
 
 MEASURE_IT = ("Build it with the mesh as the measure: section_outlines cuts it anywhere and gives the lines, arcs and circles for revolve, add_bar, "

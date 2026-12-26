@@ -195,6 +195,21 @@ def one(w):
     return asyncio.run(shape3d._one("DOC", "SRC", "A", "A", True, 1.0, {}))
 
 
+def test_a_finer_grid_is_tried_only_when_surfaces_fold(monkeypatch):
+    folds, tried = {"coarse": [1, 2], "middle": [1], "fine": []}, []
+
+    def skin(m):
+        tried.append(m)
+        if m == "broken":
+            raise ValueError("no grid")
+        return {"name": m, "folds": folds[m]}
+    monkeypatch.setattr(shape3d.mesh_grid, "skin_of", skin)
+    assert shape3d._best_skin(["fine", "coarse"])["name"] == "fine" and tried == ["fine"]
+    assert shape3d._best_skin(["broken", "coarse", "middle"])["name"] == "middle"
+    with pytest.raises(ValueError, match="no grid"):
+        shape3d._best_skin(["broken"])
+
+
 FAR = {"corners_max": 5.0, "corners_median": 0.1, "back_max": 5.0, "volume_pct": 100.0, "at": [1, 2, 3]}
 
 

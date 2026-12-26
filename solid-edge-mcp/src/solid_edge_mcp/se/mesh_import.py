@@ -13,6 +13,8 @@ import numpy as np
 from . import mesh_copy, mesh_faces, obj_file as of
 
 STEPS = 2                      # halvings of a cage: the patches go through the points of the smooth surface itself, more adds only poles
+ENOUGH = 20_000                # cells of one piece: above that a coarser grid is looked for inside the mesh
+MOST_CELLS = 60_000            # finer grids than that are not tried when the coarse one gives folds
 UNITS = {**of.UNITS, "ft": 304.8}
 
 
@@ -168,6 +170,15 @@ def machined(p: of.Piece) -> bool:
     except ValueError:
         return False
     return bool(plan["steps"]) and not plan["missing"]
+
+
+def levels(p: of.Piece) -> list[of.Piece]:
+    """The mesh to build from, then finer ones for when that one gives folded surfaces. A mesh smoothed far more than needed has its coarser
+    grids inside: they give fewer and lighter surfaces, the proof is still made with the whole mesh."""
+    out = [p]
+    while out[-1].faces > ENOUGH and (less := of.coarser(out[-1])) is not None:
+        out.append(less)
+    return [x for x in out[::-1] if x is out[-1] or x.faces <= MOST_CELLS]
 
 
 def moved(plans: list[Plan], origin: str) -> None:
