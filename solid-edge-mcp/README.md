@@ -121,7 +121,8 @@ it stops at the first error with the steps not run, reports MCP progress per ste
 Live test: `tests/live/live_subd_numbers.py`. By hand: `subd_start` (smooth cube cage) -> `subd_loop_cut` (edge loops at exact positions)
 -> `subd_move` (cage faces / edges picked by regions; tip = move, lift = extrude; dry_run) -> `subd_crease` (edge
 sharpness 0-3) -> `subd_finish` (the smooth body becomes a named design body). Live test:
-`tests/live/live_subdivision.py`.
+`tests/live/live_subdivision.py`. Cuts, holes, unions and copies of such a body: the server makes a normal body of it first, its cage stays
+hidden in the part. `add_seam`: sewn lines, double lines and piping on soft bodies (`tests/live/live_seams.py`).
 
 **Surfacing** (0.6.0, curve / surface network): `curve_3d` (3D curve through points), `cross_curve` (3D curve
 from two view outlines) -> `surface_patch` (closed loop of curves + guide wires), `extrude_surface` (from a sketch

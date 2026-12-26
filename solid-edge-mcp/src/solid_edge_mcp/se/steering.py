@@ -12,7 +12,7 @@ import math
 from typing import Any
 
 from . import part
-from .design import AXES, _all_boxes, _body_out, _factor, _faces, _faces_at, _fingerprint, _r, TOL_MM
+from .design import AXES, _all_boxes, _body_out, _construction_bodies, _factor, _faces, _faces_at, _fingerprint, _r, TOL_MM
 from ..core.safety import quiet_alerts
 from ..core.util import safe
 
@@ -89,6 +89,10 @@ def _face_print(m: Any) -> list[tuple]:
         if r:
             out.append(tuple(round(v * 1000, 2) for v in list(r[0]) + list(r[1])))
     return sorted(out)
+
+
+def _construction_tags(doc: Any) -> set:
+    return {safe(lambda c=c: c.Body.Tag) for c in _construction_bodies(doc)}
 
 
 def move_faces(doc: Any, body: str | None = None, side: str | None = None, whole_body: bool = False,
@@ -190,6 +194,7 @@ def move_faces(doc: Any, body: str | None = None, side: str | None = None, whole
         call = lambda: m.SyncRotate(len(faces), faces, mode, SELECT_SET_PRECEDENCE,  # noqa: E731
                                     None, p0[0] / 1000, p0[1] / 1000, p0[2] / 1000,
                                     None, p1[0] / 1000, p1[1] / 1000, p1[2] / 1000, math.radians(ang), copy, False)
+    hidden = _construction_tags(doc) if copy else set()
     try:
         with quiet_alerts(doc.Application):
             call()
@@ -202,6 +207,11 @@ def move_faces(doc: Any, body: str | None = None, side: str | None = None, whole
     new_bodies = [n for n in after if n not in before]
     copied = None
     if copy:
+        late = [c for c in _construction_bodies(doc) if safe(lambda c=c: c.Body.Tag) not in hidden] if not new_bodies else []
+        if len(late) == 1:                  # a soft body, with another one in the part that still follows its subdivision cage (G106)
+            doc.Models.ToggleToDesigns.Add(1, [late[0].Body])
+            after = _all_boxes(doc)
+            new_bodies = [n for n in after if n not in before]
         if len(new_bodies) != 1:
             raise RuntimeError(f"Copy expected one new body, found {new_bodies}.")
         part.rename_body(doc, new_bodies[0], copy_name.strip())

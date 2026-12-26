@@ -609,8 +609,9 @@ def _taper(faces: list[dict], edges: dict[int, dict], live: set[int], a: float, 
     for lp in loops:
         ids = [s[3] for s in lp]
         ends = [[list(_at(edges[i], t)) + [0.0] for i in ids] for t in (a, (a + b) / 2, b)]
-        if any(abs(outline_moments(p)[0]) < 1e-3 for p in ends):
-            return None
+        if any(abs(outline_moments(p)[0]) < 1e-3 for p in ends) or any(
+                math.dist(q, r) < TOL for p in ends for q, r in zip(p, p[1:] + p[:1])):
+            return None                                      # a side that shrinks to a point at one end: no two outlines to loft between
         out.append({"start": ends[0], "mid": ends[1], "end": ends[2], "area": outline_moments(ends[1])[0]})
     return out if all(o["area"] > 0 for o in out) else None
 

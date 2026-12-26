@@ -54,11 +54,15 @@ def face_at(m: Any, p: list[float]) -> tuple[Any, dict]:
     return best[1], best[2]
 
 
-def _outline(fc: Any) -> list[list[list[float]]]:
-    """The edges of the face's outer loop as polylines."""
+def _outer(fc: Any) -> list[Any]:
+    """The edges of the face's outer loop."""
     lp = next(lp for lp in (fc.Loops.Item(i) for i in range(1, fc.Loops.Count + 1)) if lp.IsOuterLoop)
-    es = [lp.Edges.Item(i) for i in range(1, lp.Edges.Count + 1)]
-    return [x["pts"] for x in (safe(lambda e=e: shape_read._edge(e, 0)) for e in es) if x]
+    return [lp.Edges.Item(i) for i in range(1, lp.Edges.Count + 1)]
+
+
+def _outline(fc: Any) -> list[list[list[float]]]:
+    """... as polylines."""
+    return [x["pts"] for x in (safe(lambda e=e: shape_read._edge(e, 0)) for e in _outer(fc)) if x]
 
 
 def _above(m: Any, d: dict, outline: list) -> float:
@@ -102,11 +106,20 @@ def untouched(m: Any, v0: float) -> bool:
     return abs(part.body_volume(m.Body) - v0) < 1e-12
 
 
+def _seamless(fc: Any) -> bool:
+    """Does the face run smoothly into all its neighbours (a body from a subdivision cage)? Then it has no edges that could drop."""
+    turns = [safe(lambda e=e: _turn(e)) for e in _outer(fc)]
+    return bool(turns) and all(t is not None and t < 2.0 for t in turns)
+
+
 def crown_face(doc: Any, body: str, p: list[float], height: float, edge: Any = 0.0) -> dict:
     """One crown (mm): {"peak", "kind"}."""
     m = part._model_named(doc, body)
     name = m.BodyName
     fc, d = face_at(m, p)
+    if d["kind"] == "other" and _seamless(fc):
+        raise ValueError(f"The face at {[round(v, 1) for v in p]} runs smoothly into the faces around it: there are no edges that could drop. "
+                         "A body from a subdivision cage: reshape its cage (subd_move, subd_place).")
     lines = _outline(fc)
     c = crown.over(d, lines, height, edge)
     over = _above(m, d, lines)

@@ -166,7 +166,8 @@ async def subd_crease(document: str, select: list[dict], value: int = 0, feature
 async def subd_finish(document: str, name: str, feature: str | None = None, thickness: float | None = None,
                       units: str = "mm") -> dict:
     """Finish subdivision modeling: the smooth body becomes a named DESIGN body (`name`; the cage stays as a
-    hidden construction). Then it works with every other tool (measure, check_design, rounds-free booleans...).
+    hidden construction). It still follows the cage: subd_place / subd_move reshape it. The first cut, hole, union, mirror, copy ... makes a normal
+    body of it (`cage` in that result says how to go on with the cage).
     An OPEN cage (sheet, lifted rim) needs thickness: a shell that thick on the sheet's outer side, negative = on the other side."""
     f = design._factor(units) / 1000.0
     args = {"document": document, "name": name, "feature": feature, "thickness": thickness, "units": units}

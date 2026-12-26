@@ -1533,6 +1533,13 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - **Placing by numbers: all points in ONE call.** A second subd_place beside the first moves the surface the first one had set (a pillow placed in two halves
   folded at the seam and came out 0.35 in too thick each way; in one call with mirror {"x": 0, "y": 0} exact). Between the points the surface can swell: a 0.24 in thin rim bulged
   0.59 in at the corners, 0.18 in with its edges creased (arithmetic). subd_place reports `smooth_box`.
+- **The nearest place must be the exact one** (2026-12-26, sofa). Solid Edge's own triangles are slivers right across a face: looking only at triangles whose middle
+  is near was up to 20 mm wrong for every sixth point, and meshes over 24,000 triangles had been thinned out. `mesh_copy.closest` is exact and quick, because each
+  round starts from the triangles of the round before (4,000 points on 47,000 triangles: 0.15 s). Seat: 0.27 -> 0.17 mm typical, 32 -> 12 s.
+- L-shapes (seat with a notch, back with an arm): cube, loops, lift the faces of the wing, loops in the wing, `subd_fit`. 240 - 252 points for a sofa's seat and
+  back. Two loops close to each side of the INSIDE corner, or the surface cuts it off (9 mm; with them 4). Seam grooves of 1 - 2 mm are not in such a light cage.
+- Placing takes 0.2 s per point (0.3 on the sofa), three quarters of it Solid Edge's own call. Screen off saves a quarter (left on: the user watches),
+  DelayCompute nothing. One helper curve for all points in one call: a KeyPointCurve through many points is ONE smooth curve, no polyline; the call fails.
 
 ## G101. The caption can hide that Teamcenter is on ([LIVE], 2026-12-26)
 
@@ -1581,3 +1588,38 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `Body.Tag` is cheap and the same from `Model.Body` and `Face.Body`; good as a key while nothing changes. `delete_body` measured a body
   again for every face (minutes with 1,000 faces), now once per body.
 - Plastic look of a color = `FaceStyle.Specular*` (1.0) and `Shininess` (0.9). Matte fabric: 0.06 and 0.05.
+
+## G105. Eased edges that Solid Edge can't take off ([LIVE], 2026-12-26; se/shape_sharp.py)
+- `DeleteBlends.Add` takes a chain of rounds as a whole or not at all. On a wood frame with every edge eased the two single rounds came off, the chain of 36 faces with
+  its corner blends never did, in whatever selection: `recreate_shape` could only copy the body.
+- So the sharp body is worked out: a round between two flat faces = the line where they meet; a corner blend, whatever faces it is made of = the
+  point where all flat faces round it meet (least squares, 0.02 mm); area and volume from the new outlines. Any curved neighbour: not tried.
+- 50 faces -> 12, read as two leg lofts + rail + union, then the rounds, biggest first: 14 steps, 28 s, largest difference 0.007 mm.
+- `_taper` must refuse an outline whose corners fall together at one end: a loft can't start from it. The next reading (leg + rail) is the right one.
+- Two trims lying in ONE plane (the slanted backs of two legs) = one cut: the first one cuts both, the second then "removes no material" (`shape_cuts._once`).
+- A chain that came off only in part is worse than none: sizes are then read from a half-sharp body. `plan_without_rounds` treats it as torn and works every
+  round out by arithmetic.
+- A bigger round takes away the point on an outline arc where a smaller round should start: `_new_arc` gives the points on the arcs that are left at its ends.
+
+## G106. Bodies from a cage: Solid Edge refuses nearly everything else on them ([LIVE], 2026-12-26; se/cage_bodies.py)
+- A body from `subd_finish` still follows its cage: every later cage edit reshapes it at once. As long as it does, subtract, union, cut_boxes, intersect,
+  split_body, add_holes, mirror_body, scale_body, thin_wall, replace_face and copies end in a bare E_FAIL (0x80004005). Moving it whole, renaming, coloring,
+  measuring, `mirror_part`, `recreate_shape` and a Part Copy work.
+- As the TOOL of a cut it works and stays as it is. So: block A - body = a mould; block B (inside A) - mould = the body again, exactly, with all its faces, as a
+  normal body. About 2 s. The original waits as a hidden construction with its cage: the cage can be reshaped and `subd_finish`ed under a new name.
+- `app._write` does that before every tool of the table `cage_bodies.TOOLS`; the result says so in `cage`. **A new tool that cuts, joins or copies = add it to the table.**
+- Which body belongs to which cage: `Body.Tag` against `feature.GetSubdivisionBodies()[2]`. Model references go stale after a delete or a switch to construction.
+- A body that was cut away whole keeps its name blocked: helper bodies get a name with a random part.
+- **Copies:** `Patterns.AddByRectangular` refuses former cage bodies too; `SyncLinearMove(copy=True)` makes them. While ANOTHER body in the part still follows its cage
+  the copy arrives among the constructions ("Solid Body_n") instead of the design bodies: switch it over (`steering.move_faces`).
+- Volumes: `Body.Volume` is about 0.2 % off on free-form bodies, so split_body gets 1 % and holes 3 % room there (`part.is_soft`). A blind hole from a curved face
+  removes less than its cylinder: measured with IsPointInside like the through holes.
+
+## G107. Seams along any line ([LIVE], 2026-12-26; se/seams.py, tool add_seam)
+- A groove = a thin bar along the line, taken off the body: works over any number of faces and all the way round (5.6 m over 40 faces: 0.6 s for the cut, 10 - 20 s
+  with reading the body, laying the line and making the bar).
+- The line runs over the body's own facets (`Body.GetFacetData`, 0.05 mm). Take only the facet crossings as points for the curve: points in between put small kinks
+  into it, and at tight corners the bar then folds over itself.
+- A line across an earlier seam must bridge its groove, or the bar dips in and folds: heights above the line are closed over 5 places (max, then min).
+- Solid Edge's facets look outwards; a mesh that looks inwards gives seams on the wrong side.
+- A cord (piping) = the same bar as its own body, half sunk in.

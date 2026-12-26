@@ -21,8 +21,7 @@ from .design import _construction_bodies, _factor
 from ..core.safety import unique_scratch_path
 from ..core.util import safe
 
-FACE_KINDS = {-1909484335: "plane", -114972029: "cylinder", -114972031: "cone", -114972025: "torus",
-              -114972027: "sphere"}
+FACE_KINDS = part.FACE_KINDS
 MESH_FACE = -2071771273
 IG_LINE, IG_CIRCLE = 167551109, 167551105
 MAX_FACES = 1500

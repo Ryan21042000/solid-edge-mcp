@@ -21,6 +21,7 @@ from ..core.util import enum_name, items, safe
 
 PHYS_STATUS = {0: "out_of_date", 1: "up_to_date"}
 PHYS_SOURCE = {0: "none", 1: "model", 2: "user_override"}
+FACE_KINDS = {-1909484335: "plane", -114972029: "cylinder", -114972031: "cone", -114972025: "torus", -114972027: "sphere"}
 
 
 def body_range(body: Any) -> tuple[list[float], list[float]]:
@@ -52,6 +53,12 @@ def body_volume(body: Any, exact: bool = False) -> float:
     except Exception:  # noqa: BLE001 - not a solid with shells: use the body's own figure
         pass
     return float(body.Volume)
+
+
+def is_soft(body: Any) -> bool:
+    """Has the body free-form faces (nothing flat, round or conical)? Body.Volume is only approximate then."""
+    faces = body.Faces(1)
+    return any(safe(lambda i=i: faces.Item(i).Geometry.Type) not in (None, *FACE_KINDS) for i in range(1, faces.Count + 1))
 
 
 def volume_fits(body: Any, least: float, most: float) -> bool:

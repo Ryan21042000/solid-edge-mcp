@@ -3,6 +3,10 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Not released yet
+- **`add_seam`: sewn lines and piping on soft bodies** (146 tools; under development). A fine groove along a line of points, or all the way round where a plane cuts the
+  body; double lines (`rows`, `apart`); or a cord as its own body.
+- **Cuts, holes, copies and unions work on finished subdivision bodies.** Solid Edge refuses them as long as such a body follows its cage; the server now makes a normal
+  body of it first and keeps the cage, hidden, for later changes. The answer says so (`cage`).
 - **`import_mesh`: an .obj file in one step** (145 tools; under development). It reads an .obj file, lists its pieces with their sizes, and builds each
   as a native, named body: soft pieces as a few smooth surfaces sewn to a solid, plain legs, rails and turned parts with exact planes and cylinders.
   A half or quarter is mirrored to a whole, a coarse cage is smoothed first, and a piece that is open comes back as a question, never as a guess.
@@ -11,6 +15,12 @@
   A body that can't be finished leaves no surfaces behind any more.
 - **Soft bodies from a mesh have far fewer faces** at the same accuracy: a sofa seat 51 instead of 398, its back and arm 86 instead of 605, both within
   0.03 mm of the file, and they build two to five times as fast. A face border now ends at the first border it meets.
+- **`recreate_shape` rebuilds eased wood frames as real steps.** Legs and rails whose edges are all eased with small rounds came back as one plain copied body
+  when Solid Edge could not take the rounds off. Now the sharp shape is calculated: legs, rail, one body, then the rounds again, within 0.01 mm. Two legs cut off along
+  the same slanted plane count as one cut.
+- **`subd_fit` fits closer and in a third of the time.** On large or finely meshed bodies it missed the truly nearest places, so the smooth body lay a little beside the
+  shape. A sofa seat with 252 points: typically 0.17 mm off, was 0.27.
+- Fixed: holes and splits on curved bodies were reported as a mismatch although they were right. `dome_face` says when a face has no edges that could drop.
 - `import_mesh` uses the four-sided faces listed in the file when guessing them from the triangles goes wrong at a seam.
 - `set_color`: `finish` = gloss, satin or matte (fabric, leather, wood). `delete_body` on large sculpted bodies takes seconds, was minutes.
 - `set_color`: colors look as they were asked for. New styles had full white ambient light, which washed them out.

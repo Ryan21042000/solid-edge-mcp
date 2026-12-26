@@ -21,6 +21,7 @@ from .core.com_worker import ComWorker, SolidEdgeError
 from .core.paths import LOG_DIR
 from .core.reports import log_problem
 from .core.safety import WriteRefused, compute_delayed, log_action, require_scratch
+from .se import cage_bodies
 from .se import document as se_doc  # not `document`: tools use that name for their argument
 from .se import watch
 from .core.util import safe
@@ -84,8 +85,8 @@ BUILD (synchronous, one named body per piece; names come from the user or the dr
 - Tilted: add_plane, then sketch on its plane_id. Edges: add_round / add_chamfer (dry_run first).
 - Repeats: mirror_body, pattern_body, pattern_features. Combine or cut with bodies: union, subtract, split_body.
   Notches, grooves, openings: cut_boxes.
-- Soft or organic: soft_block, dome_face, pad_face; sculpted: subd_start, subd_points, subd_place, subd_fit, subd_finish. Curves and surfaces: curve_3d, surface_patch,
-  skin_surface, surfaces_to_solid, cut_with_surface.
+- Soft or organic: soft_block, dome_face, pad_face; sculpted: subd_start, subd_points, subd_place, subd_fit, subd_finish. Sewn lines, piping:
+  add_seam. Curves and surfaces: curve_3d, surface_patch, skin_surface, surfaces_to_solid, cut_with_surface.
 
 CHANGE IN PLACE, never rebuild for it
 - Whole part longer / shorter: stretch (one call; never body by body). One body: edit_body, set_length.
@@ -226,13 +227,18 @@ async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
         outside = None if batch else watch.compare(app, doc_arg)
         out = None
         snap = None
+        loosened = []
         try:
+            if cage_bodies.named(tool, args):
+                loosened = cage_bodies.loosen(_scratch_doc(app, doc_arg), tool, args)
             with compute_delayed(app) if tool in DELAYED else contextlib.nullcontext():
                 out = fn(app)
         except Exception as exc:
             why = _not_active_note(app, doc_arg, exc)
             if why:
                 raise RuntimeError(f"{why} (Solid Edge: {exc})") from exc
+            if loosened:
+                raise RuntimeError(f"{exc} Before that: {' '.join(loosened)}") from exc
             raise
         finally:
             if not batch:
@@ -246,6 +252,8 @@ async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
             out.setdefault("environment", environment.current(app))
             if outside:
                 out["changed_outside_server"] = outside
+            if loosened:
+                out["cage"] = loosened
             if snap:   # every body's box after the write: no list_bodies needed before the next edit
                 out["bodies_now"] = watch.shape_bodies_now(snap, args.get("units"))
         return out

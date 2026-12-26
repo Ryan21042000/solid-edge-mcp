@@ -138,6 +138,7 @@ def read(piece: list[dict], edges: dict[int, dict], fr: tuple, block: bool = Fal
             return None
         cuts += got or []
         open_ids += [] if got else [f["id"] for f in grp]
+    cuts = _once(cuts)
     holes = []
     for h in r["holes"]:                                     # a bore right along the stock = a tube
         if h["through"] and len(h["parts"]) == 1 and abs(h["parts"][0]["d1"] - h["parts"][0]["d2"]) < TOL and \
@@ -171,6 +172,20 @@ def _from_walls(faces: list[dict], es: dict[int, dict]) -> list[dict]:
 
 
 # ---- the cuts -----------------------------------------------------------------
+def _once(cuts: list[dict]) -> list[dict]:
+    """Flat faces in one plane are one trim: a second cut there would find nothing left, and Solid Edge refuses it ([LIVE 2026-12-26] the
+    slanted backs of two legs)."""
+    out: list[dict] = []
+    for c in cuts:
+        twin = next((o for o in out if c["op"] == o["op"] == "trim" and dot(o["n"], c["n"]) > 1 - 1e-9
+                     and abs(dot(sub(c["pt"], o["pt"]), o["n"])) < TOL), None)
+        if twin:
+            twin["faces"] = twin["faces"] + c["faces"]
+        else:
+            out.append(c)
+    return out
+
+
 def _solve(grp: list[dict], around: dict) -> list[dict] | None:
     es, body, in_stock = around["es"], around["body"], around["in_stock"]
     if len(grp) == 1 and grp[0]["kind"] == "plane":

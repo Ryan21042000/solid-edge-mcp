@@ -3,7 +3,7 @@
 The order of work (tools/shape3d.py drives it):
 1. plan(): read the source body. Everything understood -> build steps.
 2. plan_without_rounds(): else copy the body into the target part as a helper (exact_copy), take its edge rounds off with
-   Solid Edge's own Delete Rounds, read the sharp body, note which edge had which radius.
+   Solid Edge's own Delete Rounds (or work the sharp body out, shape_sharp), read it, note which edge had which radius.
 3. The steps run, the rounds go back on, compare() proves the result.
 4. Not identical -> the exact copy stays and the attempt goes."""
 from __future__ import annotations
@@ -12,7 +12,7 @@ import math
 import time
 from typing import Any
 
-from . import design, faces as se_faces, part, shape_read, surfacing
+from . import design, faces as se_faces, part, shape_read, shape_sharp, surfacing
 from . import shape_features as F
 from . import shape_geom as G
 from .shape_geom import parallel
@@ -83,6 +83,7 @@ def rounded_edges(sharp: dict[int, dict], before: dict[int, dict], rounds: list[
     """The sharp body's edges that were not there before, with the radius of the round that sat on each:
     [{"radius", "near": [points]}], biggest radius first."""
     groups: dict[float, list] = {}
+    ends: list[tuple] = []                                   # (radius, end point, direction away from it)
     small = min(round_radius(f) for f in rounds)
     for e in sharp.values():
         pts = e["pts"]
@@ -93,11 +94,24 @@ def rounded_edges(sharp: dict[int, dict], before: dict[int, dict], rounds: list[
         r = round(round_radius(near), 4)
         k = next((q for q in groups if abs(q - r) < 2e-3), r)
         groups.setdefault(k, []).append([round(v, 5) for v in mid])
+        ends += [(k, p, G.unit(G.sub(q, p))) for p, q in ((pts[0], pts[1]), (pts[-1], pts[-2]))]
+    for r, v, _ in ends:
+        low = [(s, d) for s, q, d in ends if s < r and math.dist(q, v) < 1e-3]
+        if len(low) == 2 and low[0][0] == low[1][0]:
+            groups[low[0][0]].append([round(x, 5) for x in _new_arc(v, low[0][1], low[1][1], r)])
     return [{"radius": r, "near": groups[r]} for r in sorted(groups, reverse=True)]
 
 
+def _new_arc(v: Any, a: Any, b: Any, r: float) -> list[float]:
+    """The middle of the arc a bigger round (radius r) leaves at its end, between the edges that ran from v along a and b before: the smaller
+    round goes on over it. [LIVE 2026-12-26] Solid Edge follows such an arc by itself at one end and not at the other."""
+    mid = G.unit(G.add(a, b)) if G.dot(a, b) > -1 + 1e-9 else a
+    half = math.sqrt(max((1 - G.dot(a, b)) / 2, 1e-12))      # sine of half the corner's angle
+    return G.add(v, mid, r / half - r)
+
+
 # ---- plans -----------------------------------------------------------------------
-def _plan(faces: list[dict], edges: dict[int, dict], volume: float, name: str) -> dict:
+def _plan(faces: list[dict], edges: dict[int, dict], volume: float | None, name: str) -> dict:
     groups = shape_read.pieces_of(faces, edges)
     free = max(sum(f["kind"] == "other" for f in g["faces"]) for g in groups)
     if free > SCULPTED:
@@ -282,11 +296,22 @@ def plan_without_rounds(src: Any, body: str, doc: Any, name: str, spots: list) -
         for g in groups:
             if time.perf_counter() < until:
                 n = _take_off(doc, helper, g)
-    if n >= len(faces):
+    p = None
+    if n < len(faces):
+        m = part._model_named(doc, helper)
+        sharp, es = shape_read.extract(m.Body)
+        p = _plan(sharp, es, part.body_volume(m.Body) * 1e9, name)
+    every, off = find_rounds(faces, edges), {f["id"] for f in rounds}
+    torn = any(0 < sum(f["id"] in off for f in g) < len(g) for g in joined(every, edges))    # a chain that stays on in part can't be put back
+    if p is None or not p["ok"] or torn:                     # by arithmetic: also chains of rounds that Solid Edge refuses as a whole
+        for some in (every,) if torn or len(every) == len(rounds) else (rounds, every):
+            got = shape_sharp.sharpened(faces, edges, some)
+            q = _plan(got[0], got[1], got[2], name) if got else None
+            if q and q["ok"]:
+                p, es, rounds = q, got[1], some
+                break
+    if p is None:
         return {"ok": False, "why": ["Solid Edge can't take the edge rounds off"], "helper": helper, "stuck": True}
-    m = part._model_named(doc, helper)
-    sharp, es = shape_read.extract(m.Body)
-    p = _plan(sharp, es, part.body_volume(m.Body) * 1e9, name)
     p.pop("readings")
     p.update(helper=helper, rounds=rounded_edges(es, edges, rounds), faces=len(faces))
     return p

@@ -420,7 +420,8 @@ eports`, never in dev docs: a panel chat had
   union 13, subdivision 11, surfacing 8, subd_numbers 14, soft_shapes 12, read_shape 10, tc_open 5 (two parts), window 11, dimension_look 10, mirror_part 3,
   drawing_edit 49/50 (the one = the test part's broken top edge). Found: caption behind the real mode (G101, fixed). Not run online: drawing_views, new_drawing.
   NOT YET: merge (user 12/26: "dont need to merge by now"), release. Fewer faces on soft bodies + matte colors: G104. **145 tools = + import_mesh** (a Blender .obj -> native named bodies, G102; live offline 5/5;
-  plan `docs/plans/2026-12-26-mesh-file-to-bodies.md`).**
+  plan `docs/plans/2026-12-26-mesh-file-to-bodies.md`). **146 tools = + add_seam** (seams / piping, G107); bodies from a cage become normal ones before a cut,
+  hole, union or copy (G106: a new cutting tool goes into `cage_bodies.TOOLS`); recreate_shape: eased wood frames as real steps (G105). Unit 1,427.**
 - **Branch `panel-lessons` 2026-12-24: server instructions 11,767 -> 3,399 characters (Claude Code passes on only 4,096, G84;
   keep them below, details go in the tool descriptions), a clear error for a part that is not active (G85), callout break line
   on by default + edit_body puts the part back after a refusal (G86). Unit 438. NOT YET: live check, merge, release.**

@@ -460,7 +460,8 @@ def _hole_setup(doc: Any, body: str, face: str, diameter: float, positions: list
     side = part.igRight if -sign == n_sign else part.igLeft            # into the body; igRight = along normal
     face_desc = f"{'+' if sign > 0 else '-'}{AXES[axis]} face at {AXES[axis]} = {_r(face_coord, f)}"
     return {"f": f, "m": m, "name": name, "rp": rp, "side": side, "centers": centers, "r_mm": r_mm,
-            "depth_mm": depth_mm, "thick": thick, "face_desc": face_desc, "axis": axis, "span": (mn[axis], mx[axis]), "through": through}
+            "depth_mm": depth_mm, "thick": thick, "face_desc": face_desc, "axis": axis, "through": through,
+            "span": (face_coord - depth_mm, face_coord) if sign > 0 else (face_coord, face_coord + depth_mm)}
 
 
 def _length_inside(inside: Any, a: float, b: float, n: int = 40) -> float:
@@ -480,8 +481,8 @@ def _length_inside(inside: Any, a: float, b: float, n: int = 40) -> float:
 
 
 def _air(s: dict) -> float:
-    """Of holes through the body's whole box: the length (mm) that finds no material, where the body is thinner than its box."""
-    if not s["through"] or (safe(lambda: s["m"].Body.Faces(1).Count) or 7) <= 6:
+    """The holes' length (mm) that finds no material: through holes where the body is thinner than its box, blind ones on a curved face."""
+    if (safe(lambda: s["m"].Body.Faces(1).Count) or 7) <= 6 and s["through"] or not s["through"] and not part.is_soft(s["m"].Body):
         return 0.0
     axis, (_, ax_u, ax_v, _) = s["axis"], _FACE_PLANE[s["axis"]]
     sh = s["m"].Body.Shells
@@ -504,7 +505,8 @@ def _hole_result(doc: Any, s: dict, before: dict, expected: float, units: str, e
     changed = [n for n in before if n != name and (n not in after or abs(before[n][2] - after[n][2]) > 0.01)]
     air = s.get("air", 0.0)                                  # a step or a groove on the way: the length is measured, not known
     expected -= math.pi * s["r_mm"] ** 2 * air
-    ok = abs(removed - expected) < max(0.5, expected * (5e-3 if air else 1e-6)) and not changed
+    soft = abs(removed - expected) < expected * 0.03 and part.is_soft(part._model_named(doc, name).Body)      # the hole's end on a curved face
+    ok = (soft or abs(removed - expected) < max(0.5, expected * (5e-3 if air else 1e-6))) and not changed
     return {"document": doc.FullName, "body": name, "face": s["face_desc"], "holes": len(s["centers"]), **extra,
             "units": units, "removed_mm3": round(removed, 3), "expected_mm3": round(expected, 3),
             "check": "ok" if ok else "MISMATCH", "other_bodies_changed": changed,
@@ -912,8 +914,8 @@ def pattern_body(doc: Any, body: str, axis: str, count: int, spacing: float, nam
         raise ValueError(f"names needs {count - 1} names (one per copy; the original keeps its name).")
     if len({n.lower() for n in names}) != len(names):
         raise ValueError(f"Duplicate copy names: {names}.")
-    results = [_pattern_body_once(doc, body, axis, 2, float(spacing) * k, [names[k - 1]], units)
-               for k in range(1, count)]
+    once = _copied if _from_cage(doc, src) else _pattern_body_once
+    results = [once(doc, body, axis, 2, float(spacing) * k, [names[k - 1]], units) for k in range(1, count)]
     res = dict(results[-1])
     res.update({"count": count, "spacing": results[0]["spacing"],
                 "copies": [c for r in results for c in r["copies"]],
@@ -923,6 +925,27 @@ def pattern_body(doc: Any, body: str, axis: str, count: int, spacing: float, nam
                 "independent_copies": True})
     res["check"] = "ok" if all(r["check"] == "ok" for r in results) else "MISMATCH"
     return res
+
+
+def _from_cage(doc: Any, name: str) -> bool:
+    """Was the body made with a subdivision cage? Solid Edge won't pattern those (E_FAIL), also not after they became normal bodies (G106)."""
+    body = part._model_named(doc, name).Body
+    return any("ubdivision" in str(safe(lambda f=f: f.Name)) for f in list(doc.DesignEdgebarFeatures)) and part.is_soft(body)
+
+
+def _copied(doc: Any, body: str, axis: str, count: int, spacing: float, names: list[str], units: str = "mm") -> dict:
+    """One copy by the steering wheel's copy move, with the result of _pattern_body_once."""
+    from . import steering
+    ax = (axis or "").strip().lower()
+    if ax not in AXES:
+        raise ValueError("axis must be x, y or z.")
+    if spacing <= 0:
+        raise ValueError("spacing must be positive: copies go toward +axis (start from the low end).")
+    r = steering.move_faces(doc, body=body, whole_body=True, direction=[float(a == ax) for a in AXES], distance=spacing, copy_name=names[0],
+                            units=units)
+    return {"document": doc.FullName, "source": r["body"], "axis": ax, "count": count, "spacing": round(spacing, 4), "units": units,
+            "copies": [{k: r["copy"][k] for k in ("name", "min", "max")} | {"ok": r["check"] == "ok"}], "source_unchanged": r["before"] == r["after"],
+            "other_bodies_changed": r["other_bodies_changed"], "construction_bodies_left": 0, "check": r["check"]}
 
 
 def _pattern_body_once(doc: Any, body: str, axis: str, count: int, spacing: float, names: list[str] | None = None,

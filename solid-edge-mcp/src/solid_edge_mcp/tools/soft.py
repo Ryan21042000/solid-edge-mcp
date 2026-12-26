@@ -1,12 +1,12 @@
 """Padded shapes: soft_block (a block with crowned faces and rounded edges), dome_face (a crown on one face), pad_face (an
-even layer on a face of another body)."""
+even layer on a face of another body), add_seam (a sewn line or a cord on a body)."""
 from __future__ import annotations
 
 from typing import Any
 
 from ..app import WRITE, _scratch_doc, _write, mcp
 from ..core.safety import quiet_alerts
-from ..se import dome, pads
+from ..se import dome, pads, seams
 
 
 @mcp.tool(annotations=WRITE)
@@ -80,3 +80,27 @@ async def pad_face(document: str, body: str, at: list[float], name: str, thickne
         with quiet_alerts(app):
             return pads.pad_face(doc, body, at, name, thickness, crown, edge, inset, round_top, round_bottom, round_corners, units)
     return await _write(job, "pad_face", args)
+
+
+@mcp.tool(annotations=WRITE)
+async def add_seam(document: str, body: str, path: list[list[float]] | None = None, plane: Any = None, at: float | None = None,
+                   near: list[float] | None = None, width: float | None = None, rows: int = 1, apart: float | None = None,
+                   cord: float | None = None, cord_name: str | None = None, units: str = "mm") -> dict:
+    """SEWN LINE on a body, following its surface: a fine round groove cut in (stitching, a joint between two covers), or a round cord lying in it
+    (piping). Any solid, soft and sculpted ones too, over many faces in one go.
+    Where: plane + at = all around the body where that plane cuts it: top / front / right with at = Z / Y / X, or {"point": [x, y, z], "normal":
+    [x, y, z]} with at = the distance from it. It takes every outline there; near = [x, y, z]: only the one closest to that point.
+    Or path = points [x, y, z] along the line, up to 15 mm off the surface: the line is laid onto it and its corners become round. Last point =
+    first point: a closed line.
+    width: of the groove (default 2 mm); it is half as deep. rows=2: a double seam, `apart` between the two middles (default 6 mm), both sides of
+    the given line.
+    cord: a cord of this diameter instead of the groove, half sunk in, as its own body (cord_name, default "<body> CORD").
+    Shape the body first, sew it last. Returns every line's length and `check`: "LOOK" lists in `problems` what Solid Edge would not cut."""
+    where = {"path": path, "plane": plane, "at": at, "near": near, "width": width, "rows": rows, "apart": apart, "cord": cord,
+             "cord_name": cord_name, "units": units}
+
+    def job(app: Any) -> dict:
+        doc = _scratch_doc(app, document)
+        with quiet_alerts(app):
+            return seams.add_seam(doc, body, **where)
+    return await _write(job, "add_seam", {"document": document, "body": body, **where})

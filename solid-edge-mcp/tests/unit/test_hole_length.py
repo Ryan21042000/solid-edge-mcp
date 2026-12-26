@@ -22,3 +22,10 @@ def test_a_step_counts_as_air_only_for_through_holes():
     assert design._air(s) == pytest.approx(82, abs=1e-3)
     assert design._air({**s, "through": False}) == 0
     assert design._air({**s, "m": body(6, ell)}) == 0        # a plain box is its own box
+
+
+def test_a_blind_hole_on_a_curved_face_starts_lower_than_the_box():
+    dome = body(1, lambda p: p[2] < 0.094)
+    dome.Body.Faces = lambda k: NS(Count=1, Item=lambda i: NS(Geometry=NS(Type=99)))
+    s = {"m": dome, "axis": 2, "span": (80.0, 100.0), "depth_mm": 20.0, "centers": [(30.0, 0.0)], "through": False}
+    assert design._air(s) == pytest.approx(6, abs=1e-3)

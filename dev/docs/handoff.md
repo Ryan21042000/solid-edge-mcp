@@ -10,7 +10,7 @@ drawing, and read-shape. Never call the server done / ready.
 
 ## 2. Current state
 - **Branch `subdivision`** (from main, pushed, NOT merged, NOT released: user "we dont release the new version with Subdivision Modelling included
-  yet", "dont need to merge by now"; no version bump): 145 tools. **import_mesh (new): a Blender .obj -> native named bodies** (G102; live_import_mesh 5/5
+  yet", "dont need to merge by now"; no version bump): 146 tools. **import_mesh (new): a Blender .obj -> native named bodies** (G102; live_import_mesh 5/5
   offline; own Blender 5.1 test models, no real designer's file yet). Subdivision: subd_points, subd_place, subd_edit, subd_fit; subd_start with sheet / cylinder / torus / bar; findings G100. Unit
   1,287 pass; live OFFLINE: live_subd_numbers 14/14, live_subdivision 11/11. Practice: seat, wrapped back, arm rail and arm pad of the two chairs
   from their meshes (volume within 0.5 %), `C:\SE_MCP_Scratch\subd_practice_chairs.par`.
@@ -18,7 +18,13 @@ drawing, and read-shape. Never call the server done / ready.
   callouts (G86, live). Not tried: an ONLINE run, the user clicking around during a build.
 - **12/26 evening:** soft bodies from an .obj get far fewer faces (G104; practice sofa: seat 398 -> 51, back and arm 605 -> 86, max 0.03 mm off),
   matte / satin finish in set_color, delete_body in seconds on large bodies. Unit 1,387; live_import_mesh 5/5. Pillows of the practice sofa come from
-  an own cloth simulation (scratch script `sofa/soft_pillow.py`), not from a server tool.
+  an own cloth simulation, not from a server tool.
+- **12/26 later:** `recreate_shape` rebuilds wood frames with eased edges as real steps (`se/shape_sharp.py`, G105); `subd_fit` finds the exact nearest places
+  (`mesh_copy.closest`, G100) and is three times as fast; directions given with a few digits are accepted. The practice sofa stands in two more versions in
+  `C:\SE_MCP_Scratch`: `*_sofa_copied.par` (recreate_shape) and `*_sofa_subdivision.par` (cages of 194 - 252 points).
+- **12/26 night: `add_seam`** (`se/seams.py`, G107; live_seams 11/11): seams and piping along any line; all three practice sofas are sewn. **Bodies from a cage** are made
+  normal before a cut, hole, union or copy (`se/cage_bodies.py`, G106). Unit 1,427; live offline: soft_shapes 12, move_faces 12, read_shape 10.
+- **Pillow as a server tool: wanted, but later** (user). The simulation with the accepted settings is in `dev/explore/pillow/`.
 - **Website** https://ryan21042000.github.io/solid-edge-mcp/ (branch gh-pages): the front page shows the whole project, `whats-new.html` the 1.1.0 report.
   Say ".obj files", not "Blender import" (user); seating AND drafting are "still under development" (user).
 - **Report page** has "Coming soon: subdivision modeling" and an installation section with a prompt for Claude, what to arrange before the .exe
