@@ -1,4 +1,4 @@
-# Handoff: exact copies and seating are built, tested offline; the Teamcenter round and the merge are left (as of 2026-12-26, 10:55)
+# Handoff: 1.1.0 is released; the Teamcenter round is left (as of 2026-12-26, 11:35)
 
 Skills work: own workspace `C:\RYAN\kh-design-engineer`. Company names here are placeholders (real ones: `dev/local/company.md`). Never
 commit drawings, CAD files or part numbers. The repo is public and every commit is pushed by a hook.
@@ -9,15 +9,18 @@ geometry (3D file, body, mesh) and design seating inside Solid Edge instead of B
 drawing, and read-shape. Never call the server done / ready.
 
 ## 2. Current state
-- **Branch `seating` (contains `shape-copy` and `panel-lessons`), last commit 2029d28 + this file, pushed. 140 tools.** Not merged into `main`, not
-  released; version still 1.0.5 (goes up only when the user says so).
-- **Unit tests:** all green (about 1,250 in three groups, `OPENBLAS_NUM_THREADS=4`).
+- **1.1.0 = Latest on GitHub** (exe 39.4 MB, sha256 bf6fdd84..., built from main ce676f8 in a clean checkout, copy in `dist\`). 140 tools, panel 0.17.2
+  unchanged. `seating`, `shape-copy`, `panel-lessons` merged into `main` and deleted. **Seating = new, STILL UNDER DEVELOPMENT** (user): said
+  in README, CHANGELOG, release notes and report.
+- **Report "what's new" with pictures** for the user's colleagues: https://claude.ai/artifact/Fso63G3fgnsUb7ZPXdvECE (private until the user shares it).
+- **Unit tests:** 1,253 pass. **Online rules** (server told it is online, Teamcenter off): live_online 28/28, soft_shapes, subdivision, surfacing,
+  union, read_shape and the open_3d_file -> recreate_shape route all pass.
 - **Live offline, 12/26:** every offline live test passes (45 files). Practice: 15 casegoods + 12 seats + 2 chairs build completely from their
   plans; fast and plain mode give the same bodies. A sink and a faucet were built natively from vendor .obj files (median 0.005 - 0.007 in off).
 - **Not tested: anything with Teamcenter ON.** The user allowed Claude to switch it on / off and to log in with the account in `TC account` (repo
   root, excluded in `.git/info/exclude`; never commit or print it) on their dev server. Blocked by an open document, see 5.
-- **Running (background):** `kh/final31.py` builds and saves every piece as `C:\SE_MCP_Scratch\*_FINAL_built_*.par`, then `kh/rs.py` makes the
-  8 missing read-shape versions. Stop politely: `touch <scratchpad>/kh/STOP`.
+- **Practice output** in `C:\SE_MCP_Scratch`: `*_FINAL_built_*.par` (27 pieces), chairs `*_chair_*`, `*_sink.par`, `*_faucet.par`, `*_readshape_*.par` (the last 7
+  copies are being made in the background, 11:35; log `<scratchpad>/kh/rs32.txt`; stop politely: `touch <scratchpad>/kh/STOP`).
 - **KH skills:** branch `ryan/seating` (5548ddf, local only): new `seating` skill with `from-a-mesh.md`. Merge next week (user).
 - **Installed on this PC:** 1.0.5 of 12/22, without any of this. VS Code chats use the dev venv after a /mcp reconnect.
 - **Not ours, uncommitted:** six files in `skills/` (panel lessons), the SOW .docx, `OPPOSITE HANDED UNIT.mp4`.
@@ -28,7 +31,7 @@ drawing, and read-shape. Never call the server done / ready.
 - `se/bars.py`, `spine.py`, `skin.py`, `crown.py`, `dome.py`, `pads.py`: add_bar, section_body, soft_block, dome_face, pad_face.
 - `trace/measure.py`: measure_drawing. `se/extent.py`: true boxes of crowned bodies.
 - `app.py`: `DELAYED` = tools that run with DelayCompute; INSTRUCTIONS (below 4,096 characters).
-- `dev/docs/gotchas.md` G87 - G99; `CHANGELOG.md` "Not released yet"; `dev/scripts/tool_guide.py`.
+- `dev/docs/gotchas.md` G87 - G99; `CHANGELOG.md` 1.1.0; `dev/scripts/tool_guide.py`.
 - Local helpers: `<scratchpad>/kh/` (plans in `../case`, `../seat`, `faucet_plan.py`, `sink_plan.py`), notes in `<scratchpad>/RESUME.md`.
 
 ## 4. What changed (12/26)
@@ -52,7 +55,6 @@ drawing, and read-shape. Never call the server done / ready.
 1. **User:** close the training part that is open and marked changed (theirs, not saved by Claude).
 2. **Claude:** when no document is open: `tc.py on`; if a login window appears, the user logs in. Then live_online, live_soft_shapes, live_subdivision,
    live_surfacing, live_union, live_drawing*, live_mirror_part (these need a Teamcenter part as argument), live_tc_open. Then `tc.py off`.
-3. **Claude:** all good = merge `seating` into `main` (`--no-ff`), unit tests, push main by hand (`GCM_INTERACTIVE=auto`). Authorized by the user on 12/26.
-   No release, no version bump.
-4. **Claude:** report: two versions per piece, slips found in the user's models, the 1.0.5 bugs; delete the hourly timer.
-5. **User, later:** say when to release (a new exe also fixes the 1.0.5 bugs); merge the seating skill next week.
+3. **User:** install 1.1.0 on this PC (Solid Edge closed); share the report if wanted.
+4. **Claude, if wanted:** the two .obj files not rebuilt yet (`Sink & Faucets`: 27398-4, 5400).
+5. **User, next week:** merge the seating skill next week.
