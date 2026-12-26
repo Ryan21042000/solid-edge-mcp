@@ -172,8 +172,8 @@ def add_panels(doc: Any, panels: list[dict], units: str = "mm", hide_dimensions:
     dup = sorted({n for n in names if names.count(n) > 1})
     if dup:
         raise ValueError(f"Duplicate panel names: {dup}")
-    existing = set(part._bodies_snapshot(doc))
-    clash = [n for n in names if n in existing]
+    known = part._bodies_snapshot(doc)
+    clash = [n for n in names if n in known]
     if clash:
         raise ValueError(f"Bodies already exist: {clash}. Use edit_body to change them.")
     built, problems = [], []
@@ -184,16 +184,20 @@ def add_panels(doc: Any, panels: list[dict], units: str = "mm", hide_dimensions:
         except (KeyError, TypeError, ValueError):
             raise ValueError(f"Panel '{name}' needs numeric x, y, z, width, depth, height.") from None
         try:
-            part.add_body(doc, name)
-            r = part.add_panel(doc, x, y, z, w, d, h)
+            part.add_body(doc, name, known)
+            r = part.add_panel(doc, x, y, z, w, d, h, known=known)
         except Exception as e:  # noqa: BLE001 - report progress, then re-raise with context
             part._PENDING_BODY.pop(doc.FullName, None)
             raise RuntimeError(f"Failed at panel '{name}' after building {len(built)} of {len(panels)} "
                                f"({[b['name'] for b in built]}): {e}") from e
-        ok = r["placement_check"] == "ok" and not r["changes"].get("volume_change_mm3")
+        ok = r["placement_check"] == "ok"
+        known[r["body"]["name"]] = r["body"]["volume_mm3"]
         built.append({"name": name, "check": "ok" if ok else "MISMATCH"})
         if not ok:
             problems.append({"name": name, "detail": r})
+    moved = {n: d for n, d in part._changes(known, part._bodies_snapshot(doc))["volume_change_mm3"].items() if abs(d) > 0.01}
+    if moved:
+        problems.append({"name": "other bodies changed", "volume_change_mm3": moved})
     if hide_dimensions:
         set_dimensions_visible(doc, False)
     design = check_design(doc, units=units)
@@ -1274,6 +1278,33 @@ def _construction_bodies(doc: Any) -> list[Any]:
     return out
 
 
+def mirror_pairs(bodies: Any, new_names: Any, existing: list[str]) -> list[tuple[str, str]]:
+    """(body, new name) of a mirror of several bodies; everything that can be wrong is said before the first one is made."""
+    a, b = ([x] if isinstance(x, str) else list(x or []) for x in (bodies, new_names))
+    if not a or len(a) != len(b):
+        raise ValueError(f"body has {len(a)} names, new_name has {len(b)}: they go in pairs, one new name per body.")
+    have, low = {n.lower() for n in existing}, [n.strip().lower() for n in b]
+    if "" in low:
+        raise ValueError("new_name: an empty name.")
+    missing = [n for n in a if n.lower() not in have]
+    if missing:
+        raise ValueError(f"No body named {missing}. Bodies: {existing}")
+    if taken := [n for n in b if n.strip().lower() in have]:
+        raise ValueError(f"Bodies named {taken} already exist.")
+    if twice := sorted({n for n in b if low.count(n.strip().lower()) > 1}):
+        raise ValueError(f"new_name: {twice} is there more than once.")
+    return list(zip(a, (n.strip() for n in b)))
+
+
+def mirror_bodies(doc: Any, bodies: Any, new_names: Any, plane: str = "right", at: float = 0.0, units: str = "mm") -> dict:
+    """mirror_body for several bodies."""
+    pairs = mirror_pairs(bodies, new_names, [n for n in part._bodies_snapshot(doc) if n])
+    made = [mirror_body(doc, a, b, plane, at, units) for a, b in pairs]
+    bad = [b for (_, b), r in zip(pairs, made) if r.get("check") != "ok"]
+    return {"document": doc.FullName, "units": units, "mirrored": [
+        {k: v for k, v in r.items() if k not in ("document", "units")} for r in made], "check": f"MISMATCH: {bad}" if bad else "ok"}
+
+
 def mirror_body(doc: Any, body: str, new_name: str, plane: str = "right", at: float = 0.0,
                 units: str = "mm") -> dict:
     """Mirror ONE design body into a NEW design body named `new_name`, like the user does it:
@@ -1316,7 +1347,7 @@ def mirror_body(doc: Any, body: str, new_name: str, plane: str = "right", at: fl
     if len(new) != 1:
         raise RuntimeError(f"Expected one new design body after Toggle Design/Construction, found {new}.")
     part._model_named(doc, new[0]).BodyName = new_name
-    after = _all_boxes(doc)
+    after = {new_name if n == new[0] else n: v for n, v in after.items()}
     nmn, nmx, nvol = after[new_name]
     vol_ok, vol_check = abs(nvol - svol) < 0.5, "Body.Volume"
     if not vol_ok:   # Body.Volume is approximate on sweeps / lofts (G47): settle it with the exact shell sums

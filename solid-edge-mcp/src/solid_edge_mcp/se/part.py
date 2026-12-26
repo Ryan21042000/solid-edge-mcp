@@ -225,7 +225,7 @@ def _changes(before: dict[str, float], after: dict[str, float]) -> dict:
 
 
 def _model_named(doc: Any, name: str) -> Any:
-    hits = [m for m in _design_models(doc) if (safe(lambda: m.BodyName) or "").lower() == name.lower()]
+    hits = [m for m in items(doc.Models) if (safe(lambda: m.BodyName) or "").lower() == name.lower() and safe(lambda: m.Body) is not None]
     if not hits:
         names = [safe(lambda: m.BodyName) for m in _design_models(doc)]
         raise ValueError(f"No design body named '{name}'. Bodies: {names}")
@@ -294,8 +294,9 @@ def new_part(app: Any, template: str, name: str) -> dict:
 
 
 # ---- bodies (write) -------------------------------------------------------------
-def add_body(doc: Any, name: str) -> dict:
-    """Like clicking Add Body and typing the name. The body appears when its first geometry is created."""
+def add_body(doc: Any, name: str, known: dict[str, float] | None = None) -> dict:
+    """Like clicking Add Body and typing the name. The body appears when its first geometry is created.
+    known: the bodies there are (a caller that adds many keeps count itself: reading them all each time grows with the square)."""
     _require_sync(doc)
     name = (name or "").strip()
     if not name:
@@ -304,7 +305,8 @@ def add_body(doc: Any, name: str) -> dict:
     if pending:
         raise ValueError(f"Body '{pending}' was added but has no geometry yet. Create its geometry first "
                          f"(add_panel, or sketch + extrude with mode=add).")
-    existing = [(safe(lambda: m.BodyName) or "").lower() for m in _design_models(doc)]
+    existing = [(n or "").lower() for n in known] if known is not None else \
+        [(safe(lambda: m.BodyName) or "").lower() for m in _design_models(doc)]
     if name.lower() in existing:
         raise ValueError(f"A body named '{name}' already exists. Use body='{name}' to add to it.")
     doc.Models.AddBody(igPartType, name)
@@ -539,17 +541,18 @@ def add_plane(doc: Any, base: str, offset_mm: float = 0.0, tilt_deg: float = 0.0
 
 # ---- panels (sketch + extrude; never the Box command, user 2026-12-08) -------------------
 def add_panel(doc: Any, x_mm: float, y_mm: float, z_mm: float, width_mm: float, depth_mm: float,
-              height_mm: float, angle_deg: float = 0.0) -> dict:
+              height_mm: float, angle_deg: float = 0.0, known: dict[str, float] | None = None) -> dict:
     """Box-shaped body from corner (x, y, z) extending +X width, +Y depth, +Z height, as the NEW pending body.
     angle_deg turns it about the vertical line through the corner (counter-clockwise seen from +Z).
     Built as a closed 4-line sketch on the top plane at z, extruded height toward +Z (gotchas G54: the Box
-    command, Models.AddBoxByTwoPoints, is not used any more)."""
+    command, Models.AddBoxByTwoPoints, is not used any more).
+    known: volume per body there is; only the new body is read then, and the caller compares the others at the end."""
     _require_sync(doc)
     if doc.FullName not in _PENDING_BODY:
         raise ValueError("Call add_body(name) first: add_panel creates the geometry of the new body.")
     if min(width_mm, depth_mm, height_mm) <= 0:
         raise ValueError("width_mm, depth_mm and height_mm must be positive.")
-    before = _bodies_snapshot(doc)
+    before = _bodies_snapshot(doc) if known is None else known
     a = math.radians(angle_deg or 0.0)
     c, s = math.cos(a), math.sin(a)
     # model corners IN ORDER around the rectangle (counter-clockwise seen from +Z)
@@ -575,9 +578,19 @@ def add_panel(doc: Any, x_mm: float, y_mm: float, z_mm: float, width_mm: float, 
         raise RuntimeError(f"Panel sketch is not a valid closed profile (Profile.End status={status}).")
     up = igRight if rp.GetNormal([0.0] * 3)[2] > 0 else igLeft    # igRight = along the plane normal
     doc.Models.AddFiniteExtrudedProtrusion(1, [prof], up, mm_to_m(height_mm))
-    name = _consume_pending(doc, before)
-    safe(lambda: setattr(doc.PMI, "ShowDimensions", False))  # user: hide the panels' live 3D dimensions
-    info = _body_info(_model_named(doc, name))
+    m = None
+    if known is not None:
+        m = doc.Models.Item(doc.Models.Count)                # the newest one; anything unexpected: the long way
+        if safe(lambda: m.BodyName) == _PENDING_BODY[doc.FullName] and safe(lambda: m.Body) is not None:
+            name = _PENDING_BODY.pop(doc.FullName)
+        else:
+            m = None
+    if m is None:
+        name = _consume_pending(doc, before)
+        m = _model_named(doc, name)
+    if known is None or not known:
+        safe(lambda: setattr(doc.PMI, "ShowDimensions", False))  # user: hide the panels' live 3D dimensions
+    info = _body_info(m)
     corners = ring
     expected_min = [round(min(p[0] for p in corners), 3), round(min(p[1] for p in corners), 3), round(z_mm, 3)]
     expected_max = [round(max(p[0] for p in corners), 3), round(max(p[1] for p in corners), 3),
@@ -589,7 +602,7 @@ def add_panel(doc: Any, x_mm: float, y_mm: float, z_mm: float, width_mm: float, 
     return {"document": doc.FullName, "body": info, "angle_deg": angle_deg or 0.0,
             "expected_volume_mm3": expected_vol, "expected_min_mm": expected_min, "expected_max_mm": expected_max,
             "placement_check": "ok" if placed_ok else "MISMATCH",
-            "changes": _changes(before, _bodies_snapshot(doc))}
+            "changes": _changes(before, _bodies_snapshot(doc)) if known is None else {}}
 
 
 # ---- sketches ---------------------------------------------------------------

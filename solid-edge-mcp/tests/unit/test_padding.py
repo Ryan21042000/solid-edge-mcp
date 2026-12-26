@@ -285,6 +285,9 @@ def test_refused_sizes(size, outline, bow, says):
         P.outline_of(size, lists(outline), bow)
 
 
+Q = math.tan(math.pi / 8)                                    # the bulge of a quarter of a circle
+PILL = ((100, 0), (400, 0, 1), (400, 200), (100, 200, 1))     # all its sides run into each other
+DEE = ((0, 0), (500, 0), (500, 250, Q), (250, 500, Q), (0, 250))   # a straight front, everything else one curve
 SPLIT = ((0, 0), (300, 0), (600, 0), (600, 550), (0, 550))   # a point in the middle of a side
 
 
@@ -301,7 +304,11 @@ SPLIT = ((0, 0), (300, 0), (600, 0), (600, 550), (0, 550))   # a point in the mi
     (BOX, 140, {"dome_sides": -5}, "dome_sides can't be negative"),
     (BOX, 140, {"dome_sides": (5,) * 5}, "dome_sides: give one number, or one for each of the 4 sides"),
     (BOX, 140, {"round_corners": (5,) * 3}, "round_corners: give one number, or one for each of the 4 corners"),
-    (SPLIT, 140, {"dome_sides": 5}, "sides 0 and 1 run smoothly into each other: they can't take a dome"),
+    (SPLIT, 140, {"dome_sides": (5, 4, 5, 5, 5)}, "sides 0 and 1 run smoothly into each other: they are one face, so give both the same number"),
+    (SPLIT, 140, {"dome_sides": 5, "round_top": (3, 4, 3, 3, 3)}, "round_top: sides [0, 1] run into each other"),
+    (PILL, 100, {"dome_sides": 5, "end_height": 90}, "sides that run into each other all the way round need a level top"),
+    (BOX, 140, {"dome_top": 20, "edge": ((0, 20), (300, 0))}, "the profile in edge reaches 300 mm in from the edges, the middle of the face is only 275 mm"),
+    (BOX, 140, {"dome_top": 20, "edge": ((0, 20), (30, 25), (60, 0))}, "the distances growing, the drops falling to 0"),
     (ELL, 140, {"dome_sides": 5}, "sides 2 and 3 meet in an inward corner: a dome on them would cut into the block"),
     (((0, 0, -0.9), (600, 0), (600, 300), (0, 300)), 100, {"dome_sides": 10}, "the domes of sides 3 and 0 are too high for the corner"),
     (((0, 0), (600, 0), (600, 20), (0, 20)), 100, {"dome_sides": (15, 0, 15, 0)}, "side 1 disappears under the domes of its neighbours"),
@@ -375,3 +382,80 @@ def test_one_radius_for_all_corners_leaves_smooth_points_alone():
     assert [e["r"] for e in b["edges"] if e["on"] == "corner"] == [20] * 4
     with pytest.raises(ValueError, match="point 1 of the outline is no corner"):
         block(SPLIT, 140, round_corners=(20,) * 5)
+
+
+# ---- sides that run into each other: one crown ----------------------------------------------------------------
+def on_surface(plan, on, n=60):
+    s = crown(plan, on)["surface"]
+    u0, u1, v0, v1 = N.domain(s)
+    return [N.point(s, u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * j / 16) for i in range(n + 1) for j in range(17)]
+
+
+def test_a_wall_all_the_way_round_is_the_same_parabola_everywhere():
+    plan = block(PILL, 100, dome_sides=6)
+    assert [c["sides"] for c in plan["crowns"]] == [[0, 1, 2, 3]] and not [e for e in plan["edges"] if e["on"] == "corner"]
+    seen = 0                                                 # (every height of the wall)
+    for x, y, z in on_surface(plan, 0):
+        if 0 <= z <= 100:
+            seen += 1
+            far = math.dist((x, y), (min(max(x, 100), 400), 100))                            # a pill = 100 around a line
+            assert far == pytest.approx(100 - 6 * ((z - 50) / 50) ** 2, abs=0.01)
+    assert seen > 500 and N.closed(crown(plan, 0)["surface"])[0]
+
+
+def test_a_smooth_wall_ends_at_its_corners():
+    plan = block(DEE, 100, dome_sides=(0, 6, 6, 6, 6), dome_top=10)
+    c = crown(plan, 1)
+    assert c["sides"] == [1, 2, 3, 4] and sorted(e["side"] for e in plan["edges"] if e["on"] == "corner") == [0, 1]
+    s = N.prepare(c["surface"])
+    for e in plan["edges"]:                                  # it runs through every edge around it
+        if e["side"] in c["sides"] or e["on"] == "corner":
+            assert max(N.closest(s, p)[3] for p in e["line"]) < 0.01
+    for f in plan["faces"]:
+        if f["on"] in c["sides"]:
+            x, y, z = f["peak"]
+            out = 250 - math.dist((x, y), (250, 250)) if y > 250 else min(x, 500 - x)
+            assert -1e-3 < out < 2.5 and N.closest(s, f["peak"])[3] < 0.01                   # near the old outline, on the crown
+    assert min(250 - math.dist(q[:2], (250, 250)) for q in on_surface(plan, 1) if q[1] > 250) == pytest.approx(0, abs=0.05)
+
+
+def test_the_direction_of_a_smooth_wall_is_out_of_the_block():
+    for pts in (PILL, tuple((x, y, *(-b for b in rest)) for (x, y, *_), rest in zip(PILL[::-1], [PILL[i][2:] for i in (2, 1, 0, 3)]))):
+        c = crown(block(pts, 100, dome_sides=6), 0)
+        s = c["surface"]
+        u0, u1, v0, v1 = N.domain(s)
+        x, y, _ = N.point(s, (u0 + u1) / 2, (v0 + v1) / 2)
+        away = (x - min(max(x, 100), 400), y - 100, 0)
+        assert dot(c["out"], away) == pytest.approx(100, abs=0.1)
+
+
+# ---- a profile of its own ----------------------------------------------------------------------------------------
+STEEP = ((0, 38), (10, 26), (25, 17), (50, 9), (90, 2.5), (127, 0))
+
+
+def drop_at(plan, x, y, top):
+    """The crown on a level top is a height field: x and y run straight with u and v."""
+    s = crown(plan, "top")["surface"]
+    u0, u1, v0, v1 = N.domain(s)
+    o, a, b = N.point(s, u0, v0), N.point(s, u1, v0), N.point(s, u0, v1)
+    k, m = ((x - o[0]) * (p[0] - o[0]) + (y - o[1]) * (p[1] - o[1]) for p in (a, b))
+    return top - N.point(s, u0 + (u1 - u0) * k / math.dist(o[:2], a[:2]) ** 2, v0 + (v1 - v0) * m / math.dist(o[:2], b[:2]) ** 2)[2]
+
+
+@pytest.mark.parametrize("scale", [1, 0.5])
+def test_the_top_falls_as_the_profile_says(scale):
+    plan = block(((0, 0), (1500, 0), (1500, 430), (0, 430)), 90, dome_top=38 * scale, edge=STEEP)
+    for d, want in (*STEEP, (200, 0)):
+        for y in (d, 430 - d):
+            assert drop_at(plan, 750, y, 90) == pytest.approx(want * scale, abs=0.03)
+    ys = [drop_at(plan, 750, y, 90) for y in range(0, 216, 3)]
+    assert all(a >= b - 0.02 for a, b in zip(ys, ys[1:]))    # never up again
+    assert max(crown(plan, "top")["surface"][k] for k in ("nu", "nv")) <= 240
+
+
+def test_a_profile_on_the_sides_shrinks_to_their_height():
+    plan = block(BOX, 90, dome_sides=(5, 0, 0, 0), edge=((0, 4), (20, 2), (60, 0)))
+    s = N.prepare(crown(plan, 0)["surface"])
+    for z, d in ((45, 0), (15, 2.5), (75, 2.5)):             # 60 mm in is now the middle, 45 mm in, so 20 mm is 15 mm
+        assert N.closest(s, (300, d, z))[3] < 0.06
+    assert max(N.closest(s, p)[3] for p in edge(plan, "top", 0)["line"]) < 0.02

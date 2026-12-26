@@ -150,6 +150,7 @@ def test_a_section_in_a_sketch_plane_lands_where_it_belongs():
 
 
 # ---- what add_bar refuses, before Solid Edge is used ------------------------------------------------------
+TUBE = {"at": [0, 70, 500], "axis": "y", "diameter": 40}
 BENT = [[-20, 0], [0, 5], [20, 0], [0, 0]]
 
 
@@ -169,7 +170,13 @@ BENT = [[-20, 0], [0, 5], [20, 0], [0, 0]]
     (dict(path=V, size=20, bend_radius=-50), "can't be negative"), (dict(path=V, size=20, bend_radius=301), "a smaller bend_radius"),
     (dict(path=V, size=20, bend_radius=50, smooth=True), "give one of them"),
     (dict(path=L, size=20, wall=10), "thinner than half"), (dict(path=L, size=20, wall=-3), "can't be negative"),
-    (dict(path=L, size=20, round_edges=-1), "round_edges must be 0 or a radius"), (dict(path=L, size=20, wall=3, round_ends=1), "doesn't go with wall"),
+    (dict(path=L, size=20, round_edges=-1), "round_edges must be 0 or a radius"), (dict(path=L, size=20, round_ends=[1, 2, 3]), "one radius, or"),
+    (dict(path=[[0, 0, 0], [0, 0, 5]], size=20, wall=3, round_ends=4), "too short for it"), (dict(path=FRAME, size=20, round_ends=4), "no ends to round"),
+    (dict(path=L, size=20, ends=["square", TUBE], round_ends=4), "cut to fit a tube can't be rounded"), (dict(path=L, size=20, ends=TUBE), "belongs to one end"),
+    (dict(path=L, size=60, ends=["square", TUBE]), "too wide for the tube.*reaches 30 mm.*only 20 mm"),
+    (dict(path=L, size=[80, 10], section="rect", ends=["square", TUBE]), "too wide for the tube"),
+    (dict(path=L, size=20, ends=["square", {**TUBE, "axis": "z"}]), "almost along the tube"), (dict(path=L, size=20, ends=[TUBE, "square"]), "beside the bar"),
+    (dict(path=L, size=20, ends=["square", {"at": [0, 0, 500]}]), "a tube to fit is"), (dict(path=L, size=20, ends=["square", {**TUBE, "diameter": 0}]), "must be > 0"),
     (dict(path=leaning(85, 500), size=20, ends="level"), "almost along the bar"), (dict(path=L, size=20, ends="flat"), "direction must be"),
     (dict(path=FRAME, size=20, ends="level"), "no ends"),
     (dict(path=FRAME, sizes=[20, 30, 20, 30, 25], smooth=True), "same as the first"),
@@ -288,3 +295,150 @@ def test_guides_are_not_drawn_for_sections_that_are_refused():
     with pytest.raises(ValueError, match="must share coordinate y"):
         sf.skin_surface(Doc(), [("front", [[0, 0, 0], [0.1, 0.02, 0]]), ("front", [[0, 0.5, 0], [0.1, 0.5, 0]])], [[[0, 0, 0], [0, 0.5, 0]]])
     assert drawn == []
+
+
+# ---- paths with rounded coordinates ----------------------------------------------------------------------------
+def strap(digits, tilt=0.3, per=1.0):
+    """A closed strap in a plane that leans, points on its straight runs included; its coordinates in units of `per` mm, rounded."""
+    flat = [[0, 0], [150, 0], [300, 0], [300, 12], [340, 12], [340, 40], [120, 40], [120, 37], [80, 37], [80, 40], [0, 40]]
+    p = np.array([[x * math.cos(0.4) - y * math.sin(0.4) * math.sin(tilt), x * math.sin(0.4) + y * math.cos(0.4) * math.sin(tilt), y * math.cos(tilt)]
+                  for x, y in [*flat, flat[0]]])
+    return np.round(p / per, digits).tolist()
+
+
+@pytest.mark.parametrize("digits, per", [(3, 1.0), (4, 25.4), (3, 25.4)])
+def test_a_flat_path_with_rounded_coordinates_is_flat(digits, per):
+    n = np.cross([math.cos(0.4), math.sin(0.4), 0], [-math.sin(0.4) * math.sin(0.3), math.cos(0.4) * math.sin(0.3), math.cos(0.3)])
+    how = dict(section="rect", size=[40 / per, 2 / per], bend_radius=1.4 / per, up=(np.array([-math.sin(0.4) * math.sin(0.3), math.cos(0.4) * math.sin(0.3), math.cos(0.3)])).tolist())
+    pl = plan(strap(digits, per=per), f=per, **how)
+    axes = np.array([r["axis"] for r in pl["runs"] if r["kind"] == "arc"])
+    assert len(axes) == 10                                   # the point on the long straight run is no corner
+    assert np.linalg.norm(np.cross(axes, axes[0]), axis=1).max() < 1e-7 and abs(axes[0] @ n) > 1 - 1e-5
+    exact = np.delete(np.array(strap(12)[:-1]), 1, 0)
+    assert np.linalg.norm(pl["p"] - exact, axis=1).max() < 0.04
+
+
+def test_a_path_that_is_not_flat_stays_as_it_is():
+    p = [[0, 0, 0], [400, 0, 0], [400, 300, 0.2], [0, 300, 0]]
+    assert (plan(p, size=20, bend_radius=30)["p"] == np.array(p)).all()
+    p = [[0, 0, 0], [400, 0, 0.004], [400, 300, 0.01], [0, 300, 0]]
+    assert (plan(p, size=20, smooth=True)["p"] == np.array(p)).all()
+
+
+def test_points_on_a_straight_run_are_no_corners():
+    pl = plan([[0, 0, 0], [0, 0.002, 250], [0, 0, 500]], size=20, bend_radius=30)
+    assert pl["straight"] and pl["fits"] == pytest.approx(math.pi * 100 * 500)
+    pl = plan([[0, 0, 0], [200, 0.003, 0], [400, 0, 0], [400, 300, 0], [300, 400, 0]], size=20, bend_radius=[99, 30, 20])
+    assert [r["radius"] for r in pl["runs"] if r["kind"] == "arc"] == [30, 20]
+    bow = [[x, 0.00004 * x * (400 - x), 0] for x in range(0, 401, 10)]                       # each point close to its neighbours, 1.6 mm in all
+    left = np.array(bow)[spine.corners_of(np.array(bow), False, 0.01)]
+    assert 5 < len(left) < 41 and abs(np.interp([x for x, _, _ in bow], left[:, 0], left[:, 1]) - np.array(bow)[:, 1]).max() < 0.0101
+    with pytest.raises(ValueError, match="from point 2 to 3 need"):
+        plan([[0, 0, 0], [200, 0, 0], [400, 0, 0], [400, 50, 0], [0, 50, 0]], size=20, bend_radius=30)
+
+
+def test_a_ring_that_starts_inside_a_straight_run_keeps_its_first_run():
+    pl = plan([[200, 0, 0], [400, 0, 0], [400, 0, 300], [0, 0, 300], [0, 0, 0], [200, 0, 0]], section="rect", size=[10, 20], bend_radius=[0, 20, 30, 40, 50])
+    assert pl["runs"][0]["way"].tolist() == [1, 0, 0]
+    assert {tuple(p): r["radius"] for p, r in zip(np.roll(pl["p"], -1, 0).tolist(), [r for r in pl["runs"] if r["kind"] == "arc"])} == \
+        {(400, 0, 0): 20, (400, 0, 300): 30, (0, 0, 300): 40, (0, 0, 0): 50}
+
+
+# ---- ends: closed tubes, ends cut to a tube -----------------------------------------------------------------------
+@pytest.fixture
+def made(monkeypatch):
+    """The calls that would go to Solid Edge, one after another: add_bar runs through."""
+    calls = []
+    monkeypatch.setattr(bars, "_new_name", lambda doc, name: name)
+    monkeypatch.setattr(bars, "_all_boxes", lambda doc: {})
+    for f in ("marks", "tidy"):
+        monkeypatch.setattr(bars.shape_copy, f, lambda *a: None)
+    monkeypatch.setattr(bars, "_same_volume", lambda doc, name, want: calls.append(("volume", want)))
+    monkeypatch.setattr(bars, "close_up", lambda doc, name, b: calls.append(("skin", name, b)))
+    monkeypatch.setattr(bars, "_straight", lambda doc, name, p, kinds, a, b: calls.append(("bar", name, np.array(p), kinds)))
+    monkeypatch.setattr(bars, "_bent", lambda doc, name, runs, kind, a, b, radii, p, loop: calls.append(("bent", name, runs, p)))
+    monkeypatch.setattr(bars, "cut_end", lambda doc, name, at, out, size, lean, more: calls.append(("cut", name, np.array(at), np.array(out), more)))
+    monkeypatch.setattr(bars, "round_all", lambda doc, name, *a: calls.append(("round", name, *a)) or ([], 0))
+    monkeypatch.setattr(bars.booleans, "subtract", lambda doc, names, tools, keep_tools: calls.append(("less", names[0], tools[0])))
+    monkeypatch.setattr(bars, "report", lambda *a: a)
+    monkeypatch.setattr(bars, "_pieces", lambda *a: [])
+
+    def run(**how):
+        calls.clear()
+        bars.add_bar(None, "A", **how)
+        return list(calls)
+    return run
+
+
+def test_a_rounded_end_closes_a_tube(made):
+    bar, volume, rounds, bore, inner, less = made(path=L, size=40, wall=3, round_ends=[0, 12])
+    assert volume == ("volume", pytest.approx(math.pi * 400 * 500)) and less == ("less", "A", "A BORE")
+    assert bore[2][:, 2].tolist() == [-2, 497] and bore[3][0]["w"] == 34                     # open at the start, 3 mm of cap at the end
+    assert rounds[3] == [0, 12] and inner[3] == [0, 9] and inner[4][1][0].tolist() == [0, 0, 497]
+
+
+def test_a_tube_open_at_both_ends_as_before(made):
+    bar, volume, bore, less = made(path=L, size=40, wall=3)
+    assert bore[2][:, 2].tolist() == [-2, 502]
+
+
+def test_a_closed_leaning_end_has_the_wall_as_its_cap(made):
+    calls = made(path=leaning(20, 500), size=40, wall=3, ends="level", round_ends=[0, 2])
+    cuts = [c for c in calls if c[0] == "cut"]
+    assert [c[1] for c in cuts] == ["A", "A", "A BORE"]
+    assert cuts[2][2][2] == pytest.approx(500 * math.cos(math.radians(20)) - 3) and cuts[2][3] == pytest.approx([0, 0, 1])
+    bore = next(c for c in calls if c[:2] == ("bar", "A BORE"))[2]
+    assert bore[1][2] - 17 * math.sin(math.radians(20)) > cuts[2][2][2]                      # the bore ran past the cut
+    assert not any(c[:2] == ("round", "A BORE") for c in calls)                              # 2 mm outside, 3 mm of wall: sharp inside
+
+
+def test_closed_ends_of_bent_and_smooth_tubes(made):
+    calls = made(path=V, size=20, bend_radius=50, wall=2, round_ends=5)
+    q = [c for c in calls if c[0] == "bent"][1][3]
+    assert q[0] == pytest.approx([0, 0, 2]) and q[-1] == pytest.approx([298, 0, 500])
+    b = [c for c in made(path=[[0, 0, 0], [100, 0, 200], [0, 0, 400]], size=20, smooth=True, wall=2, round_ends=5) if c[0] == "skin"]
+    first, last = (np.array(b[1][2]["sections"][i]).mean(0) for i in (0, -1))
+    assert np.linalg.norm(first) == pytest.approx(2, abs=0.01) and np.linalg.norm(last - [0, 0, 400]) == pytest.approx(2, abs=0.01)
+    with pytest.raises(ValueError, match="too short for it"):
+        made(path=[[0, 0, 0], [0, 0, 50], [300, 0, 50]], size=20, bend_radius=50, wall=2, round_ends=5)
+
+
+@pytest.mark.parametrize("path, tube, more", [
+    (L, {"at": [0, 70, 500], "axis": "y", "diameter": 40}, 0), (L, {"at": [0, 70, 540], "axis": "y", "diameter": 40}, 40),
+    (L, {"at": [3, -9, 480], "axis": [0, 1, 0], "diameter": 40}, -20), (leaning(40, 500), {"at": [350, 0, 0], "axis": "z", "diameter": 40}, None),
+    (V, {"at": [320, 0, 0], "axis": "z", "diameter": 40}, 20)])
+def test_an_end_cut_to_a_tube(path, tube, more, made):
+    calls = made(path=path, size=20, bend_radius=0 if path is not V else 50, ends=["square", tube])
+    bar, rod, less = calls
+    assert rod[1] == "A TUBE" and rod[3][0]["w"] == 40 and less == ("less", "A", "A TUBE")
+    p = np.array(bar[2] if bar[0] == "bar" else bar[3], float)
+    end, way = p[-1], (p[-1] - p[-2]) / np.linalg.norm(p[-1] - p[-2])
+    axis = (rod[2][1] - rod[2][0]) / np.linalg.norm(rod[2][1] - rod[2][0])
+    if more is not None:
+        assert (end - np.array(path[-1])) @ way == pytest.approx(more)
+    side = np.cross(way, [0.6, 0.0, 0.8] if abs(way[1]) < 0.9 else [1.0, 0, 0])
+    side /= np.linalg.norm(side)
+    ring = np.array([10 * (math.cos(a) * side + math.sin(a) * np.cross(way, side)) for a in np.linspace(0, 2 * math.pi, 60)])
+    off = lambda x: np.linalg.norm(np.cross(x - rod[2][0], axis), axis=-1)                                           # noqa: E731
+    assert off(end + ring).max() < 20                        # the bar's end face lies inside the tube
+    body = np.concatenate([end + ring - s * way for s in np.linspace(0, 200, 400)])
+    inside = (body[off(body) < 20] - rod[2][0]) @ axis
+    assert inside.min() > 0 and inside.max() < np.linalg.norm(rod[2][1] - rod[2][0])          # the rod is long enough
+
+
+def test_a_wide_rail_fits_a_tube_that_runs_along_its_width(made):
+    calls = made(path=[[0, 0, 0], [500, 0, 0]], section="rect", size=[10, 80], ends=[{"at": [0, 0, 0], "axis": "z", "diameter": 30},
+                                                                                     {"at": [500, 0, 0], "axis": "z", "diameter": 30}])
+    assert [c[1] for c in calls] == ["A", "A TUBE", "A", "A TUBE", "A"] and np.ptp(calls[1][2], axis=0)[2] > 84
+
+
+def test_edges_on_the_fitted_tube_stay_sharp(monkeypatch):
+    edge = lambda *p: {"ends": (p[0], p[2]), "mid": p[1], "e": 0}                                                     # noqa: E731
+    es = [edge([20, 0, -5], [20 * math.cos(0.2), 20 * math.sin(0.2), 0], [20, 0, 5]), edge([20, 5, 5], [250, 5, 5], [500, 5, 5]), edge([500, 5, 5], [500, 0, 5], [500, -5, 5])]
+    todo = []
+    monkeypatch.setattr(bars.dome, "_edges_now", lambda doc, name: es)
+    monkeypatch.setattr(bars.dome, "_sharp", lambda e: True)
+    monkeypatch.setattr(bars.shape_read, "_edge", lambda e, i: {"pts": []})
+    monkeypatch.setattr(bars.dome, "round_edges", lambda doc, name, x: todo.extend(x) or ([], 0))
+    bars.round_all(None, "A", 2.0, [3.0], [(np.array([500.0, 0, 0]), np.array([1.0, 0, 0]))], (), [{"base": np.zeros(3), "axis": np.array([0, 0, 1.0]), "r": 20.0}])
+    assert [x[0] for x in todo] == [0.0, 2.0, 3.0]

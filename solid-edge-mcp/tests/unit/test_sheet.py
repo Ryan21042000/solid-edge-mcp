@@ -162,3 +162,19 @@ def test_faces_that_take_no_crown_are_refused():
     for s, lines in (ring_face(0, 2 * math.pi), wall(0, 2 * math.pi)[:2]):
         with pytest.raises(ValueError, match="runs all the way round"):
             s.outline(lines)
+
+
+# ---- walls over several sides ---------------------------------------------------------------------------
+def test_a_run_measures_along_its_sides():
+    from solid_edge_mcp.se import padding
+    sides = padding.sides_of([[0, 0], [300, 0, math.tan(math.pi / 8)], [400, 100], [400, 300]])[:3]
+    s = Sheet({"kind": "run", "n": [0, -1, 0], "pt": [150, 0, 0], "sides": sides, "turn": 1, "ring": False}, [[[0, 0, 0], [300, 0, 0]]])
+    arc = 100 * math.pi / 2
+    for u, p, n in ((-20, (-20, 0), (0, -1)), (150, (150, 0), (0, -1)), (300 + arc / 2, (300 + 100 / math.sqrt(2), 100 - 100 / math.sqrt(2)), (0.5 ** 0.5, -0.5 ** 0.5)),
+                    (300 + arc + 50, (400, 150), (1, 0)), (300 + arc + 230, (400, 330), (1, 0))):
+        q, a, b = s.at([[u, 7.0]])
+        assert q[0] == pytest.approx([*p, 7]) and s.out([[u, 7.0]])[0] == pytest.approx([*n, 0], abs=1e-9)
+        assert np.cross(a[0], b[0]) == pytest.approx([*n, 0], abs=1e-9)
+        inwards = np.array([*p, 7]) - 12 * np.array([*n, 0])
+        assert s.uv([inwards])[0] == pytest.approx([u, 7])
+    assert [j[0] for j in s.joints] == pytest.approx([300, 300 + arc]) and [j[1] for j in s.joints] == pytest.approx([0.01, 0.01])

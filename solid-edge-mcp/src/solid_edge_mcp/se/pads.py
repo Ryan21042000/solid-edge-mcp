@@ -75,15 +75,16 @@ def _move_in(doc: Any, name: str, base: str, fc: Any, at: list[float], way: list
             safe(lambda s=s: s.Delete())
 
 
-def pad_face(doc: Any, body: str, at: list, name: str, thickness: float, height: float = 0.0, edge: float = 0.0, inset: float = 0.0,
+def pad_face(doc: Any, body: str, at: list, name: str, thickness: float, height: float = 0.0, edge: Any = 0.0, inset: float = 0.0,
              round_top: float = 0.0, round_bottom: float = 0.0, round_corners: float = 0.0, units: str = "mm") -> dict:
     """height: how far the top's outline lies under its middle (the crown)."""
     part._require_sync(doc)
     f = _factor(units)
     if len(at or []) != 3:
         raise ValueError("at must be a point [x, y, z] on the face.")
-    t, h, e, by, *radii = (float(v or 0) * f for v in (thickness, height, edge, inset, round_top, round_bottom, round_corners))
-    if not all(math.isfinite(v) for v in (t, h, e, by, *radii)) or t <= 0 or min(h, e, by, *radii) < 0:
+    t, h, by, *radii = (float(v or 0) * f for v in (thickness, height, inset, round_top, round_bottom, round_corners))
+    e = crown.edge_of(edge, f)
+    if not all(math.isfinite(v) for v in (t, h, by, *radii)) or t <= 0 or min(h, by, *radii) < 0:
         raise ValueError("thickness must be > 0, everything else 0 or more.")
     if h >= t:
         raise ValueError("the crown must be lower than the thickness: at the outline nothing would be left.")

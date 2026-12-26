@@ -45,7 +45,7 @@ async def main() -> None:
     print("part:", doc)
 
     r = await call("soft_block", document=doc, name="BLOCK", corner=[0, 0, 0], size=[600, 550, 140], dome_top=20, dome_sides=[8, 5, 0, 5],
-                   edge=80, round_corners=40, round_top=25, round_bottom=6)
+                   edge=80, round_corners=30, round_top=20, round_bottom=6)
     check("padded block: exact size, nothing sharp", near(size(r), [600, 550, 140]) and r["check"] == "ok" and not r["sharp_edges_left"], str(r))
     r = await call("soft_block", document=doc, name="LEAN", corner=[1000, 0, 0], size=[500, 400, 90], u_dir="x", v_dir=[0, -0.2, 1], dome_top=15,
                    dome_bottom=5, round_corners=30, round_top=15, round_bottom=15)
@@ -94,4 +94,9 @@ async def main() -> None:
     await call("close_scratch", document=doc, save=False)
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    server.worker.start()
+    try:
+        asyncio.run(main())
+    finally:
+        server.worker.stop()

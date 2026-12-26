@@ -49,6 +49,10 @@ AREAS = [
                                         "title-block properties, moving / deleting items, a picture of a sheet."),
     ("files", "Files, variables & permission", "Save / close / export scratch files, file properties, variables, "
                                                "and the one-time permission to edit saved Teamcenter parts."),
+    ("shape3d", "Exact shapes & 3D files", "Open a STEP / SolidWorks file, read the exact design of a body, model it "
+                                           "again natively and prove it by comparing."),
+    ("soft", "Soft & curved shapes", "Cushions, pads, crowned faces, bars and tubes along a path, bodies through "
+                                     "cross-sections."),
     ("bodies", "Bodies: create, edit, check", "New parts and named design bodies, boxes, tubes, in-place edits "
                                               "(Steering Wheel, Replace Face, lengths, stretch), mirror, pattern, rename, "
                                               "delete, measuring and the design check."),
@@ -200,6 +204,18 @@ SE_CMD: dict[str, str] = {
     "list_bodies": "PathFinder > Design Bodies",
     "measure_bodies": "Inspect > Range Box / Measure Distance",
     "mirror_body": "Home > Pattern > Mirror (body)",
+    "mirror_part": "Part Copy with a mirror plane",
+    "add_bar": "Home > Solids > Sweep / Loft",
+    "section_body": "Home > Solids > Loft",
+    "dome_face": "Surfacing > Replace Face with a new surface",
+    "pad_face": "Thicken + Surfacing",
+    "cut_boxes": "Home > Solids > Cut",
+    "read_shape": "(none: measuring every face by hand)",
+    "compare_shapes": "(none: Inspect > Measure, face by face)",
+    "recreate_shape": "(none: modelling it again by hand)",
+    "open_3d_file": "File > Open",
+    "spline_surface": "(none)",
+    "read_pdf": "(none: a PDF viewer)",
     "move_faces": "Steering Wheel (select faces, drag or type)",
     "pattern_body": "Home > Pattern > Rectangular Pattern (body)",
     "rename_body": "PathFinder > Design Body > Rename",
@@ -237,7 +253,7 @@ SE_CMD: dict[str, str] = {
     "subd_move": "Subdivision > Steering Wheel move on the cage",
     "subd_crease": "Subdivision > Crease / edge weight",
     "subd_finish": "Subdivision > Finish (Close)",
-    "soft_block": "Subdivision start + crease + finish in one",
+    "soft_block": "Extrude + crowned faces + rounds in one",
     # Surfacing
     "curve_3d": "Surfacing > Keypoint Curve",
     "cross_curve": "Surfacing > Cross Curve",
@@ -944,14 +960,101 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "(end of the build)",
         "subd_finish(document=\"Part4\", name=\"TUB SHELL\")"),
     "soft_block": (
-        "ONE named soft body in one call: a block with rounded edges, an optional domed top, bulged sides and a "
-        "taper - built with subdivision.",
-        "Cushions, pads, upholstered blocks. The body reaches about the box + bulge: shrink the box by the "
-        "bulge to hit a target size.",
-        "volume and box",
-        "\"Add a seat cushion 524 x 555 x 132 with a 22 mm dome.\"",
-        "soft_block(document=\"Part4\", name=\"SEAT CUSHION\", corner=[-262, -400, 312], size=[524, 555, 132], "
-        "dome=22, bulge_u=6, bulge_v0=10)"),
+        "A padded block in one call: a box or your own outline with gently crowned faces and rounded "
+        "edges, exact and native.",
+        "Cushions, seats, backs, upholstered blocks. The overall size comes out exactly as given; it "
+        "can lean and taper.",
+        "box, sharp_edges_left, check",
+        "\"Add a seat cushion 24 x 22 x 5 in with a 3/4 in crown.\"",
+        "soft_block(document=\"Part4\", name=\"SEAT CUSHION\", corner=[-12, -22, 12], size=[24, 22, "
+        "5], dome_top=0.75, dome_sides=[0.25, 0, 0, 0], round_top=0.75, round_corners=1, units=\"in\")"),
+    # Exact shapes, bars, pads
+    "add_bar": (
+        "One bar along a path, as one named body: straight, tapered, bent with corner radii, mitred, "
+        "curved or a closed ring; round, rectangular or with your own section; solid or a tube.",
+        "Legs, stretchers, rails, tube frames, curved arms. bend_radius for bent tubes, smooth=true "
+        "for a flowing curve.",
+        "box, check, sharp_edges_left, what could not be rounded",
+        "\"Make the back leg: 1.5 in at the floor, 1 in at the top, leaning back.\"",
+        "add_bar(document=\"Part4\", name=\"BACK LEG\", path=[[0, 0, 0], [0, 3, 32]], sizes=[1.5, 1], "
+        "round_edges=0.125, units=\"in\")"),
+    "section_body": (
+        "One smooth body through two or more cross-sections anywhere in space.",
+        "Curved backs, shells, seat boards, anything whose section changes along the way. Every "
+        "section has the same number of points, in the same order.",
+        "box, check, sharp_edges_left",
+        "\"Make the curved back panel from these five sections.\"",
+        "section_body(document=\"Part4\", name=\"BACK\", sections=[[...], [...], [...]], corners=[0, "
+        "4, 5, 9], round_edges=0.25, units=\"in\")"),
+    "dome_face": (
+        "Crowns a face: its middle stays, its edges drop by a height - an even, exact skin like "
+        "padding.",
+        "Seats and boards that need a slight crown. Crown first, then round the edges.",
+        "box before / after, points on every edge around the crown (for add_round)",
+        "\"Give the seat top a 1/2 in crown.\"",
+        "dome_face(document=\"Part4\", body=\"SEAT\", at=[0, 0, 18], height=0.5, units=\"in\")"),
+    "pad_face": (
+        "An upholstery layer on a face of another body: follows the face (flat, bent or free-form), "
+        "with crown and rounded edges, as its own body.",
+        "Seat and back pads on wooden or metal panels; inset = the pad ends inside the panel's edge.",
+        "box, top_at (highest point), sharp_edges_left, check",
+        "\"Put a 1 in pad on the seat panel.\"",
+        "pad_face(document=\"Part4\", body=\"SEAT PANEL\", at=[0, 0, 17], name=\"SEAT PAD\", "
+        "thickness=1, crown=0.35, edge=1.2, round_top=0.5, units=\"in\")"),
+    "cut_boxes": (
+        "Cuts one or many box-shaped volumes out of one or many bodies in one step.",
+        "Notches, grooves, rebates, rectangular openings and pockets. Let a box stand out past an open "
+        "side.",
+        "removed volume per body, result boxes, check",
+        "\"Notch the two sides for the toe kick.\"",
+        "cut_boxes(document=\"Part4\", targets=[\"LEFT SIDE\", \"RIGHT SIDE\"], boxes=[{\"x\": -20, "
+        "\"y\": -24, \"z\": 0, \"width\": 40, \"depth\": 3, \"height\": 4}], units=\"in\")"),
+    "mirror_part": (
+        "The opposite-handed version of a whole part, as a new part; bodies keep their names.",
+        "Left / right units. The source is only read; online you save the new part yourself.",
+        "new document, bodies, matched, renamed, check",
+        "\"Make the opposite-handed unit of this part.\"",
+        "mirror_part(source=\"LEFT UNIT.par\", template=\"CompanyPart.par\", plane=\"right\")"),
+    "read_shape": (
+        "Reads the exact design of a body (outlines, heights, tapers, holes, rounds) and writes "
+        "ready-made steps that build it again.",
+        "Reverse engineering of an old or imported body. Only reads.",
+        "layers, holes, rounds, volume check, steps file for build_steps",
+        "\"Read how this bracket is made.\"",
+        "read_shape(body=\"BRACKET\", units=\"in\")"),
+    "compare_shapes": (
+        "Compares two bodies surface by surface: same, mirrored, or where they differ.",
+        "After building a copy; to find what changed between two versions of a part.",
+        "same, surfaces only in a / only in b, largest difference",
+        "\"Is the new leg identical to the old one?\"",
+        "compare_shapes(body_a=\"LEG\", body_b=\"LEG NEW\")"),
+    "open_3d_file": (
+        "Opens a 3D file (STEP, SolidWorks and others) as a new part with real solid bodies.",
+        "Vendor and customer models. Works on a copy; the file is never changed.",
+        "new document, bodies with sizes",
+        "\"Open the vendor's STEP file.\"",
+        "open_3d_file(path=\"C:\\Models\\hinge.step\", template=\"CompanyPart.par\")"),
+    "recreate_shape": (
+        "Models bodies of another open part again, exactly, with native features - and proves it by "
+        "comparing.",
+        "Imported models that should become editable parts. Bodies made of triangles (Blender, scans) "
+        "become real faces or smooth surfaces; very sculpted solids are copied exactly.",
+        "per body: rebuilt / partly rebuilt / copied exactly, largest difference",
+        "\"Rebuild this Blender chair as real geometry.\"",
+        "recreate_shape(document=\"Part5\", source_document=\"chair.par\", units=\"in\")"),
+    "spline_surface": (
+        "An exact free-form surface from its spline numbers.",
+        "Used by the steps that read_shape writes; seldom called by hand.",
+        "surface_id",
+        "(part of a rebuild)",
+        "spline_surface(document=\"Part4\", order_u=4, order_v=4, count_u=8, count_v=6, poles=[...], "
+        "knots_u=[...], knots_v=[...])"),
+    "read_pdf": (
+        "Reads a PDF: typed comments word for word, text, and sharp pictures of the pages.",
+        "Drawings, specs, marked-up review copies. region = zoom into one place.",
+        "per page: comments, text, picture",
+        "\"Read the review comments in this PDF.\"",
+        "read_pdf(source=\"C:\\Jobs\\review.pdf\", pages=\"1-3\")"),
     # Surfacing
     "curve_3d": (
         "Step 1 of surfacing: a smooth 3D curve through points (model coordinates).",
@@ -982,12 +1085,12 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "\"Extrude the plan outline as walls 500 mm high.\"",
         "extrude_surface(document=\"Part4\", profile_id=\"P1\", distance=500)"),
     "skin_surface": (
-        "A smooth skin through exactly 2 section curves, with optional 3D guide curves between them.",
-        "Flowing shapes between two sections. Make the skin wider than needed and trim it.",
+        "A smooth skin through two or more curves, exact at every point.",
+        "Flowing shapes. extend lets the skin run on, so that it can cut a body.",
         "surface_id",
-        "\"Skin between the front and back sections.\"",
-        "skin_surface(document=\"Part4\", sections=[{\"plane\": \"front\", \"points\": [...]}, "
-        "{\"plane\": \"front\", \"points\": [...]}])"),
+        "\"Skin through these four curves.\"",
+        "skin_surface(document=\"Part4\", sections=[[[...], ...], [[...], ...], [[...], ...]], "
+        "extend=1, units=\"in\")"),
     "surfaces_to_solid": (
         "Turns surfaces into ONE named design body: \"intersect\" trims oversized crossing surfaces against "
         "each other; \"stitch\" joins a closed set whose edges meet exactly.",
@@ -1607,8 +1710,11 @@ WORKFLOWS = [
      "check_changes -> check_design", "Edit in place instead of rebuilding; other bodies stay untouched."),
     ("Resize a whole part", "measure_bodies -> stretch (axis, new_size or change, keep) -> check_design -> "
      "measure_bodies", "One call per resize; end pieces slide whole. Never body by body."),
-    ("Soft / upholstered pieces", "soft_block (cushions); profile_loft (padded profiles); subd_start -> "
-     "subd_loop_cut -> subd_move -> subd_crease -> subd_finish (tub shells)", "All loops before lifting."),
+    ("Soft / upholstered pieces", "soft_block (cushions, backs) -> pad_face (pads on panels) -> dome_face (a crown on a "
+     "face); section_body (shells, curved backs); add_bar (legs, rails, tube frames)", "Subdivision tools only for "
+     "shapes these don't cover."),
+    ("Imported or Blender model -> editable part", "open_3d_file -> new_part -> recreate_shape -> check_design",
+     "The comparison with the original is part of the answer."),
     ("Free-form surfaces", "curve_3d / cross_curve -> surface_patch / extrude_surface / skin_surface -> "
      "surfaces_to_solid or cut_with_surface", "Curves that meet must share exact end points."),
     ("Whole model fast", "build_steps (one call, all steps checked first, progress on the status bar; "

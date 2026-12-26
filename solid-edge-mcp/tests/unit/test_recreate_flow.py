@@ -65,6 +65,8 @@ def world(monkeypatch):
         def __setattr__(self, k, v):
             doc.bodies[self.at] = v
     monkeypatch.setattr(shape3d, "_build", build)
+    w.mesh = None
+    monkeypatch.setattr(shape3d.mesh_copy, "mesh_of", lambda d, body: w.mesh)
     monkeypatch.setattr(sc, "plan", lambda s, body, name: give(w.plan))
     monkeypatch.setattr(sc, "plan_without_rounds", sharp)
     monkeypatch.setattr(sc, "exact_copy", copy)
@@ -160,3 +162,70 @@ def test_no_exact_copy_either_is_said_and_nothing_stays(world):
 def test_without_exact_copies(world):
     world.build = "step 1 (extrude): failed"
     assert world.one(exact=False)["result"] == "not made" and world.doc.bodies == []
+
+
+# ---- a body of triangles ---------------------------------------------------------
+@pytest.fixture
+def mesh(world, monkeypatch):
+    w = world
+    w.mesh = "TRIANGLES"
+    w.native = {"steps": [1, 2, 3], "missing": [], "notes": ["n"]}
+    w.skin = {"surfaces": [1, 2], "flats": [3], "notes": ["s"], "filled": []}
+    w.gaps = [{"corners_max": 0.01, "corners_median": 0.001, "back_max": 0.1, "volume_pct": 100.1, "at": [0, 0, 0]}]
+    mc = shape3d.mesh_copy
+
+    def give(v):
+        if isinstance(v, Exception):
+            raise v
+        return v
+    monkeypatch.setattr(shape3d, "quiet_alerts", lambda app: __import__("contextlib").nullcontext())
+    monkeypatch.setattr(mc, "without_chips", lambda m: (m, ["a chip"]))
+    monkeypatch.setattr(mc, "depth", lambda m: 0.05)
+    monkeypatch.setattr(mc, "triangles", lambda b: "FACETS")
+    monkeypatch.setattr(mc, "gaps", lambda a, b: w.gaps.pop(0) if len(w.gaps) > 1 else w.gaps[0])
+    monkeypatch.setattr(mc, "sew", lambda d, name, sk: d.bodies.append(name))
+    monkeypatch.setattr(shape3d.mesh_faces, "plan_mesh", lambda m, name: give(w.native))
+    monkeypatch.setattr(shape3d.mesh_grid, "skin_of", lambda m: give(w.skin))
+    monkeypatch.setattr(shape3d.part, "_model_named", lambda d, name: types.SimpleNamespace(Body=None))
+    return w
+
+
+def one(w):
+    return asyncio.run(shape3d._one("DOC", "SRC", "A", "A", True, 1.0, {}))
+
+
+FAR = {"corners_max": 5.0, "corners_median": 0.1, "back_max": 5.0, "volume_pct": 100.0, "at": [1, 2, 3]}
+
+
+def test_mesh_of_a_plain_piece_becomes_native_steps(mesh):
+    r = one(mesh)
+    assert (r["result"], r["as"], r["steps"], r["max_distance"]) == ("rebuilt", "native features", 3, 0.01)
+    assert r["notes"] == ["a chip", "n"] and mesh.doc.bodies == ["A"]
+
+
+def test_mesh_of_a_sculpted_piece_becomes_smooth_surfaces(mesh):
+    mesh.native = {"steps": [], "missing": ["64 faces"], "notes": []}
+    r = one(mesh)
+    assert (r["result"], r["as"]) == ("rebuilt", "3 smooth surfaces") and "64 faces" in r["why"][0] and mesh.doc.bodies == ["A"]
+
+
+def test_mesh_rebuild_too_far_away_goes_and_the_next_way_is_tried(mesh):
+    mesh.gaps = [FAR, mesh.gaps[0]]
+    r = one(mesh)
+    assert r["as"] == "3 smooth surfaces" and "5.00 mm away" in r["why"][0] and mesh.doc.bodies == ["A"]
+
+
+def test_mesh_partly_native_when_nothing_else_works(mesh):
+    mesh.native["missing"], mesh.skin, mesh.gaps = ["a notch"], ValueError("no grid"), [FAR]
+    r = one(mesh)
+    assert (r["result"], r["missing"]) == ("partly rebuilt", ["a notch"]) and mesh.doc.bodies == ["A"]
+
+
+def test_mesh_a_guessed_place_does_not_count_as_wrong_but_a_small_one_is_still_measured(mesh):
+    mesh.native["missing"], mesh.gaps = ["all"], [FAR]
+    mesh.skin["filled"] = [{"off": 30.0}]
+    assert one(mesh)["result"] == "rebuilt"
+    mesh.doc.bodies.clear()
+    mesh.skin["filled"], mesh.native["steps"] = [{"off": 0.2}], []
+    r = one(mesh)
+    assert r["result"] == "not made" and len(r["why"]) == 3 and mesh.doc.bodies == []

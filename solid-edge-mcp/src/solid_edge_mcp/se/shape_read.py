@@ -142,7 +142,7 @@ def _face(f: Any, tag: int, dense: bool = False) -> dict:
     g = f.Geometry
     t = safe(lambda: g.Type)
     if t == MESH_FACE:
-        raise ValueError("This body is a mesh (triangles): it has no exact faces to read. A STEP file of the same model has them.")
+        raise ValueError("This body is a mesh (triangles): it has no exact faces to read. recreate_shape rebuilds it with real geometry in another part.")
     kind = FACE_KINDS.get(t, "other")
     lo, hi = f.GetParamRange([0.0] * 2, [0.0] * 2)[:2]
     n = 1 if kind == "plane" else 7

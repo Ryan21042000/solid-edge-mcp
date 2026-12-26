@@ -96,7 +96,7 @@ def _cut(doc: Any, name: str, s: dict, out: Any) -> None:
         safe(lambda: feat.Delete())                          # nothing stays linked to it
 
 
-def crown_face(doc: Any, body: str, p: list[float], height: float, edge: float = 0.0) -> dict:
+def crown_face(doc: Any, body: str, p: list[float], height: float, edge: Any = 0.0) -> dict:
     """One crown (mm): {"peak", "kind"}."""
     m = part._model_named(doc, body)
     name = m.BodyName
@@ -120,7 +120,7 @@ def rim(m: Any, peak: list[float]) -> list[list[float]]:
     return [ln[len(ln) // 2] if len(ln) > 2 else [(a + b) / 2 for a, b in zip(*ln)] for ln in _outline(face_at(m, peak)[0])]
 
 
-def dome_face(doc: Any, body: str, at: list, height: float, edge: float = 0.0, units: str = "mm") -> dict:
+def dome_face(doc: Any, body: str, at: list, height: float, edge: Any = 0.0, units: str = "mm") -> dict:
     part._require_sync(doc)
     f = _factor(units)
     points = [at] if at and not isinstance(at[0], (list, tuple)) else list(at or [])
@@ -128,11 +128,10 @@ def dome_face(doc: Any, body: str, at: list, height: float, edge: float = 0.0, u
         raise ValueError("at must be a point [x, y, z] on the face, or a list of such points.")
     if not height > 0:
         raise ValueError("height must be > 0: how far the edges drop below the middle.")
-    if edge < 0:
-        raise ValueError("edge can't be negative: it says how far in from the edges the crown falls off, 0 = one full crown.")
+    edge = crown.edge_of(edge, f)
     name = part._model_named(doc, body).BodyName
     before = _all_boxes(doc)
-    done = [crown_face(doc, name, [float(v) * f for v in p], height * f, edge * f) for p in points]
+    done = [crown_face(doc, name, [float(v) * f for v in p], height * f, edge) for p in points]
     after = _all_boxes(doc)
     m = part._model_named(doc, name)
     others = [n for n in before if n != name and (n not in after or abs(before[n][2] - after[n][2]) > 0.5)]
@@ -257,7 +256,7 @@ def soft_block(doc: Any, name: str, corner: list, size: Any, outline: list | Non
     f = _factor(units)
     mm = lambda v: [float(x or 0) * f for x in v] if isinstance(v, (list, tuple)) else float(v or 0) * f                  # noqa: E731
     pts, height = padding.outline_of(mm(size), [[*mm(p[:2]), *p[2:]] for p in outline] if outline else None, mm(bow))
-    pl = padding.plan(pts, height, None if end_height is None else mm(end_height), **{k: mm(v) for k, v in crowns.items()})
+    pl = padding.plan(pts, height, None if end_height is None else mm(end_height), **{k: crown.edge_of(v, f) if k == "edge" else mm(v) for k, v in crowns.items()})
     if len(corner or []) != 3:
         raise ValueError("corner must be a point [x, y, z].")
     o, u, v = mm(corner), direction(u_dir), direction(v_dir)

@@ -3,6 +3,13 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Not released yet
+- **Triangle meshes become real geometry** (`recreate_shape`; models drawn in Blender, scans): sawn, turned and drilled pieces come back
+  as native features with exact planes, cylinders and cones; sculpted ones (cushions, shells) as smooth surfaces through every corner of the
+  mesh, sewn to one solid. The answer gives the largest distance from the mesh and says what is guessed or still missing.
+- Much faster on parts with many bodies: `add_panels` reads each body once (40 boxes 10 s, was over a minute), `subtract` cuts with all
+  tools at once. `mirror_body` takes several bodies in one call.
+- `add_bar`: ends cut to fit a round tube, a closed rounded end on a tube, paths that are only nearly flat. `soft_block`: sides that run
+  smoothly into each other share one crown. A crown can follow an own profile (`edge=[[distance, drop], ...]`).
 - **Soft and curved shapes, designed in Solid Edge** (138 tools), all of them native bodies that can be edited afterwards:
   `soft_block` (a block with crowned faces and rounded edges; replaces the old subdivision version, 1-4 s instead of 10),
   `dome_face` (a crown on a face), `pad_face` (an even, crowned layer that follows a face of another body, set in from its edges if wanted), `add_bar` (round, square or any
@@ -18,7 +25,7 @@
   (the original is only copied), `recreate_shape` models any body of another open part again with native features - sketches,
   extrudes, cuts, holes, revolves, bent tubes, edge rounds, cuts along free-form surfaces - and compares the result with the
   original, surface by surface and edge by edge. What is too sculpted to rebuild is copied exactly instead, and the answer says so.
-  Meshes have no exact faces: they are refused, or marked when they come in with a file.
+  Mesh files (.stl, .obj) are refused by `open_3d_file`; mesh bodies inside a part are rebuilt (above).
 - When Solid Edge itself crashes during a call, the error says so.
 - `spline_surface`: an exact free-form surface from its B-spline numbers, run on past its edges when it has to cut.
 - `add_plane` at any point and direction; `add_round(near=[points])` picks edges by a point on them;

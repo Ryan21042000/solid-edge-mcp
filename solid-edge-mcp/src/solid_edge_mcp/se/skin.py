@@ -13,7 +13,34 @@ import numpy as np
 from .nurbs import _many_basis, clamp
 
 FLAT = 1e-3                 # mm: a section this flat gets a flat end face
+SWING = 0.1                 # mm a section may run off its own smooth curve before its points are spaced anew
 NEAR = 0.05                 # mm: an end section this close to a plane is one with rounded coordinates: it is put into the plane
+
+
+def pchip(x: np.ndarray, y: np.ndarray, at: np.ndarray, loop: bool = False) -> np.ndarray:
+    """Smooth in-between values that never pass the given ones (Fritsch-Carlson): y (n, ...) at x, wanted at `at`."""
+    if loop:                                                 # the period is 1
+        x, y = np.concatenate([x - 1, x, x + 1]), np.concatenate([y, y, y])
+    flat = y.reshape(len(x), -1)
+    h = np.diff(x)[:, None]
+    d = np.diff(flat, axis=0) / h
+    m = np.zeros_like(flat)
+    if len(x) == 2:
+        m[:] = d
+    else:
+        w1, w2 = 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
+        same = d[:-1] * d[1:] > 0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            m[1:-1] = np.where(same, (w1 + w2) / (w1 / d[:-1] + w2 / d[1:]), 0.0)
+        for i, h0, h1, d0, d1 in ((0, h[0], h[1], d[0], d[1]), (-1, h[-1], h[-2], d[-1], d[-2])):
+            e = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1)
+            e = np.where(e * d0 <= 0, 0.0, e)
+            m[i] = np.where((d0 * d1 <= 0) & (abs(e) > 3 * abs(d0)), 3 * d0, e)
+    i = np.clip(np.searchsorted(x, at, side="right") - 1, 0, len(x) - 2)
+    q = ((at - x[i]) / h[i, 0])[:, None]
+    out = (1 + 2 * q) * (1 - q) ** 2 * flat[i] + q * (1 - q) ** 2 * h[i] * m[i] + q * q * (3 - 2 * q) * flat[i + 1] \
+        + q * q * (q - 1) * h[i] * m[i + 1]
+    return out.reshape(len(at), *y.shape[1:])
 
 
 def params(points: np.ndarray, power: float = 1.0) -> np.ndarray:
@@ -86,10 +113,11 @@ def sides_of(sections: Any, corners: list[int]) -> list[np.ndarray]:
     return [p[:, [i % n for i in range(a, b + 1)]] for a, b in zip(c, c[1:] + [c[0] + n])]
 
 
-def body(sections: Any, corners: list[int], loop: bool = False, at: Any = None) -> dict:
+def body(sections: Any, corners: list[int], loop: bool = False, at: Any = None, even: bool = False) -> dict:
     """{"sides": [surface], "caps": [end face at the first section, at the last]} for sections (s, n, 3), 2 or more.
     corners: the points where an edge runs along the body (none = one round smooth side). A cap of None is flat: Solid Edge
-    closes it. loop: the last section runs back into the first, no ends. at: the parameters of the sections (0 ... 1)."""
+    closes it. loop: the last section runs back into the first, no ends. at: the parameters of the sections (0 ... 1).
+    even: points spaced otherwise in one section than in the next make no swings."""
     p = np.array(sections, float)
     if len(p) < (3 if loop else 2):
         raise ValueError(f"a body needs at least {3 if loop else 2} sections")
@@ -105,13 +133,70 @@ def body(sections: Any, corners: list[int], loop: bool = False, at: Any = None) 
         at = params(np.concatenate([p, p[:1]]))[:-1] if loop else params(p)
     if not corners:
         t = params(np.concatenate([p, p[:, :1]], 1).transpose(1, 0, 2))[:-1]
+        if even and _swings(p, t, True):
+            p, t = _respaced(p, t, True)
         return {"sides": [through(p, t, at, True, loop)], "caps": [None] * len(ends), "at": at, "tu": [t]}
     parts = sides_of(p, corners)
     tu = [params(s.transpose(1, 0, 2)) for s in parts]
+    if even and any(_swings(s, t, False) for s, t in zip(parts, tu)):
+        parts, tu = map(list, zip(*(_respaced(s, t, False) if len(t) > 2 else (s, t) for s, t in zip(parts, tu))))
     if not all(ends):
         _face_to_face(parts, tu)
     skins = [through(s, u, at, False, loop) for s, u in zip(parts, tu)]
     return {"sides": skins, "caps": [None if e else _cap(skins, i) for i, e in zip((0, -1), ends)], "at": at, "tu": tu}
+
+
+def _own(p: np.ndarray, loop: bool) -> tuple[np.ndarray, Any]:
+    """One section by itself: (the parameters of its points by its own lengths, the smooth curve through them)."""
+    t = params(np.concatenate([p, p[:1]]))[:-1] if loop else params(p)
+    k, order, c = _solved(p, t, loop)
+    return t, lambda x: basis(k, order, np.minimum(np.asarray(x) % 1.0 if loop else x, 1 - 1e-12) if loop else x) @ c
+
+
+def _swings(p: np.ndarray, t: np.ndarray, loop: bool) -> bool:
+    """Does a section weave about when all sections share the parameters t: off the smooth curve through its own points, and turning
+    much more on its way than that one?"""
+    if len(t) < 3:
+        return False
+    fine = np.linspace(0, 1 - 1e-12, 100 * len(t) + 1)
+    k, order, c = _solved(p.transpose(1, 0, 2), t, loop)
+    now = np.einsum("tj,jsk->stk", basis(k, order, fine), c)
+    return any(_turning(x) > 1.25 * _turning(q) + 5 and _apart(x[::4], q) > SWING for x, q in ((x, _own(a, loop)[1](fine)) for a, x in zip(p, now)))
+
+
+def _turning(q: np.ndarray) -> float:
+    """All the turns along a line of points, added up (degrees)."""
+    d = np.diff(q, axis=0)
+    d = d / np.maximum(np.linalg.norm(d, axis=1), 1e-300)[:, None]
+    return float(np.degrees(np.arccos(np.clip((d[1:] * d[:-1]).sum(1), -1, 1))).sum())
+
+
+def _apart(x: np.ndarray, q: np.ndarray) -> float:
+    """The farthest a point of x lies from the line of points q."""
+    i = np.concatenate([np.linalg.norm(x[j:j + 200, None] - q[None], axis=2).argmin(1) for j in range(0, len(x), 200)])
+    off = []
+    for e in (np.maximum(i - 1, 0), np.minimum(i, len(q) - 2)):          # the pieces on both sides of the nearest point
+        d = q[e + 1] - q[e]
+        s = np.clip(((x - q[e]) * d).sum(1) / np.maximum((d * d).sum(1), 1e-18), 0, 1)
+        off.append(np.linalg.norm(x - q[e] - s[:, None] * d, axis=1))
+    return float(np.minimum(*off).max())
+
+
+def _respaced(p: np.ndarray, t: np.ndarray, loop: bool) -> tuple[np.ndarray, np.ndarray]:
+    """More points for every section, on its own smooth curve and the same number between any two given ones: the given points stay and
+    still belong together, and the skin follows every section."""
+    ends = np.append(t, 1.0) if loop else t
+    n = max(2, min(8, 200 // (len(ends) - 1)))
+    fine = np.concatenate([a + (b - a) * np.arange(n) / n for a, b in zip(ends, ends[1:])] + ([] if loop else [ends[-1:]]))
+    out = []
+    for a in p:
+        own, curve = _own(a, loop)
+        if loop:
+            at = pchip(np.concatenate([t - 1, t, t + 1]), np.concatenate([own - 1, own, own + 1]), fine)
+        else:
+            at = pchip(t, own, fine)
+        out.append(curve(at))
+    return np.array(out), fine
 
 
 def _face_to_face(parts: list[np.ndarray], tu: list[np.ndarray]) -> None:

@@ -12,6 +12,7 @@ import numpy as np
 
 from . import crown
 from . import shape_geom as G
+from .crown import _down
 
 SMOOTH = math.radians(0.5)  # two sides that meet with less of a turn run into each other
 OPEN = 8.0                  # deg: faces that meet with less of a turn have no edge left
@@ -95,6 +96,22 @@ def _meet(a: dict, b: dict, guess: tuple[float, float]) -> tuple[float, float] |
     return min(((p[0] + k * e[0], p[1] + k * e[1]) for k in (h, -h)), key=lambda q: math.dist(q, guess))
 
 
+def runs_of(ss: list[dict], turn: int, depth: list[float]) -> tuple[list[list[int]], bool]:
+    """The crowned sides in groups: sides that run smoothly into each other, with the same depth, are one face. (groups, does the only
+    one go all the way round?)"""
+    n = len(ss)
+    on = [bool(depth[i] and depth[i - 1] == depth[i] and abs(corner(ss, i, turn)) < SMOOTH) for i in range(n)]       # goes on from the side before
+    if all(on):
+        return [list(range(n))], True
+    out = []
+    for i in (i for i in range(n) if depth[i] and not on[i]):
+        run = [i]
+        while on[(run[-1] + 1) % n]:
+            run.append((run[-1] + 1) % n)
+        out.append(run)
+    return out, False
+
+
 def moved_in(pts: list, depth: list[float]) -> list[dict]:
     """The sides after side i has moved inwards by depth[i]: lines stay parallel, arcs keep their centre."""
     ss, turn = sides_of(pts), turning(pts)
@@ -119,8 +136,13 @@ def moved_in(pts: list, depth: list[float]) -> list[dict]:
             points.append(p)
             continue
         names = f"sides {(i - 1) % len(ss)} and {i}"
+        if abs(bend) < SMOOTH and dh == ds:                  # one face
+            t = np.add(heading(ss[i - 1], 1), heading(ss[i], 0))
+            t = t / np.linalg.norm(t)
+            points.append((p[0] - turn * t[1] * ds, p[1] + turn * t[0] * ds))
+            continue
         if abs(bend) < SMOOTH:
-            raise ValueError(f"{names} run smoothly into each other: they can't take a dome. Leave dome_sides 0 for both, or give the "
+            raise ValueError(f"{names} run smoothly into each other: they are one face, so give both the same number in dome_sides, or give the "
                              "outline with a corner there and round it with round_corners.")
         if bend < 0:
             raise ValueError(f"{names} meet in an inward corner: a dome on them would cut into the block.")
@@ -174,12 +196,6 @@ def _crossing(ss: list[dict]) -> tuple[int, int] | None:
     return (int(own[i[hit][0]]), int(own[j[hit][0]])) if hit.any() else None
 
 
-def _down(x: float) -> str:
-    """A limit as text, never rounded up."""
-    step = 10.0 ** (math.floor(math.log10(x)) - 3) if x > 0 else 1.0
-    return f"{math.floor(x / step + 1e-9) * step:.4g}"
-
-
 def _dense(s: dict) -> list[tuple[float, float]]:
     """The side as short straight pieces, 0.005 mm off the arc at most."""
     n = max(2, math.ceil(length(s) / math.sqrt(0.04 * s["r"]))) if "c" in s else 1
@@ -215,15 +231,17 @@ def outline_of(size: Any, outline: list | None, bow: Any = 0.0) -> tuple[list, f
 
 
 def plan(pts: list, height: float, end_height: float | None = None, dome_top: float = 0.0, dome_bottom: float = 0.0,
-         dome_sides: Any = 0.0, edge: float = 0.0, round_corners: Any = 0.0, round_top: Any = 0.0, round_bottom: Any = 0.0) -> dict:
+         dome_sides: Any = 0.0, edge: Any = 0.0, round_corners: Any = 0.0, round_top: Any = 0.0, round_bottom: Any = 0.0) -> dict:
     """The block: {"outline", "height" (of the stock), "wedge" (what a slanting top takes off, an outline in v, w; or None), "crowns":
     [{"on", "surface", "out", "peak", "off"}], "edges": [{"on", "side", "line" (the sharp edge as points), "mid", "length", "turn", "r"}],
     "faces": [{"on", "peak" (its outermost point), "out"}]}. height is over all, the crowns included; end_height = the height at the
     largest v (a wedge: a crown on top then touches the slanting plane from height to end_height). edge: how far in from the edges
-    the crowns fall off, 0 = one full crown."""
+    the crowns fall off, 0 = one full crown, or a profile (crown.edge_of), scaled to every dome and on the sides squeezed to half their
+    height."""
     n = len(pts)
+    edge = crown.edge_of(edge)
     if not np.isfinite(np.concatenate([np.ravel(v if v is not None else 0.0).astype(float) for v in (
-            *pts, height, end_height, dome_top, dome_bottom, edge, *(x if isinstance(x, (int, float)) else [v or 0.0 for v in x or [0.0]]
+            *pts, height, end_height, dome_top, dome_bottom, *(x if isinstance(x, (int, float)) else [v or 0.0 for v in x or [0.0]]
                                                                      for x in (dome_sides, round_corners, round_top, round_bottom)))])).all():
         raise ValueError("every size must be a finite number.")
     if n < 3 and not any(len(p) > 2 and p[2] for p in pts) or n < 2:
@@ -235,8 +253,6 @@ def plan(pts: list, height: float, end_height: float | None = None, dome_top: fl
         raise ValueError("the height must be > 0.")
     if min(dome_top, dome_bottom) < 0:
         raise ValueError("a dome can't be negative: it says how far the edges lie below the middle.")
-    if edge < 0:
-        raise ValueError("edge can't be negative: it says how far in from the edges a dome falls off, 0 = one full crown.")
     old, turn = sides_of(pts), turning(pts)
     both = _crossing(old)
     if both:
@@ -267,23 +283,41 @@ def plan(pts: list, height: float, end_height: float | None = None, dome_top: fl
     if dome_bottom:
         crowns.append(_crown("bottom", {"kind": "plane", "pt": [0.0, 0.0, 0.0], "n": [0.0, 0.0, -1.0]}, lid(lambda p: dome_bottom),
                              dome_bottom, edge, 1.5 * far + 3))
-    for i, (s, o) in enumerate(zip(new, old)):
-        if not ds[i]:
-            continue
+    runs, ring = runs_of(old, turn, ds) if any(ds) else ([], False)
+    for run in runs:
+        i = run[0]
+        o, s = old[i], new[i]
         m, h = at(o, 0.5), heading(o, 0.5)
-        up = [(*p, top(p) - drop) for p in _dense(s)]
-        low = [(*p, dome_bottom) for p in _dense(s)]
+        line = [p for k, j in enumerate(run) for p in _dense(new[j])[k > 0:]]
+        up, low = [(*p, top(p) - drop) for p in line], [(*p, dome_bottom) for p in line]
         face = {"kind": "plane", "pt": [*m, height / 2], "n": [turn * h[1], -turn * h[0], 0.0]}
         if "c" in o:
             face.update(kind="cylinder", base=[*o["c"], 0.0], axis=[0.0, 0.0, 1.0], r=o["r"])
+        if len(run) > 1:
+            face.update(kind="run", sides=[old[j] for j in run], turn=turn, ring=ring)
+            for what, r in (("round_top", rt), ("round_bottom", rb)):
+                if len({r[j] for j in run}) > 1:
+                    raise ValueError(f"{what}: sides {run} run into each other and become one crowned face: give them the same radius.")
         # just past the stock on every side: farther out it would come back into the block round the corner
-        past = {"ends": 1.1 * max(math.dist(p, q) for p, q in zip((o["a"], o["b"]), (s["a"], s["b"]))) + 1, "down": 1.1 * dome_bottom + 1,
-                "up": 1.1 * (max(top(p) for p in _dense(o)) - max(q[2] for q in up)) + 1}
-        crowns.append(_crown(i, face, [low, [low[-1], up[-1]], up[::-1], [up[0], low[0]]], ds[i], edge, past))
+        past = {"ends": 1.1 * max(math.dist(p, q) for p, q in zip((o["a"], old[run[-1]]["b"]), (s["a"], new[run[-1]]["b"]))) + 1, "down": 1.1 * dome_bottom + 1,
+                "up": 1.1 * (max(top(p) for j in run for p in _dense(old[j])) - max(q[2] for q in up)) + 1}
+        fall = edge
+        if isinstance(edge, list):
+            half = 0.499 * min(min(a[2] for a in up) - dome_bottom, sum(length(new[j]) for j in run))
+            fall = [[d * min(1.0, half / edge[-1][0]), x] for d, x in edge]
+        crowns.append(_crown(i, face, [low, up] if ring else [low, [low[-1], up[-1]], up[::-1], [up[0], low[0]]], ds[i], fall, past))
+        crowns[-1]["sides"] = run
     edges = _edges(new, turn, lambda p: top(p) - drop, dome_bottom, rc, rt, rb)
     _judge(edges, crowns, new, turn, k / lean, [min(top(p) for p in _dense(s)) - drop - dome_bottom for s in new], bool(edge))
     big = max(height, end)
     done = {c["on"]: {"on": c["on"], "peak": c["peak"], "out": c["out"]} for c in crowns}
+    for c in crowns:
+        for j in c.get("sides", [0])[1:] if len(c.get("sides", [])) > 1 else ():
+            p = [*at(old[j], 0.5), (top(at(old[j], 0.5)) - drop + dome_bottom) / 2]
+            h = heading(old[j], 0.5)
+            done[j] = {"on": j, "peak": c["at"](p), "out": [turn * h[1], -turn * h[0], 0.0]}
+        if len(c.get("sides", [])) > 1:                      # the peak may lie on another side than the first
+            done[c["on"]]["out"] = c["way"](c["peak"])
     q = _middle(new)
     done.setdefault("top", {"on": "top", "peak": [*q, top(q)], "out": [0.0, -k / lean, 1 / lean]})
     done.setdefault("bottom", {"on": "bottom", "peak": [*q, 0.0], "out": [0.0, 0.0, -1.0]})
@@ -304,12 +338,12 @@ def _middle(ss: list[dict]) -> list[float]:
     return q[d.argmax()].tolist()
 
 
-def _crown(on: Any, face: dict, lines: list, height: float, edge: float, past: Any) -> dict:
+def _crown(on: Any, face: dict, lines: list, height: float, edge: Any, past: Any) -> dict:
     try:
         c = crown.over(face, lines, height, edge, past)
     except ValueError as e:
         raise ValueError(f"dome on {'side ' + str(on) if isinstance(on, int) else 'the ' + on}: {e}") from None
-    return {**c, "on": on, "out": face["n"], "height": height}
+    return {**c, "on": on, "out": c["side"] if face["kind"] == "run" else face["n"], "height": height, "way": c["out"]}
 
 
 def _edges(new: list[dict], turn: int, top: Any, low: float, rc: list, rt: list, rb: list) -> list[dict]:
@@ -332,9 +366,9 @@ def _judge(edges: list[dict], crowns: list[dict], new: list[dict], turn: int, cl
     """The turn between the two faces at every edge; refuses crowns that meet without an edge and radii that don't fit.
     A crown is level along its outline, so it tilts its face straight towards the other one: the turns simply add up.
     high: the lowest height of every side between its two edges."""
-    tilt = {c["on"]: c["tilt"] for c in crowns}
+    tilt = {i: c["tilt"] for c in crowns for i in c.get("sides", [c["on"]])}
     # [LIVE 2026-12-25] a round next to a crown: Solid Edge takes it up to about 0.35 of the crown's own radius of curvature
-    tight = {c["on"]: (0.35 / c["bend"], c["height"]) for c in crowns}
+    tight = {i: (0.35 / c["bend"], c["height"]) for c in crowns for i in c.get("sides", [c["on"]])}
     n = len(new)
     for e in edges:
         i = e["side"]

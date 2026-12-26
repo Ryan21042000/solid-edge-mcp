@@ -1,6 +1,7 @@
 """3D files and exact shapes: open_3d_file, recreate_shape, spline_surface."""
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
@@ -10,7 +11,7 @@ from .batch import build_steps
 from ..app import WRITE, _require_type, _run, _scratch_doc, _write, mcp
 from ..core.safety import quiet_alerts
 from ..core.util import safe
-from ..se import design, import3d, part, shape_copy, shape_read, spline_surface as se_spline
+from ..se import design, import3d, mesh_copy, mesh_faces, mesh_grid, part, shape_copy, shape_read, spline_surface as se_spline
 from ..se.session import PART_TYPES, resolve_document
 
 
@@ -74,7 +75,10 @@ async def recreate_shape(document: str, source_document: str, bodies: list[str] 
     reads every face, rebuilds the body with native features (sketches, extrudes, cuts, holes, revolves, bends, rounds, cuts
     along free-form surfaces), then compares the result with the original, surface by surface.
     `document` must be the ACTIVE part (new_part makes it active; make it after opening the source). bodies: names in the
-    source (default all; 2-30 s each, a call stops after about 3 minutes and lists the rest in not_done_yet); names: what to call them here.
+    source (default all design bodies, or the construction bodies when there are no others; 2-30 s each, a call stops after about 3 minutes and lists the rest in not_done_yet); names: what to call them here.
+    A MESH body (triangles: Blender, a scan) becomes real geometry too: native features where the piece is sawn, turned or
+    drilled ("as": "native features"), else smooth surfaces through its corners; max_distance = how far a corner of the mesh is from the new
+    body; "partly rebuilt" = `missing` tells what still has to be cut or added by hand (often the neighbour's body: subtract).
     A body too sculpted to rebuild, or whose rebuild isn't identical, is copied exactly instead (same shape, one plain body
     without sketches); exact_copy=false leaves it out.
     Returns per body: result "rebuilt" (identical, max_difference) | "copied exactly" + why | "not made" + why, the number of
@@ -89,10 +93,14 @@ async def recreate_shape(document: str, source_document: str, bodies: list[str] 
         if doc.FullName == src.FullName:
             raise ValueError("source_document must be another part than document. Inside one part: read_shape + build_steps.")
         have = [m.BodyName for m in part._design_models(src)]
-        want = bodies or have
+        more = [n for n in (safe(lambda c=c: c.BodyName) for c in design._construction_bodies(src)) if n and n not in have]
+        want = bodies or have or more                        # imported meshes often come in as construction bodies
+        have += more
         bad = [b for b in want if b.lower() not in {h.lower() for h in have}]
         if bad:
             raise ValueError(f"No body named {bad} in {src.Name}. Bodies: {have}")
+        if not want:
+            raise ValueError(f"{src.Name} has no bodies.")
         return src.FullName, want
     src_name, want = await _run(start, "recreate_shape")
     if names and len(names) != len(want):
@@ -109,6 +117,7 @@ async def recreate_shape(document: str, source_document: str, bodies: list[str] 
     done = [r["result"] for r in out]
     rest = {"not_done_yet": want[len(out):], "next": "call again with bodies=not_done_yet"} if len(out) < len(want) else {}
     return {"document": document, "source_document": src_name, "units": units, **rest, "rebuilt": done.count("rebuilt"),
+            **({"partly_rebuilt": done.count("partly rebuilt")} if "partly rebuilt" in done else {}),
             "copied_exactly": done.count("copied exactly"), "not_made": done.count("not made"), "bodies": out}
 
 
@@ -131,6 +140,9 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
                     "round_sets": [], "rounds": []}
     nm = await _run(lambda app: shape_copy.free_name(both(app)[1], name), "recreate_shape")
     before = shape_copy.marks()
+    mesh = await _run(lambda app: mesh_copy.mesh_of(both(app)[0], body), "recreate_shape")
+    if mesh is not None:
+        return await _from_mesh(document, mesh, nm, f, args, both)
     plan = await attempt(_run(lambda app: shape_copy.plan(both(app)[0], body, nm), "recreate_shape"))
     why, own = list(plan["why"]), []
     tries: list[tuple] = [(0, None)] if plan["ok"] else []
@@ -191,6 +203,63 @@ async def _one(document: str, source: str, body: str, name: str, exact: bool, f:
     why = why[:4] + ([res["no_copy"]] if "no_copy" in res else [])
     return {**{k: v for k, v in res.items() if k in ("body", "leftover_bodies")},
             "result": "copied exactly" if "body" in res else "not made", "why": why}
+
+
+async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, both: Any) -> dict:
+    """A body of triangles: exact simple faces where the triangles show them, else smooth surfaces. Proof = the distances."""
+    before, why = shape_copy.marks(), []
+    mesh, chips = mesh_copy.without_chips(mesh)
+    plan: dict = {}
+
+    async def native() -> dict:
+        plan.update(await asyncio.to_thread(mesh_faces.plan_mesh, mesh, nm))
+        if plan["missing"] or not plan["steps"]:
+            raise ValueError("no plain machined piece: " + "; ".join(plan["missing"][:2] or ["no simple faces"]))
+        return await steps()
+
+    async def steps() -> dict:
+        problem = await _build(document, {"steps": plan["steps"], "rounds": []}, nm)
+        if problem:
+            raise ValueError(problem)
+        return {"result": "rebuilt", "as": "native features", "steps": len(plan["steps"]), "notes": plan["notes"]}
+
+    async def partly() -> dict:
+        if not plan.get("steps"):
+            raise ValueError("no simple faces to build from")
+        return {**await steps(), "result": "partly rebuilt", "missing": plan["missing"]}
+
+    async def smooth() -> dict:
+        sk = await asyncio.to_thread(mesh_grid.skin_of, mesh)
+
+        def job(app: Any) -> dict:
+            doc = both(app)[1]
+            with quiet_alerts(app):
+                mesh_copy.sew(doc, nm, sk)
+            return {"document": doc.FullName}
+        await _write(job, "recreate_shape", {**args, "stage": "smooth surfaces"})
+        return {"result": "rebuilt", "as": f"{len(sk['surfaces']) + len(sk['flats'])} smooth surfaces", "notes": sk["notes"],
+                **({"filled": sk["filled"]} if sk.get("filled") else {})}
+
+    for way, most in ((native, mesh_copy.CLOSE), (smooth, mesh_copy.LOOSE), (partly, None)):
+        had = await _run(lambda app: shape_copy.bodies(both(app)[1]), "recreate_shape")
+        try:
+            res = await way()
+            g = await _run(lambda app: mesh_copy.gaps(mesh, mesh_copy.triangles(part._model_named(both(app)[1], nm).Body)), "recreate_shape")
+            guessed = any(x["off"] > mesh_copy.LOOSE for x in res.get("filled", ()))   # a place the mesh doesn't show
+            if most and not guessed and (g["corners_max"] > most or g["back_max"] > max(most, 4 * mesh_copy.depth(mesh))
+                                                   or abs(g["volume_pct"] - 100) > 3):
+                raise ValueError(f"the rebuild is up to {max(g['corners_max'], g['back_max']):.2f} mm away from the mesh (corner near {g['at']}), "
+                                 f"volume {g['volume_pct']:.1f} %")
+            left = await _write(lambda app: _clean(both(app)[1], [], before), "recreate_shape", {**args, "stage": "clean up"})
+            res["notes"] = chips + res["notes"]
+            return {"body": nm, **res, "from": "triangles", "max_distance": round(g["corners_max"] / f, 5), "median_distance": round(
+                    g["corners_median"] / f, 5), "volume_pct": round(g["volume_pct"], 2), "why": why,
+                    **{k: v for k, v in left.items() if k == "leftover_bodies"}}
+        except Exception as e:  # noqa: BLE001 - a reason for the next way, not the end of the call
+            why.append(("" if isinstance(e, (ToolError, ValueError)) else f"{type(e).__name__}: ") + f"{e}"[:250])
+            made = (await _write(lambda app: _made(app, document, had), "recreate_shape", {**args, "stage": "after a failed build"}))["made"]
+            await _write(lambda app: _clean(both(app)[1], made, before), "recreate_shape", {**args, "stage": "clean up"})
+    return {"result": "not made", "from": "triangles", "why": why}
 
 
 HELPER_COPY = "EXACT COPY"

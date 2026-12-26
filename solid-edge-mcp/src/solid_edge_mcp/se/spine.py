@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 
 from . import skin
+from .skin import pchip
 from .padding import at as _side_at
 from .padding import sides_of as _outline_sides
 
@@ -20,33 +21,6 @@ TWIST = 45.0                # deg the section may turn about the path from one s
 WILD = 1.5                  # the curve between two points may be this many times longer than the straight line (a half circle: 1.57)
 MOST = 14                   # passes: every one halves the gaps that are still too wide
 CLEAR = 0.2                 # sine of the smallest angle between the path and `up`
-
-
-# ---- values along the path ---------------------------------------------------------
-def pchip(x: np.ndarray, y: np.ndarray, at: np.ndarray, loop: bool = False) -> np.ndarray:
-    """Smooth in-between values that never pass the given ones (Fritsch-Carlson): y (n, ...) at x, wanted at `at`."""
-    if loop:                                                 # the period is 1
-        x, y = np.concatenate([x - 1, x, x + 1]), np.concatenate([y, y, y])
-    flat = y.reshape(len(x), -1)
-    h = np.diff(x)[:, None]
-    d = np.diff(flat, axis=0) / h
-    m = np.zeros_like(flat)
-    if len(x) == 2:
-        m[:] = d
-    else:
-        w1, w2 = 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
-        same = d[:-1] * d[1:] > 0
-        with np.errstate(divide="ignore", invalid="ignore"):
-            m[1:-1] = np.where(same, (w1 + w2) / (w1 / d[:-1] + w2 / d[1:]), 0.0)
-        for i, h0, h1, d0, d1 in ((0, h[0], h[1], d[0], d[1]), (-1, h[-1], h[-2], d[-1], d[-2])):
-            e = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1)
-            e = np.where(e * d0 <= 0, 0.0, e)
-            m[i] = np.where((d0 * d1 <= 0) & (abs(e) > 3 * abs(d0)), 3 * d0, e)
-    i = np.clip(np.searchsorted(x, at, side="right") - 1, 0, len(x) - 2)
-    q = ((at - x[i]) / h[i, 0])[:, None]
-    out = (1 + 2 * q) * (1 - q) ** 2 * flat[i] + q * (1 - q) ** 2 * h[i] * m[i] + q * q * (3 - 2 * q) * flat[i + 1] \
-        + q * q * (q - 1) * h[i] * m[i + 1]
-    return out.reshape(len(at), *y.shape[1:])
 
 
 # ---- the path ------------------------------------------------------------------------
@@ -175,9 +149,12 @@ def _turned_by(path: Path, turns: np.ndarray, s: np.ndarray) -> np.ndarray:
 def along(path: Path, shapes: np.ndarray, corners: list[int], turns: np.ndarray, up: Any = None,
           run_on: tuple[float, float] = (0.0, 0.0)) -> dict:
     """The skins of a bar (skin.body) with as many stations as it takes to stay within MISS of the true sections; "sections" and
-    "s" = the stations. run_on: how far (mm) the bar runs on straight past each end."""
-    ends = [-run_on[0] / path.length] * (run_on[0] > 0) + [1 + run_on[1] / path.length] * (run_on[1] > 0)
-    s = np.unique(np.concatenate([path.at, [] if path.loop else [0.0, 1.0], ends]))
+    "s" = the stations. run_on: how far (mm) the bar runs on straight past each end; < 0: how far it stops short of it."""
+    s = path.at
+    if not path.loop:
+        lo, hi = -run_on[0] / path.length, 1 + run_on[1] / path.length
+        inner = np.concatenate([path.at, [0.0, 1.0]])
+        s = np.unique(np.concatenate([[lo], inner[(inner > lo + 1e-9) & (inner < hi - 1e-9)], [hi]]))
     for _ in range(3 if len(path.at) > 2 else 1):            # to begin with: no big turns from station to station
         gaps = np.append(s, 1.0) if path.loop else s
         ways = path(gaps)[1]
@@ -247,10 +224,33 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / np.linalg.norm(v)
 
 
-def bends(points: Any, radius: Any, loop: bool = False) -> list[dict]:
+def corners_of(points: np.ndarray, loop: bool, near: float) -> list[int]:
+    """The points that make the path what it is: those closer than `near` to the straight way past them are left out."""
+    p, left = np.asarray(points, float), list(range(len(points)))
+    gone: dict[tuple[int, int], list[int]] = {}              # what was left out between two neighbours
+    k = 0
+    while k < len(left) and len(left) > (3 if loop else 2):
+        if not loop and k in (0, len(left) - 1):
+            k += 1
+            continue
+        a, i, b = left[k - 1], left[k], left[(k + 1) % len(left)]
+        d = p[b] - p[a]
+        out = [*gone.get((a, i), []), i, *gone.get((i, b), [])]
+        t = (p[out] - p[a]) @ d / max(float(d @ d), 1e-12)
+        if (np.linalg.norm(p[out] - p[a] - t[:, None] * d, axis=1) < near).all() and t.min() > 0 and t.max() < 1:
+            gone[a, b] = out
+            left.pop(k)
+            k = max(k - 1, 0)
+        else:
+            k += 1
+    return left
+
+
+def bends(points: Any, radius: Any, loop: bool = False, names: list[int] | None = None) -> list[dict]:
     """The path as straight runs and round bends: {"kind": "line", "a", "b", "way"} / {"kind": "arc", "a", "b", "center", "axis",
-    "radius", "angle", "way"}; a corner without a radius: {"kind": "mitre", "at", "normal", "axis", "angle"}."""
+    "radius", "angle", "way"}; a corner without a radius: {"kind": "mitre", "at", "normal", "axis", "angle"}. names: the points' numbers in messages."""
     p = np.asarray(points, float)
+    names = names or list(range(len(p)))
     n = len(p)
     inner = range(n) if loop else range(1, n - 1)
     rs = list(radius) if isinstance(radius, (list, tuple)) else [radius] * len(inner)
@@ -265,12 +265,12 @@ def bends(points: Any, radius: Any, loop: bool = False) -> list[dict]:
         if angle < 1e-6:
             continue
         if math.pi - angle < 1e-3:
-            raise ValueError(f"the path turns straight back at point {i}.")
+            raise ValueError(f"the path turns straight back at point {names[i]}.")
         turns[i] = {"axis": _unit(np.cross(d, e)), "angle": angle, "radius": float(r or 0)}
         cut[i] = turns[i]["radius"] * math.tan(angle / 2)
     for i in range(n if loop else n - 1):
         if cut[i] + cut[(i + 1) % n] > legs[i] + 1e-6:
-            raise ValueError(f"the bends at both ends of the run from point {i} to {(i + 1) % n} need {cut[i] + cut[(i + 1) % n]:.1f} "
+            raise ValueError(f"the bends at both ends of the run from point {names[i]} to {names[(i + 1) % n]} need {cut[i] + cut[(i + 1) % n]:.1f} "
                              f"mm, it is {legs[i]:.1f} mm long: a smaller bend_radius, or points farther apart.")
     out = []
     for i in range(n if loop else n - 1):

@@ -20,7 +20,8 @@ from .subdivision import direction
 from ..core.util import safe
 
 
-SAME = 0.01                 # mm: points of a path closer than this are one point
+SAME = 0.01                 # mm: points of a path closer than this are one point, and a corner this shallow is none
+PLANE = 0.025                # mm: a path with corners this close to a plane is a flat one with rounded coordinates
 
 
 # ---- surfaces -> body ---------------------------------------------------------------
@@ -95,21 +96,37 @@ def _in_plane(pts: list, planes: list[tuple]) -> bool:
     return any(all(abs(sum((a - b) * c for a, b, c in zip(p, at, n))) < 0.02 for p in pts) for at, n in planes)
 
 
-def round_all(doc: Any, name: str, long: float, ends: float, end_planes: list[tuple], keep: list[tuple] = ()) -> tuple[list[str], int]:
-    """Round the edges along the body (radius `long`) and around its end faces (`ends`); edges in the planes `keep` stay."""
+def round_all(doc: Any, name: str, long: float, ends: Any, end_planes: list[tuple], keep: list[tuple] = (),
+              tubes: list[dict] = ()) -> tuple[list[str], int]:
+    """Round the edges along the body (radius `long`) and around its end faces (`ends`, one or one per plane); edges in the planes `keep`
+    and on the tubes that an end was cut to stay."""
+    tips = list(ends) if isinstance(ends, (list, tuple)) else [ends] * len(end_planes)
+
     def radius(e: dict) -> float:
         three = [*e["ends"], e["mid"]]
-        return 0.0 if _in_plane(three, list(keep)) else ends if _in_plane(three, end_planes) else long
+        if _in_plane(three, list(keep)) or any((abs(_from_axis(three, t) - t["r"]) < 0.02).all() for t in tubes):
+            return 0.0
+        return next((r for r, pl in zip(tips, end_planes) if _in_plane(three, [pl])), long)
     todo = [(radius(e), shape_read._edge(e["e"], 0)["pts"], f"the edge at {[round(v, 1) for v in e['mid']]}")
             for e in dome._edges_now(doc, name) if dome._sharp(e)]
     lost, _ = dome.round_edges(doc, name, todo)
     return lost, sum(1 for e in dome._edges_now(doc, name) if radius(e) and dome._sharp(e))
 
 
-def _radii(long: Any, ends: Any) -> None:
-    for what, r in (("round_edges", long), ("round_ends", ends)):
+def _from_axis(points: Any, tube: dict) -> np.ndarray:
+    """The distance of points from a tube's axis."""
+    return np.linalg.norm(np.cross(np.asarray(points, float) - tube["base"], tube["axis"]), axis=-1)
+
+
+def _radii(long: Any, ends: Any) -> list[float]:
+    """Checks both; returns the radius for the start and for the end."""
+    two = list(ends) if isinstance(ends, (list, tuple)) else [ends, ends]
+    if len(two) != 2:
+        raise ValueError(f"round_ends: one radius, or [start, end], got {ends}.")
+    for what, r in (("round_edges", long), ("round_ends", two[0]), ("round_ends", two[1])):
         if not 0 <= float(r or 0) < math.inf:
             raise ValueError(f"{what} must be 0 or a radius, got {r}.")
+    return [float(r or 0) for r in two]
 
 
 # ---- bars --------------------------------------------------------------------------------
@@ -165,7 +182,7 @@ def _straight(doc: Any, name: str, p: list, shapes: list[dict], a: Any, b: Any) 
 def _bent(doc: Any, name: str, runs: list[dict], shape: dict, a: Any, b: Any, radii: list[float], points: list, loop: bool) -> None:
     """A bar with round or mitred corners, one section all the way."""
     corners = [r for r in runs if r["kind"] != "line"]
-    flat = all(np.linalg.norm(np.cross(corners[0]["axis"], c["axis"])) < 1e-9 for c in corners)
+    flat = all(np.linalg.norm(np.cross(corners[0]["axis"], c["axis"])) < 1e-6 for c in corners)
     lines = [i for i, r in enumerate(runs) if r["kind"] == "line"]
     if flat and len(set(radii)) == 1 and lines:              # one native sweep
         i, start, q = 0, points[0], list(points)
@@ -231,6 +248,13 @@ def cut_end(doc: Any, name: str, at: Any, out: Any, size: float, lean: float, mo
     pl = part.add_plane_at(doc, list(map(float, at)), list(map(float, out)))
     sk = part.sketch_rectangle(doc, pl["plane_id"], -half, -half, 2 * half, 2 * half)
     part.extrude(doc, sk["profile_id"], deep, "normal", "cut", cut_bodies=[name])
+
+
+def _tube_body(doc: Any, name: str, e: dict) -> None:
+    """The round rod that an end is cut to fit (e: an end of the plan)."""
+    ax, base = e["fit"]["axis"], e["fit"]["base"]
+    a, b = spine.first_directions(ax)
+    _straight(doc, name, [base - e["fit"]["half"] * ax, base + e["fit"]["half"] * ax], [{"kind": "round", "w": 2 * e["fit"]["r"], "h": 2 * e["fit"]["r"]}], a, b)
 
 
 def _pairs(v: Any, f: float) -> Any:
@@ -300,9 +324,23 @@ def _plan(path: list, size: Any, sizes: list | None, section: Any, turn: Any, sm
     if len(set(turns)) == 1:
         turns = turns[:1]
     changing = len(shapes) > 1 or len(turns) > 1
-    straight = len(p) == 2
-    if changing and not (straight or smooth):
+    if changing and len(p) > 2 and not smooth:
         raise ValueError("a section that changes along the way needs a straight bar or smooth=true (a curve through the points).")
+    names = list(range(len(p)))
+    if not smooth and len(p) > 2:
+        inner = names if loop else names[1:-1]
+        if isinstance(bend_radius, (list, tuple)) and len(bend_radius) != len(inner):
+            raise ValueError(f"bend_radius: one number, or one for each of the {len(inner)} corners of the path.")
+        if skin.flat(p) < PLANE:
+            p = skin._flattened(p)
+        names = spine.corners_of(p, loop, SAME)
+        if names[0]:                                         # a ring that starts inside a straight run: that run stays the first one
+            names = names[-1:] + names[:-1]
+        if isinstance(bend_radius, (list, tuple)):
+            each = dict(zip(inner, bend_radius))
+            bend_radius = [each[i] for i in names if i in each]
+        p = p[names]
+    straight = len(p) == 2
     if wall and (own or wall * 2 * f >= min(min(s["w"], s["h"]) for s in kinds)):
         raise ValueError("wall must be thinner than half the section, and goes with 'round' or 'rect' only.")
     reach = float(np.linalg.norm(shapes, axis=2).max())
@@ -312,13 +350,16 @@ def _plan(path: list, size: Any, sizes: list | None, section: Any, turn: Any, sm
         out["path"] = spine.Path(p, loop)
         ways = out["path"](np.array([0.0, 1.0]))[1]
     else:
-        out["runs"] = [] if straight else spine.bends(p, _pairs(bend_radius, f) if bend_radius else 0.0, loop)
+        out["runs"] = [] if straight else spine.bends(p, _pairs(bend_radius, f) if bend_radius else 0.0, loop, names)
         if out["runs"]:
             _bends_fit(out)
         ways = [spine._unit(p[1] - p[0]), spine._unit(p[-1] - p[-2])]
     if loop and ends not in (None, "square"):
         raise ValueError("a closed path has no ends.")
-    out["ends"] = [] if loop else _ends(ends, p, ways, shapes)
+    out["ends"] = [] if loop else _ends(ends, p, ways, shapes, f)
+    for i, e in enumerate(out["ends"]):
+        if "fit" in e:
+            _fitted(out, i)
     out["fits"] = _expected(out)
     return out
 
@@ -359,12 +400,78 @@ def _bends_fit(pl: dict) -> None:
                          "section='round'.")
 
 
-def _ends(ends: Any, p: np.ndarray, ways: Any, shapes: np.ndarray) -> list[dict]:
-    """[{"at", "out", "lean", "more"}] for the start and the end: more = how far the bar has to run on before the cut."""
+def _free(pl: dict, i: int) -> float:
+    """How much of the bar at its start (0) or end (1) is straight: it can be made shorter by less than this."""
+    if pl["straight"]:
+        return float(np.linalg.norm(pl["p"][1] - pl["p"][0]))
+    if pl["smooth"]:
+        return pl["path"].length / 4
+    r = pl["runs"][-i]
+    return float(np.linalg.norm(r["b"] - r["a"])) if r["kind"] == "line" else 0.0
+
+
+def _end_section(pl: dict, i: int, more: float) -> np.ndarray:
+    """The points of the bar's section where it runs on by `more` past its start (0) or end (1)."""
+    p, turns = pl["p"], np.array(pl["turns"])
+    if pl["straight"] or pl["smooth"]:
+        path = pl.get("path") or spine.Path(p)
+        s = more / path.length
+        q = spine.sections(path, pl["shapes"], turns, np.array([1 + s if i else -s]), pl["up"])[0]
+        if pl["straight"] and len(pl["shapes"]) > 1:         # a taper runs on growing
+            two = spine.sections(path, pl["shapes"], turns, np.array([0.0, 1.0]), pl["up"])
+            q = two[i] + (two[i] - two[1 - i]) * s
+        return q
+    a, b = spine.first_directions(pl["runs"][0]["way"], pl["up"], pl["turns"][0])
+    for r in pl["runs"] if i else ():
+        if r["kind"] != "line":
+            a, b = (spine.turned(v, r["axis"], r["angle"]) for v in (a, b))
+    return pl["ends"][i]["at"] + more * pl["ends"][i]["out"] + pl["shapes"][0] @ np.array([a, b])
+
+
+def _fitted(pl: dict, i: int) -> None:
+    """How far the bar has to run (more, < 0 = shorter) so that its end lies inside the tube it is cut to, and how long a piece of that
+    tube the cut takes."""
+    e = pl["ends"][i]
+    t, way = e["fit"], e["out"]
+    across, along = np.cross(way, t["axis"]), abs(float(way @ t["axis"]))
+    sine = float(np.linalg.norm(across))
+    if sine < 0.3:
+        raise ValueError("ends: the bar runs almost along the tube it should fit.")
+    to = e["at"] - t["base"]
+    e["more"] = -float((to - (to @ t["axis"]) * t["axis"]) @ (way - (way @ t["axis"]) * t["axis"])) / sine ** 2
+    if -e["more"] > _free(pl, i) - 1:
+        raise ValueError("ends: the tube to fit lies beside the bar, not at its end.")
+    ring = _end_section(pl, i, e["more"])
+    far = float(_from_axis(ring, t).max())
+    if far > t["r"] - 0.01:
+        raise ValueError(f"ends: the bar is too wide for the tube it should fit: its section reaches {far:.4g} mm from the tube's axis, the tube only "
+                         f"{t['r']:.4g} mm.")
+    t["base"] = t["base"] + (ring.mean(0) - t["base"]) @ t["axis"] * t["axis"]
+    t["half"] = 2 * pl["reach"] / sine + (t["r"] + pl["reach"]) * along / sine + 2
+
+
+def _tube(e: dict, f: float) -> dict:
+    """{"at", "axis", "diameter"} of a tube -> {"base", "axis", "r"} in mm."""
+    if set(e) != {"at", "axis", "diameter"} or len(_flat(e["at"])) != 3:
+        raise ValueError('ends: a tube to fit is {"at": [x, y, z] on its axis, "axis": direction, "diameter": d}.')
+    r = float(e["diameter"]) * f / 2
+    if not (0 < r < math.inf and all(math.isfinite(x) for x in _flat(e["at"]))):
+        raise ValueError("ends: the tube's diameter must be > 0 and every number finite.")
+    return {"base": np.array(_flat(e["at"])) * f, "axis": np.array(direction(e["axis"]), float), "r": r}
+
+
+def _ends(ends: Any, p: np.ndarray, ways: Any, shapes: np.ndarray, f: float = 1.0) -> list[dict]:
+    """[{"at", "out", "lean", "more"}] for the start and the end: more = how far the bar has to run on before the cut. An end cut to a tube
+    has "fit" as well."""
+    if isinstance(ends, dict):
+        raise ValueError("ends: a tube to fit belongs to one end: give [start, end].")
     two = list(ends) if isinstance(ends, (list, tuple)) and len(ends) == 2 else [ends, ends]
     out = []
     for e, at, way, own, other in zip(two, (p[0], p[-1]), (-np.asarray(ways[0]), np.asarray(ways[1])), (shapes[0], shapes[-1]),
                                       (shapes[-1], shapes[0])):
+        if isinstance(e, dict):
+            out.append({"at": at, "out": way, "lean": 0.0, "more": 0.0, "fit": _tube(e, f)})
+            continue
         n = way if e in (None, "square") else np.array(direction("z" if e == "level" else e))
         n = n if n @ way >= 0 else -n
         c = min(1.0, float(n @ way))
@@ -403,8 +510,8 @@ def _expected(pl: dict) -> float | None:
 
 
 def _build(doc: Any, name: str, pl: dict, less: float, more: list[float]) -> float | None:
-    """One solid bar: its sections smaller by `less` all around, running on by `more` past each end. Returns the volume its skins
-    enclose when it is made of them."""
+    """One solid bar: its sections smaller by `less` all around, running on by `more` past each end (< 0: ending short of it). Returns the
+    volume its skins enclose when it is made of them."""
     kinds = pl["kinds"]
     if less:
         kinds = [_shape_at(k["kind"] if k["kind"] != "oval" else "round", [k["w"] - 2 * less, k["h"] - 2 * less]) for k in kinds]
@@ -447,8 +554,15 @@ def _build(doc: Any, name: str, pl: dict, less: float, more: list[float]) -> flo
     runs = [dict(r) for r in pl["runs"]]
     q = [np.array(x) for x in p]
     if more:
-        q[0], q[-1] = p[0] - more[0] * runs[0]["way"], p[-1] + more[1] * runs[-1]["way"]
-        runs[0]["a"], runs[-1]["b"] = q[0], q[-1]
+        ways = [-spine._unit(p[1] - p[0]), spine._unit(p[-1] - p[-2])]
+        q[0], q[-1] = p[0] + more[0] * ways[0], p[-1] + more[1] * ways[1]
+        if runs[0]["kind"] == "arc" and more[0]:             # a bend that begins right at the end
+            runs.insert(0, {"kind": "line", "a": q[0], "b": p[0], "way": -ways[0]})
+        if runs[-1]["kind"] == "arc" and more[1]:
+            runs.append({"kind": "line", "a": p[-1], "b": q[-1], "way": ways[1]})
+        for i, k, x in ((0, "a", q[0]), (-1, "b", q[-1])):
+            if runs[i]["kind"] == "line":
+                runs[i][k] = x
     radii = [r["radius"] if r["kind"] == "arc" else 0.0 for r in runs if r["kind"] != "line"]
     _bent(doc, name, runs, kinds[0], a, b, radii, q, pl["loop"])
     return None
@@ -465,19 +579,20 @@ def _turned_over(k: dict, was: dict) -> bool:
 
 def add_bar(doc: Any, name: str, path: list, size: Any = None, sizes: list | None = None, section: Any = "round", turn: Any = 0.0,
             smooth: bool = False, bend_radius: Any = 0.0, up: Any = None, ends: Any = "square", wall: float = 0.0,
-            round_edges: float = 0.0, round_ends: float = 0.0, units: str = "mm") -> dict:
+            round_edges: float = 0.0, round_ends: Any = 0.0, units: str = "mm") -> dict:
     f = _factor(units)
     name = _new_name(doc, name)
-    _radii(round_edges, round_ends)
+    tips = [r * f for r in _radii(round_edges, round_ends)]
     pl = _plan(path, size, sizes, section, turn, smooth, bend_radius, up, ends, float(wall or 0), f)
-    wall, long, tip = (float(x or 0) * f for x in (wall, round_edges, round_ends))
-    if wall and tip:
-        raise ValueError("round_ends doesn't go with wall: round the ends of a tube with add_round.")
+    wall, long = (float(x or 0) * f for x in (wall, round_edges))
+    if any(tips):
+        _rounded_ends(pl, tips, wall)
     before, marks = _all_boxes(doc), shape_copy.marks()
-    cuts = [e for e in pl["ends"] if e["more"]]
+    cuts = [e for e in pl["ends"] if e["more"] or "fit" in e]
     more = [e["more"] for e in pl["ends"]]
-    end_planes = [(e["at"], e["out"]) for e in pl["ends"]]
-    bore = f"{name} BORE"
+    flat = [(e, r) for e, r in zip(pl["ends"], tips) if "fit" not in e]
+    end_planes, radii = [(e["at"], e["out"]) for e, _ in flat], [r for _, r in flat]
+    bore, tube = f"{name} BORE", f"{name} TUBE"
     step, lost, sharp = "the bar", [], None
     try:
         enclosed = _build(doc, name, pl, 0.0, more)
@@ -486,14 +601,18 @@ def add_bar(doc: Any, name: str, path: list, size: Any = None, sizes: list | Non
             _same_volume(doc, name, want)
         for e in cuts:
             step = "the cut at an end"
+            if "fit" in e:
+                _tube_body(doc, tube, e)
+                booleans.subtract(doc, [name], [tube], keep_tools=False)
+                continue
             cut_end(doc, name, e["at"], e["out"], pl["reach"] * (1.5 if pl["changing"] else 1.0), e["lean"], e["more"])
-        if long or tip:
+        if long or any(radii):
             step = "the rounds"
             keep = [(r["at"], r["normal"]) for r in pl.get("runs", []) if r["kind"] == "mitre"]
-            lost, sharp = round_all(doc, name, long, tip, end_planes, keep)
+            lost, sharp = round_all(doc, name, long, radii, end_planes, keep, [e["fit"] for e in cuts if "fit" in e])
         if wall:
             step = "the hollow"
-            _build(doc, bore, pl, wall, [m + 2 for m in more])
+            lost += _bore(doc, bore, pl, wall, tips)
             booleans.subtract(doc, [name], [bore], keep_tools=False)
     except Exception as e:
         shape_copy.close_pending(doc)
@@ -505,6 +624,32 @@ def add_bar(doc: Any, name: str, path: list, size: Any = None, sizes: list | Non
                            else "Nothing was left behind.")) from e
     shape_copy.tidy(doc, marks)
     return report(doc, name, before, f, lost, sharp, units, _pieces(doc, name))
+
+
+def _rounded_ends(pl: dict, tips: list[float], wall: float) -> None:
+    """Refuses rounds at ends that can't take them."""
+    if pl["loop"]:
+        raise ValueError("a closed path has no ends to round.")
+    for i, (e, r) in enumerate(zip(pl["ends"], tips)):
+        if r and "fit" in e:
+            raise ValueError("round_ends: an end cut to fit a tube can't be rounded. Give [start, end] with 0 there.")
+        if r and wall and wall * (2 if pl["straight"] and all(tips) else 1) > _free(pl, i) - 1:
+            raise ValueError("round_ends closes the ends of a tube with a cap as thick as the wall: the straight piece there is too short for it.")
+
+
+def _bore(doc: Any, bore: str, pl: dict, wall: float, tips: list[float]) -> list[str]:
+    """The inside of a tube: past its open ends, `wall` short of the ones that are rounded (closed), its own ends round there too. Returns
+    what stayed sharp."""
+    shut = [bool(r) for r in tips] if pl["ends"] else []
+    _build(doc, bore, pl, wall, [-wall if s and not e["more"] else e["more"] + 2 for e, s in zip(pl["ends"], shut)])
+    planes = [(e["at"] - wall * e["out"], e["out"]) for e in pl["ends"]]
+    for e, s, (at, out) in zip(pl["ends"], shut, planes):
+        if s and e["more"]:
+            cut_end(doc, bore, at, out, pl["reach"] * (1.5 if pl["changing"] else 1.0), e["lean"], e["more"] + 2 + wall / math.cos(e["lean"]))
+    inside = [max(0.0, r - wall) if r - wall > SAME else 0.0 for r in tips]
+    if not any(inside) or not planes:
+        return []
+    return [f"{x}, inside" for x in round_all(doc, bore, 0.0, inside, planes)[0]]
 
 
 def _pieces(doc: Any, name: str) -> list[str]:
@@ -528,13 +673,13 @@ def report(doc: Any, name: str, before: dict, f: float, lost: list[str], sharp: 
 
 # ---- bodies through sections -----------------------------------------------------------------
 def section_body(doc: Any, name: str, sections: list, corners: list[int] | None = None, loop: bool = False, round_edges: float = 0.0,
-                 round_ends: float = 0.0, units: str = "mm") -> dict:
+                 round_ends: Any = 0.0, units: str = "mm") -> dict:
     f = _factor(units)
     name = _new_name(doc, name)
     rings = [[[float(c) * f for c in p] for p in s] for s in sections or []]
     if len(rings) < 2 or any(len(p) != 3 for s in rings for p in s):
         raise ValueError("sections: 2 or more closed outlines, each a list of points [x, y, z].")
-    _radii(round_edges, round_ends)
+    tips = [r * f for r in _radii(round_edges, round_ends)]
     if not all(math.isfinite(c) for s in rings for p in s for c in p):
         raise ValueError("sections: every coordinate must be a finite number.")
     rings = [s[:-1] if len(s) > 3 and math.dist(s[0], s[-1]) < 1e-4 else s for s in rings]
@@ -548,11 +693,11 @@ def section_body(doc: Any, name: str, sections: list, corners: list[int] | None 
     if wrong:
         raise ValueError(f"corners {wrong}: the points of these sections are numbered 0 ... {n - 1}.")
     cs = sorted({int(c) % n for c in (corners if corners is not None else range(n) if n < 5 else [])})
-    b = skin.body(rings, cs, bool(loop))
+    b = skin.body(rings, cs, bool(loop), even=True)
     at = skin.folds(b)
     if at:
         raise ValueError(f"the body folds over itself near {[round(v / f, 3) for v in at]}: give the points of all sections in the same "
-                         "order, starting at the same place, and keep sections from crossing each other.")
+                         "order, starting at the same place, spaced alike (also in a narrow tip), and keep sections from crossing each other.")
     want = skin.volume(b)
     if want < 1:
         raise ValueError("the sections enclose nothing.")
@@ -564,9 +709,9 @@ def section_body(doc: Any, name: str, sections: list, corners: list[int] | None 
         left = shape_copy.remove(doc, [x for x in shape_copy.bodies(doc) if x not in before])
         raise RuntimeError(f"Solid Edge can't close these sections to a body ({f'{e}'[:200]}). " + (f"Still there: {left}." if left else
                            "Nothing was left behind.")) from e
-    long, tip = float(round_edges or 0) * f, float(round_ends or 0) * f
+    long = float(round_edges or 0) * f
     lost, sharp = [], None
-    if long or tip:
+    if long or any(tips):
         planes = [] if loop else [(np.mean(s, 0).tolist(), skin.normal(s).tolist()) for s in (rings[0], rings[-1])]
-        lost, sharp = round_all(doc, name, long, tip, planes)
+        lost, sharp = round_all(doc, name, long, tips, planes)
     return report(doc, name, before, f, lost, sharp, units, _pieces(doc, name))

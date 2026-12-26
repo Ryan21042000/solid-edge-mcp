@@ -43,6 +43,18 @@ def _others_changed(before: dict, after: dict, touched: set[str]) -> list[str]:
     return [n for n in _changed_bodies(before, after, "") if n not in touched]
 
 
+def _cut_at_once(doc: Any, target: str, tools: list[str], had: float) -> float | None:
+    """All tools out of one target in one feature: the volume removed (mm3); None = Solid Edge won't, nothing is changed."""
+    tm = part._model_named(doc, target)
+    try:
+        tm.Subtracts.Add(1, [tm.Body], len(tools), [part._model_named(doc, k).Body for k in tools], [0] * len(tools),
+                         SUBTRACT_BODY_TOOL, 0)
+    except Exception:  # noqa: BLE001 - one that only touches stops all of them: then one by one
+        return None
+    left = safe(lambda: part.body_volume(part._model_named(doc, target).Body))
+    return None if left is None else round(had - left * 1e9, 2)
+
+
 def subtract(doc: Any, targets: list[str] | str, tools: list[str] | str, keep_tools: bool = True,
              units: str = "mm") -> dict:
     """Remove the volume of every tool body from every target body. Tools stay unless keep_tools=False (then they
@@ -60,10 +72,18 @@ def subtract(doc: Any, targets: list[str] | str, tools: list[str] | str, keep_to
     per = {}
     with quiet_alerts(doc.Application):
         for t in tnames:
+            near = []
             for k in knames:
                 if any(a >= d or c >= b for a, b, c, d in zip(*before[t][:2], *before[k][:2])):
                     per[f"{t} - {k}"] = "no change: the tool does not reach the target"
+                else:
+                    near.append(k)
+            if len(near) > 1:                                # [LIVE 2026-12-26] 8 tools in one cut 0.27 s, one by one 0.8 s each
+                removed = _cut_at_once(doc, t, near, before[t][2])
+                if removed is not None:
+                    per[f"{t} - {', '.join(near)}"] = removed
                     continue
+            for k in near:
                 tm, km = part._model_named(doc, t), part._model_named(doc, k)
                 v0 = part.body_volume(tm.Body)
                 try:
@@ -74,9 +94,14 @@ def subtract(doc: Any, targets: list[str] | str, tools: list[str] | str, keep_to
                                          else f"no change: {str(e)[:120]}")
     deleted = []
     if not keep_tools:
-        for k in knames:
-            _delete_entities(doc, [part._model_named(doc, k).Body])
-            deleted.append(k)
+        try:
+            _delete_entities(doc, [part._model_named(doc, k).Body for k in knames])
+            deleted = list(knames)
+        except Exception:  # noqa: BLE001 - not all at once: one by one
+            for k in knames:
+                if any(m for m in part.items(doc.Models) if safe(lambda m=m: m.BodyName) == k and safe(lambda m=m: m.Body) is not None):
+                    _delete_entities(doc, [part._model_named(doc, k).Body])
+                deleted.append(k)
     after = _all_boxes(doc)
     removed = {t: round(before[t][2] - after[t][2], 2) + 0.0 for t in tnames if t in after}
     changed = _others_changed(before, after, set(tnames) | set(deleted))
@@ -116,13 +141,14 @@ def cut_boxes(doc: Any, targets: list[str] | str, boxes: list[dict], units: str 
     if len(miss) == len(sizes):
         raise ValueError(f"No box reaches any of {names}: nothing was cut. Check corners, sizes and units.")
     tools = []
+    known = {n: b[2] for n, b in have.items()}               # one look at all bodies, not one per box
     try:
         for i, v in enumerate(sizes, 1):
             if i in miss:
                 continue
             tools.append(f"BOX CUTTER {i}")
-            part.add_body(doc, tools[-1])
-            part.add_panel(doc, *v)
+            part.add_body(doc, tools[-1], known)
+            known[tools[-1]] = part.add_panel(doc, *v, known=known)["body"]["volume_mm3"]
         out = subtract(doc, names, tools, False, units)
     except Exception:
         part._PENDING_BODY.pop(doc.FullName, None)

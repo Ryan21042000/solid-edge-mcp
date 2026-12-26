@@ -405,3 +405,31 @@ def test_a_leaning_flat_end_may_come_with_rounded_coordinates():
     b = S.body([ring(80, 0, 12), end], [])
     assert b["caps"] == [None, None]
     assert S.volume(b) == pytest.approx(math.pi * 80 * 80 * 300 * (1 + math.cos(lean)) / 2, rel=5e-4)
+
+
+# ---- points spaced otherwise from section to section -----------------------------------------------------
+EVEN = np.linspace(-1, 1, 13)
+BUNCHED = np.array([-1, -0.99, -0.97, -0.93, -0.86, -0.7, -0.4, 0, 0.3, 0.6, 0.85, 0.97, 1])
+
+
+def tipped(xs, high, z):
+    """An outline with a flat bottom and a bulging top from tip to tip."""
+    return [[200 * x, high * (1 - x ** 4), z] for x in xs] + [[60, -30, z], [-60, -30, z]]
+
+
+def test_a_section_with_bunched_points_does_not_weave():
+    p = np.array([tipped(EVEN, 40, 0), tipped(BUNCHED, 15, 80), tipped(EVEN, 40, 160)])
+    looks = []
+    for even in (False, True):
+        b = S.body(p, [0, 12], even=even)
+        q = S.sampled(b["sides"][0], np.linspace(0, 1, 4001), [b["at"][1]])[0]
+        looks.append(((np.diff(q[:, 0]) < 0).any(), abs(q[:, 1] - 15 * (1 - (q[:, 0] / 200) ** 4)).max()))
+        for x in p[1][:13]:                                  # the given points stay on it
+            i = np.linalg.norm(q - x, axis=1).argmin()
+            assert min(np.linalg.norm(np.cross(x - q[a], q[a + 1] - q[a])) / np.linalg.norm(q[a + 1] - q[a]) for a in (max(i - 1, 0), min(i, 3999))) < 1e-3
+    assert looks[0][0] and not looks[1][0] and looks[1][1] < 0.25
+
+
+def test_sections_with_points_spaced_alike_stay_as_they_were():
+    p = np.array([tipped(EVEN, 40, 0), tipped(EVEN, 15, 80), tipped(EVEN, 40, 160)])
+    assert S.body(p, [0, 12])["sides"] == S.body(p, [0, 12], even=True)["sides"]
