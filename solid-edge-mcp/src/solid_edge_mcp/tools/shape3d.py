@@ -16,15 +16,16 @@ from ..se.session import PART_TYPES, resolve_document
 
 
 @mcp.tool(annotations=WRITE)
-async def open_3d_file(path: str, template: str) -> dict:
+async def open_3d_file(path: str, template: str, units: str | None = None) -> dict:
     """Open a 3D FILE (STEP, SolidWorks .sldprt; also what else Solid Edge can translate: Parasolid, IGES, ...) as a new part
-    with real solid bodies. The original file is only copied, never changed; the new part is not saved. template: a part
+    with real solid bodies; a mesh (.stl, .obj) as mesh bodies, one per separate piece. The original file is only copied, never changed; the new part is not saved. template: a part
     template (.par) as for new_part.
-    Meshes (.stl, .obj) are refused: they have no exact faces.
+    units: only for a mesh, whose file has none: what its numbers mean, mm | cm | m | in | ft. Look at `size` in the answer and
+    open it again with units when the size is not the real one.
     To get native, editable geometry: new_part, then recreate_shape(document=<new part>, source_document=<this part>).
     Returns document, bodies (names, sizes, positions). The file's own axes stay: SolidWorks files are often Y-up."""
-    return await _write(lambda app: import3d.open_3d_file(app, path, template), "open_3d_file",
-                        {"path": path, "template": template})
+    return await _write(lambda app: import3d.open_3d_file(app, path, template, units), "open_3d_file",
+                        {"path": path, "template": template, "units": units})
 
 
 @mcp.tool(annotations=WRITE)

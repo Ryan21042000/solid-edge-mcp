@@ -253,9 +253,23 @@ _profile_ids = itertools.count(1)
 _PENDING_BODY: dict[str, str] = {}            # document FullName -> body name reserved by add_body
 
 
+def keep_a_body_active(doc: Any) -> None:
+    """[LIVE 2026-12-26] Deleting the ACTIVE body leaves the part without one, and from then on every sketched cut fails with a bare
+    0x80004005, on whatever body (gotchas G95). None is active: activate the first body with geometry."""
+    if doc.FullName in _PENDING_BODY:
+        return
+    models = list(items(doc.Models))
+    if any(safe(lambda m=m: m.IsBodyActive, False) for m in models):
+        return
+    first = next((m for m in models if safe(lambda m=m: m.Body) is not None), None)
+    if first is not None:
+        safe(lambda: first.ActivateBody())
+
+
 def _require_sync(doc: Any) -> None:
     if safe(lambda: doc.ModelingMode) != 1:
         raise ValueError("This part is in ordered mode; the modeling tools work on synchronous parts only.")
+    keep_a_body_active(doc)
 
 
 def new_part(app: Any, template: str, name: str) -> dict:

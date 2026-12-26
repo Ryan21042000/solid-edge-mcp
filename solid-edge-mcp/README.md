@@ -131,7 +131,7 @@ surfaces, or stitch a closed set; ends as a named design body) or `cut_with_surf
 unsaved part; the original is only copied) -> `new_part` -> `recreate_shape(document, source_document)`. Every body is read face by face, built
 again with native features and compared with the original (`max_difference`, normally below 0.01 mm). A body too sculpted for
 that is copied exactly as one plain body, and the answer says which and why. Inside one part: `read_shape` (sizes + steps) ->
-`build_steps` -> `compare_shapes`. Meshes (.stl, .obj) are refused.
+`build_steps` -> `compare_shapes`. Meshes (.stl, .obj) open as mesh bodies; `recreate_shape` makes them real.
 
 ### Two working environments (2026-11-27)
 

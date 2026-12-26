@@ -27,7 +27,9 @@
   (the original is only copied), `recreate_shape` models any body of another open part again with native features - sketches,
   extrudes, cuts, holes, revolves, bent tubes, edge rounds, cuts along free-form surfaces - and compares the result with the
   original, surface by surface and edge by edge. What is too sculpted to rebuild is copied exactly instead, and the answer says so.
-  Mesh files (.stl, .obj) are refused by `open_3d_file`; mesh bodies inside a part are rebuilt (above).
+  Mesh files (.stl, .obj) open too, with their size and a `units` option; `recreate_shape` makes them real (above).
+- Fixed: after the active body was deleted (`delete_body`, `subtract` with keep_tools=false), every later sketched cut in that part
+  failed with "Exception occurred".
 - When Solid Edge itself crashes during a call, the error says so.
 - `spline_surface`: an exact free-form surface from its B-spline numbers, run on past its edges when it has to cut.
 - `add_plane` at any point and direction; `add_round(near=[points])` picks edges by a point on them;

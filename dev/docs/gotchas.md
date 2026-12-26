@@ -1455,3 +1455,13 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
   `SurfaceByBoundaries`, `StitchSurfaces`, `ToggleToDesigns`. 118 patches stitched without a gap.
 - A place that a neighbour hides in the mesh model (the back of a cushion inside its shell) has no data: it is filled, reported in
   `filled`, and exact only after the neighbour's body is subtracted.
+
+## G95. A part without an active body; mesh files ([LIVE], 2026-12-26; se/part.py `keep_a_body_active`, import3d.py)
+
+- `DeleteEntities([Body])` on the ACTIVE body (the last one made is active) leaves no active body: `Model.IsBodyActive` is False for all.
+  From then on every `ExtrudedCutouts.Add...MultiBody` in the part fails with 0x80004005 "Exception occurred", on whatever body. The
+  first failure can still cut the body, rename it "Design Body_n" and leave its `Model` object dead.
+- Cure: `Model.ActivateBody()` on any body, before or after the delete. Every modeling tool checks it first (`_require_sync`); that also
+  helps when the user deleted a body by hand. Not done while a new body waits for its first shape.
+- `Documents.OpenWithTemplate` opens .stl and .obj (part template): one mesh body per separate piece, `Model.IsFacetBody` True. No unit in the
+  file: with an inch template .stl was read as inches, .obj as mm. Measure after opening, scale a copy when it is off.

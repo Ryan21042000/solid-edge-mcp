@@ -57,7 +57,7 @@ async def main() -> None:
                   size=[300, 300, 20], dome_top=15, dome_bottom=10)
 
     r = await call("soft_block", document=doc, name="BOARD", corner=[0, 1000, 0], size=[500, 450, 25], round_corners=[60, 60, 0, 0])
-    r = await call("pad_face", document=doc, body="BOARD", at=[250, 1200, 25], name="PAD", thickness=50, crown=12, edge=75, round_top=12,
+    r = await call("pad_face", document=doc, body="BOARD", at=[250, 1200, 25], name="PAD", thickness=50, crown=12, edge=75, round_top=12, round_bottom=3,
                    round_corners=25)
     check("pad on a flat face", near(size(r), [500, 450, 50]) and r["check"] == "ok" and not r["sharp_edges_left"], str(size(r)))
     r = await call("section_body", document=doc, name="CURVED", sections=[

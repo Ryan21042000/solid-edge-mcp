@@ -402,6 +402,13 @@ eports`, never in dev docs: a panel chat had
   proves it; too sculpted = copied exactly and reported. Unit 574. Live OFFLINE: 18 practice parts, 37 real files. NOT YET: Teamcenter
   on, merge, release. **SEATING IS ON AGAIN (user 2026-12-25): next branch, padded blocks from crowned faces (`se/crown.py`,
   `se/dome.py`), then the seating skill in the KH workspace.**
+- **Branch `seating` 2026-12-25/26 (contains `shape-copy`; user: "I want real design work inside of SE instead of using third party
+  software"): 139 tools = + soft_block rebuilt with crowned faces, dome_face, pad_face, add_bar, section_body, cut_boxes, measure_drawing;
+  recreate_shape also turns MESH bodies (Blender) into real geometry** (`se/mesh_faces.py`, `mesh_grid.py`, `mesh_copy.py`; crowns
+  `se/crown.py`, `dome.py`, `pads.py`; bars `se/bars.py`; `trace/measure.py`). G93, G94. add_panels about 6x faster, subtract cuts with
+  all tools at once. Practice (scratch parts, never in git): 2 chairs, 15 casegoods and 12 seats built from the drawing alone, each compared
+  with the real model; copies by read-shape. Everything OFFLINE: Teamcenter on = not tried. **The seating skill = `seating/` in the KH
+  workspace, branch `ryan/seating` (merge there: next week, user). It needs the release after 1.0.5.**
 - **Branch `panel-lessons` 2026-12-24: server instructions 11,767 -> 3,399 characters (Claude Code passes on only 4,096, G84;
   keep them below, details go in the tool descriptions), a clear error for a part that is not active (G85), callout break line
   on by default + edit_body puts the part back after a refusal (G86). Unit 438. NOT YET: live check, merge, release.**
