@@ -380,7 +380,7 @@ def crease(feat: Any, regions: list[dict], value: float) -> int:
 def place(feat: Any, to_mm: np.ndarray) -> dict:
     """Bring every cage point to its place (mm, in the order of read()). Points that go the same way go together (a plain move,
     0.65 s); every other point slides straight to its place on its own (0.2 s, exact): AlignCageVerticesToCurve moves a point along a
-    direction until, seen along a second one, it meets a curve. Three long helper lines serve all points; they are deleted again."""
+    direction until, seen along a second one, it meets a curve. Five long helper lines serve all points; they are deleted again."""
     now = np.array([where(v) for v in cage_points(feat)]) * 1000
     to = np.asarray(to_mm, float)
     if to.shape != now.shape:
@@ -400,7 +400,7 @@ def place(feat: Any, to_mm: np.ndarray) -> dict:
     if single:
         both = np.vstack([now, to]) / 1000
         size = max(float(np.ptp(both, axis=0).max()), .1)
-        lines = _helper_lines(feat.Parent.Parent, both.mean(0) + size * np.array([.87, .67, 1.03]), 20 * size)
+        lines = _helper_lines(feat.Parent.Parent, (both.min(0) + both.max(0)) / 2, size)
         try:
             for i in single:
                 _slide(feat, points([i])[0], now[i] / 1000, to[i] / 1000, lines)
@@ -415,28 +415,42 @@ def place(feat: Any, to_mm: np.ndarray) -> dict:
     return {"moved": sum(len(g[0]) for g in groups) + len(single)}
 
 
-def _helper_lines(doc: Any, through: np.ndarray, reach: float) -> list[tuple[np.ndarray, np.ndarray, Any]]:
-    """Three straight curves through one point, along x, y and z."""
+# Five lines (direction, a point of it in box sizes from the middle), found by a search: whatever way a point of the box goes, one of them
+# crosses that way at a clear angle (sine over 0.2). Fewer lines, or lines through one point, leave ways that none crosses.
+SLANTS = [((-.73, .396, -.557), (-2.91, 3.15, 1.38)), ((.583, -.176, .793), (-1.6, -1.05, .81)), ((.961, .255, .105), (1.79, -2.36, -2.21)),
+          ((-.654, .598, -.464), (2.55, -1.75, -.26)), ((-.853, -.406, .328), (-1.56, .65, -2.1))]
+REACH = 20                    # half their length, in box sizes
+
+
+def slants(middle: np.ndarray, size: float) -> list[tuple[np.ndarray, np.ndarray]]:
+    return [(middle + size * np.array(o), np.array(ax) / np.linalg.norm(ax)) for ax, o in SLANTS]
+
+
+def _helper_lines(doc: Any, middle: np.ndarray, size: float) -> list[tuple[np.ndarray, np.ndarray, Any, float]]:
     out = []
-    for ax in np.eye(3):
-        ends_ = [*map(float, through - ax * reach), *map(float, through + ax * reach)]
+    for through, ax in slants(middle, size):
+        ends_ = [*map(float, through - ax * size * REACH), *map(float, through + ax * size * REACH)]
         r = doc.Constructions.KeyPointCurves.AddEx(2, [0] * 2, [None] * 2, [0] * 2, ends_, 1, 1)
-        out.append((through, ax, r[0] if isinstance(r, tuple) else r))
+        out.append((through, ax, r[0] if isinstance(r, tuple) else r, size * REACH))
     return out
 
 
 def sight(at: np.ndarray, d: np.ndarray, lines: list) -> tuple[np.ndarray, Any]:
-    """A viewing direction, square to d, in which one of the lines passes over the place `at`, and that line."""
+    """A viewing direction, square to d, in which one of the lines crosses the way d right at the place `at`, and that line (the one
+    that crosses at the widest angle: a line along d itself would touch the way everywhere)."""
     found = []
-    for through, ax, curve in lines:
+    for through, ax, curve, reach in lines:
         k = float(ax @ d)
-        if abs(k) > .3:                                              # the line's point level with `at` along d
-            n = through + ax * float((at - through) @ d) / k - at
-            if np.linalg.norm(n) > 1e-3:
-                found.append((abs(k), n / np.linalg.norm(n), curve))
-    if not found:
-        raise RuntimeError("no helper line for this point")
-    _, n, curve = max(found, key=lambda x: x[0])
+        if abs(k) < .05:
+            continue
+        s = float((at - through) @ d) / k                            # the line's point level with `at` along d
+        n = through + ax * s - at
+        if abs(s) < reach * .95 and np.linalg.norm(n) > 1e-3:
+            n = n / np.linalg.norm(n)
+            found.append((abs(float(ax @ np.cross(d, n))), n, curve))
+    wide, n, curve = max(found, key=lambda x: x[0], default=(0, None, None))
+    if wide < .1:
+        raise RuntimeError("no helper line crosses the way of this point")
     return n, curve
 
 
@@ -456,14 +470,141 @@ def _match(have: np.ndarray, want: np.ndarray) -> list[int]:
     return out
 
 
-def to_design_body(doc: Any, feat: Any, name: str) -> dict:
-    """The smooth body -> a named DESIGN body (ToggleToDesigns moves it; the cage stays hidden)."""
+# ---------- whole-cage work by numbers ----------
+def solve(cage: Cage, want: dict[int, np.ndarray], on: str = "surface") -> np.ndarray:
+    """The cage points (mm) that put the given ones on their places: "cage" = the points themselves, "surface" = the smooth body passes
+    through the places (the other cage points stay where they are)."""
+    to = cage.points.copy()
+    if on == "cage":
+        for i, p in want.items():
+            to[i] = p
+        return to
+    m = cage_math.limit_matrix(len(to), cage.faces, cage.creases)
+    idx = sorted(want)
+    rest = np.setdiff1d(np.arange(len(to)), idx)
+    goal = np.array([want[i] for i in idx]) - m[np.ix_(idx, rest)] @ to[rest]
+    got, _, rank, _ = np.linalg.lstsq(m[np.ix_(idx, idx)], goal, rcond=None)
+    if rank < len(idx):
+        raise ValueError("these places don't give one shape: name fewer points, or on=\"cage\"")
+    to[idx] = got
+    return to
+
+
+def twins(points: np.ndarray, axis: int, at: float, tol: float = .5) -> list[int]:
+    """The number of each point's mirror image about the plane axis = at (mm); -1 = it has none."""
+    q = points.copy()
+    q[:, axis] = 2 * at - q[:, axis]
+    d = np.linalg.norm(points[None] - q[:, None], axis=2)
+    near = d.argmin(1)
+    return [int(j) if d[i, j] < tol else -1 for i, j in enumerate(near)]
+
+
+def turned(p: np.ndarray, about: np.ndarray, axis: np.ndarray, degrees: float) -> np.ndarray:
+    k, a, q = np.asarray(axis, float), math.radians(degrees), p - about
+    return about + q * math.cos(a) + np.cross(k, q) * math.sin(a) + np.outer(q @ k, k) * (1 - math.cos(a))
+
+
+def borders(cage: Cage) -> list[list[tuple[int, int]]]:
+    """The open rims of a cage, each as its edges."""
+    left = {e for e, fs in cage_math.edge_faces(cage.faces).items() if len(fs) == 1}
+    rims = []
+    while left:
+        rim = [left.pop()]
+        ends_ = set(rim[0])
+        while more := [e for e in left if ends_ & set(e)]:
+            rim += more
+            left -= set(more)
+            ends_ |= {v for e in more for v in e}
+        rims.append(rim)
+    return rims
+
+
+def fill(feat: Any, regions: list[dict]) -> int:
+    """Close open rims: every rim with an edge inside the regions gets its cap (one face per rim)."""
+    cage, done = read(feat), 0
+    spots = {_spot(mid(e)) for e in select(feat, "edges", regions)}
+    for rim in borders(cage):
+        keys = {_spot((cage.points[a] + cage.points[b]) / 2000) for a, b in rim}
+        if keys & spots:
+            es = [e for e in cage_edges(feat) if _spot(mid(e)) in keys]
+            feat.FillCage(es)
+            done += 1
+    if not done:
+        raise ValueError("no open rim in the selection")
+    return done
+
+
+def bridge(feat: Any, a: list[dict], b: list[dict], segments: int = 1) -> None:
+    """A tube of new faces between two faces (they disappear); joins two cages of the feature, or makes a hole through one."""
+    fa, fb = select(feat, "faces", a), select(feat, "faces", b)
+    if len(fa) != 1 or len(fb) != 1:
+        raise ValueError(f"bridge joins ONE face to ONE face; the selections have {len(fa)} and {len(fb)}")
+    pa, pb = (_ring(f) for f in (fa[0], fb[0]))
+    if len(pa) != len(pb):
+        raise ValueError(f"the two faces need the same number of corners ({len(pa)} and {len(pb)})")
+    va, vb = pair_up(pa, pb)
+    vs = cage_points(feat)
+
+    def at(p):
+        return min(vs, key=lambda v: math.dist(where(v), p))
+    feat.CreateBridge(1, [fa[0]], at(va), 1, [fb[0]], at(vb), 0, None, max(1, int(segments)))
+
+
+def _ring(face: Any) -> np.ndarray:
+    seen = {}
+    for p in face_points(face):
+        seen.setdefault(_spot(p), p)
+    return np.array(list(seen.values()))
+
+
+def need_rim(feat: Any, edges: list) -> None:
+    """Only the edges of an open rim can grow new faces."""
+    c = read(feat)
+    rim = {_spot((c.points[a] + c.points[b]) / 2000) for r in borders(c) for a, b in r}
+    if any(_spot(mid(e)) not in rim for e in edges):
+        raise ValueError("lift works on faces, and on the edges of an open rim; the selection has edges inside the cage")
+
+
+def pair_up(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The corner of face a and the corner of face b that belong together: seen from the middle they lie the same way."""
+    qa, qb = a - a.mean(0), b - b.mean(0)
+    n = b.mean(0) - a.mean(0)
+    n = n / (np.linalg.norm(n) or 1)
+    qa, qb = (q - np.outer(q @ n, n) for q in (qa, qb))
+    i, j = np.unravel_index((qa @ qb.T).argmax(), (len(a), len(b)))
+    return a[i], b[j]
+
+
+def offset(feat: Any, elems: list, dist: float, lift: bool, segments: int = 1) -> None:
+    feat.Parent.CageOffset(len(elems), elems, dist, LIFT if lift else TIP, max(1, int(segments)))
+
+
+def fit(feat: Any, tris: np.ndarray, smooth: float = .003) -> tuple[np.ndarray, dict]:
+    """The cage of the feature, wrapped onto triangles (mm): (new points, how far the smooth body lies off)."""
+    c = read(feat)
+    return cage_math.wrap(c.points, c.faces, c.creases, tris, smooth=smooth)
+
+
+def to_design_body(doc: Any, feat: Any, name: str, thickness: float | None = None) -> dict:
+    """The smooth body -> a named DESIGN body (ToggleToDesigns moves it; the cage stays hidden).
+    thickness (m, open cages only): the sheet is thickened to its outer side, negative = the other side."""
     _, _cages, subds = feat.GetSubdivisionBodies()
+    if borders(read(feat)):
+        if not thickness:
+            raise ValueError("the cage is open, so its smooth body is a sheet, not a solid: give subd_finish a thickness, or close the rim "
+                             "(subd_edit action=\"fill\")")
+        return _thick(doc, subds[0], name, thickness)
+    if thickness:
+        raise ValueError("thickness is for open cages (sheets); this one is closed (hollow a solid with thin_wall)")
 
     def body_name(i):
         return safe(lambda: doc.Models.Item(i).BodyName)
     before = {body_name(i) for i in range(1, doc.Models.Count + 1)}
-    doc.Models.ToggleToDesigns.Add(1, [subds[0]])
+    try:
+        doc.Models.ToggleToDesigns.Add(1, [subds[0]])
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError("Solid Edge makes no solid of this shape; as a rule it crosses itself somewhere: a row of cage points that lies "
+                           f"beyond the next one (look with capture_view, correct with subd_place). Solid Edge: {e}") from e
     new = [doc.Models.Item(i) for i in range(1, doc.Models.Count + 1) if body_name(i) not in before]
     if len(new) != 1:
         raise RuntimeError(f"expected one new design body after the toggle, got {len(new)}")
@@ -471,3 +612,23 @@ def to_design_body(doc: Any, feat: Any, name: str) -> dict:
     lo, hi = part.body_range(new[0].Body)
     from .part import body_volume
     return {"name": name, "volume_mm3": round(body_volume(new[0].Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)]}
+
+
+def _thick(doc: Any, sheet: Any, name: str, thickness: float) -> dict:
+    """An open smooth sheet -> a solid of even thickness. Thicken needs a body in the part to hang on (G100): a helper if there is none."""
+    from . import surfacing
+    if name in {m.BodyName for m in part._design_models(doc, every=True)}:
+        raise ValueError(f"A body named '{name}' already exists.")
+    if not part._design_models(doc, every=True):
+        part.tiny_block(doc, surfacing.KEY)
+    host = part._design_models(doc, every=True)[0]
+    fs = sheet.Faces(1)
+    faces = [fs.Item(i) for i in range(1, fs.Count + 1)]
+    doc.Models.AddBody(part.igPartType, name)
+    host.Thickens.Add(2 if thickness > 0 else 1, abs(thickness), len(faces), faces)
+    surfacing.drop_key(doc)
+    made = next((m for m in part._design_models(doc, every=True) if m.BodyName == name), None)
+    if made is None:
+        raise RuntimeError("Solid Edge could not thicken this sheet: try less thickness (it folds where the sheet bends tighter than that)")
+    lo, hi = part.body_range(made.Body)
+    return {"name": name, "volume_mm3": round(part.body_volume(made.Body) * 1e9, 1), "box_mm": [mm(lo), mm(hi)]}
