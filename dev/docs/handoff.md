@@ -27,6 +27,8 @@ drawing, and read-shape. Never call the server done / ready.
 - **Pillow as a server tool: wanted, but later** (user). The simulation with the accepted settings is in `dev/explore/pillow/`.
 - **Website** https://ryan21042000.github.io/solid-edge-mcp/ (branch gh-pages): the front page shows the whole project, `whats-new.html` the 1.1.0 report.
   Say ".obj files", not "Blender import" (user); seating AND drafting are "still under development" (user).
+  Section "One sofa, made three ways" (`#ways`): the practice sofa from the .obj file, copied and as subdivision, with measured numbers and the seams. Picture
+  scripts (local only): `dev/explore/website/`.
 - **Report page** has "Coming soon: subdivision modeling" and an installation section with a prompt for Claude, what to arrange before the .exe
   (administrator, Claude Code) and the skills. **The page is PUBLIC** (the user shared it): nothing internal goes on it.
 - **Claude's own effort:** personal skills `~/.claude/skills/effort-low|medium|high|xhigh`, started by Claude itself (user's wish, tested).
