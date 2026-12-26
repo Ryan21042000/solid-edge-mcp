@@ -29,6 +29,15 @@ def _out(v: Any) -> Any:
     return v
 
 
+def mode_is_on(app: Any) -> bool:
+    """Solid Edge's own word on Teamcenter mode; False where Teamcenter isn't installed (the caption decides then)."""
+    try:
+        tce = app.SolidEdgeTCE
+        return _out(tce.GetTeamCenterMode()) in (True, -1)
+    except Exception:  # noqa: BLE001  no Teamcenter client
+        return False
+
+
 def latest_revision(exists: Callable[[str], bool]) -> tuple[str, list[str]]:
     """Probe revisions 1, 2, ... then A, B, ... (each run stops after 2 misses). Latest = the highest numeric
     hit, else the last letter hit. Returns (latest, found)."""

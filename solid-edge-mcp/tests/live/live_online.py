@@ -67,7 +67,7 @@ def sha(p: Path) -> str:
 
 async def main() -> None:
     s = await call("get_session_info")
-    if "teamcenter" not in s["caption"].lower():
+    if s["environment"] != "online":
         print("Solid Edge is NOT in Teamcenter mode; this test needs it ON. Caption:", s["caption"])
         return
     rules = s.get("environment_rules") or {}

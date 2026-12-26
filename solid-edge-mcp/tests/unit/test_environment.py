@@ -12,6 +12,35 @@ def test_caption_detection():
     assert env.from_caption("Solid Edge 2026") == env.OFFLINE
 
 
+class App:
+    """Solid Edge as seen by environment.current."""
+    def __init__(self, caption, mode):
+        self.Caption, self.mode = caption, mode
+
+    @property
+    def SolidEdgeTCE(self):
+        if self.mode is None:
+            raise OSError("no Teamcenter client")
+        return self
+
+    def GetTeamCenterMode(self):
+        return self.mode
+
+
+def test_solid_edge_s_own_word_counts_when_the_caption_is_behind():
+    """2026-12-26: mode switched on by a program, caption still 'Solid Edge 2026' = the server would have saved."""
+    for caption, mode, want in [("Solid Edge 2026", True, env.ONLINE), ("Solid Edge 2026", (True,), env.ONLINE), ("Solid Edge 2026", -1, env.ONLINE),
+                                ("Solid Edge 2026", False, env.OFFLINE), ("Solid Edge 2026", None, env.OFFLINE),
+                                ("Solid Edge 2026 - Teamcenter", False, env.ONLINE), ("Solid Edge 2026 - Teamcenter", None, env.ONLINE)]:
+        assert env.current(App(caption, mode)) == want, (caption, mode)
+
+
+def test_only_environment_reads_the_caption():
+    from pathlib import Path
+    src = Path(env.__file__).parent.parent
+    assert [p.name for p in src.rglob("*.py") if "from_caption(" in p.read_text("utf-8")] == ["environment.py"]
+
+
 def test_online_refuses_save_close_properties_export():
     for action in ("save", "close", "file_properties", "export"):
         assert not env.allowed(env.ONLINE, action), action

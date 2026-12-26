@@ -1,9 +1,10 @@
 """The server's two working environments (user rule 2026-11-27). Single source of truth for what each allows.
 
-ONLINE  = Solid Edge in Teamcenter mode (its caption shows "Teamcenter", e.g. "Solid Edge 2026 - Teamcenter").
+ONLINE  = Solid Edge in Teamcenter mode (its caption shows "Teamcenter", e.g. "Solid Edge 2026 - Teamcenter", or
+          Solid Edge itself says the mode is on: a session switched on by a program keeps its old caption, G101).
 OFFLINE = Teamcenter off.
 
-Detection is by caption only and errs on the safe side: if the caption can't be read, the environment is ONLINE
+Detection errs on the safe side: either sign is enough, and if the caption can't be read, the environment is ONLINE
 (the stricter one). Solid Edge's own Teamcenter "Offline mode" still shows Teamcenter in the caption, so it counts
 as ONLINE here. No COM objects or safety imports in this module (safety.py builds the guards on top of it).
 """
@@ -62,7 +63,10 @@ def current(app: Any) -> str:
         caption = app.Caption or ""
     except Exception:  # noqa: BLE001  can't tell -> the stricter environment
         return ONLINE
-    return from_caption(caption)
+    if from_caption(caption) == ONLINE:
+        return ONLINE
+    from ..se.tc_open import mode_is_on  # the only module that may ask Solid Edge about Teamcenter
+    return ONLINE if mode_is_on(app) else OFFLINE
 
 
 def allowed(env: str, action: str) -> bool:

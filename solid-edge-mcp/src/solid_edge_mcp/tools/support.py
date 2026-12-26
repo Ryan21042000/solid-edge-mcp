@@ -27,8 +27,7 @@ async def report_issue(summary: str, details: str = "", tool: str | None = None,
     session = None
     try:
         def ask(app: Any) -> dict:
-            caption = str(getattr(app, "Caption", "") or "")
-            return {"version": app.Version, "environment": environment.from_caption(caption)}
+            return {"version": app.Version, "environment": environment.current(app)}
         session = await worker.run(ask)
     except Exception:  # noqa: BLE001 - a report must be written even when Solid Edge is gone
         session = None

@@ -8,6 +8,7 @@
   one or more planes if wanted; `subd_edit` turns, scales, offsets, deletes, dissolves, fills and bridges (holes too); `subd_fit` wraps a cage onto an existing body or
   mesh and reports the distances. `subd_move` moves points and lifts open rims, `subd_finish` gives an open sheet a thickness.
 - **Editing a part while its drawing (or another file) is in front works**: the part comes to the front for the change, then the window comes back.
+- **Teamcenter is recognised even when the window title doesn't show it yet** (start screen, no document open): the server asks Solid Edge itself.
 - `edit_callout_text`: break line on or off and text size on existing callouts, with or without a new text.
 
 ## 1.1.0 - 2026-12-26

@@ -91,7 +91,8 @@ async def main() -> None:
     print(json.dumps(b)[:300])
     bad = [x for x in results if not x[1]]
     print(f"\n{len(results) - len(bad)} of {len(results)} passed")
-    await call("close_scratch", document=doc, save=False)
+    if (await call("get_session_info"))["environment"] == "offline":      # online the part stays open, unsaved
+        await call("close_scratch", document=doc, save=False)
 
 
 if __name__ == "__main__":

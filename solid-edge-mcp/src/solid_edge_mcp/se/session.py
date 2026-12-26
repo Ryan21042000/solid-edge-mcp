@@ -56,10 +56,10 @@ def resolve_document(app: Any, document: str | None) -> Any:
     raise DocumentNotFound(f"'{document}' is not open in Solid Edge. Open documents: {open_docs}")
 
 
-def describe_document(doc: Any, app_caption: str = "") -> dict:
+def describe_document(doc: Any, app_caption: str = "", env: str | None = None) -> dict:
     full = safe(lambda: doc.FullName, "") or ""
     dtype = safe(lambda: doc.Type)
-    env = environment.from_caption(app_caption)
+    env = env or environment.current(doc.Application)
     return {
         "name": safe(lambda: doc.Name),
         "full_path": full,
@@ -80,12 +80,12 @@ def session_info(app: Any) -> dict:
     caption = safe(lambda: app.Caption, "") or ""
     active = safe(lambda: app.ActiveDocument)
     active_full = safe(lambda: active.FullName) if active is not None else None
+    env = environment.current(app)
     out = []
     for doc in items(app.Documents):
-        d = describe_document(doc, caption)
+        d = describe_document(doc, caption, env)
         d["active"] = bool(active_full) and d["full_path"] == active_full
         out.append(d)
-    env = environment.from_caption(caption)
     info = {
         "version": app.Version,
         "server_version": __version__,
@@ -111,8 +111,9 @@ def session_info(app: Any) -> dict:
 def document_details(app: Any, doc: Any) -> dict:
     """describe_document + units, modeling mode, versions."""
     caption = safe(lambda: app.Caption, "") or ""
-    info = describe_document(doc, caption)
-    info["environment"] = environment.from_caption(caption)
+    env = environment.current(app)
+    info = describe_document(doc, caption, env)
+    info["environment"] = env
     uom = safe(lambda: doc.UnitsOfMeasure)
     units = {}
     if uom is not None:
