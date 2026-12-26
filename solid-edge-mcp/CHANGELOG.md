@@ -3,7 +3,11 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Not released yet
-- **Subdivision modeling by numbers** (144 tools; under development). `subd_start` makes sheets, cylinders, tori and blocks bent along a path besides the
+- **`import_mesh`: a Blender model in one step** (145 tools; under development). It reads an .obj file, lists its pieces with their sizes, and builds each
+  as a native, named body: soft pieces as a few smooth surfaces sewn to a solid, plain legs, rails and turned parts with exact planes and cylinders.
+  A half or quarter is mirrored to a whole, a coarse cage is smoothed first, and a piece that is open comes back as a question, never as a guess.
+  Every body reports its largest distance from the file. Blender needs no add-on, only File > Export > Wavefront (.obj).
+- **Subdivision modeling by numbers** (under development). `subd_start` makes sheets, cylinders, tori and blocks bent along a path besides the
   cube; `subd_points` reads a cage as numbered points; `subd_place` puts points at exact places so that the smooth body goes through them, mirrored about
   one or more planes if wanted; `subd_edit` turns, scales, offsets, deletes, dissolves, fills and bridges (holes too); `subd_fit` wraps a cage onto an existing body or
   mesh and reports the distances. `subd_move` moves points and lifts open rims, `subd_finish` gives an open sheet a thickness.

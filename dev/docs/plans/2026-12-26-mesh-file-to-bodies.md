@@ -7,7 +7,11 @@ Seen: two SolidWorks tools of others. (a) A Blender add-on: chosen mesh edges ->
 ## What the server has
 `open_3d_file` + `recreate_shape`: closed mesh -> few bicubic patches (`se/mesh_grid.py`), sewn to a solid, distances measured. `subd_fit`, `spline_surface`.
 
-## Missing
+## State 2026-12-26
+Points 1, 2, 4 and 5 are built: `import_mesh` (G102). Point 3: soft pieces already come out with the fewest faces; a looser fit only if a real model asks
+for it. Point 6 (window in the panel) comes after a real file from a designer went through. Next: meshes with triangles between the cells.
+
+## Missing (as planned)
 1. Reading the .obj itself, so that the quads survive (Solid Edge's import makes triangles): `se/obj_file.py` (pieces, open rims, units, up axis).
 2. Half or quarter pieces: mirror, seam welded on the plane; ask when the open side may be meant (a shell open underneath).
 3. A choice: fewest faces / smoother / looser fit for upholstery. Report faces and the largest distance.

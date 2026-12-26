@@ -1539,3 +1539,19 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - Teamcenter mode switched on by a program while no document is open: the caption stays "Solid Edge 2026" until the first document opens, although
   `SolidEdgeTCE.GetTeamCenterMode()` is True. The server took that for OFFLINE and would have saved a new part. `environment.current` now takes either
   sign for ONLINE (caption, or `tc_open.mode_is_on`); nothing else may read the caption (unit test).
+
+## G102. A Blender file becomes native bodies: import_mesh ([LIVE offline], 2026-12-26; se/obj_file.py, se/mesh_import.py, tools/mesh_file.py)
+
+- Solid Edge's own .obj import keeps only triangles. `se/obj_file.py` reads the file itself: four-sided cells, object names, open edges survive.
+- **Halves.** Open at x = 0 and crossed squarely = mirrored without asking. Closed with a wall at x = 0, or standing beside it: only when the user
+  names the plane (`mirror=["x"]`); the wall goes, a leg gets a copy, a twin already in the file is not doubled.
+- **Quarter with a rounded middle corner:** Blender rounds the corner of an open quarter when the subdivision is applied before the mirror. It is pulled
+  straight (reported), but the shape is not exact (about 2 % more volume). Better: export with the mirror on.
+- **Cage or finished mesh?** A coarse cage gets its Catmull-Clark surface first (`smoothed`), only when that is certain. A turned bar with 12 sides
+  looks like a cage too: `machined()` (all faces fit planes, cylinders, cones) keeps it from being smoothed.
+- An open sheet never becomes a solid on a guess: question. Blender's Solidify modifier gives it a thickness.
+- **Speed.** Making B-spline surfaces is 5 times as fast with DelayCompute AND a paused screen (80 surfaces: 20.7 s plain, 10.1 s delayed, 3.9 s both).
+- Results on self-made Blender models: chair of 8 pieces, soft ones 6 surfaces each; sculpted frame grown together = one solid of 316 surfaces.
+  Largest distance 0.014 mm.
+- Not solved: meshes with real triangles between the cells (3ds Max exports of taps: the main bodies fail). `skin_of` takes a single triangle for damage.
+- The proof step (`mesh_copy.distances`) passes only near triangles on to ever smaller groups of points: same numbers, 7 times as fast. Whole frame: 236 s -> 63 s.

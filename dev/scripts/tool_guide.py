@@ -217,6 +217,7 @@ SE_CMD: dict[str, str] = {
     "section_outlines": "View > Set Planes + Inspect > Measure",
     "recreate_shape": "(none: modelling it again by hand)",
     "open_3d_file": "File > Open",
+    "import_mesh": "(none: File > Open keeps the triangles)",
     "spline_surface": "(none)",
     "read_pdf": "(none: a PDF viewer)",
     "move_faces": "Steering Wheel (select faces, drag or type)",
@@ -1083,6 +1084,13 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "new document, bodies with sizes",
         "\"Open the vendor's STEP file.\"",
         "open_3d_file(path=\"C:\\Models\\hinge.step\", template=\"CompanyPart.par\")"),
+    "import_mesh": (
+        "Turns a polygon model (.obj from Blender or 3ds Max) into real Solid Edge bodies, one named body per piece.",
+        "Soft pieces become a few smooth surfaces, plain ones exact planes and cylinders. Halves are mirrored, coarse "
+        "cages smoothed. Without a document it only lists the pieces: look at the sizes and questions first.",
+        "per piece: what it is made of, largest distance from the file, volume in percent, or a question",
+        "\"Bring this Blender chair into Solid Edge.\"",
+        "import_mesh(path=\"C:\\Models\\chair.obj\", document=\"Part5\", file_units=\"m\", units=\"in\")"),
     "recreate_shape": (
         "Models bodies of another open part again, exactly, with native features - and proves it by "
         "comparing.",
@@ -1796,6 +1804,15 @@ P: dict[str, str] = {
     "add_annotation.break_line": "Callouts: the short level line between leader and text (true = on).",
     "place_block.blocks": "Several blocks in one call: a list with block, view, body ... for each; all are placed or none.",
     "set_table_cells.delete_rows": "Row numbers to delete.",
+    "import_mesh.path": "The .obj file. It is only read.",
+    "import_mesh.document": "The active part to build in. Without it the pieces are only listed.",
+    "import_mesh.pieces": "Only these pieces (default all).",
+    "import_mesh.names": "Other names for the bodies, one per piece.",
+    "import_mesh.file_units": "What the numbers in the file mean: mm, cm, m, in or ft. Blender's default is m.",
+    "import_mesh.up": "The file's upright axis: y (usual for .obj) or z.",
+    "import_mesh.mirror": "Completes a half model: [\"x\"], [\"y\"] or both. [] = nothing is mirrored.",
+    "import_mesh.smooth": "true = smooth a coarse cage first, false = never; default: only when it is certain.",
+    "import_mesh.origin": "keep, or bottom_center: the model stands on z = 0, centred.",
     "recreate_shape.source_document": "The open part to copy from; it is not changed.",
     "recreate_shape.bodies": "Bodies of the source to copy (default all).",
     "recreate_shape.exact_copy": "true = a body that can't be rebuilt is copied exactly as one plain body; false = it is left out.",

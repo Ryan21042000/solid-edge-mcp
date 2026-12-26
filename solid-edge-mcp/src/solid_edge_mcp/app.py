@@ -93,7 +93,7 @@ CHANGE IN PLACE, never rebuild for it
 - Wrong body: build the replacement, delete_body the old one, rename_body.
 
 COPY AN EXISTING SHAPE: open_3d_file (STEP, SolidWorks), new_part, then recreate_shape: rebuilds the bodies of another open
-part and proves the match. Inside one part: read_shape (sizes + steps for build_steps), compare_shapes. Never guess sizes
+part and proves the match. A polygon model (.obj from Blender): import_mesh. Inside one part: read_shape (sizes + steps for build_steps), compare_shapes. Never guess sizes
 from a picture. A mesh or sculpted body as the measure: section_outlines. Free-form outline in a drawing: trace_outline, then sketch_from_points. PDFs: read_pdf;
 sizes, arcs and crowns nobody dimensioned: measure_drawing.
 

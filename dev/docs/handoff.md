@@ -1,4 +1,4 @@
-# Handoff: subdivision is built on its branch; 1.1.0 is released (as of 2026-12-26, 12:55)
+# Handoff: subdivision and import_mesh are on their branch; 1.1.0 is released and installed (as of 2026-12-26, 14:10)
 
 Skills work: own workspace `C:\RYAN\kh-design-engineer`. Company names here are placeholders (real ones: `dev/local/company.md`). Never
 commit drawings, CAD files or part numbers. The repo is public and every commit is pushed by a hook.
@@ -10,27 +10,28 @@ drawing, and read-shape. Never call the server done / ready.
 
 ## 2. Current state
 - **Branch `subdivision`** (from main, pushed, NOT merged, NOT released: user "we dont release the new version with Subdivision Modelling included
-  yet"; no version bump): 144 tools. subd_points, subd_place, subd_edit, subd_fit; subd_start with sheet / cylinder / torus / bar; findings G100. Unit
+  yet", "dont need to merge by now"; no version bump): 145 tools. **import_mesh (new): a Blender .obj -> native named bodies** (G102; live_import_mesh 5/5
+  offline; own Blender 5.1 test models, no real designer's file yet). Subdivision: subd_points, subd_place, subd_edit, subd_fit; subd_start with sheet / cylinder / torus / bar; findings G100. Unit
   1,287 pass; live OFFLINE: live_subd_numbers 14/14, live_subdivision 11/11. Practice: seat, wrapped back, arm rail and arm pad of the two chairs
   from their meshes (volume within 0.5 %), `C:\SE_MCP_Scratch\subd_practice_chairs.par`.
 - **Same branch: writes into a part while a drawing is in front** (`core/front.py`, G85, live 11/11) and **break lines** on new and existing
   callouts (G86, live). Not tried: an ONLINE run, the user clicking around during a build.
-- **Report page** has "Coming soon: subdivision modeling" and an installation section with a prompt for Claude (12/26, private).
+- **Report page** has "Coming soon: subdivision modeling" and an installation section with a prompt for Claude, what to arrange before the .exe
+  (administrator, Claude Code) and the skills. **The page is PUBLIC** (the user shared it): nothing internal goes on it.
 - **Claude's own effort:** personal skills `~/.claude/skills/effort-low|medium|high|xhigh`, started by Claude itself (user's wish, tested).
 - **1.1.0 = Latest on GitHub** (exe 39.4 MB, sha256 bf6fdd84..., built from main ce676f8 in a clean checkout, copy in `dist\`). 140 tools, panel 0.17.2
   unchanged. `seating`, `shape-copy`, `panel-lessons` merged into `main` and deleted. **Seating = new, STILL UNDER DEVELOPMENT** (user): said
   in README, CHANGELOG, release notes and report.
-- **Report "what's new" with pictures** for the user's colleagues: https://claude.ai/artifact/Fso63G3fgnsUb7ZPXdvECE (private until the user shares it).
+- **Report "what's new" with pictures** for the user's colleagues: https://claude.ai/artifact/Fso63G3fgnsUb7ZPXdvECE (public).
 - **Unit tests:** 1,253 pass. **Online rules** (server told it is online, Teamcenter off): live_online 28/28, soft_shapes, subdivision, surfacing,
   union, read_shape and the open_3d_file -> recreate_shape route all pass.
 - **Live offline, 12/26:** every offline live test passes (45 files). Practice: 15 casegoods + 12 seats + 2 chairs build completely from their
   plans; fast and plain mode give the same bodies. A sink and a faucet were built natively from vendor .obj files (median 0.005 - 0.007 in off).
-- **Not tested: anything with Teamcenter ON.** The user allowed Claude to switch it on / off and to log in with the account in `TC account` (repo
-  root, excluded in `.git/info/exclude`; never commit or print it) on their dev server. Blocked by an open document, see 5.
+- **Teamcenter on:** tested 12/26 (`dev/CLAUDE.md`); not run online: drawing_views, new_drawing, import_mesh.
 - **Practice output** in `C:\SE_MCP_Scratch`: `*_FINAL_built_*.par` (27 pieces), chairs `*_chair_*`, `*_sink.par`, `*_faucet.par`, `*_readshape_*.par` (the last 7
   copies are being made in the background, 11:35; log `<scratchpad>/kh/rs32.txt`; stop politely: `touch <scratchpad>/kh/STOP`).
 - **KH skills:** branch `ryan/seating` (5548ddf, local only): new `seating` skill with `from-a-mesh.md`. Merge next week (user).
-- **Installed on this PC:** 1.0.5 of 12/22, without any of this. VS Code chats use the dev venv after a /mcp reconnect.
+- **Installed on this PC:** 1.1.0 (12/26, per user, panel + desktop app). VS Code chats use the dev venv after a /mcp reconnect.
 - **Not ours, uncommitted:** six files in `skills/` (panel lessons), the SOW .docx, `OPPOSITE HANDED UNIT.mp4`.
 
 ## 3. Files involved (`solid-edge-mcp/src/solid_edge_mcp/`)
@@ -60,10 +61,9 @@ drawing, and read-shape. Never call the server done / ready.
 - Live tests close scratch parts: save practice parts first.
 
 ## 6. Next step
-0. **User:** OK for merging `subdivision` into main (no release yet).
-1. **User:** close the two read-only Teamcenter parts and Solid Edge, quit the Claude desktop app (its server processes hold the program files);
-   **Claude:** then install 1.1.0 (`dist\SolidEdgeMCP-Setup-1.1.0.exe /CURRENTUSER`, tasks chatpanel + desktop as before).
-2. Teamcenter round: DONE 2026-12-26 (results in `dev/CLAUDE.md`; not run: drawing_views, new_drawing).
-3. **Claude:** Blender file -> bodies, `dev/docs/plans/2026-12-26-mesh-file-to-bodies.md`; `se/obj_file.py` is being written by an agent in a worktree.
+1. **User:** a real .obj of a designer into `_Training Material`; **Claude:** run it through `import_mesh`.
+2. **Claude:** meshes with real triangles between the cells (`skin_of`); then a small import window in the chat panel
+   (`dev/docs/plans/2026-12-26-mesh-file-to-bodies.md`).
+3. **User:** OK for merging `subdivision` into main, when wanted (no release yet).
 4. **Claude:** a sculpted piece from a drawing alone; the seven disturbed read-shape copies (list in the task log, `<scratchpad>/kh`).
 5. **User, next week:** merge the seating skill.

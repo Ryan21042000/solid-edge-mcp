@@ -13,6 +13,7 @@ import numpy as np
 import pythoncom
 
 from . import dome, part, shape_read, skin, spline_surface as sp, surfacing as sf
+from ..core.safety import compute_delayed, screen_paused
 from ..core.util import safe
 
 SAG = 0.02                     # mm the facets of the new body may dip inside it, for the comparison
@@ -20,6 +21,7 @@ CLOSE = 0.25                   # mm: a native rebuild has every corner of the me
 LOOSE = 1.0                    # mm: a smooth skin further away than this is no copy
 POINTS = 6000                  # corners and spread points a comparison takes
 FULL = 400                     # points measured at a time
+GROUP = 32                     # points that share one list of near triangles
 
 
 # ---- the triangles ---------------------------------------------------------------
@@ -142,31 +144,39 @@ def _near(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndar
 
 
 def distances(points: Any, tris: np.ndarray) -> np.ndarray:
-    """Distance of every point to the nearest triangle."""
+    """Distance of every point to the nearest triangle. The points are halved again and again into small groups; every group passes on only the
+    triangles that can still be the nearest one of its points."""
     p, every = np.asarray(points, float), np.asarray(tris, float)
     top, bottom, middle = every.max(1), every.min(1), every.mean(1)
     out = np.empty(len(p))
-    cell = max(float(np.ptp(p, axis=0).max()) / 16, 1e-9)    # neighbours together: then most triangles are far from all of them
-    order = np.lexsort(np.floor((p - p.min(0)) / cell).T)
-    for i in range(0, len(p), FULL):
-        at = order[i:i + FULL]
+    todo = [(np.arange(len(p)), np.arange(len(every)))] if len(p) else []
+    while todo:
+        at, can = todo.pop()
         q = p[at]
         lo, hi = q.min(0), q.max(0)
-        sure = np.linalg.norm(np.maximum(np.abs(middle - lo), np.abs(middle - hi)), axis=1).min()
-        tris = every[np.linalg.norm(np.maximum(np.maximum(lo - top, bottom - hi), 0), axis=1) <= sure + 1e-9]
-        m = tris.mean(1)
-        r = np.linalg.norm(tris - m[:, None], axis=2).max(1)
-        low = np.sqrt(((q[:, None] - m[None]) ** 2).sum(2)) - r   # no triangle is nearer than this
-        k = min(24, len(m))
-        while True:
-            idx = np.argpartition(low, k - 1, axis=1)[:, :k]
-            t = tris[idx]
-            best = _near(np.repeat(q[:, None], k, 1), t[:, :, 0], t[:, :, 1], t[:, :, 2]).min(1)
-            if k == len(m) or (best <= np.take_along_axis(low, idx, 1).max(1)).all():
-                break
-            k = min(len(m), k * 4)
-        out[at] = best
+        sure = np.linalg.norm(np.maximum(np.abs(middle[can] - lo), np.abs(middle[can] - hi)), axis=1).min()
+        can = can[np.linalg.norm(np.maximum(np.maximum(lo - top[can], bottom[can] - hi), 0), axis=1) <= sure + 1e-9]
+        if len(at) > GROUP and (hi > lo).any():
+            order = np.argsort(q[:, int((hi - lo).argmax())], kind="stable")
+            todo += [(at[order[:len(at) // 2]], can), (at[order[len(at) // 2:]], can)]
+        else:
+            for i in range(0, len(at), FULL):
+                out[at[i:i + FULL]] = _nearest(q[i:i + FULL], every[can])
     return out
+
+
+def _nearest(q: np.ndarray, tris: np.ndarray) -> np.ndarray:
+    m = tris.mean(1)
+    r = np.linalg.norm(tris - m[:, None], axis=2).max(1)
+    low = np.sqrt(((q[:, None] - m[None]) ** 2).sum(2)) - r   # no triangle is nearer than this
+    k = min(24, len(m))
+    while True:
+        idx = np.argpartition(low, k - 1, axis=1)[:, :k]
+        t = tris[idx]
+        best = _near(np.repeat(q[:, None], k, 1), t[:, :, 0], t[:, :, 1], t[:, :, 2]).min(1)
+        if k == len(m) or (best <= np.take_along_axis(low, idx, 1).max(1)).all():
+            return best
+        k = min(len(m), k * 4)
 
 
 def spread(tris: np.ndarray, n: int) -> np.ndarray:
@@ -217,7 +227,9 @@ def sew(doc: Any, name: str, sk: dict) -> None:
     cons = doc.Constructions
     n0, solids, feats = cons.Count, {i for i, _ in sf._solids(doc)}, []
     try:
-        feats += [sp.make(doc, s) for s in sk["surfaces"]]
+        app = doc.Application
+        with compute_delayed(app), screen_paused(app):       # 5 times as fast, the same surfaces ([LIVE 2026-12-26], G102)
+            feats += [sp.make(doc, s) for s in sk["surfaces"]]
         if sk["flats"]:
             es = [f.Edges(1) for f in feats]
             edges = [(e, dome._three(e)) for c in es for e in (c.Item(i) for i in range(1, c.Count + 1))]
