@@ -54,17 +54,16 @@ drawing, and read-shape. Never call the server done / ready.
 - **DelayCompute with add_chamfer, sweep, loft, skins:** fail. A tool goes on the `DELAYED` list only after its live test ran with it.
 - **recreate_shape on vendor .obj files (trimmed CAD tessellation):** not made, by design; section_outlines + native tools instead.
 - **Kohler's site** refuses automated downloads; the user puts the files into `_Training Material\Sink & Faucets`.
-- **Teamcenter on by API:** `SetTeamCenterMode(True)` returns at once and changes nothing while a document is open (assumed cause);
+- **Teamcenter on by API:** `SetTeamCenterMode(True)` works when no document is open; the caption follows only with the first document (G101). Before that:
   `ValidateLogin(user, password, "", "", url)` = invalid argument, so group / role may be needed. Two calls made, no more guessing with the password.
   Script: `<scratchpad>/tc/tc.py`. These calls never go into the server (`test_tc_guard.py`).
 - Live tests close scratch parts: save practice parts first.
 
 ## 6. Next step
-0. **User:** OK for merging `subdivision` into main (no release yet). **Claude:** then a sculpted piece from a DRAWING alone (loose pillow, tub
-   chair) with subd_place, compared with the real model; redo the disturbed read-shape copies (7: list in the task log, `<scratchpad>/kh`).
-1. **User:** name the Teamcenter TEST server entry (the sign-in window here says "Teamcenter Production": never sign in there), or sign in.
-2. **Claude:** then live_online, live_soft_shapes, live_subdivision,
-   live_surfacing, live_union, live_drawing*, live_mirror_part (these need a Teamcenter part as argument), live_tc_open. Then `tc.py off`.
-3. **User:** install 1.1.0 on this PC (Solid Edge closed); share the report if wanted.
-4. **Claude, if wanted:** the two .obj files not rebuilt yet (`Sink & Faucets`: 27398-4, 5400).
-5. **User, next week:** merge the seating skill next week.
+0. **User:** OK for merging `subdivision` into main (no release yet).
+1. **User:** close the two read-only Teamcenter parts and Solid Edge, quit the Claude desktop app (its server processes hold the program files);
+   **Claude:** then install 1.1.0 (`dist\SolidEdgeMCP-Setup-1.1.0.exe /CURRENTUSER`, tasks chatpanel + desktop as before).
+2. Teamcenter round: DONE 2026-12-26 (results in `dev/CLAUDE.md`; not run: drawing_views, new_drawing).
+3. **Claude:** Blender file -> bodies, `dev/docs/plans/2026-12-26-mesh-file-to-bodies.md`; `se/obj_file.py` is being written by an agent in a worktree.
+4. **Claude:** a sculpted piece from a drawing alone; the seven disturbed read-shape copies (list in the task log, `<scratchpad>/kh`).
+5. **User, next week:** merge the seating skill.

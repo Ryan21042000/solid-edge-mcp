@@ -1,6 +1,7 @@
 """Live test: writes into a part while the user has ANOTHER document in front (gotchas G85), and callout break lines (G86).
-Makes its own part and drawing (OFFLINE: scratch files; ONLINE: unsaved) and leaves them open.
-Usage: .venv\\Scripts\\python.exe tests\\live\\live_window.py <draft template> (OFFLINE: its full path)"""
+OFFLINE: makes its own part and drawing in scratch and leaves them open; argument = the draft template's full path.
+ONLINE: an unsaved part can't have a drawing, so an own unsaved draft of an open SAVED part is in front; argument = that part's name.
+Usage: .venv\\Scripts\\python.exe tests\\live\\live_window.py <draft template | open saved part>"""
 from __future__ import annotations
 
 import asyncio
@@ -18,7 +19,8 @@ async def front_is(name: str) -> bool:
 
 async def main(template: str) -> None:
     part, draft = await behind_the_drawing(template)
-    await callouts(part, draft)
+    if (await call("get_session_info"))["environment"] == "offline":      # online: live_drawing_edit
+        await callouts(part, draft)
     print(f"\n{sum(ok for _, ok, _ in results)}/{len(results)} passed. '{part}', '{draft}'")
 
 
@@ -26,7 +28,11 @@ async def behind_the_drawing(template: str) -> tuple[str, str]:
     part = (await call("new_part", template=tc_part_template(), name="window_test"))["document"]
     await call("add_panels", document=part, panels=[
         {"name": "A", "x": 0, "y": 0, "z": 0, "width": 600, "depth": 300, "height": 20}, {"name": "B", "x": 0, "y": 0, "z": 100, "width": 600, "depth": 300, "height": 20}])
-    draft = (await call("new_drawing", document=part, template=template))["document"]
+    if (await call("get_session_info"))["environment"] == "online":
+        from live_drawing_edit import make_draft
+        draft = await server.worker.run(lambda app: make_draft(app, template), retry_busy=False)
+    else:
+        draft = (await call("new_drawing", document=part, template=template))["document"]
     await call("add_drawing_views", draft=draft)
     name = await server.worker.run(lambda app: app.ActiveDocument.Name)
     check("the drawing is in front", name.lower().endswith(".dft") or "draft" in name.lower(), name)
