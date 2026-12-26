@@ -20,6 +20,7 @@ STEP = 10.0                 # deg of turn from one station to the next, to begin
 TWIST = 45.0                # deg the section may turn about the path from one station to the next, to begin with
 WILD = 1.5                  # the curve between two points may be this many times longer than the straight line (a half circle: 1.57)
 MOST = 14                   # passes: every one halves the gaps that are still too wide
+TOUCH = 0.05                   # mm: two bends this close to touching run into each other
 CLEAR = 0.2                 # sine of the smallest angle between the path and `up`
 
 
@@ -246,16 +247,34 @@ def corners_of(points: np.ndarray, loop: bool, near: float) -> list[int]:
     return left
 
 
+def touching(points: Any, radii: list[float]) -> np.ndarray:
+    """The points of an open path, moved a hair where two bends touch but for the rounding of the numbers: then they really touch.
+    radii: one per inner corner."""
+    p = np.array(points, float)
+    way = np.diff(p, axis=0)
+    leg = np.linalg.norm(way, axis=1)
+    way /= np.maximum(leg, 1e-12)[:, None]
+    turn = np.arccos(np.clip((way[:-1] * way[1:]).sum(1), -1, 1))
+    cut = np.r_[0.0, np.asarray(radii, float) * np.tan(np.minimum(turn, 3.0) / 2), 0.0]
+    for i in range(1, len(p) - 2):
+        off = cut[i] + cut[i + 1] - leg[i]
+        if min(cut[i], cut[i + 1]) > 1e-6 and 1e-9 < abs(off) < TOUCH:
+            p[i + 1:] += off * way[i]
+    return p
+
+
 def bends(points: Any, radius: Any, loop: bool = False, names: list[int] | None = None) -> list[dict]:
     """The path as straight runs and round bends: {"kind": "line", "a", "b", "way"} / {"kind": "arc", "a", "b", "center", "axis",
     "radius", "angle", "way"}; a corner without a radius: {"kind": "mitre", "at", "normal", "axis", "angle"}. names: the points' numbers in messages."""
-    p = np.asarray(points, float)
+    p = np.array(points, float)
     names = names or list(range(len(p)))
     n = len(p)
     inner = range(n) if loop else range(1, n - 1)
     rs = list(radius) if isinstance(radius, (list, tuple)) else [radius] * len(inner)
     if len(rs) != len(inner):
         raise ValueError(f"bend_radius: one number, or one for each of the {len(inner)} corners of the path.")
+    if not loop and n > 3:
+        p = touching(p, [float(r or 0) for r in rs])
     ways = [_unit(q - a) for a, q in zip(p, np.roll(p, -1, 0))]
     legs = [float(np.linalg.norm(q - a)) for a, q in zip(p, np.roll(p, -1, 0))]
     turns, cut = {}, [0.0] * n

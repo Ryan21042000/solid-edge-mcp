@@ -3,6 +3,8 @@
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
 ## Not released yet
+- **`section_outlines`** (140 tools): cuts through any body, meshes too, and gives the outlines as lines, arcs and circles for the sketch tools or
+  as even points for `section_body`: the way to rebuild a sculpted .obj / .stl natively. `recreate_shape` closes open mesh shells with flat ends.
 - **`measure_drawing`** (139 tools): measures what a PDF drawing doesn't dimension. It finds the view's scale from the dimensions and gives
   the drawn lines, tangent arcs and curves in inches or mm, ready for the modeling tools, and the heights at any position.
 - **Triangle meshes become real geometry** (`recreate_shape`; models drawn in Blender, scans): sawn, turned and drilled pieces come back

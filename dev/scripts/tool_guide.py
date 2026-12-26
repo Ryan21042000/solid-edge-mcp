@@ -214,6 +214,7 @@ SE_CMD: dict[str, str] = {
     "cut_boxes": "Home > Solids > Cut",
     "read_shape": "(none: measuring every face by hand)",
     "compare_shapes": "(none: Inspect > Measure, face by face)",
+    "section_outlines": "View > Set Planes + Inspect > Measure",
     "recreate_shape": "(none: modelling it again by hand)",
     "open_3d_file": "File > Open",
     "spline_surface": "(none)",
@@ -1038,6 +1039,14 @@ T: dict[str, tuple[str, str, str, str, str]] = {
         "same, surfaces only in a / only in b, largest difference",
         "\"Is the new leg identical to the old one?\"",
         "compare_shapes(body_a=\"LEG\", body_b=\"LEG NEW\")"),
+    "section_outlines": (
+        "Cuts through a body at any place and gives the outline as numbers: lines, arcs, circles or even points. Works on "
+        "triangle meshes (.obj, .stl) too.",
+        "To build a sculpted or downloaded shape again with real features: profile for revolve, path and section for "
+        "add_bar, sections for section_body. Only reads, draws nothing.",
+        "outlines per cut with size, circles with diameter, arcs with bulge, openings",
+        "\"What does this faucet look like every inch?\"",
+        "section_outlines(plane=\"top\", at=[1, 2, 3], points=24, units=\"in\")"),
     "open_3d_file": (
         "Opens a 3D file as a new part: STEP, SolidWorks and others as real solid bodies, .stl and .obj (Blender, "
         "scans, downloads) as triangle bodies.",
@@ -1723,6 +1732,10 @@ P: dict[str, str] = {
     "body_b": "Second body: the copy to check against it.",
     "piece_a": "One piece of the first body, when it holds several (number from read_shape).",
     "piece_b": "The same for the second body.",
+    "section_outlines.at": "Places of the cuts along the plane's axis, up to 30: heights for top, depths for front, x for right.",
+    "section_outlines.plane": "top, front, right, or a tilted one: {point: [x, y, z], normal: [x, y, z]}.",
+    "section_outlines.points": "This many points at even distances instead of lines and arcs: for section_body.",
+    "section_outlines.tolerance": "How far lines and arcs may be off the real outline (default 0.1 mm).",
     "compare_shapes.tolerance": "Differences up to this size count as equal (default 0.01 mm).",
     "get_draft_info.find": "A word, or a list of words: only the texts, dimensions, callouts, blocks and table rows that contain it.",
     "read_shape.piece": "Only this piece of a body that holds several.",

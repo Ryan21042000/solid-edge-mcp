@@ -1231,6 +1231,9 @@ def _fillet_path(pts: list[tuple[float, float]], r: float) -> tuple[list[tuple],
     if r <= 0:
         segs = [("line", p, q) for p, q in zip(pts, pts[1:])]
         return segs, sum(math.dist(p, q) for p, q in zip(pts, pts[1:]))
+    from .spine import touching
+    if len(pts) > 3 and math.dist(pts[0], pts[-1]) > 1e-6:
+        pts = [tuple(map(float, q)) for q in touching(pts, [r] * (len(pts) - 2))]
     segs: list[tuple] = []
     length = 0.0
     start = pts[0]

@@ -403,7 +403,7 @@ eports`, never in dev docs: a panel chat had
   on, merge, release. **SEATING IS ON AGAIN (user 2026-12-25): next branch, padded blocks from crowned faces (`se/crown.py`,
   `se/dome.py`), then the seating skill in the KH workspace.**
 - **Branch `seating` 2026-12-25/26 (contains `shape-copy`; user: "I want real design work inside of SE instead of using third party
-  software"): 139 tools = + soft_block rebuilt with crowned faces, dome_face, pad_face, add_bar, section_body, cut_boxes, measure_drawing;
+  software"): 140 tools = + section_outlines (cuts through a mesh or body -> outlines as numbers, `se/section.py`, G99), soft_block rebuilt with crowned faces, dome_face, pad_face, add_bar, section_body, cut_boxes, measure_drawing;
   recreate_shape also turns MESH bodies (Blender) into real geometry** (`se/mesh_faces.py`, `mesh_grid.py`, `mesh_copy.py`; crowns
   `se/crown.py`, `dome.py`, `pads.py`; bars `se/bars.py`; `trace/measure.py`). G93 - G98. add_panels about 6x faster, subtract cuts with
   all tools at once; 12/26: whole builds twice as fast (DelayCompute while a tool in `app.DELAYED` works, `part.only_new`; a new tool goes on

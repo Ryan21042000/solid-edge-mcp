@@ -93,7 +93,7 @@ CHANGE IN PLACE, never rebuild for it
 
 COPY AN EXISTING SHAPE: open_3d_file (STEP, SolidWorks), new_part, then recreate_shape: rebuilds the bodies of another open
 part and proves the match. Inside one part: read_shape (sizes + steps for build_steps), compare_shapes. Never guess sizes
-from a picture. Free-form outline in a drawing: trace_outline, then sketch_from_points. PDFs: read_pdf;
+from a picture. A mesh or sculpted body as the measure: section_outlines. Free-form outline in a drawing: trace_outline, then sketch_from_points. PDFs: read_pdf;
 sizes, arcs and crowns nobody dimensioned: measure_drawing.
 
 CHECK: check_design (envelope, overlaps, gaps) after building and after edits; measure, measure_bodies; capture_view to

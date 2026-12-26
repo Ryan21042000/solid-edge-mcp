@@ -1491,3 +1491,13 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - Surfaces that build on each other need it off: `SurfaceByBoundaries` + `StitchSurfaces` fail with E_POINTER (`bars.close_up` turns it off).
 - It belongs to the application, not to the document: every tool ends with it OFF.
 - Among many bodies most of the time went into reading them all again at every inner step: `part.only_new`.
+
+## G99. Meshes from CAD exports (.obj of sinks, faucets); outlines of cuts ([LIVE], 2026-12-26; se/section.py, mesh_copy.py `capped`)
+
+- Vendor .obj files are tessellated CAD faces: four-sided cells with strips of triangles where faces were trimmed, no grid that runs through.
+  `recreate_shape` can't turn those into surfaces (it can with Blender's grids). The way that works: `section_outlines` as the measure, then native tools.
+  A faucet took 26 steps (median 0.006 in off the mesh), a sink 19.
+- Open shells come in as "Surface Mesh Body_n" construction bodies; `capped` closes rims that lie in one plane.
+- `Face.GetFacetData` cuts every face of an exact body into facets for itself: along a curved edge two neighbours don't share the corners. An outline
+  put together from facets has to join ends by distance (`section.joined`).
+- A sketch path whose bends touch (arc into arc) fails on the last decimal of the points: `spine.touching` moves the points up to 0.05 mm.

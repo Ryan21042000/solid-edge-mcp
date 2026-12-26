@@ -210,6 +210,11 @@ async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, bo
     """A body of triangles: exact simple faces where the triangles show them, else smooth surfaces. Proof = the distances."""
     before, why = shape_copy.marks(), []
     mesh, chips = mesh_copy.without_chips(mesh)
+    try:
+        mesh, ends = mesh_copy.capped(mesh)
+        chips += ends
+    except ValueError as e:
+        why.append(f"{e}")
     plan: dict = {}
 
     async def native() -> dict:
@@ -260,7 +265,11 @@ async def _from_mesh(document: str, mesh: Any, nm: str, f: float, args: dict, bo
             why.append(("" if isinstance(e, (ToolError, ValueError)) else f"{type(e).__name__}: ") + f"{e}"[:250])
             made = (await _write(lambda app: _made(app, document, had), "recreate_shape", {**args, "stage": "after a failed build"}))["made"]
             await _write(lambda app: _clean(both(app)[1], made, before), "recreate_shape", {**args, "stage": "clean up"})
-    return {"result": "not made", "from": "triangles", "why": why}
+    return {"result": "not made", "from": "triangles", "why": why, "next": MEASURE_IT}
+
+
+MEASURE_IT = ("Build it with the mesh as the measure: section_outlines cuts it anywhere and gives the lines, arcs and circles for revolve, add_bar, "
+              "sketch_from_points and extrude, or even points for section_body.")
 
 
 HELPER_COPY = "EXACT COPY"

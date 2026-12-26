@@ -89,6 +89,38 @@ def without_chips(t: np.ndarray, small: float = 0.005) -> tuple[np.ndarray, list
     return (t[~np.isin(own, [p for p, _ in gone])] if gone else t), notes
 
 
+def capped(t: np.ndarray, flat: float = 0.05) -> tuple[np.ndarray, list[str]]:
+    """An open mesh (a shell without its end faces) closed with flat ends, where every open rim lies in one plane (mm)."""
+    v, inv = np.unique(np.round(t.reshape(-1, 3), 4), axis=0, return_inverse=True)
+    f = inv.reshape(-1, 3)
+    way = {(int(a), int(b)) for tri in f for a, b in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])) if a != b}
+    after: dict[int, list[int]] = {}
+    for a, b in way:
+        if (b, a) not in way:
+            after.setdefault(b, []).append(a)                # the cap runs against the triangle beside it
+    more, notes = [], []
+    while after:
+        first = next(iter(after))
+        loop = [first]
+        while loop[-1] in after:
+            nxt = after[loop[-1]].pop()
+            if not after[loop[-1]]:
+                del after[loop[-1]]
+            if nxt == first:
+                break
+            loop.append(nxt)
+        else:
+            raise ValueError("the mesh has an open rim that is no closed line")
+        p = v[loop]
+        c = p.mean(0)
+        off = float(np.abs((p - c) @ np.linalg.svd(p - c, full_matrices=False)[2][2]).max()) if len(p) > 3 else 0.0
+        if off > max(flat, 1e-3 * float(np.ptp(p, axis=0).max())):
+            raise ValueError(f"the mesh is open near {[round(float(x), 1) for x in c]} and the rim there is not flat ({off:.2f} mm)")
+        more += [(a, b, c) for a, b in zip(p, np.roll(p, -1, 0))]
+        notes.append(f"the open end near {[round(float(x), 1) for x in c]} is closed flat")
+    return (np.concatenate([t, np.asarray(more)]) if more else t), notes
+
+
 # ---- distances -------------------------------------------------------------------
 def _near(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
     """Distance of each point to its triangle (Ericson, Real-Time Collision Detection)."""

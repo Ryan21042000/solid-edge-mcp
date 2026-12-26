@@ -180,6 +180,7 @@ def mesh(world, monkeypatch):
         return v
     monkeypatch.setattr(shape3d, "quiet_alerts", lambda app: __import__("contextlib").nullcontext())
     monkeypatch.setattr(mc, "without_chips", lambda m: (m, ["a chip"]))
+    monkeypatch.setattr(mc, "capped", lambda m: (m, []))
     monkeypatch.setattr(mc, "depth", lambda m: 0.05)
     monkeypatch.setattr(mc, "triangles", lambda b: "FACETS")
     monkeypatch.setattr(mc, "gaps", lambda a, b: w.gaps.pop(0) if len(w.gaps) > 1 else w.gaps[0])

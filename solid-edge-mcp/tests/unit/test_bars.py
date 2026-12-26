@@ -8,7 +8,7 @@ import math
 import numpy as np
 import pytest
 
-from solid_edge_mcp.se import bars, skin, spine
+from solid_edge_mcp.se import bars, part, skin, spine
 from solid_edge_mcp.se import surfacing as sf
 from solid_edge_mcp.tools import bars as tools
 
@@ -445,3 +445,16 @@ def test_edges_on_the_fitted_tube_stay_sharp(monkeypatch):
     monkeypatch.setattr(bars.dome, "round_edges", lambda doc, name, x: todo.extend(x) or ([], 0))
     bars.round_all(None, "A", 2.0, [3.0], [(np.array([500.0, 0, 0]), np.array([1.0, 0, 0]))], (), [{"base": np.zeros(3), "axis": np.array([0, 0, 1.0]), "r": 20.0}])
     assert [x[0] for x in todo] == [0.0, 2.0, 3.0]
+
+
+@pytest.mark.parametrize("digits", [2, 3])
+def test_bends_that_run_into_each_other_despite_rounded_points(digits):
+    import math
+    r, a = 60.0, math.radians(56)
+    out = lambda k: [round(-r + r / math.cos(a / 2) * math.cos(a * (k + .5)), digits), round(r / math.cos(a / 2) * math.sin(a * (k + .5)), digits), 0]
+    path = [[0, -20, 0], out(0), out(1), out(2)]
+    end = [-r + r * math.cos(3 * a), r * math.sin(3 * a), 0]
+    path.append([end[0] - 15 * math.sin(3 * a), end[1] + 15 * math.cos(3 * a), 0])
+    kinds = [x["kind"] for x in spine.bends(path, r)]
+    assert kinds == ["line", "arc", "arc", "arc", "line"]
+    assert [s[0] for s in part._fillet_path([(q[0], q[1]) for q in path], r)[0]] == kinds
