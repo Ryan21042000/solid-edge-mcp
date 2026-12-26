@@ -62,8 +62,8 @@ drawing, and read-shape. Never call the server done / ready.
 
 ## 6. Next step
 1. **User:** a real .obj of a designer into `_Training Material`; **Claude:** run it through `import_mesh`.
-2. **Claude:** meshes with real triangles between the cells (`skin_of`); then a small import window in the chat panel
-   (`dev/docs/plans/2026-12-26-mesh-file-to-bodies.md`).
+2. The .obj import stays as it is (user: no direct link to Blender, no window). Open, only if a real file needs it: finished meshes with
+   real triangles between the cells (`skin_of`, `dev/docs/plans/2026-12-26-mesh-file-to-bodies.md`).
 3. **User:** OK for merging `subdivision` into main, when wanted (no release yet).
 4. **Claude:** a sculpted piece from a drawing alone; the seven disturbed read-shape copies (list in the task log, `<scratchpad>/kh`).
 5. **User, next week:** merge the seating skill.

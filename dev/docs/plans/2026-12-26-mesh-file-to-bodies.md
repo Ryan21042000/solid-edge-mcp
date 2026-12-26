@@ -8,8 +8,9 @@ Seen: two SolidWorks tools of others. (a) A Blender add-on: chosen mesh edges ->
 `open_3d_file` + `recreate_shape`: closed mesh -> few bicubic patches (`se/mesh_grid.py`), sewn to a solid, distances measured. `subd_fit`, `spline_surface`.
 
 ## State 2026-12-26
+**User decision: importing an .obj file is the workflow.** No direct link to Blender, no import window, no editable cage ("complicated and time wasting").
 Points 1, 2, 4 and 5 are built: `import_mesh` (G102). Point 3: soft pieces already come out with the fewest faces; a looser fit only if a real model asks
-for it. Point 6 (window in the panel) comes after a real file from a designer went through. Next: meshes with triangles between the cells.
+for it. Point 6 (window in the panel) is dropped. Open: meshes with triangles between the cells.
 
 ## Missing (as planned)
 1. Reading the .obj itself, so that the quads survive (Solid Edge's import makes triangles): `se/obj_file.py` (pieces, open rims, units, up axis).
