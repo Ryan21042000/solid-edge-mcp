@@ -2,7 +2,12 @@
 
 1.0.0 is the first official release; earlier versions were internal milestones (pre-releases).
 
-## Not released yet
+## 1.1.0 - 2026-12-26
+**Seating (soft and curved pieces) is a new feature and still under development.** Whole chairs were built in Solid Edge with it, but only as
+practice against finished models: check every size before you use the result. Its design skill is not in this installer yet.
+Everything below was tested on scratch parts with Teamcenter off, the server's Teamcenter-on rules included; a run with Teamcenter really
+on is still to come.
+
 - **`section_outlines`** (140 tools): cuts through any body, meshes too, and gives the outlines as lines, arcs and circles for the sketch tools or
   as even points for `section_body`: the way to rebuild a sculpted .obj / .stl natively. `recreate_shape` closes open mesh shells with flat ends.
 - **`measure_drawing`** (139 tools): measures what a PDF drawing doesn't dimension. It finds the view's scale from the dimensions and gives
