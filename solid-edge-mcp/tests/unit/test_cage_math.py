@@ -98,3 +98,18 @@ def test_wrap_onto_a_ball():
     tris = np.concatenate([ball[q[:, [0, 1, 2]]], ball[q[:, [0, 2, 3]]]])
     cage, off = cm.wrap(p, f, {}, tris)
     assert off["largest"] < 1.0 and off["typical"] < .3
+
+
+def test_a_block_follows_its_path():
+    path = np.array([[0, 0, 0], [100, 0, 0], [200, 0, 0]], float)
+    sizes = np.array([[40, 10], [40, 10], [20, 10]], float)
+    local = np.array([[0, .5, .5], [1, -.5, 0], [2, .5, -.5]])
+    assert np.allclose(cm.along(local, path, sizes, [0, 0, 1]), [[0, -20, 5], [100, 20, 0], [200, -10, -5]])
+
+
+def test_a_leaning_row_keeps_its_own_up():
+    path = np.array([[0, 0, 0], [100, 0, 0]], float)
+    out = cm.along(np.array([[1, 0, .5]]), path, np.full((2, 2), 10.0), np.array([[0, 0, 1], [0, 1, 1]], float))
+    assert np.allclose(out, [[100, 5 / 2 ** .5, 5 / 2 ** .5]])
+    with pytest.raises(ValueError, match="up"):
+        cm.along(np.array([[1, 0, .5]]), path, np.full((2, 2), 10.0), [1, 0, 0])

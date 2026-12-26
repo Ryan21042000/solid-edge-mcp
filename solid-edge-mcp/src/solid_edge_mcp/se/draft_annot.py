@@ -182,16 +182,43 @@ def add_center_lines(app: Any, doc: Any, view: str, between: list[dict] | None =
     return out
 
 
-def edit_callout_text(app: Any, doc: Any, item: str, text: str, sheet: str | None = None,
-                      fingerprint: str | None = None, replace_links: bool = False) -> dict:
+def edit_callout_text(app: Any, doc: Any, item: str, text: str | None = None, sheet: str | None = None,
+                      fingerprint: str | None = None, replace_links: bool = False, break_line: bool | None = None,
+                      text_scale: float | None = None) -> dict:
     """Change the wording of ONE existing callout / balloon in place (its "Callout text"): same spot, style and
     leader. Text boxes are refused: writing their text drops their formatting (numbering, bold, color; live
-    2026-12-11, G64)."""
+    2026-12-11, G64). break_line / text_scale change the look, with or without a new text."""
+    if text is None and break_line is None and text_scale is None:
+        raise ValueError("nothing to change: give text, break_line or text_scale.")
     kind, _ = parse_id(item)
     if kind not in ("callout", "balloon"):
         raise ValueError(f"'{item}' is a {kind}: only a callout or balloon's text can be changed in place.")
     b = find_item(items_sheet(doc, sheet), item, fingerprint)
+    if break_line is not None and kind != "callout":
+        raise ValueError("break_line is for callouts; a balloon has none.")
     before = safe(lambda: str(b.BalloonText))
+    if text is not None:
+        _set_text(b, item, before, text, replace_links)
+    if text_scale is not None:
+        b.TextScale = float(text_scale)
+    out = {"item": item, "before": before, "text": safe(lambda: str(b.BalloonDisplayedText))}
+    if break_line is not None:
+        box, arrow = I._box(b), b.GetTerminator()
+        if box is None or not b.Leader:
+            raise ValueError(f"'{item}' has no leader, so there is no break line to set.")
+        set_break_line(b, break_line, (box[0] + box[2]) / 2, _arrow_x(arrow))
+        out["break_line"] = bool(b.BreakLine)
+    if text_scale is not None:
+        out["text_scale"] = round(float(b.TextScale), 4)
+    return out
+
+
+def _arrow_x(terminator: tuple) -> float:
+    """GetTerminator gives (object, x, y, z ...) in meters; x in mm."""
+    return next(float(v) for v in terminator if isinstance(v, float)) * 1000
+
+
+def _set_text(b: Any, item: str, before: str | None, text: str, replace_links: bool) -> None:
     links = re.findall(r"%\{[^}]*\}", before or "")
     lost = [k for k in links if k not in str(text)]
     if lost and not replace_links:
@@ -199,4 +226,3 @@ def edit_callout_text(app: Any, doc: Any, item: str, text: str, sheet: str | Non
                          "text (e.g. change only the part around them), or pass replace_links=true to replace "
                          "them with plain text.")
     b.BalloonText = str(text).replace("\r\n", "\n").replace("\n", "\r\n")
-    return {"item": item, "before": before, "text": safe(lambda: str(b.BalloonDisplayedText))}

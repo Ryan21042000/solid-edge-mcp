@@ -164,6 +164,23 @@ def _limit(p: np.ndarray, faces: list[list[int]], creases: dict[Edge, int]) -> n
     return out
 
 
+def along(local: np.ndarray, path: np.ndarray, sizes: np.ndarray, up: np.ndarray) -> np.ndarray:
+    """A straight block bent along a path: local = (row number, -.5 .. .5 across, -.5 .. .5 up) of each point, path = one place per row,
+    sizes = (width, height) per row. Every row stands square to the path across, its height along `up` (one direction, or one per row)
+    as far as the path allows."""
+    t = np.gradient(path, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    up = np.broadcast_to(np.asarray(up, float), path.shape)
+    side = np.cross(t, up)
+    ln = np.linalg.norm(side, axis=1)
+    if ln.min() < .05:
+        raise ValueError("the path runs along the up direction somewhere: give another up_dir")
+    side /= ln[:, None]
+    top = up / np.linalg.norm(up, axis=1)[:, None]                    # not square to a path that climbs: rows then stay upright
+    row = np.round(local[:, 0]).astype(int)
+    return path[row] + side[row] * (local[:, 1] * sizes[row, 0])[:, None] + top[row] * (local[:, 2] * sizes[row, 1])[:, None]
+
+
 # ---------- wrapping a cage onto a shape ----------
 def even(n: int, faces: list[list[int]]) -> np.ndarray:
     """L with  L @ points = how far each point lies from the middle of its neighbours."""
@@ -249,7 +266,8 @@ def wrap(points: np.ndarray, faces: list[list[int]], creases: Iterable[Edge] | d
     f = np.array(quads)
     skin = np.concatenate([fine[f[:, [0, 1, 2]]], fine[f[:, [0, 2, 3]]]])
     left = nearest(places[:6000:6], *sample(skin), 20)[1]                   # the other way round: places the surface doesn't reach
-    return p, {"largest": float(max(off.max(), left.max())), "typical": float(np.median(np.concatenate([off, left])))}
+    both = np.concatenate([off, left])
+    return p, {"largest": float(both.max()), "typical": float(np.median(both)), "within_1mm": float((both < 1).mean())}
 
 
 # ---------- few Solid Edge calls for many points ----------

@@ -96,6 +96,16 @@ def cage_points(feat: Any) -> list:
     return _all(feat, "points")
 
 
+def cage_point(feat: Any, i: int) -> Any:
+    """Point i of cage_points(feat), without fetching the others."""
+    for c in feat.GetSubdivisionBodies()[1]:
+        col = c.Vertices
+        if i < col.Count:
+            return col.Item(i + 1)
+        i -= col.Count
+    raise IndexError(i)
+
+
 def cage_faces(feat: Any) -> list:
     return _all(feat, "faces")
 
@@ -252,8 +262,8 @@ def start_cage(doc: Any, center: list[float], size: list[float], u: list[float],
         raise ValueError("u_dir and v_dir must be perpendicular")
     w = _cross(u, v)
     seg = [int(s) for s in (segments or [])]
-    if any(not 1 <= s <= 24 for s in seg):
-        raise ValueError("segments: 1 to 24 per direction")
+    if any(not 1 <= s <= 40 for s in seg):
+        raise ValueError("segments: 1 to 40 per direction")
     safe(lambda: doc.SuspendLiveRules(True))
     sf, c = doc.Constructions.SubdivisionFeatures, list(center)
     if shape == "torus":
@@ -282,6 +292,25 @@ def start_cage(doc: Any, center: list[float], size: list[float], u: list[float],
             m = _dot(c, d)
             loop_cuts(feat, d, [m - length / 2 + length * i / s for i in range(1, s)])
     return feat
+
+
+def start_bar(doc: Any, path: list[list[float]], across: int, up: int, fit_to: np.ndarray | None = None) -> tuple[Any, dict]:
+    """A block bent along a path (mm): rows [x, y, z, width, height] or with their own up direction [..., ux, uy, uz]. fit_to =
+    triangles the smooth body is wrapped onto before the points are placed (they move once instead of twice)."""
+    rows = np.array([[*r, 0, 0, 1][:8] if len(r) == 5 else r for r in path], float)
+    n = len(rows) - 1
+    if not 1 <= n <= 40 or rows.shape[1] != 8 or (rows[:, 3:5] <= 0).any():
+        raise ValueError("path: 2 to 41 rows [x, y, z, width, height] or [x, y, z, width, height, ux, uy, uz]")
+    o = rows[0, :3] / 1000
+    feat = start_cage(doc, [float(a) for a in o], [n / 10, .1, .1], AXES["x"], AXES["y"], "cube", [n, across, up])
+    c = read(feat)
+    local = (c.points / 1000 - o) * 10
+    local[:, 0] += n / 2
+    to, out = cage_math.along(local, rows[:, :3], rows[:, 3:5], rows[:, 5:]), {}
+    if fit_to is not None:
+        to, out = cage_math.wrap(to, c.faces, c.creases, fit_to)
+    place(feat, to)
+    return feat, out
 
 
 # ---------- operations ----------
@@ -410,7 +439,10 @@ def place(feat: Any, to_mm: np.ndarray) -> dict:
         lines = _helper_lines(feat.Parent.Parent, (both.min(0) + both.max(0)) / 2, size)
         try:
             for i in single:
-                _slide(feat, points([i])[0], now[i] / 1000, to[i] / 1000, lines)
+                v = cage_point(feat, i)
+                if math.dist(where(v), now[i] / 1000) > 1e-6:
+                    v = points([i])[0]
+                _slide(feat, v, now[i] / 1000, to[i] / 1000, lines)
                 now[i] = to[i]
         finally:
             for ln in lines:

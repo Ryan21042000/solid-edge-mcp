@@ -31,12 +31,17 @@ def _regions(select: list[dict], f: float) -> list[dict]:
 
 
 @mcp.tool(annotations=WRITE)
-async def subd_start(document: str, center: list[float], size: list[float], u_dir: Any = "x", v_dir: Any = "y",
-                     shape: str = "cube", segments: list[int] | None = None, units: str = "mm") -> dict:
+async def subd_start(document: str, center: list[float] | None = None, size: list[float] | None = None, u_dir: Any = "x", v_dir: Any = "y",
+                     shape: str = "cube", segments: list[int] | None = None, path: list[list[float]] | None = None,
+                     fit_body: str | None = None, from_document: str | None = None, units: str = "mm") -> dict:
     """SUBDIVISION modeling, step 1: a CAGE; Solid Edge computes the smooth body from it. The body lies INSIDE a closed cage (like a sphere in a
     cube) and reaches it only where the grid is flat; loops near an edge (subd_loop_cut) make that edge tighter.
     shape: cube (all edges smooth) | sheet (one open layer U x V, size W ignored) | cylinder (size [diameter, same, height]) | torus (size
-    [outer diameter, same, tube diameter]); for these two the size is the smooth body's. segments: even rows, cube [U, V, W], sheet [U, V], cylinder [around, high], torus [around the tube,
+    [outer diameter, same, tube diameter]); for these two the size is the smooth body's.
+    shape "bar" = a block bent along a path, for everything that runs along a line or wraps round (rails, rolls, U-shaped and curved
+    shells): path = rows [x, y, z, width, height] through the middle, or [..., ux, uy, uz] where the height leans, 2 - 41 rows, closer where
+    it bends; segments [across, up]; no center / size. The ends come out rounded, a little short of the first and last row.
+    fit_body (bar): wrap it onto this body right away, as subd_fit does (from_document = another open part). segments: even rows, cube [U, V, W], sheet [U, V], cylinder [around, high], torus [around the tube,
     around the ring]. size = [U, V, W] along u_dir, v_dir and w = u x v (x, y, z, -x, ... or [dx, dy, dz], perpendicular), centred at `center`.
     Returns the feature name for the next subd_* calls (they default to the newest feature).
     WAYS TO SHAPE IT: (a) by numbers: subd_start with segments -> subd_points -> subd_place (the smooth body goes through your points);
@@ -44,15 +49,37 @@ async def subd_start(document: str, center: list[float], size: list[float], u_di
     it -> subd_fit. Always last: subd_finish(name). Few points make smooth shapes: start coarse. Turns the part's live rules off."""
     f = design._factor(units) / 1000.0
     args = {"document": document, "center": center, "size": size, "u_dir": u_dir, "v_dir": v_dir, "shape": shape,
-            "segments": segments, "units": units}
+            "segments": segments, "path": path, "fit_body": fit_body, "from_document": from_document, "units": units}
+    kind = (shape or "cube").strip().lower()
+    if kind == "bar":
+        if not path or center or size:
+            raise ValueError("shape bar takes path (rows [x, y, z, width, height]) instead of center and size")
+    elif path or fit_body or not center or not size:
+        raise ValueError("center and size are needed; path and fit_body belong to shape bar (other shapes: subd_fit)")
 
     def job(app: Any) -> dict:
         doc = _scratch_doc(app, document)
+        if kind == "bar":
+            rows = [[float(v) * f * 1000 for v in r[:5]] + list(r[5:]) for r in path]
+            tris = _triangles(app, doc, fit_body, from_document)[1] if fit_body else None
+            with quiet_alerts(app):
+                feat, off = sd.start_bar(doc, rows, *((segments or []) + [1, 1])[:2], tris)
+            return {"document": doc.FullName, **_distance(off, f * 1000), **sd.stats(feat)}
         with quiet_alerts(app):
             feat = sd.start_cage(doc, [c * f for c in center], [s * f for s in size], sd.direction(u_dir),
-                                 sd.direction(v_dir), (shape or "cube").strip().lower(), segments)
+                                 sd.direction(v_dir), kind, segments)
         return {"document": doc.FullName, **sd.stats(feat)}
     return await _write(job, "subd_start", args)
+
+
+def _triangles(app: Any, doc: Any, body: str, from_document: str | None) -> tuple[str, np.ndarray]:
+    from ..se import mesh_copy, shape_read
+    name, b = shape_read.find_body(resolve_document(app, from_document) if from_document else doc, body)
+    return name, mesh_copy.triangles(b, .1)
+
+
+def _distance(off: dict, f: float) -> dict:
+    return {"largest": round(off["largest"] / f, 3), "typical": round(off["typical"] / f, 3), "within_1mm": f"{off['within_1mm']:.0%}"} if off else {}
 
 
 @mcp.tool(annotations=WRITE)
@@ -315,19 +342,18 @@ async def subd_fit(document: str, body: str, from_document: str | None = None, f
     such as a sculpted .obj / .stl; from_document = another open part, only read). The result is one light, editable shape with few points
     instead of thousands of facets. First make a cage round it with subd_start: about its box, a shape of the same kind (cube for a block or
     pad, cylinder or torus for round and ring shapes, sheet for a single skin) and 3 - 8 segments per direction, more only where it bends.
-    Sharp edges: subd_crease before the fit. Returns largest and typical distance between the two shapes; too much = more segments or loops
-    there, then fit again. dry_run=true works the distances out without moving a point (about 0.2 s per point otherwise)."""
-    from ..se import mesh_copy, shape_read
+    Sharp edges: subd_crease before the fit. Returns the largest and the typical distance between the two shapes and the share
+    within 1 mm; a sharp step or edge of the body stays rounded (largest). Too much = more segments or loops there, then fit again.
+    A shape that bends or wraps round: subd_start(shape="bar", path=..., fit_body=...) instead, a box can't find its way round it. dry_run=true works the distances out without moving a point (about 0.2 s per point otherwise)."""
     f = design._factor(units)
     args = {"document": document, "body": body, "from_document": from_document, "feature": feature, "units": units, "dry_run": dry_run}
 
     def job(app: Any) -> dict:
         doc = _scratch_doc(app, document)
-        src = resolve_document(app, from_document) if from_document else doc
         feat = sd.find_feature(doc, feature)
-        name, b = shape_read.find_body(src, body)
-        to, off = sd.fit(feat, mesh_copy.triangles(b, .1))
-        out = {"document": doc.FullName, "body": name, "units": units, "largest": round(off["largest"] / f, 3), "typical": round(off["typical"] / f, 3)}
+        name, tris = _triangles(app, doc, body, from_document)
+        to, off = sd.fit(feat, tris)
+        out = {"document": doc.FullName, "body": name, "units": units, **_distance(off, f)}
         if not dry_run:
             with quiet_alerts(app):
                 out.update(sd.place(feat, to))

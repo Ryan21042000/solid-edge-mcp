@@ -7,7 +7,7 @@ import pytest
 
 from solid_edge_mcp import app as srv
 from solid_edge_mcp import server
-from solid_edge_mcp.core import environment, safety
+from solid_edge_mcp.core import environment, front, safety
 from solid_edge_mcp.se import design, watch
 from solid_edge_mcp.se import draft_annot as da
 
@@ -53,7 +53,7 @@ def _write(monkeypatch, tmp_path, active, error, target_type=1):
 
 def test_failure_in_a_part_that_is_not_active_says_which_one_to_activate(monkeypatch, tmp_path):
     msg = _write(monkeypatch, tmp_path, "Draft4", RuntimeError(f"Failed at panel 'A': {E_FAIL}"))
-    assert "Part5 is not the active document" in msg and "Draft4" in msg and "-2147467259" in msg
+    assert "Part5 could not be made the active document" in msg and "Draft4" in msg and "-2147467259" in msg
 
 
 @pytest.mark.parametrize("active, error, target_type", [
@@ -62,7 +62,45 @@ def test_failure_in_a_part_that_is_not_active_says_which_one_to_activate(monkeyp
     ("Part9", RuntimeError(E_FAIL), 2),                 # a drawing: not proven there
 ])
 def test_other_failures_keep_their_own_message(monkeypatch, tmp_path, active, error, target_type):
-    assert "not the active document" not in _write(monkeypatch, tmp_path, active, error, target_type)
+    assert "the active document" not in _write(monkeypatch, tmp_path, active, error, target_type)
+
+
+class _Doc:
+    def __init__(self, app, name, type_=1):
+        self.app, self.Name, self.FullName, self.Type = app, name, name, type_
+
+    def Activate(self):   # noqa: N802
+        self.app.ActiveDocument = self
+
+
+class _Se:
+    def __init__(self):
+        self.docs = [_Doc(self, "Part5"), _Doc(self, "Draft4", 2), _Doc(self, "Part9")]
+        self.ActiveDocument = self.docs[1]
+        self.Documents = NS(Count=3, Item=lambda i: self.docs[i - 1])
+
+
+def test_the_part_comes_to_the_front_and_the_users_window_comes_back():
+    se = _Se()
+    assert front.bring(se, se.docs[0]) and se.ActiveDocument.Name == "Part5"
+    assert not front.bring(se, se.docs[0])                               # the next step of a batch
+    assert front.give_back(se) == "Draft4" and se.ActiveDocument.Name == "Draft4"
+    assert front.give_back(se) is None                                    # only once
+
+
+def test_a_user_who_went_elsewhere_meanwhile_stays_there():
+    se = _Se()
+    front.bring(se, se.docs[0])
+    se.ActiveDocument = se.docs[2]
+    assert front.give_back(se) is None and se.ActiveDocument.Name == "Part9"
+
+
+def test_a_window_the_user_closed_is_not_missed():
+    se = _Se()
+    front.bring(se, se.docs[0])
+    del se.docs[1]
+    se.Documents.Count = 2
+    assert front.give_back(se) is None and se.ActiveDocument.Name == "Part5"
 
 
 # ---- edit_body: a refused move leaves the part as it was -----------------------------------------------------------

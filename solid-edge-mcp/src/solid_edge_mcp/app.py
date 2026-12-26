@@ -16,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.types import ToolAnnotations
 
-from .core import environment
+from .core import environment, front
 from .core.com_worker import ComWorker, SolidEdgeError
 from .core.paths import LOG_DIR
 from .core.reports import log_problem
@@ -61,7 +61,8 @@ Read and model in the user's live Siemens Solid Edge session. Generic: what to m
 come from the user or their skills. The tool descriptions hold the details.
 
 RULES
-- The user works in the same session. Pass `document` to every write tool. Modeling works only in the ACTIVE part.
+- The user works in the same session. Pass `document` to every write tool. A part the user
+  doesn't have in front is activated for the write, then their window comes back.
 - mm unless a tool takes `units` ("mm" / "in"); degrees, kg.
 - ONLINE (Teamcenter on; get_session_info: `environment`): new parts and drawings stay unsaved in memory. Saving,
   closing and check-in are the USER's job: never offer them. A new, never saved part the user has open: build in it,
@@ -202,7 +203,7 @@ def _not_active_note(app: Any, document: str | None, exc: BaseException) -> str 
     active = safe(lambda: app.ActiveDocument.Name)
     if doc is None or safe(lambda: doc.Type) not in PART_TYPES or active in (None, safe(lambda: doc.Name)):
         return None
-    return (f"{doc.Name} is not the active document ({active} is), and Solid Edge models only in the active one. "
+    return (f"{doc.Name} could not be made the active document ({active} is), and Solid Edge models only in the active one. "
             f"Ask the user to go back to {doc.Name}, then repeat this step.")
 
 
@@ -235,10 +236,13 @@ async def _write(fn: Callable[[Any], dict], tool: str, args: dict) -> dict:
             raise
         finally:
             if not batch:
+                back = front.give_back(app)
                 target = out.get("document") if isinstance(out, dict) and out.get("document") else doc_arg
                 snap = watch.remember(app, target)
         _fit_after(app, out, tool)
         if isinstance(out, dict):
+            if not batch and back:
+                out["window"] = f"worked in the part, then went back to {back}"
             out.setdefault("environment", environment.current(app))
             if outside:
                 out["changed_outside_server"] = outside
@@ -275,6 +279,8 @@ def _scratch_doc(app: Any, document: str, action: str = "modify", tool: str | No
     "modify" (default), "save", "close" or "file_properties" (the last three are offline only)."""
     doc = resolve_document(app, document)
     require_scratch(app, doc, action, tool)
+    if action == "modify" and safe(lambda: doc.Type) in PART_TYPES:
+        front.bring(app, doc)              # Solid Edge models only in the active document (gotchas G85); _write goes back
     return doc
 
 

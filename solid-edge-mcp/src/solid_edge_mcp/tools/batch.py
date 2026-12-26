@@ -14,6 +14,7 @@ from typing import Any
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
+from ..core import front
 from ..app import IN_BATCH, WRITE, _log_call, log, mcp, worker
 from ..se import watch
 
@@ -379,6 +380,9 @@ async def build_steps(document: str, steps: list[dict] | None = None, steps_file
     finally:
         IN_BATCH.reset(token)
         snap = await worker.run(lambda app: watch.remember(app, document)) if live else None
+        back = await worker.run(front.give_back) if live else None
+    if back:
+        out["window"] = f"worked in the part, then went back to {back}"
     if outside:
         out["changed_outside_server"] = outside
     if snap and not validate_only:
