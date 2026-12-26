@@ -17,6 +17,12 @@ async def front_is(name: str) -> bool:
 
 
 async def main(template: str) -> None:
+    part, draft = await behind_the_drawing(template)
+    await callouts(part, draft)
+    print(f"\n{sum(ok for _, ok, _ in results)}/{len(results)} passed. '{part}', '{draft}'")
+
+
+async def behind_the_drawing(template: str) -> tuple[str, str]:
     part = (await call("new_part", template=tc_part_template(), name="window_test"))["document"]
     await call("add_panels", document=part, panels=[
         {"name": "A", "x": 0, "y": 0, "z": 0, "width": 600, "depth": 300, "height": 20}, {"name": "B", "x": 0, "y": 0, "z": 100, "width": 600, "depth": 300, "height": 20}])
@@ -38,23 +44,30 @@ async def main(template: str) -> None:
         except Exception as e:  # noqa: BLE001
             check(f"{tool} behind the drawing", False, str(e)[:260])
     r = await call("build_steps", document=part, steps=[
-        {"tool": "add_panels", "args": {"panels": [{"name": "D", "x": 0, "y": 0, "z": 700, "width": 100, "depth": 100, "height": 20}]}},
-        {"tool": "edit_body", "args": {"body": "D", "move": [0, 0, 7]}}])
-    check("build_steps, then the drawing again", not r["failed"] and await front_is(name) and "went back" in r.get("window", ""),
+        {"tool": "add_panels", "panels": [{"name": "D", "x": 0, "y": 0, "z": 700, "width": 100, "depth": 100, "height": 20}]},
+        {"tool": "edit_body", "body": "D", "move": [0, 0, 7]}])
+    check("build_steps, then the drawing again", r.get("failed") == [] and await front_is(name) and "went back" in r.get("window", ""),
           f"{r['elapsed_s']} s, {r.get('window')}")
 
+    return part, draft
+
+
+async def callouts(part: str, draft: str) -> None:
     # 2. the other way round: drawing work while the part is in front
     await server.worker.run(lambda app: [d for d in (app.Documents.Item(i) for i in range(1, app.Documents.Count + 1)) if d.FullName == part][0].Activate())
-    v = await call("get_draft_info", document=draft, include=["views"])
+    v = await call("get_draft_info", document=draft)
     views = [x["name"] for s in v["sheets"] for x in s["views"]]
     print("views:", views)
     calls = []
-    for side, dx in (("right", 25), ("left", -25)):
+    first = next(x for s in v["sheets"] for x in s["views"])
+    probe = await call("add_annotation", draft=draft, kind="callout", text="P", view=first["name"], edge={"body": "A", "side": "right"})
+    x, y = probe["box_mm"][0] - 15, probe["box_mm"][1] - 15                 # about the edge's own place on the sheet
+    await call("delete_drawing_items", draft=draft, items=[probe["id"]])
+    for side, dx in (("right", 25), ("left", -60)):
         for br in (True, False):
             try:
-                box = next(x for s in v["sheets"] for x in s["views"])
-                r = await call("add_annotation", draft=draft, kind="callout", text=f"CALLOUT {side.upper()}\nSECOND LINE", view=box["name"],
-                               edge={"body": "A", "side": side}, break_line=br, text_scale=1.5)
+                r = await call("add_annotation", draft=draft, kind="callout", text=f"CALLOUT {side.upper()}\nSECOND LINE", view=first["name"],
+                               edge={"body": "A", "side": "right"}, place_mm=[x + dx, y + (20 if br else 60)], break_line=br, text_scale=1.5)
                 b = r["box_mm"]
                 calls.append((side, br, r["id"]))
                 print(side, br, r["id"], b)
@@ -67,7 +80,6 @@ async def main(template: str) -> None:
             check(f"break line put on {c[0]} callout", r.get("break_line") is True and r["text"], str(r)[:200])
     r = await server.mcp.call_tool("capture_drawing", {"draft": draft})
     print("capture:", [c.text for c in r.content if getattr(c, "type", "") == "text"])
-    print(f"\n{sum(ok for _, ok, _ in results)}/{len(results)} passed. '{part}', '{draft}'")
 
 
 if __name__ == "__main__":

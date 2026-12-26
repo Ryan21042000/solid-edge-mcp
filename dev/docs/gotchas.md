@@ -1338,8 +1338,12 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - extrude into a part that is open but not the active one: E_FAIL 0x80004005 right after a sketch that worked; add_panels
   fails the same way. Clean new part, so not the damage of G38 / G41. After `doc.Activate()` the same steps build.
 - Reading (read_shape, compare_shapes) worked on the part that was not active.
-- The server does not activate by itself (it would take the window away from the user). Since 2026-12-24 a failed write says
-  which part to make active again (`app._not_active_note`: E_FAIL + a part + another document active).
+- **Solved 2026-12-26 (`core/front.py`; the user: "I was opening the draft file while you were editing the 3D part, and errors happened"):**
+  a permitted write into a part that is not in front activates it (`_scratch_doc` -> `front.bring`) and gives the user's window back at the
+  end of the tool, or of the whole build_steps list (`front.give_back`; not when the user went elsewhere meanwhile). The answer says so
+  (`window`). [LIVE] with the linked drawing in front: edit_body, move_faces, stretch, add_panels, add_round, subd_*, delete_body, build_steps
+  11/11. Going back costs about 1.7 s (Solid Edge redraws the drawing), so several changes belong in one build_steps. Drawing tools
+  work while the part is in front, no switch needed. Can't be activated: the old message (`app._not_active_note`).
 - `add_body` before the failed extrude stays pending: the next add_body / add_panels in that part is refused.
 
 ## G86. Break line of callouts, and an edit_body refusal that lost the body (2026-12-24, panel reports)
@@ -1347,7 +1351,8 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - Read from the user's own callouts: `Balloon.BreakLine` True, `BreakLineDirection` False; text RIGHT of the arrow:
   `CalloutBalloonBreaklineDirection` 0 (West) + `CalloutLeaderTextConnectionPoint` 0; text LEFT of it: 2 (East) + 4.
   `BreakLineDistance` comes with the style and text scale (1.5 -> 3.57 mm, 1.0 -> 2.38 mm). add_annotation sets this by
-  default (break_line=true). NOT tried live yet.
+  default (break_line=true). [LIVE] 2026-12-26: right for text on both sides of the arrow; `edit_callout_text(break_line=...)` puts it
+  on or takes it off an existing callout (side from the text box against `GetTerminator`), `text_scale` too.
 - edit_body on a pasted Part Copy body (block + turned foot): the move was refused (E_FAIL) and the body was gone from the
   part. Cause unknown, not reproduced. edit_body now compares the bodies after a refusal and undoes only the steps the call
   itself added; when that is not possible the error names the lost bodies. move_faces whole_body worked on such a body.
@@ -1502,3 +1507,26 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - `Face.GetFacetData` cuts every face of an exact body into facets for itself: along a curved edge two neighbours don't share the corners. An outline
   put together from facets has to join ends by distance (`section.joined`).
 - A sketch path whose bends touch (arc into arc) fails on the last decimal of the points: `spine.touching` moves the points up to 0.05 mm.
+
+## G100. Subdivision mastered ([LIVE], 2026-12-26; se/subdivision.py, se/cage_math.py)
+
+- The smooth body is the exact Catmull-Clark surface of the cage: `cage_math` computes it to 0.000 mm (facets aside). Edge value 0 = sharp
+  forever, 1 = two steps sharp, 2 = one, 3 = smooth. Open borders are sharp; a corner with one face stays where it is.
+- Points, edges, faces: from `GetSubdivisionBodies()[1][i].Vertices / Edges(1) / Faces(1)`, ten times faster than from the feature. Handles die
+  with every operation; the order of the points survives moves, not loops / lifts / deletes.
+- **Any point to any place, exactly, 0.2 - 0.4 s each: `AlignCageVerticesToCurve(1, [vertex], direction, plane point, plane normal, 1, [edge])`**: the
+  vertex slides along the direction until, seen along the normal (square to it), it meets the curve. Edge = `KeyPointCurve.Edges(1).Item(1)`
+  of a straight helper curve (Line3D: E_NOINTERFACE). A line along the direction itself, or a way that passes the common point of all
+  lines, has no clear crossing (the point flew 9 m off): five lines found by a search (`SLANTS`) serve every way. Many vertices in one call cost
+  0.05 s each, but all go the same direction: no gain.
+- `SyncLinearMove` on vertices (type 1) 0.65 s whatever their number: for groups of 4 and more that go the same way. `CageScale` ignores its centre
+  (always the middle of the picked points): turning and scaling are done by numbers + placing.
+- Bridge between two faces of ONE cage = a hole through it; between two cages = one body. FillCage wants all edges of the rim. Lifting rim
+  EDGES grows faces; inner edges E_FAIL. A symmetry plane that doesn't cut the cage loses the feature: not used, mirror by numbers.
+- An open sheet can't be toggled to a design body: `Thickens.Add` hung on any other body of the part (helper body if there is none).
+- AddTorus: the first count is round the RING, the second round the tube. A cage of n corners gives radius * (2 + cos(360 / n)) / 3.
+- `ToggleToDesigns` E_FAIL = the smooth body crosses itself (a point row beyond the next one).
+- **Wrapping (`cage_math.wrap`)**: the start cage must have the shape's own layout. Box-like pieces: a cube cage. Everything that runs along a
+  line or wraps round: `shape="bar"` with rows along the path, leaning where the piece leans (`along`). Practice on the sculpted pieces of two chairs, meshes of
+  5,700 - 26,600 triangles: 138 - 182 points, 0.3 - 0.4 mm typical, 82 - 94 % within 1 mm, volume within 0.5 %. With a box as the start the
+  same U-shapes were 25 - 50 mm off. Sharp steps stay rounded (crease them, or cut them afterwards).

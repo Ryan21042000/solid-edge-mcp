@@ -84,7 +84,7 @@ BUILD (synchronous, one named body per piece; names come from the user or the dr
 - Tilted: add_plane, then sketch on its plane_id. Edges: add_round / add_chamfer (dry_run first).
 - Repeats: mirror_body, pattern_body, pattern_features. Combine or cut with bodies: union, subtract, split_body.
   Notches, grooves, openings: cut_boxes.
-- Soft or organic: soft_block, dome_face, pad_face, subd_start ... subd_finish. Curves and surfaces: curve_3d, surface_patch,
+- Soft or organic: soft_block, dome_face, pad_face; sculpted: subd_start, subd_points, subd_place, subd_fit, subd_finish. Curves and surfaces: curve_3d, surface_patch,
   skin_surface, surfaces_to_solid, cut_with_surface.
 
 CHANGE IN PLACE, never rebuild for it

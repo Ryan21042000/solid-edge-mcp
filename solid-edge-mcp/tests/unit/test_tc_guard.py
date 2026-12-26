@@ -20,6 +20,13 @@ def test_banned_names_nowhere():
     assert not {k: v for k, v in hits.items() if v}
 
 
+def test_the_server_never_handles_a_login():
+    """Everybody signs in to Teamcenter in its own window (user, 2026-12-26): no tool argument and no code for it."""
+    login = re.compile(r"password|passwd|ValidateLogin|SetLogin|\blogin\w*\(|credential", re.I)
+    code = [p for p in SRC.rglob("*.py") if p.name != "read.py" or p.parent.name != "pdf"]      # pdf/read.py names locked PDF files
+    assert {p.name: m.group(0) for p in code if (m := login.search(p.read_text("utf-8")))} == {}
+
+
 def test_tc_open_uses_only_allowlisted_members():
     from solid_edge_mcp.se import tc_open
     used = set(re.findall(r"\btce\.(\w+)", (SRC / "se/tc_open.py").read_text("utf-8")))

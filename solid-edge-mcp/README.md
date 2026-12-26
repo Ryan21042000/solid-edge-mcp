@@ -116,7 +116,9 @@ it stops at the first error with the steps not run, reports MCP progress per ste
 - `add_bar`: a round, square or free section along a path: straight, bent, smoothly curved, closed ring; tapered, twisted, hollow; ends cut
   square, level or to any direction. `section_body`: one smooth solid through any number of cross-sections in space.
 
-**Subdivision** (0.5.0): the step tools `subd_start` (smooth cube cage) -> `subd_loop_cut` (edge loops at exact positions)
+**Subdivision** (under development): by numbers `subd_start` (cube, sheet, cylinder, torus or a block bent along a path) -> `subd_points` (read) ->
+`subd_place` (points to exact places, the smooth body goes through them) / `subd_edit` / `subd_fit` (wrap onto a body or mesh) -> `subd_finish`.
+Live test: `tests/live/live_subd_numbers.py`. By hand: `subd_start` (smooth cube cage) -> `subd_loop_cut` (edge loops at exact positions)
 -> `subd_move` (cage faces / edges picked by regions; tip = move, lift = extrude; dry_run) -> `subd_crease` (edge
 sharpness 0-3) -> `subd_finish` (the smooth body becomes a named design body). Live test:
 `tests/live/live_subdivision.py`.
