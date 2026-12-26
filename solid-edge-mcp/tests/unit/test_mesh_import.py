@@ -8,6 +8,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from solid_edge_mcp.se import mesh_import as mi
 from solid_edge_mcp.se import obj_file as of
+from solid_edge_mcp.se.mesh_grid import skin_of
 from solid_edge_mcp.tools import mesh_file
 from test_obj_file import _box, _text
 
@@ -80,6 +81,22 @@ def test_smooth_true_and_false_decide(tmp_path):
     path = _write(tmp_path, ("PAD", *_box((4, 4, 2), (400.0, 400.0, 100.0))))
     assert _plans(path, smooth=False)[0].piece.faces == 64
     assert _plans(path, smooth=True)[0].piece.faces == 64 * 16
+
+
+def test_a_cage_with_triangles_and_a_six_sided_face_still_gives_clean_surfaces(tmp_path):
+    v, q = _box((4, 4, 2), (400.0, 400.0, 100.0))
+    top = [f for f in q if min(v[i][2] for i in f) > 99]
+    cut, a = top[0], top[5]
+    b = next(f for f in top if len(set(a) & set(f)) == 2)
+    while {a[0], a[-1]} != set(a) & set(b):                  # the shared edge closes a, then b
+        a = a[1:] + a[:1]
+    while {b[0], b[-1]} != set(a) & set(b):
+        b = b[1:] + b[:1]
+    q = [f for f in q if not any(set(f) == set(x) for x in (cut, a, b))] + [cut[:3], [cut[0], cut[2], cut[3]], a + b[1:-1]]
+    plan, = _plans(_write(tmp_path, ("PAD", v, q)), smooth=True)
+    assert plan.piece.closed and (np.diff(plan.piece.start) == 4).all()
+    skin = skin_of(of.triangles(plan.piece))
+    assert not skin["folds"] and skin["gap"] < 1e-3 and skin["off"] < 1e-3
 
 
 def test_an_open_pad_is_a_question_until_the_user_says_take_it(tmp_path):

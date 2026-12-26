@@ -1553,5 +1553,7 @@ DownladDocumentsFromServerWithOptions(item, rev, file, "Latest Working", "", Tru
 - **Speed.** Making B-spline surfaces is 5 times as fast with DelayCompute AND a paused screen (80 surfaces: 20.7 s plain, 10.1 s delayed, 3.9 s both).
 - Results on self-made Blender models: chair of 8 pieces, soft ones 6 surfaces each; sculpted frame grown together = one solid of 316 surfaces.
   Largest distance 0.014 mm.
-- Not solved: meshes with real triangles between the cells (3ds Max exports of taps: the main bodies fail). `skin_of` takes a single triangle for damage.
+- Triangles and many-sided faces in a CAGE are no problem: the first smoothing step turns every face into four-sided cells (6 test pads, no gap, no fold).
+- Not solved: finished meshes with real triangles between the cells, never smoothed (3ds Max exports of taps: the main bodies fail). `skin_of` takes a
+  single triangle for damage.
 - The proof step (`mesh_copy.distances`) passes only near triangles on to ever smaller groups of points: same numbers, 7 times as fast. Whole frame: 236 s -> 63 s.
