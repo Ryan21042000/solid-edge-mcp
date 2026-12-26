@@ -90,6 +90,9 @@ if ($LASTEXITCODE -ne 0) { throw "Collecting the design skills failed." }
 
 # 3. chat panel, prebuilt
 Write-Host "== Building the chat panel"
+# the button program is built by SeChatAddIn but not restored by it: needed in a fresh checkout
+& dotnet restore (Join-Path $root "addin\SeChatToggle\SeChatToggle.csproj") -nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "Restoring the button program failed." }
 & dotnet build (Join-Path $root "addin\SeChatAddIn\SeChatAddIn.csproj") -c Release -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Building the chat panel failed." }
 
