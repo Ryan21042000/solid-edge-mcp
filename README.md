@@ -65,9 +65,10 @@ the workspace: `WORKSPACE_GUIDE.md` in the program folder.
 ## Where it stands
 
 - **In daily use** by one designer since November 2026: cabinets and other parts with many bodies, changes in place, checks.
-- **Still under development:** seating and other soft shapes, and drafting. Check every size against your drawing.
+- **Officially released:** seating (chairs, stools, benches, sofas) and the soft shapes it uses. Check every size against your drawing.
+- **Still under development:** drafting, and solids from .fbx and .obj files.
 - **New in 1.2.0:** Revit families and projects open as exact solids (needs Solid Edge 2026); soft pieces from .fbx and .obj files become
-  solids, subdivision modeling, seams and pillows (all still under development). Coming from 1.1.0 or older: download the installer and run it.
+  solids (still under development); subdivision modeling, seams and pillows. Coming from 1.1.0 or older: download the installer and run it.
 - **Not covered:** assemblies (reading only), ordered features, threads, ribs, saving, and anything that writes to Teamcenter.
 
 ## Something wrong?
