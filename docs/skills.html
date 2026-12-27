@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design skills: Solid Edge MCP</title>
+<meta name="description" content="What design skills are, why Claude needs them for work in Solid Edge, and how to import them: in the chat panel, with Claude's help, or by hand.">
+<link rel="canonical" href="https://ryan21042000.github.io/solid-edge-mcp/skills.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a343c'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11zM7 11l9 5 9-5M16 16v10' fill='none' stroke='%23e58a4e' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta property="og:type" content="website"><meta property="og:title" content="Design skills: Solid Edge MCP"><meta property="og:description" content="What design skills are, why Claude needs them for work in Solid Edge, and how to import them: in the chat panel, with Claude's help, or by hand."><meta property="og:url" content="https://ryan21042000.github.io/solid-edge-mcp/skills.html"><meta property="og:image" content="https://ryan21042000.github.io/solid-edge-mcp/img/share.png">
+<link rel="preload" href="font/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css"><script src="site.js" type="module"></script>
+</head><body>
+<!--top--><a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="in"><a class="name" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l11 6v12l-11 6-11-6V10zM5 10l11 6 11-6M16 16v12" fill="none" stroke="#e58a4e" stroke-width="2.4" stroke-linejoin="round"/></svg>Solid Edge MCP</a><button type="button" aria-expanded="false" aria-controls="menu">Menu</button><nav id="menu" aria-label="Main"><a href="features.html">What it does</a><a href="examples.html">Examples</a><a href="gallery.html">Gallery</a><a href="how-it-works.html">How it works</a><a href="skills.html" aria-current="page">Skills</a><a href="help.html">Help</a><a href="whats-new.html">What's new</a><a class="get" href="install.html">Install</a></nav></div></header><!--/top-->
+<main id="main">
+<section class="page"><div class="in"><h1>Design skills</h1><p>The server gives Claude the tools of Solid Edge. Skills teach it how your company works.</p></div></section>
+<div class="band"><div class="in doc"><nav aria-label="On this page"><a href="#why">Why you need them</a><a href="#panel">Import in the chat panel</a><a href="#claude">Let Claude import them</a><a href="#hand">Copy them yourself</a><a href="#check">Check that they work</a><a href="#own">Make your own</a></nav><div>
+<section id="why"><h2>Why Claude needs skills for real work</h2><p>Solid Edge MCP can draw a panel, drill a hole or place a view. It doesn't know which panel thickness you use, how your drawers are built or what a finished drawing must show. A skill is a folder with those instructions for one kind of job. Claude opens it by itself when the job matches.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="The same job without and with skills" style="margin-top:26px"><table><thead><tr><td></td><th scope="col">Only the server</th><th scope="col">With your skills</th></tr></thead><tbody>
+<tr><th scope="row">Sizes nobody gave</th><td>Claude asks you or picks a common value</td><td>Your standard sizes</td></tr>
+<tr><th scope="row">Construction</th><td>Whatever you describe in the chat</td><td>Your joints, gaps and material thicknesses</td></tr>
+<tr><th scope="row">Drawings</th><td>Views and dimensions you ask for</td><td>Your template, notes and order of work</td></tr>
+<tr><th scope="row">Every new chat</th><td>You explain it again</td><td>Claude reads it again by itself</td></tr></tbody></table></div>
+<h3>Where to get them</h3><p>Company skills are not on this website, because they hold a company's own standards. Ask the person who looks after Solid Edge MCP at your company for the <code>.zip</code> file. No company skills? <a href="#own">Make your own</a>.</p>
+<h3>Where they work</h3><p>In the chat panel and in Claude Code. The normal chat of the Claude desktop app doesn't read them.</p>
+<p style="margin-top:14px">The installer of version 1.2.0 also puts an earlier set of seven skills into your workspace. A newer <code>.zip</code> from your company replaces them.</p></section>
+<section id="panel"><h2>Import them in the chat panel</h2><ol class="do"><li>Open the chat panel in Solid Edge and click <b>Skills</b> at the top.</li><li>Choose <b>Import .zip</b> and pick the file. For skills in a normal folder, choose <b>Import folder</b>.</li><li>If a skill is already there, the panel asks. <b>Replace</b> installs the new one and keeps the old one as a backup.</li><li>Look at the ticks. A ticked skill is used. Untick an old skill when a new one with another name does its job.</li><li>Start a <b>new chat</b>. Chats that are already open don't see the new skills.</li></ol></section>
+<section id="claude"><h2>Or let Claude import them</h2><p style="margin-bottom:20px">Open your design workspace in Claude Code, in VS Code or in the Code tab of the desktop app. Paste this and put in the place of your file. The chat panel's own Claude can't do this: use its Skills button.</p><div class="prompt"><pre id="ask">Import my Solid Edge design skills into this workspace.
+The file is: C:\Users\me\Downloads\skills.zip   (change this to your file or folder)
+
+1. Check that this folder is my design workspace: it has a .mcp.json with "solid-edge" in it. If not, stop and ask me.
+2. Unpack the file into a new temporary folder. A skill is a folder with a SKILL.md in it. Don't run any script from it.
+3. Show me the name and description of every skill before you copy anything, and tell me which ones I already have.
+4. Copy each skill folder to .claude\skills\&lt;name&gt;. If one is already there, first move the old one to
+   .claude\skills-backup\&lt;name&gt;-&lt;date&gt;. Leave my other skills, CLAUDE.md and .mcp.json alone.
+5. Delete the temporary folder. Tell me which skills are new, which were replaced, and whether two of them do the same job.
+6. Remind me to start a new chat.</pre><button class="btn go" id="copy" type="button">Copy the prompt</button></div></section>
+<section id="hand"><h2>Or copy them yourself</h2><ol class="do"><li>Unpack the <code>.zip</code> file.</li><li>Open your design workspace. The standard one is <code>Documents\Solid Edge Claude</code>.</li><li>Copy each skill folder into <code>.claude\skills</code>. Make that folder if it isn't there.</li><li>Start a new chat.</li></ol><p style="margin-top:26px">It must look like this, with <code>SKILL.md</code> directly inside the skill's folder:</p><div class="prompt" style="margin-top:16px"><pre>Solid Edge Claude\
+  .mcp.json
+  CLAUDE.md
+  .claude\
+    skills\
+      cabinets\SKILL.md
+      drawings\SKILL.md</pre></div><p style="margin-top:16px"><code>.mcp.json</code> connects Claude to Solid Edge. <code>CLAUDE.md</code> holds your own rules, read in every chat.</p></section>
+<section id="check"><h2>Check that they work</h2><p>Start a new chat and ask <b>&ldquo;Which design skills do you have?&rdquo;</b> Claude should name them. Then give it a normal job. You don't have to mention the skill. To choose one yourself, type <code>/</code> and its name.</p>
+<h3>Claude doesn't name them</h3><ul><li>Start a new chat.</li><li>Check that the skill is ticked in the panel's Skills list.</li><li>Check that the chat uses the right folder: in the panel, open the Account menu, then Workspace.</li><li>Check that <code>SKILL.md</code> isn't one folder too deep.</li></ul>
+<h3>Only import skills from people you trust</h3><p>A skill tells Claude what to do and can bring small programs with it. Take skills from your company, not from strangers.</p></section>
+<section id="own"><h2>Make your own</h2><p>A skill can be one short text file. Make the folder <code>.claude\skills\cabinets</code> and put a file <code>SKILL.md</code> in it:</p><div class="prompt" style="margin-top:20px"><pre>---
+name: cabinets
+description: Build a cabinet in Solid Edge from a drawing or from sizes. Use it for cabinets, drawers and shelves.
+---
+
+# Cabinets
+
+- Units are mm. Panels are 18 mm, backs are 6 mm.
+- One body for each part, named as on the drawing: TOP, SIDE LEFT, SHELF 1.
+- Shelves are 2 mm shorter than the opening.
+- Ask me when the overall width, depth or height is missing.
+- When you finish, check the overall size and overlaps, and show me a picture.</pre></div>
+<p style="margin-top:22px">The name uses small letters, digits and hyphens. The description tells Claude when to use the skill, so write the words you would use for the job.</p>
+<h3>Or let Claude write it</h3><p>After a job that went well, ask Claude Code: <b>&ldquo;Make a skill from how we built this, so you do it the same way next time.&rdquo;</b> Read it before you use it, and correct what is wrong.</p></section>
+</div></div></div>
+</main>
+<!--foot--><footer class="foot"><div class="in cols"><div><b>Solid Edge MCP</b><p>An independent project. It uses the automation interface of Solid Edge and Anthropic's Claude. Siemens and Anthropic have no part in it.</p></div><div><b>Look around</b><ul><li><a href="features.html">What it does</a></li><li><a href="examples.html">Examples</a></li><li><a href="gallery.html">Gallery</a></li><li><a href="how-it-works.html">How it works</a></li><li><a href="skills.html">Skills</a></li><li><a href="tools.html">All 147 tools</a></li></ul></div><div><b>Get started</b><ul><li><a href="install.html">Install</a></li><li><a href="install.html#it">For IT</a></li><li><a href="https://github.com/Ryan21042000/solid-edge-mcp/releases">All versions</a></li></ul></div><div><b>Get help</b><ul><li><a href="help.html">Questions</a></li><li><a href="help.html#fix">Fix a problem</a></li><li><a href="https://github.com/Ryan21042000/solid-edge-mcp/issues">Report a problem</a></li></ul></div></div></footer><!--/foot-->
+</body></html>

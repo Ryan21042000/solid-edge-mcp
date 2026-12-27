@@ -59,7 +59,8 @@ https://raw.githubusercontent.com/Ryan21042000/solid-edge-mcp/main/INSTALL.md
 | Folder for parts and exports while Teamcenter is off | `C:\SE_MCP_Scratch` | Environment variable `SE_MCP_SCRATCH` |
 | Logs and settings | `%LOCALAPPDATA%\SolidEdgeMCP` | Environment variable `SE_MCP_DATA` |
 
-How to organize the workspace and write your own skills: `WORKSPACE_GUIDE.md` in the program folder.
+How to import design skills or make your own: [Design skills](https://ryan21042000.github.io/solid-edge-mcp/skills.html). How to organize
+the workspace: `WORKSPACE_GUIDE.md` in the program folder.
 
 ## Where it stands
 

@@ -228,6 +228,11 @@ The setup brings the KH skills (`casegoods`, `edit-part`, `drawings`, `drawing-c
 skills beside the others (or import them in the panel's Skills list). How to organize the workspace and write skills that
 work well: `WORKSPACE_GUIDE.md` in the program folder, `C:\Program Files\Solid Edge MCP`.
 
+**Newer skills** come as a `.zip` from your administrator, not from this page. In the chat panel: **Skills > Import .zip**,
+**Replace** what is already there (the old one goes to `.claude\skills-backup`), untick a skill that a new one replaces under
+another name, and start a new chat. With Claude's help, by hand, or your own skill:
+[Design skills](https://ryan21042000.github.io/solid-edge-mcp/skills.html).
+
 ---
 
 ## For IT
