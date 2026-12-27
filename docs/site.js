@@ -58,7 +58,7 @@ const wall = one('#wall');
 if (wall) {
   const figs = all('figure', wall), kinds = all('.pick [data-k]'), big = one('#big');
   const fits = (f, k) => !k || f.dataset.k === k;
-  kinds.forEach(b => b.addEventListener('click', () => { kinds.forEach(x => x.setAttribute('aria-pressed', x === b)); figs.forEach(f => f.hidden = !fits(f, b.dataset.k)); all('.group', wall).forEach(g => g.hidden = !one('figure:not([hidden])', g)); }));
+  kinds.forEach(b => b.addEventListener('click', () => { kinds.forEach(x => x.setAttribute('aria-pressed', x === b)); figs.forEach(f => f.hidden = !fits(f, b.dataset.k)); all('.group, .part', wall).forEach(g => g.hidden = !one('figure:not([hidden])', g)); }));
   let cur, mode = '3d';
   const view = one('.viewer', big), photo = one('img', view);
   const modes = el('div', {className: 'pick modes'}), film = el('button', {type: 'button', textContent: 'Watch it being built'}), solid = el('button', {type: 'button', textContent: 'Turn it in 3D'});
@@ -74,7 +74,7 @@ if (wall) {
   const clear = () => { view.stop?.(); view.stop = null; delete view.dataset.model; view.replaceChildren(photo); };
   const play = f => {
     const v = el('video', {src: f.dataset.film, controls: true, muted: true, playsInline: true, autoplay: !calm}), step = el('p', {className: 'said', textContent: 'Built step by step in Solid Edge'});
-    v.poster = f.dataset.film.replace('.mp4', '.webp'); v.setAttribute('aria-label', one('b', f).textContent + ', filmed while Solid Edge builds it');
+    v.poster = f.dataset.film.replace('.mp4', '.webp'); v.setAttribute('aria-label', one('b', f).textContent + ', recorded while Solid Edge builds it');
     const t = el('track', {kind: 'metadata', src: f.dataset.film.replace('.mp4', '.vtt')}); t.default = true; v.append(t); t.track.mode = 'hidden';
     t.track.addEventListener('cuechange', () => { const c = t.track.activeCues?.[0]; if (c) step.textContent = c.text; });
     view.replaceChildren(v, step); view.stop = () => { v.pause(); v.removeAttribute('src'); v.load(); };
@@ -91,7 +91,7 @@ if (wall) {
   figs.forEach(f => {
     const g = one('img', f), b = el('button', {type: 'button', className: 'open'}), name = one('b', f).textContent;
     b.setAttribute('aria-label', 'Turn in 3D: ' + name); g.replaceWith(b); b.append(g); b.addEventListener('click', () => open(f, '3d'));
-    if (f.dataset.film) { const w = el('button', {type: 'button', className: 'watch', textContent: 'Watch the build'}); w.setAttribute('aria-label', 'Watch the build: ' + name); w.addEventListener('click', () => open(f, 'film')); f.append(w); }
+    if (f.dataset.film) { const w = el('button', {type: 'button', className: 'watch', textContent: 'Watch'}); w.append(el('i', {textContent: ' the build'})); w.setAttribute('aria-label', 'Watch the build: ' + name); if (f.dataset.len) w.append(el('span', {textContent: f.dataset.len})); w.addEventListener('click', () => open(f, 'film')); f.append(w); }
   });
   modes.addEventListener('click', e => { if (e.target.dataset.mode) { mode = e.target.dataset.mode; fill(cur); } });
   big.addEventListener('click', e => { const d = e.target.dataset.by; if (e.target === big || d === '0') big.close(); else if (d) turn(+d); });
