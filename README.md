@@ -64,9 +64,8 @@ How to organize the workspace and write your own skills: `WORKSPACE_GUIDE.md` in
 
 - **In daily use** by one designer since November 2026: cabinets and other parts with many bodies, changes in place, checks.
 - **Still under development:** seating and other soft shapes, and drafting. Check every size against your drawing.
-- **New in 1.1.0:** exact copies of 3D files, solids from meshes, sizes measured in a PDF drawing. Tested on test parts with
-  Teamcenter off. **Renewed on 27 December 2026:** cuts with inward-curving corners could remove the wrong side. Have 1.1.0 already? Download it
-  again and run it.
+- **New in 1.2.0:** Revit families and projects open as exact solids (needs Solid Edge 2026); soft pieces from .fbx and .obj files become
+  solids, subdivision modeling, seams and pillows (all still under development). Coming from 1.1.0 or older: download the installer and run it.
 - **Not covered:** assemblies (reading only), ordered features, threads, ribs, saving, and anything that writes to Teamcenter.
 
 ## Something wrong?
