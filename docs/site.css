@@ -123,3 +123,6 @@ dialog .modes{margin-bottom:18px}dialog .viewer video{display:block;height:min(6
 .wall{gap:56px 28px}@media(max-width:600px){.wall{gap:40px 14px}.wall .open img{padding:12px 10px 16px}}
 .film{display:block;width:100%;height:auto;border-radius:4px;margin-bottom:clamp(48px,6vw,84px)}
 .credit{margin-top:clamp(36px,5vw,64px);font-size:16px}
+/* While Install is hidden (SHOW_INSTALL in site_parts.py): the second link is the button, the footer has one column less */
+.hero .acts>[hidden]+a:not(.btn){display:inline-flex;align-items:center;min-height:50px;padding:12px 24px;border-radius:4px;background:#e58a4e;color:#1d1009;text-decoration:none}
+@media (min-width:1061px){.foot .cols:not(:has(>:nth-child(4))){grid-template-columns:2fr 1fr 1fr}}
