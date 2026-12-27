@@ -45,6 +45,7 @@ https://raw.githubusercontent.com/Ryan21042000/solid-edge-mcp/main/INSTALL.md
 - It changes new parts that were never saved. A saved part it changes only when you ask for it, only if it is checked out, and
   only in the open window: saving stays your job.
 - With Teamcenter off, new parts go to `C:\SE_MCP_Scratch`, and Claude may save, close and export there.
+- STEP, SolidWorks and Revit files open only with Teamcenter off: Solid Edge opens no files from your disk while it is on. .fbx and .obj files work both ways.
 - Every change is written to `%LOCALAPPDATA%\SolidEdgeMCP\logs\actions.log`, with the time, the tool and the document.
 - It never starts or closes Solid Edge and never handles your Teamcenter password.
 - The chat and what the tools return (body names, sizes, pictures of the model) go to Anthropic under your Claude account.
