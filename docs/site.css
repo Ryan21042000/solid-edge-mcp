@@ -107,3 +107,7 @@ h2{font-stretch:88%;font-weight:700}
 .find{display:grid;gap:8px;max-width:520px}.find input{min-height:52px;padding:10px 16px;border:1px solid var(--soft);border-radius:4px;background:var(--bg);color:var(--ink);font:400 18px Archivo,sans-serif}
 .doc .tool{padding:14px 0;display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 28px;border-bottom:1px solid var(--line)}.tool code{color:var(--soft)}
 @media(max-width:940px){.example,.example.flip{grid-template-columns:minmax(0,1fr)}.example.flip>:first-child{order:0}}@media(max-width:600px){.doc .tool{grid-template-columns:minmax(0,1fr)}}
+/* gallery piece in 3D */
+dialog .viewer{padding:0;background:none}dialog .viewer>img,dialog .viewer canvas{width:100%;height:min(62dvh,720px)}dialog .viewer .said{min-height:1.6em}
+.wall.three{margin-top:0}@media(min-width:601px){.wall.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){dialog .viewer>img,dialog .viewer canvas{height:44dvh}}

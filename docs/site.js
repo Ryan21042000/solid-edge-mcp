@@ -51,18 +51,27 @@ if (sofa) all('.pick button', sofa).forEach(b => b.addEventListener('click', () 
   all('[data-for]', sofa).forEach(d => d.hidden = d.dataset.for !== n);
 }));
 
-// Gallery: filter and enlarge
+// Gallery: filter, enlarge, turn in 3D
 const wall = one('#wall');
 if (wall) {
-  const figs = all('figure', wall), kinds = all('.pick button'), big = one('#big');
+  const figs = all('figure', wall), kinds = all('.pick [data-k]'), big = one('#big');
   kinds.forEach(b => b.addEventListener('click', () => { kinds.forEach(x => x.setAttribute('aria-pressed', x === b)); figs.forEach(f => f.hidden = !!b.dataset.k && f.dataset.k !== b.dataset.k); }));
   let cur;
-  const fill = f => { cur = f; const g = one('img', f), c = one('figcaption', f), t = one('img', big); t.src = g.src; t.alt = g.alt; one('b', big).textContent = c.firstChild.textContent; one('p span', big).textContent = c.lastChild.textContent + (f.dataset.k === 'seat' ? '. Seating is still under development.' : ''); };
+  const view = one('.viewer', big), photo = one('img', view);
+  const fill = f => { cur = f; const g = one('img', f), c = one('figcaption', f), t = photo; clear(); t.src = g.src; t.alt = g.alt; if (big.open) load(f); one('b', big).textContent = c.firstChild.textContent; one('p span', big).textContent = c.lastChild.textContent + (f.dataset.k === 'seat' ? '. Seating is still under development.' : ''); };
+  // The picture first; the 3D model takes its place as soon as it has arrived
+  const clear = () => { view.stop?.(); view.stop = null; delete view.dataset.model; view.replaceChildren(photo); };
+  const load = async f => {
+    if (!f.dataset.model) return;
+    view.dataset.model = f.dataset.model; view.dataset.turn = f.dataset.turn || ""; view.dataset.label = one('b', f).textContent;
+    const wait = el('p', {className: 'said', textContent: 'Loading the 3D model'}); view.append(wait);
+    try { await (await import('./viewer.js')).start(view); } finally { wait.remove(); }
+  };
   const turn = d => { const on = figs.filter(f => !f.hidden); fill(on[(on.indexOf(cur) + d + on.length) % on.length]); };
-  figs.forEach(f => { const g = one('img', f), b = el('button', {type: 'button', className: 'open'}); b.setAttribute('aria-label', 'Enlarge: ' + one('b', f).textContent); g.replaceWith(b); b.append(g); b.addEventListener('click', () => { fill(f); big.showModal(); }); });
+  figs.forEach(f => { const g = one('img', f), b = el('button', {type: 'button', className: 'open'}); b.setAttribute('aria-label', (f.dataset.model ? 'Turn in 3D: ' : 'Enlarge: ') + one('b', f).textContent); g.replaceWith(b); b.append(g); b.addEventListener('click', () => { fill(f); big.showModal(); load(f); }); });
   big.addEventListener('click', e => { const d = e.target.dataset.by; if (e.target === big || d === '0') big.close(); else if (d) turn(+d); });
   big.addEventListener('keydown', e => { if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); });
-  big.addEventListener('close', () => one('button', cur).focus());
+  big.addEventListener('close', () => { clear(); one('button', cur).focus(); });
 }
 
 // Long pages: mark the section being read
