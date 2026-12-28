@@ -36,8 +36,8 @@ https://raw.githubusercontent.com/Ryan21042000/solid-edge-mcp/main/INSTALL.md
 | Where you chat | Inside Solid Edge or in VS Code | The app's own window, beside Solid Edge |
 | The design skills and your own rules | Used | Not read |
 
-- **An administrator for the installation**, usually IT. Python and the design skills are inside the installer; Claude Code
-  and the Claude desktop app are not.
+- **An administrator for the installation**, usually IT. Python is inside the installer; Claude Code, the Claude desktop app and
+  the design skills are not.
 
 ## What it may change
 

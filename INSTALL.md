@@ -1,7 +1,7 @@
 # Installing Claude for Solid Edge
 
 Takes a Windows PC from nothing to a working setup: Claude reading and building parts in the running Solid Edge 2025 or
-2026 session, with the KH design skills and templates.
+2026 session, with the KH rules and templates.
 
 | You are | Do this |
 |---|---|
@@ -16,7 +16,7 @@ you what is missing.
 ## 1. Run the installer
 
 `SolidEdgeMCP-Setup-<version>.exe` ([latest release](https://github.com/Ryan21042000/solid-edge-mcp/releases/latest),
-about 40 MB) contains everything: the server with its own Python, the design skills and the chat panel. It downloads
+about 40 MB) contains everything: the server with its own Python and the chat panel. The design skills come separately ([part 5](#5-your-own-rules-and-skills)). It downloads
 nothing.
 
 > **Already have 1.0.5 or older?** Run the new file: your workspace and your own rules are kept (see *Updating* below).
@@ -27,16 +27,15 @@ nothing.
    [For IT](#for-it) section. Don't try to get around the block.
 3. **Options:** *Install the chat panel inside Solid Edge* (close Solid Edge first), *Use with the Claude desktop app*.
 4. **Choose your design workspace** in the folder window: the folder you work in with Claude. Cancel = the standard
-   folder, `Documents\Solid Edge Claude`. The skills and the KH rules are put in it.
+   folder, `Documents\Solid Edge Claude`. The KH rules are put in it.
 5. **Read the report** that opens. It names your workspace and lists anything still missing, with how to get it.
 
 **Check:** nothing in the report is marked MISSING. Then go on with [part 3](#3-connect-claude-and-try-it).
 
 - **Another user on the same PC, a new check, or another workspace:** Start menu > **Set up Claude for Solid Edge**. It
   needs no administrator.
-- **Updating:** run the newest `.exe`. It offers the same workspace again. Skills are updated; files you (or
-  Claude) changed are kept, or copied to `.claude\skills-backup` first when the update changed them too. Your
-  `CLAUDE.md` is never changed.
+- **Updating:** run the newest `.exe`. It offers the same workspace again. Your skills and your `CLAUDE.md` are never
+  changed.
 - **An older installation** (from before 23 December 2026, for one user only) stays beside the new one. The report tells
   you if there is one. In Settings > Apps remove the *Solid Edge MCP* entry that is **not** marked *(all users)*. Then run
   Start menu > **Set up Claude for Solid Edge** again and answer `y` to the chat panel, because removing the old one takes
@@ -94,7 +93,7 @@ nothing to build or run from a copy of this repository.
    - `C:\Program Files\Solid Edge MCP\installer\setup.ps1` exists (IT installed it) and the user didn't ask for an update:
      only the user's part is missing (no administrator). Run
      `powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Solid Edge MCP\installer\setup.ps1" -AddIn` and go to step 6.
-   - Only `%LOCALAPPDATA%\Programs\Solid Edge MCP` exists: that is the old kind, without the skills. Go on with step 3, **also
+   - Only `%LOCALAPPDATA%\Programs\Solid Edge MCP` exists: that is the old kind. Go on with step 3, **also
      when it has the same version number as the release**.
 3. **Download and check** the latest release. The last line must say `True`; otherwise stop.
    ```powershell
@@ -105,7 +104,7 @@ nothing to build or run from a copy of this repository.
    ('sha256:' + (Get-FileHash $exe).Hash.ToLower()) -eq $a.digest
    ```
 4. **Workspace:** you pick it, don't ask. Leave it out of the command: the setup uses the workspace of the last setup, or
-   `Documents\Solid Edge Claude`, creates the folder and puts the skills and the KH rules in it. Only if the user already
+   `Documents\Solid Edge Claude`, creates the folder and puts the KH rules in it. Only if the user already
    named a folder: add `/WORKSPACE="<folder>"` in step 5 (`-Workspace "<folder>"` in step 2).
 5. **Install.** First tell the user that Windows will ask for an administrator, and wait until somebody with the password
    (often IT) is at the PC: the window may close by itself when nobody answers. Then run this with a time limit of 10 minutes,
@@ -119,7 +118,7 @@ nothing to build or run from a copy of this repository.
    administrator.
 6. **Read the report** `%LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt`. No report from this run: run the command of step 2.
    It says `SETUP STOPPED`: fix the reason it gives, then run the command of step 2. Otherwise tell the user:
-   - **where the workspace is** (the full path) and which skills are in it;
+   - **where the workspace is** (the full path) and which skills are in it. None there is normal: they come as a `.zip` from their administrator (part 5);
    - every line marked MISSING or CHECK, with its fix. Offer to do the fixes that need no administrator.
 7. **Next for the user:** open the workspace folder in Claude Code, approve the `solid-edge` server, start Solid Edge, ask
    *"What Solid Edge session is open?"*
@@ -223,12 +222,11 @@ workspace:
 - **`.claude\skills\<name>\SKILL.md`** (skills, loaded when a job matches or with `/name`): a recipe for one kind
   of job, optionally with scripts and reference files.
 
-The setup brings the KH skills (`casegoods`, `edit-part`, `drawings`, `drawing-check`, `docs-review`, `shop-drawing`,
-`standards`) and the KH rules (`.claude\rules\design.md`, with the KH templates). Your own rules go in `CLAUDE.md`, your own
+The setup brings the KH rules (`.claude\rules\design.md`, with the KH templates), but no skills. Your own rules go in `CLAUDE.md`, your own
 skills beside the others (or import them in the panel's Skills list). How to organize the workspace and write skills that
 work well: `WORKSPACE_GUIDE.md` in the program folder, `C:\Program Files\Solid Edge MCP`.
 
-**Newer skills** come as a `.zip` from your administrator, not from this page. In the chat panel: **Skills > Import .zip**,
+**The KH skills** come as a `.zip` from your administrator, not from this page. In the chat panel: **Skills > Import .zip**,
 **Replace** what is already there (the old one goes to `.claude\skills-backup`), untick a skill that a new one replaces under
 another name, and start a new chat. With Claude's help, by hand, or your own skill:
 [Design skills](https://ryan21042000.github.io/solid-edge-mcp/skills.html).
@@ -259,8 +257,8 @@ the Start menu entry.
 
 | What | Where | Made by |
 |---|---|---|
-| The server, its private Python and the skills to copy | `C:\Program Files\Solid Edge MCP` | The `.exe` (administrator) |
-| The design skills and KH rules, Claude's connection to the server (`.mcp.json`) | Your design workspace | The setup, for each user |
+| The server, its private Python and the rules to copy | `C:\Program Files\Solid Edge MCP` | The `.exe` (administrator) |
+| The KH rules, Claude's connection to the server (`.mcp.json`) | Your design workspace | The setup, for each user |
 | The chat panel add-in (optional) | `C:\SE_AddIn` + per-user registry keys (`HKCU`) | The setup (chat panel option) |
 | Logs, settings, panel chats, attached PDFs | `%LOCALAPPDATA%\SolidEdgeMCP` | The setup, the server and the panel |
 | Offline part files and exports | `C:\SE_MCP_Scratch` | The server, at first use |
@@ -274,7 +272,7 @@ Nothing is written to Teamcenter or to Solid Edge's program folder.
 | Symptom | Cause and fix |
 |---|---|
 | *Windows protected your PC*, or the `.exe` is blocked | Company policy for programs that aren't signed: send IT the [For IT](#for-it) section |
-| No administrator window, and no skills in the workspace | The file from before 23 December 2026: download the installer again |
+| No administrator window | The file from before 23 December 2026: download the installer again |
 | The setup report shows the wrong user, or no workspace was made | The `.exe` was started with *Run as administrator*, or IT installed it: Start menu > **Set up Claude for Solid Edge** |
 | Claude asks which template to use, or uses another one | The KH rules aren't in this workspace: Start menu > **Set up Claude for Solid Edge**, choose this folder. `Template KH_Part.par` MISSING in the report: with Teamcenter on, open File > New once in Solid Edge |
 | Claude Code doesn't show **solid-edge** | Open the **workspace** folder (the one with `.mcp.json`), then `/mcp`. Check that the `command` path in `.mcp.json` exists. Server errors are in `%LOCALAPPDATA%\SolidEdgeMCP\logs\server.log` |
