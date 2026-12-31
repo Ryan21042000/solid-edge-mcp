@@ -58,6 +58,7 @@ https://raw.githubusercontent.com/Ryan21042000/solid-edge-mcp/main/INSTALL.md
 | Your design workspace (rules, skills, Claude's connection) | `Documents\Solid Edge Claude` | Start menu > **Set up Claude for Solid Edge**, or Account menu > Workspace in the chat panel |
 | Folder for parts and exports while Teamcenter is off | `C:\SE_MCP_Scratch` | Environment variable `SE_MCP_SCRATCH` |
 | Logs and settings | `%LOCALAPPDATA%\SolidEdgeMCP` | Environment variable `SE_MCP_DATA` |
+| Daily look for a new version | On | Environment variable `SE_MCP_UPDATES` = `off` |
 
 How to import design skills or make your own: [Design skills](https://ryan21042000.github.io/solid-edge-mcp/skills.html). How to organize
 the workspace: `WORKSPACE_GUIDE.md` in the program folder.
@@ -67,8 +68,11 @@ the workspace: `WORKSPACE_GUIDE.md` in the program folder.
 - **In daily use** by one designer since November 2026: cabinets and other parts with many bodies, changes in place, checks.
 - **Officially released:** seating (chairs, stools, benches, sofas) and the soft shapes it uses. Check every size against your drawing.
 - **Still under development:** drafting, and solids from .fbx and .obj files.
+- **New in 1.3.0:** hardware copied out of Teamcenter by its name, the model laid over the picture it was built from, lost textures
+  repaired, better tables, notes and dimensions in drawings, and updates without the installer. Coming from 1.2.0 or older: download
+  the installer and run it one last time.
 - **New in 1.2.0:** Revit families and projects open as exact solids (needs Solid Edge 2026); soft pieces from .fbx and .obj files become
-  solids (still under development); subdivision modeling, seams and pillows. Coming from 1.1.0 or older: download the installer and run it.
+  solids (still under development); subdivision modeling, seams and pillows.
 - **Not covered:** assemblies (reading only), ordered features, threads, ribs, saving, and anything that writes to Teamcenter.
 
 ## Something wrong?

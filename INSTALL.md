@@ -34,8 +34,15 @@ nothing.
 
 - **Another user on the same PC, a new check, or another workspace:** Start menu > **Set up Claude for Solid Edge**. It
   needs no administrator.
-- **Updating:** run the newest `.exe`. It offers the same workspace again. Your skills and your `CLAUDE.md` are never
-  changed.
+- **Updating from 1.2.0 or older:** run the newest `.exe` once more. It offers the same workspace again. Your skills and your
+  `CLAUDE.md` are never changed.
+- **Updating a newer version:** no `.exe` and no administrator. Whichever of these you have:
+  - **In any chat** (desktop app, VS Code, chat panel): say *"Update the Solid Edge server"*. Claude also tells you when a version is ready.
+  - **Chat panel:** press **Update** when the card appears, or Account menu > **Check for updates**.
+  - **Without a chat:** Start menu > **Update Claude for Solid Edge**.
+
+  New chats use the new version; Solid Edge can stay open. The chat panel itself changes the next time you close Solid Edge.
+  Trouble with the new version? Say *"Go back to the version before"*.
 - **An older installation** (from before 23 December 2026, for one user only) stays beside the new one. The report tells
   you if there is one. In Settings > Apps remove the *Solid Edge MCP* entry that is **not** marked *(all users)*. Then run
   Start menu > **Set up Claude for Solid Edge** again and answer `y` to the chat panel, because removing the old one takes
@@ -43,7 +50,7 @@ nothing.
 - **You tried `Install.cmd` from an earlier copy of the project?** Nothing to repair: the installer doesn't need it. You can
   delete that project folder.
 - **Uninstalling:** Settings > Apps > Solid Edge MCP (close Solid Edge first). It keeps your workspace and
-  `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings).
+  `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings); newer versions from updates are removed.
 - **If the setup stops:** the reason is in `%LOCALAPPDATA%\SolidEdgeMCP\setup_report.txt`, the full log in
   `logs\setup.log` beside it.
 
@@ -90,6 +97,9 @@ nothing to build or run from a copy of this repository.
 1. **Solid Edge must be closed** for the chat panel (`Get-Process Edge -ErrorAction SilentlyContinue`; that is Solid Edge,
    the browser is `msedge`). Running: ask the user to save and close it. Never close it yourself.
 2. **Already installed?**
+   - The user asked for an update and `C:\Program Files\Solid Edge MCP\build.json` exists: no download, no administrator. Run
+     `& "C:\Program Files\Solid Edge MCP\python\python.exe" -s -m solid_edge_mcp.update install`, tell the user what it answers, done.
+     Without `build.json` the version is too old for that: go on with step 3.
    - `C:\Program Files\Solid Edge MCP\installer\setup.ps1` exists (IT installed it) and the user didn't ask for an update:
      only the user's part is missing (no administrator). Run
      `powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Solid Edge MCP\installer\setup.ps1" -AddIn` and go to step 6.
@@ -207,7 +217,7 @@ desktop app isn't enough.
 - **Model, effort, earlier chats** are in the panel header. A **new chat** restarts the server, which picks up server
   updates.
 - **Skills list:** import a skill from a folder or a `.zip`, and tick skills on or off.
-- **Account menu:** light or dark, change the workspace folder, see your usage, and **Report a problem** (packs the problem
+- **Account menu:** light or dark, change the workspace folder, see your usage, **Check for updates**, and **Report a problem** (packs the problem
   log into a zip on your Desktop, to send to the maintainer).
 
 ---
@@ -242,7 +252,8 @@ another name, and start a new chat. With Claude's help, by hand, or your own ski
 | Rights | The `.exe` asks for an administrator and installs into `C:\Program Files\Solid Edge MCP`. No service, no driver, no scheduled task. Everything after that runs as the user |
 | Per user | The design workspace (`.mcp.json`, `.claude\`), `%LOCALAPPDATA%\SolidEdgeMCP` (logs, settings), `C:\SE_AddIn` and `HKCU` keys for the chat panel, `C:\SE_MCP_Scratch` (test parts) |
 | What runs | `python.exe` 3.11.9 (signed by the Python Software Foundation) with the server; `setup.ps1` with `-ExecutionPolicy Bypass` for that run only |
-| Network | The installer and the server make no connections. Claude Code or the desktop app talks to Anthropic |
+| Network | The installer makes no connections. The server of 1.2.0 makes none either; newer ones look once a day for a new version on this project's GitHub release page (`github.com`, `*.githubusercontent.com`) and send nothing about the user. Claude Code or the desktop app talks to Anthropic |
+| Updates (newer than 1.2.0) | Installed when the user asks for it, as the user, in `%LOCALAPPDATA%\SolidEdgeMCP\program`; `C:\Program Files` is not changed. Each package is signed by the maintainer (Ed25519) and refused if the signature is wrong. Switch it off for the whole PC: `HKLM\SOFTWARE\Policies\SolidEdgeMCP`, `Updates` (DWORD) = `0`; the version from the `.exe` is used then |
 | Data | The chat, attached files and tool results (sizes, body names, pictures of the model) go to Anthropic under the user's Claude account. Model files stay on the PC. See [Data and policy](#data-and-policy) |
 | Teamcenter | Never saves, checks in, checks out or revises |
 | Deployment | `SolidEdgeMCP-Setup-<version>.exe /VERYSILENT`, as SYSTEM or an administrator. Each user then runs Start menu > **Set up Claude for Solid Edge** once |
@@ -260,7 +271,7 @@ the Start menu entry.
 | The server, its private Python and the rules to copy | `C:\Program Files\Solid Edge MCP` | The `.exe` (administrator) |
 | The KH rules, Claude's connection to the server (`.mcp.json`) | Your design workspace | The setup, for each user |
 | The chat panel add-in (optional) | `C:\SE_AddIn` + per-user registry keys (`HKCU`) | The setup (chat panel option) |
-| Logs, settings, panel chats, attached PDFs | `%LOCALAPPDATA%\SolidEdgeMCP` | The setup, the server and the panel |
+| Logs, settings, panel chats, attached PDFs, newer versions from updates | `%LOCALAPPDATA%\SolidEdgeMCP` | The setup, the server and the panel |
 | Offline part files and exports | `C:\SE_MCP_Scratch` | The server, at first use |
 
 Nothing is written to Teamcenter or to Solid Edge's program folder.

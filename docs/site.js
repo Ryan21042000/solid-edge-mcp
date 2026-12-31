@@ -5,7 +5,7 @@ const el = (tag, set) => Object.assign(document.createElement(tag), set);
 
 // Links from before 27 Dec 2026, when everything was on one page
 const moved = {'#can': 'features.html', '#ways': 'features.html#ways', '#products': 'gallery.html', '#how': 'how-it-works.html',
-  '#safe': 'how-it-works.html#files', '#questions': 'help.html', '#next': 'whats-new.html', '#obj': 'whats-new.html'};
+  '#safe': 'how-it-works.html#files', '#questions': 'help.html', '#next': 'whats-new.html', '#obj': 'whats-new-1.2.0.html'};
 if (one('body.home') && moved[location.hash]) location.replace(moved[location.hash]);
 
 const menu = one('.top button'), nav = one('.top nav');
